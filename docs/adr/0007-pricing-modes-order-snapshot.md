@@ -1,6 +1,6 @@
 # 0007. Pricing modes and order price snapshot
 
-- Status: Accepted
+- Status: Accepted for the order price snapshot; the pricing modes and formula are superseded by [0016](0016-pricing-module-and-approval.md)
 - Date: 2026-10-31
 - Deciders: Owner (+ agent)
 

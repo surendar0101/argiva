@@ -1,13 +1,32 @@
 import { defaultThemeId, isThemeId, type ThemeId } from '@argiva/design-tokens';
+import { isIP } from 'node:net';
 import { z } from 'zod';
 
 const R2_KEYS = ['R2_ACCOUNT_ID', 'R2_BUCKET', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'] as const;
 const optionalText = z.string().min(1).optional();
 
+/** `203.0.113.0/24` or `2001:db8::/32`. */
+function isCidr(value: string): boolean {
+  const match = /^([^/\s]+)\/(\d{1,3})$/.exec(value);
+  if (!match) return false;
+  const kind = isIP(match[1]!);
+  const prefix = Number(match[2]);
+  return kind === 4 ? prefix <= 32 : kind === 6 ? prefix <= 128 : false;
+}
+
+const cidrList = z
+  .string()
+  .transform((value) => value.split(',').map((part) => part.trim()))
+  .refine((ranges) => ranges.every(isCidr), 'must be comma-separated CIDR ranges such as 203.0.113.0/24');
+
+/** Example secrets in this repository start with this, so they can never be used outside local. */
+export const LOCAL_ONLY_SECRET_PREFIX = 'local-only';
+
 export const envSchema = z
   .object({
     APP_ENV: z.enum(['local', 'staging', 'production']),
     APP_BASE_URL: z.url(),
+    INSTAGRAM_URL: z.url().optional(),
     APP_VERSION: z.string().min(1).default('dev'),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
     DATABASE_URL: z.string().regex(/^postgres(?:ql)?:\/\/.+/, 'must start with postgres:// or postgresql://'),
@@ -20,6 +39,10 @@ export const envSchema = z
     DEFAULT_THEME_ID: z
       .custom<ThemeId>((v) => typeof v === 'string' && isThemeId(v), { message: 'must be a registered theme id' })
       .default(defaultThemeId),
+    AUTH_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
+    GOOGLE_CLIENT_ID: optionalText,
+    GOOGLE_CLIENT_SECRET: optionalText,
+    TRUSTED_PROXY_RANGES: cidrList.optional(),
   })
   .superRefine((env, ctx) => {
     if (env.APP_ENV !== 'local' && !env.APP_BASE_URL.startsWith('https://')) {
@@ -32,6 +55,23 @@ export const envSchema = z
       for (const key of R2_KEYS) {
         if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'required when STORAGE_DRIVER=r2' });
       }
+    }
+    if (env.APP_ENV !== 'local' && env.AUTH_SECRET?.startsWith(LOCAL_ONLY_SECRET_PREFIX)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AUTH_SECRET'],
+        message: 'a local-only example secret cannot be used outside local',
+      });
+    }
+    if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) {
+      const missing = env.GOOGLE_CLIENT_ID ? 'GOOGLE_CLIENT_SECRET' : 'GOOGLE_CLIENT_ID';
+      ctx.addIssue({
+        code: 'custom',
+        path: [missing],
+        message: 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together',
+      });
+    } else if (env.GOOGLE_CLIENT_ID && !env.AUTH_SECRET) {
+      ctx.addIssue({ code: 'custom', path: ['AUTH_SECRET'], message: 'required when Google sign-in is configured' });
     }
   });
 

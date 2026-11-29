@@ -1,0 +1,8 @@
+.page {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-height: 60vh;
+  padding: var(--argiva-space-section) var(--argiva-space-gutter);
+  text-align: center;
+}

@@ -1,0 +1,19 @@
+{
+  "valid": [
+    { "APP_ENV": "staging", "APP_BASE_URL": "https://staging.invalid", "INSTAGRAM_URL": "" },
+    { "APP_ENV": "production", "APP_BASE_URL": "https://shop.example.com", "INSTAGRAM_URL": "https://www.instagram.com/example_page/" },
+    { "APP_ENV": "staging", "APP_BASE_URL": "https://web-abc.a.run.app", "INSTAGRAM_URL": "   " }
+  ],
+  "invalid": [
+    { "setting": "APP_ENV", "value": "" },
+    { "setting": "APP_ENV", "value": "prod" },
+    { "setting": "APP_ENV", "value": "Production" },
+    { "setting": "APP_BASE_URL", "value": "" },
+    { "setting": "APP_BASE_URL", "value": "http://shop.example.com" },
+    { "setting": "APP_BASE_URL", "value": "shop.example.com" },
+    { "setting": "APP_BASE_URL", "value": "https://" },
+    { "setting": "APP_BASE_URL", "value": "https://shop example.com" },
+    { "setting": "INSTAGRAM_URL", "value": "@example_page" },
+    { "setting": "INSTAGRAM_URL", "value": "www.instagram.com/example_page" }
+  ]
+}

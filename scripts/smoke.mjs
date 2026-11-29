@@ -48,6 +48,33 @@ const results = [
     expect(res.headers.get('x-content-type-options') === 'nosniff', 'nosniff missing');
     if (flag === '--noindex') expect(/<meta name="robots" content="noindex/.test(html), 'robots noindex missing');
   }),
+  await check('GET /collections (reads the database)', async () => {
+    const res = await fetch(url('/collections'));
+    expect(res.status === 200, `status ${res.status}`);
+    expect((await res.text()).includes('<h1'), 'no h1');
+  }),
+  await check('GET /policies/shipping (reference data loaded)', async () => {
+    const res = await fetch(url('/policies/shipping'));
+    expect(res.status === 200, `status ${res.status}`);
+    expect((await res.text()).includes('Shipping'), 'no policy text');
+  }),
+  // Proves the sign-in settings are in place: the admin starts, refuses a visitor and shows sign-in.
+  await check('GET /admin redirects to sign-in', async () => {
+    const res = await fetch(url('/admin'), { redirect: 'manual' });
+    expect([302, 303, 307, 308].includes(res.status), `status ${res.status}`);
+    const target = new URL(res.headers.get('location') ?? '', url('/admin'));
+    expect(
+      target.origin === new URL(base).origin && target.pathname === '/admin/sign-in',
+      `redirects to ${target.href}`,
+    );
+    const signIn = await fetch(target);
+    expect(signIn.status === 200, `sign-in status ${signIn.status}`);
+    expect((await signIn.text()).includes('<h1'), 'no sign-in heading');
+  }),
+  await check('GET /search?q=silver', async () => {
+    const res = await fetch(url('/search?q=silver'));
+    expect(res.status === 200, `status ${res.status}`);
+  }),
   await check('GET / stylesheets ship web fonts', async () => {
     const html = await (await fetch(url('/'))).text();
     const hrefs = [...html.matchAll(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/g)].map((m) => m[1]);

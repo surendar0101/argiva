@@ -121,3 +121,15 @@ V = view, E = create/edit, P = publish/approve, D = delete/deactivate, X = expor
 
 ## Next
 - 0.5 Product catalog & imagery → 0.6 Admin RBAC → 0.7 Legal pages → 0.8 Design tooling → 0.9 Design direction → ADRs → plan → approval.
+
+## Tooling: headroom-ai context compression — not adopted (2026-11-27)
+- Owner asked to evaluate [headroom](https://github.com/headroomlabs-ai/headroom) and install it if it handles the context window effectively.
+- Test: version 0.45.0 in a temporary environment (since removed), beacon off, library `compress()` replayed over 32 past Claude Code transcripts of this project. Saved 1.36% with defaults and 3.19% with aggressive settings. This is not a live proxy measurement.
+- Result: not installed; no Claude Code or machine settings changed. Upstream issue 4918 reports about 1% on a similar setup; issue 5064 (open) reports unresolvable pointers in folded Read results on Claude Code.
+- Revisit if the workload becomes heavy in large JSON or log tool output.
+
+## Stage 1 changes to earlier decisions (appended 2026-11-27, Task 13)
+
+- Pricing: ADR 0016 replaces the fixed or silver-rate modes and formula of ADR 0007 (the order price snapshot stands), and the maker-checker price approval of ADR 0008 and of 0.6 above: the Owner's changes apply at once, a Manager's changes wait for the Owner, a Catalog Editor only looks. Source: [agreed requirements](../docs/superpowers/specs/2026-11-27-admin-pricing-overview.md).
+- Sign-in: ADR 0017 records admin sign-in as built (invited people only, password or optional Google, authenticator code for Owner and Manager, 30-minute idle sign-out, add-only audit log). The new-device email alert in 0.6 is not built (no email service yet); the audit screen comes in stage 3.
+- Open for the owner: whether rounding after GST may take a final price below the price before tax; GST rate and number confirmation; audit log retention; restricting direct Cloud Run access if a proxy goes in front.

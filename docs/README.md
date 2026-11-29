@@ -7,8 +7,8 @@ Start here to find any document in the project. When a new document is added, li
 | Document | Read it when |
 | --- | --- |
 | [Project README](../README.md) | You want to know what's in the repo and how to start the site locally |
-| [Setup guide](setup.md) | You're doing the one-time setup: tools, GitHub, Google Cloud, Neon, GitHub settings |
-| [Runbook](runbook.md) | Day-to-day work: local development, configuration, deploying, rollback, troubleshooting, costs |
+| [Setup guide](setup.md) | You're doing the one-time setup: tools, GitHub, Google Cloud, Neon, GitHub settings, the sign-in secret, Google sign-in and the first Owner |
+| [Runbook](runbook.md) | Day-to-day work: local development, configuration, deploying, rollback, troubleshooting, costs, [admin accounts, lockouts and resets](runbook.md#10-admin-accounts-and-sign-in) |
 
 ## Product and design
 
@@ -19,6 +19,12 @@ Start here to find any document in the project. When a new document is added, li
 | [Imagery rules](design/imagery.md) | How product photos are shot, cropped and shown |
 | [Brand content](brand-content.md) | All site copy and policies (the source of truth) |
 
+## Audits
+
+| Document | What it covers |
+| --- | --- |
+| [Project audit, 25 November 2026](audit/2026-11-25-project-audit.md) | State of Phases 1 to 4, defects found and ways forward |
+
 ## Decisions and plans
 
 | Document | What it covers |
@@ -28,6 +34,13 @@ Start here to find any document in the project. When a new document is added, li
 | [Build roadmap](plans/README.md) | All phases, what each delivers, and what each needs from the owner |
 | [Phase 1 plan: design system](plans/2026-10-31-phase-1-design-system.md) | Task-by-task plan for Phase 1 |
 | [Phase 2 plan: foundations](plans/2026-10-31-phase-2-foundations.md) | Task-by-task plan for Phase 2 |
+| [Phase 3 plan: domain core](plans/2026-11-02-phase-3-domain-core.md) | Task-by-task plan for Phase 3 |
+| [Phase 4 plan: storefront](plans/2026-11-12-phase-4-storefront.md) | Task-by-task plan for Phase 4 |
+| [Storefront stabilisation design](superpowers/specs/2026-11-26-stabilisation-design.md) | What the 26 November stabilisation work changes, and why |
+| [Storefront stabilisation plan](superpowers/plans/2026-11-26-stabilisation.md) | Task-by-task plan for that work |
+| [Pricing and dashboard requirements](superpowers/specs/2026-11-27-admin-pricing-overview.md) | The owner's agreed pricing, product and dashboard requirements, in four stages |
+| [Stage 1 design: pricing, sign-in and playground](superpowers/specs/2026-11-27-stage1-pricing-signin-design.md) | What stage 1 builds, and why |
+| [Stage 1 plan](superpowers/plans/2026-11-27-stage1-pricing-signin.md) | Task-by-task plan for stage 1 |
 
 ### Architecture Decision Records
 
@@ -45,16 +58,24 @@ Start here to find any document in the project. When a new document is added, li
 | [0010](adr/0010-design-tooling.md) | Design tooling |
 | [0011](adr/0011-design-direction-themes.md) | Design direction and themes |
 | [0012](adr/0012-config-driven.md) | Config-driven code (no hard-coded values) |
+| [0013](adr/0013-domain-core-architecture.md) | Domain core architecture and pure business logic |
+| [0014](adr/0014-storefront-architecture.md) | Proposed storefront architecture and draft policy rendering |
+| [0015](adr/0015-migrations-and-browser-tests.md) | Database migrations on deploy and real-browser tests |
+| [0016](adr/0016-pricing-module-and-approval.md) | Pricing module, silver categories and price approval |
+| [0017](adr/0017-admin-sign-in.md) | Admin sign-in, access control and audit log |
 
 ## Apps and packages
 
 | README | What it is |
 | --- | --- |
-| [apps/web](../apps/web/README.md) | The website (Next.js) |
+| [apps/web](../apps/web/README.md) | The website (Next.js): shop and admin |
 | [apps/ui-preview](../apps/ui-preview/README.md) | Preview page for the design system |
 | [packages/ui](../packages/ui/README.md) | Shared React components, themes and fonts |
 | [packages/design-tokens](../packages/design-tokens/README.md) | Colours, type and spacing for each theme |
 | [packages/config](../packages/config/README.md) | Typed settings (the only code that reads environment variables) |
+| [packages/db](../packages/db/README.md) | PostgreSQL schema, Drizzle ORM models and migrations |
+| [packages/pricing](../packages/pricing/README.md) | Admin pricing rules, with worked examples |
+| [packages/domain](../packages/domain/README.md) | Pure business logic: admin permissions, composition labelling, older shop pricing, stock reservations |
 
 ## Project state (for the build assistant)
 

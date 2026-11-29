@@ -1,0 +1,38 @@
+.help {
+  display: grid;
+  gap: var(--argiva-space-3);
+  overflow-wrap: anywhere;
+}
+
+.help p,
+.help h2 {
+  margin-block: 0;
+}
+
+.help h2 {
+  margin-top: var(--argiva-space-4);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.table caption {
+  padding-block: var(--argiva-space-2);
+  font-weight: var(--argiva-font-weight-strong);
+  text-align: left;
+}
+
+.table th,
+.table td {
+  padding: var(--argiva-space-2);
+  border: 1px solid var(--argiva-color-border-default);
+  text-align: left;
+}
+
+.help a {
+  display: inline-block;
+  color: inherit;
+}

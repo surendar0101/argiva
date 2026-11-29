@@ -20,34 +20,123 @@ jobs:
       RUNTIME_SA: ${{ vars.GCP_RUNTIME_SA }}
       APP_ENV: ${{ vars.APP_ENV }}
       APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+      INSTAGRAM_URL: ${{ vars.INSTAGRAM_URL }}
       DATABASE_URL_SECRET: ${{ vars.DATABASE_URL_SECRET }}
       MAX_INSTANCES: ${{ vars.CLOUD_RUN_MAX_INSTANCES }}
+      # Names of Secret Manager secrets (never their values), and plain settings.
+      AUTH_SECRET_NAME: ${{ vars.AUTH_SECRET_NAME }}
+      # Google sign-in is optional: set both or neither.
+      GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET_NAME: ${{ vars.GOOGLE_CLIENT_SECRET_NAME }}
+      # Optional comma-separated CIDR ranges of proxies in front of the site (such as Cloudflare's).
+      TRUSTED_PROXY_RANGES: ${{ vars.TRUSTED_PROXY_RANGES }}
     steps:
+      # First, so a missing or half-set value stops the deploy before anything is built or changed.
+      - name: Check deployment settings
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [ -n "$AUTH_SECRET_NAME" ] || fail "AUTH_SECRET_NAME is not set. Add this variable with the name of the Secret Manager secret that holds the sign-in secret. The site cannot start without it."
+          [ "${GOOGLE_CLIENT_ID:+set}" = "${GOOGLE_CLIENT_SECRET_NAME:+set}" ] || fail "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET_NAME must be set together, or both left unset."
+          # The app refuses a bad range at start-up, after the database has been migrated, so check it
+          # here by the same rule (packages/config isCidr). Uses the Node.js that comes with the
+          # runner image; setup-node has not run yet. Without node this step fails.
+          node -e '
+            const { isIP } = require("node:net");
+            const value = process.env.TRUSTED_PROXY_RANGES ?? "";
+            const isRange = (part) => {
+              const match = /^([^/\s]+)\/(\d{1,3})$/.exec(part.trim());
+              if (!match) return false;
+              const kind = isIP(match[1]);
+              const prefix = Number(match[2]);
+              return kind === 4 ? prefix <= 32 : kind === 6 && prefix <= 128;
+            };
+            process.exit(value.trim() === "" || value.split(",").every(isRange) ? 0 : 1);
+          ' || fail "TRUSTED_PROXY_RANGES must be comma-separated address ranges such as 203.0.113.0/24."
+          # The same applies to these three: the app refuses a bad one only at start-up
+          # (packages/config), when the new version may already be receiving visitors.
+          node -e '
+            const { APP_ENV, APP_BASE_URL = "", INSTAGRAM_URL = "" } = process.env;
+            const isUrl = (value) => {
+              try { new URL(value.trim()); return true; } catch { return false; }
+            };
+            const problems = [];
+            // The app also allows "local", which would drop the https rule on a deployed site.
+            if (APP_ENV !== "staging" && APP_ENV !== "production") {
+              problems.push("APP_ENV must be staging or production.");
+            }
+            if (!APP_BASE_URL.startsWith("https://") || !isUrl(APP_BASE_URL)) {
+              problems.push("APP_BASE_URL must be a full address starting with https://");
+            }
+            if (INSTAGRAM_URL.trim() !== "" && !isUrl(INSTAGRAM_URL)) {
+              problems.push("INSTAGRAM_URL must be a full address such as https://..., or left unset.");
+            }
+            for (const problem of problems) console.log(`::error::${problem}`);
+            process.exit(problems.length === 0 ? 0 : 1);
+          ' || fail "Correct the settings named above in this GitHub environment, then run the deploy again."
+          # The release step separates its settings with this character.
+          for value in "$APP_ENV" "$APP_BASE_URL" "$INSTAGRAM_URL" "$GOOGLE_CLIENT_ID"; do
+            [[ "$value" != *"|"* ]] || fail "APP_ENV, APP_BASE_URL, INSTAGRAM_URL and GOOGLE_CLIENT_ID must not contain |"
+          done
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.sha }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Installed before signing in to Google, so package install scripts never see cloud credentials.
+      - name: Install database tools
+        run: |
+          pnpm install --frozen-lockfile --filter "@argiva/db..."
+          pnpm --filter "@argiva/db^..." run build
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SA }}
       - uses: google-github-actions/setup-gcloud@v2
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - name: Build and push image
         if: inputs.build
         run: |
           gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
           docker build --build-arg APP_VERSION="$SHA" -t "$IMAGE" .
           docker push "$IMAGE"
+      # Runs before the new version goes live. A failure here stops the deploy.
+      # The database address stays inside this step and is masked in the log.
+      - name: Migrate database and load reference data
+        env:
+          STORAGE_DRIVER: local
+          STORAGE_LOCAL_DIR: /tmp/uploads
+          # These commands need DATABASE_URL only. Blank (which counts as unset) the sign-in
+          # settings of the job, so that a command that loaded every setting would not be refused
+          # for Google's secret, which this step does not have.
+          GOOGLE_CLIENT_ID: ''
+          TRUSTED_PROXY_RANGES: ''
+        run: |
+          set -euo pipefail
+          DATABASE_URL="$(gcloud secrets versions access latest --secret="$DATABASE_URL_SECRET")"
+          echo "::add-mask::$DATABASE_URL"
+          export DATABASE_URL
+          pnpm --filter @argiva/db db:migrate
+          pnpm --filter @argiva/db db:seed
       - name: Deploy to Cloud Run
         # STORAGE_DRIVER=local is temporary: nothing stores files until Phase 3/4, which switches to R2.
+        # Both lists replace what the service had, so a value that is removed here is removed there.
         run: |
+          # "^|^" tells gcloud to split on | instead of commas, which TRUSTED_PROXY_RANGES contains.
+          settings="^|^APP_ENV=$APP_ENV|APP_BASE_URL=$APP_BASE_URL|INSTAGRAM_URL=$INSTAGRAM_URL|APP_VERSION=$SHA|STORAGE_DRIVER=local|STORAGE_LOCAL_DIR=/tmp/uploads"
+          secrets="DATABASE_URL=$DATABASE_URL_SECRET:latest,AUTH_SECRET=$AUTH_SECRET_NAME:latest"
+          if [ -n "$GOOGLE_CLIENT_ID" ]; then
+            settings="$settings|GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID"
+            secrets="$secrets,GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET_NAME:latest"
+          fi
+          if [ -n "$TRUSTED_PROXY_RANGES" ]; then
+            settings="$settings|TRUSTED_PROXY_RANGES=$TRUSTED_PROXY_RANGES"
+          fi
           gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" \
             --service-account "$RUNTIME_SA" --allow-unauthenticated --port 8080 \
             --cpu 1 --memory 512Mi --min-instances 0 --max-instances "$MAX_INSTANCES" --concurrency 80 \
-            --set-env-vars "APP_ENV=$APP_ENV,APP_BASE_URL=$APP_BASE_URL,APP_VERSION=$SHA,STORAGE_DRIVER=local,STORAGE_LOCAL_DIR=/tmp/uploads" \
-            --set-secrets "DATABASE_URL=$DATABASE_URL_SECRET:latest"
+            --set-env-vars "$settings" \
+            --set-secrets "$secrets"
       - name: Smoke test
         run: |
           URL="$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')"
