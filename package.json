@@ -9,6 +9,7 @@
   "scripts": {
     "build": "turbo run build",
     "test": "turbo run test && node --test \"scripts/*.test.mjs\"",
+    "test:integration": "pnpm --filter @argiva/web test:integration",
     "typecheck": "turbo run typecheck",
     "dev": "turbo run dev --filter=@argiva/web",
     "tokens:build": "pnpm --filter @argiva/design-tokens build",
@@ -19,16 +20,17 @@
     "ui:preview": "pnpm --filter @argiva/ui-preview dev",
     "ui:preview:build": "pnpm --filter @argiva/ui-preview build",
     "lint": "eslint . && pnpm run lint:no-hex && pnpm run lint:hardcoded && pnpm run lint:css-vars",
-    "lint:no-hex": "node scripts/check-no-hex.mjs packages/ui/src apps/ui-preview/src apps/web/src",
+    "lint:no-hex": "node scripts/check-no-hex.mjs packages/ui/src apps/ui-preview/src apps/web/src packages/pricing/src",
     "lint:css-vars": "pnpm tokens:build && node scripts/check-css-vars.mjs apps/web/src packages/ui/src apps/ui-preview/src",
-    "lint:hardcoded": "node scripts/check-hardcoded.mjs apps/web/src packages/ui/src packages/config/src",
-    "e2e": "pnpm --filter @argiva/web test:e2e"
+    "lint:hardcoded": "node scripts/check-hardcoded.mjs apps/web/src packages/ui/src packages/config/src packages/pricing/src",
+    "e2e": "pnpm --filter @argiva/web test:e2e",
+    "owner-account": "pnpm --filter @argiva/web run owner-account"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@rolldown/binding-darwin-arm64": "1.2.16",
     "eslint": "^9.39.5",
-    "eslint-config-next": "16.4.3",
+    "eslint-config-next": "16.4.6",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.13.0",

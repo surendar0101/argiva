@@ -43,3 +43,4 @@ export async function closeDb(): Promise<void> {
 export * from './schema';
 export * from './seed';
 
+export * from './redact';

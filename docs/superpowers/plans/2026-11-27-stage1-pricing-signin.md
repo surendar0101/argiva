@@ -6,7 +6,7 @@
 
 **Architecture:** A pure `@argiva/pricing` package calculates prices. The existing Next.js app gains an `/admin` area using Better Auth on the existing Postgres, with one server-side guard backed by a permission matrix in `@argiva/domain`. The playground runs only in the browser.
 
-**Tech Stack:** TypeScript, Next.js 16.4.3, Drizzle ORM 0.45.4, Better Auth 1.7.x (pin the exact installed version), Vitest 5, Playwright.
+**Tech Stack:** TypeScript, Next.js 16.4.6, Drizzle ORM 0.45.4, Better Auth 1.7.x (pin the exact installed version), Vitest 5, Playwright.
 
 **Spec:** [stage 1 design](../specs/2026-11-27-stage1-pricing-signin-design.md) and [agreed requirements](../specs/2026-11-27-admin-pricing-overview.md).
 
@@ -154,7 +154,7 @@ Owner and Manager need `mfaVerifiedAt` on the current session for any method. Ed
 
 **Files:** Create `apps/web/src/server/admin/{audit.ts,staff.ts,staff.integration.test.ts}`, `apps/web/scripts/owner.ts`
 
-**Interfaces:** `recordAudit(tx, { userId, action, entityType, entityId, details })` (insert only); `addStaff`, `setRole`, `setActive`, `resetPassword`, `resetAuthenticator` taking `(viewer, input)`; add and reset return `{ temporaryPassword }` once. `pnpm owner -- create|reset-password|reset-code --email <email> [--name <name>]` reads `DATABASE_URL`, refuses `create` if an active Owner exists, prints the password once.
+**Interfaces:** `recordAudit(tx, { userId, action, entityType, entityId, details })` (insert only); `addStaff`, `setRole`, `setActive`, `resetPassword`, `resetAuthenticator` taking `(viewer, input)`; add and reset return `{ temporaryPassword }` once. `pnpm owner-account create|reset-password|reset-code --email <email> [--name <name>]` reads `DATABASE_URL`, refuses `create` if an active Owner exists, prints the password once.
 
 - [ ] **Step 1: Failing integration tests:** only Owner may call; new user must change password; deactivating ends sessions and next `requireAdmin` refuses; last active Owner cannot be deactivated or demoted; every change audited without passwords or codes in `details`; command behaviour including missing `DATABASE_URL`.
 - [ ] **Steps 2–5:** fail, implement, pass, checkpoint.

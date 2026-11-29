@@ -26,6 +26,8 @@ For catching browser faults:
 - Each deploy runs `db:migrate` and then `db:seed` before deploying. A failure stops the deploy.
 - `db:migrate` is a small runner using Drizzle's migrator with `prepare: false`, so it works through Neon's pooled connection. It requires `DATABASE_URL` and has no fallback.
 - `db:seed` holds reference data only (categories and draft policies) and only adds missing rows.
+- Both commands need `DATABASE_URL` only, so the deploy step needs none of the web app's settings. Added 28 November 2026: before this, `db:seed` loaded every setting, and a deploy with Google sign-in configured failed at this step. The step also blanks `GOOGLE_CLIENT_ID` and `TRUSTED_PROXY_RANGES`, which the deploy job sets for later steps.
+- Both print database errors without the values sent ([0017](0017-admin-sign-in.md)).
 - The deploy account gets read access to the two database secrets. Dependencies are installed before it signs in to Google.
 - Playwright and axe tests run against the production build, locally with `pnpm e2e` and in a separate CI job. Their databases are local, named `*_e2e`, and recreated each run; test products exist only there.
 - Serious and critical accessibility findings fail the tests.

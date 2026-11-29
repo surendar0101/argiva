@@ -1,0 +1,39 @@
+.guide {
+  display: grid;
+  gap: var(--argiva-space-3);
+}
+
+.guide h2 {
+  margin-block: 0;
+}
+
+.start {
+  justify-self: start;
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--argiva-space-3);
+  margin: 0;
+}
+
+.done,
+.todo {
+  padding-inline: var(--argiva-space-2);
+  border: 1px solid currentColor;
+  font-size: var(--argiva-font-size-sm);
+}
+
+.done {
+  color: var(--argiva-color-feedback-success);
+}
+
+.todo {
+  color: var(--argiva-color-text-muted);
+}
+
+.guide li p:last-child {
+  margin-bottom: 0;
+}

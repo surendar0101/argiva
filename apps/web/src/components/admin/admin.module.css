@@ -1,0 +1,632 @@
+/* Admin screens. Phone first; the menu moves to the side from 48rem. */
+
+.shell,
+.stepShell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.skip {
+  position: absolute;
+  left: var(--argiva-space-4);
+  top: -10rem;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--argiva-size-tap-min);
+  padding-inline: var(--argiva-space-4);
+  background: var(--argiva-color-surface-raised);
+  color: var(--argiva-color-text-primary);
+}
+
+.skip:focus {
+  top: var(--argiva-space-2);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--argiva-space-3);
+  padding: var(--argiva-space-3) var(--argiva-space-4);
+  border-bottom: 1px solid var(--argiva-color-border-default);
+  background: var(--argiva-color-surface-raised);
+}
+
+.brand {
+  margin: 0;
+  font-family: var(--argiva-font-family-display);
+  font-size: var(--argiva-font-size-lg);
+}
+
+.brand span {
+  color: var(--argiva-color-text-muted);
+  font-family: var(--argiva-font-family-body);
+  font-size: var(--argiva-font-size-sm);
+  letter-spacing: var(--argiva-font-tracking-wordmark);
+  text-transform: uppercase;
+}
+
+.who {
+  /* On a phone: its own line under the name and "Sign out". */
+  order: 1;
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  column-gap: var(--argiva-space-3);
+  margin: 0;
+  align-items: baseline;
+  line-height: var(--argiva-font-line-height-snug);
+  overflow-wrap: anywhere;
+}
+
+.who span + span {
+  color: var(--argiva-color-text-muted);
+  font-size: var(--argiva-font-size-sm);
+}
+
+.menu {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 2;
+  border-top: 1px solid var(--argiva-color-border-default);
+  background: var(--argiva-color-surface-raised);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.menu ul {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu li {
+  flex: 1;
+}
+
+.menu a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.5rem;
+  padding: var(--argiva-space-2);
+  border-top: 3px solid transparent;
+  color: var(--argiva-color-text-primary);
+  text-decoration: none;
+}
+
+.menu a:focus-visible {
+  outline-offset: -3px;
+}
+
+.menu a[aria-current='page'] {
+  border-top-color: var(--argiva-color-action-bg);
+  background: var(--argiva-color-surface-muted);
+  font-weight: var(--argiva-font-weight-strong);
+}
+
+.page,
+.step {
+  width: 100%;
+  margin-inline: auto;
+  padding: var(--argiva-space-6) var(--argiva-space-4);
+}
+
+.page {
+  max-width: 48rem;
+  /* Room for the bottom menu. */
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+
+.step {
+  max-width: 30rem;
+}
+
+.page h1,
+.step h1 {
+  margin-bottom: var(--argiva-space-5);
+  font-size: var(--argiva-font-size-2xl);
+}
+
+.page h2,
+.step h2 {
+  margin-block: var(--argiva-space-5) var(--argiva-space-3);
+  font-size: var(--argiva-font-size-xl);
+}
+
+/* A focused control scrolls clear of the bottom menu. */
+:global(html):has(.menu) {
+  scroll-padding-bottom: 5rem;
+}
+
+/* More than four sections take two rows along the bottom of a phone, three to a row. */
+@media (max-width: 47.999rem) {
+  .menu ul:has(li:nth-child(5)) {
+    flex-wrap: wrap;
+  }
+
+  .menu ul:has(li:nth-child(5)) li {
+    flex: 1 0 33.333%;
+  }
+
+  .menu ul:has(li:nth-child(5)) a {
+    min-height: var(--argiva-size-tap-min);
+  }
+
+  .shell:has(.menu li:nth-child(5)) .page {
+    padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
+  }
+
+  :global(html):has(.menu li:nth-child(5)) {
+    scroll-padding-bottom: 6.5rem;
+  }
+}
+
+/* On a very short screen two rows would cover too much of it: the menu stays above the page. */
+@media (max-width: 47.999rem) and (max-height: 30rem) {
+  .shell:has(.menu li:nth-child(5)) .menu {
+    position: static;
+  }
+
+  .shell:has(.menu li:nth-child(5)) .page {
+    padding-bottom: var(--argiva-space-6);
+  }
+
+  :global(html):has(.menu li:nth-child(5)) {
+    scroll-padding-bottom: 0;
+  }
+}
+
+@media (min-width: 48rem) {
+  .shell {
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'top top'
+      'menu page';
+  }
+
+  .top {
+    grid-area: top;
+    padding-inline: var(--argiva-space-6);
+  }
+
+  .who {
+    order: 0;
+    display: grid;
+    flex-basis: auto;
+    margin-left: auto;
+    text-align: right;
+  }
+
+  .menu {
+    grid-area: menu;
+    position: static;
+    border-top: 0;
+    border-right: 1px solid var(--argiva-color-border-default);
+    padding-block: var(--argiva-space-4);
+  }
+
+  .menu ul {
+    position: sticky;
+    top: var(--argiva-space-4);
+    flex-direction: column;
+  }
+
+  .menu li {
+    flex: none;
+  }
+
+  .menu a {
+    justify-content: flex-start;
+    min-height: var(--argiva-size-tap-min);
+    padding-inline: var(--argiva-space-5);
+    border-top: 0;
+    border-left: 3px solid transparent;
+  }
+
+  .menu a[aria-current='page'] {
+    border-left-color: var(--argiva-color-action-bg);
+  }
+
+  .page {
+    grid-area: page;
+    margin-inline: 0;
+    padding: var(--argiva-space-7) var(--argiva-space-6);
+  }
+
+  :global(html):has(.menu) {
+    scroll-padding-bottom: 0;
+  }
+}
+
+.form {
+  display: grid;
+  gap: var(--argiva-space-4);
+}
+
+.form p {
+  margin: 0;
+}
+
+.field {
+  display: grid;
+  gap: var(--argiva-space-2);
+}
+
+.field label {
+  font-weight: var(--argiva-font-weight-strong);
+}
+
+.input {
+  width: 100%;
+  min-height: var(--argiva-size-tap-min);
+  padding: var(--argiva-space-2) var(--argiva-space-3);
+  border: 1px solid var(--argiva-color-border-strong);
+  border-radius: var(--argiva-component-input-radius);
+  background: var(--argiva-component-input-bg);
+  color: var(--argiva-color-text-primary);
+  font: inherit;
+  font-size: var(--argiva-font-size-md);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--argiva-color-feedback-error);
+  border-width: 2px;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--argiva-space-3);
+  min-height: var(--argiva-size-tap-min);
+}
+
+.checkbox input {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  accent-color: var(--argiva-color-action-bg);
+}
+
+.hint {
+  margin: 0;
+  color: var(--argiva-color-text-muted);
+  font-size: var(--argiva-font-size-sm);
+}
+
+.error,
+.success {
+  margin: 0;
+  padding-left: var(--argiva-space-3);
+  border-left: 3px solid currentColor;
+}
+
+.error {
+  color: var(--argiva-color-feedback-error);
+}
+
+.success {
+  color: var(--argiva-color-feedback-success);
+}
+
+.textButton {
+  justify-self: start;
+  min-height: var(--argiva-size-tap-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.divider {
+  margin-block: var(--argiva-space-5);
+  border: 0;
+  border-top: 1px solid var(--argiva-color-border-default);
+}
+
+.qr {
+  width: min(100%, 16rem);
+  height: auto;
+}
+
+.secret {
+  font-family: ui-monospace, monospace;
+  font-size: var(--argiva-font-size-lg);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: var(--argiva-space-2);
+  margin: 0;
+  padding: var(--argiva-space-4);
+  border: 1px solid var(--argiva-color-border-default);
+  background: var(--argiva-color-surface-raised);
+  font-family: ui-monospace, monospace;
+  list-style: none;
+}
+
+.notice {
+  display: grid;
+  justify-items: start;
+  gap: var(--argiva-space-3);
+  margin-top: var(--argiva-space-3);
+  padding: var(--argiva-space-4);
+  border: 2px solid var(--argiva-color-action-bg);
+  background: var(--argiva-color-surface-raised);
+}
+
+.notice p {
+  margin: 0;
+}
+
+.people {
+  display: grid;
+  gap: var(--argiva-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  gap: var(--argiva-space-3);
+  padding: var(--argiva-space-4);
+  border: 1px solid var(--argiva-color-border-default);
+  background: var(--argiva-color-surface-raised);
+}
+
+.card h3 {
+  font-size: var(--argiva-font-size-lg);
+  overflow-wrap: anywhere;
+}
+
+.email {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--argiva-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--argiva-font-size-sm);
+}
+
+.facts li {
+  padding: var(--argiva-space-1) var(--argiva-space-2);
+  border: 1px solid var(--argiva-color-border-default);
+  background: var(--argiva-color-surface-muted);
+}
+
+.roleForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--argiva-space-3);
+}
+
+.roleForm .field {
+  flex: 1 1 12rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--argiva-space-3);
+}
+
+.result:empty {
+  display: none;
+}
+
+/* Pricing screens. */
+
+/* A live region with nothing to say takes no room but stays in the page. */
+.quiet {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.line {
+  display: grid;
+  gap: var(--argiva-space-4);
+  min-width: 0;
+  margin: 0;
+  padding: var(--argiva-space-4);
+  border: 1px solid var(--argiva-color-border-default);
+  background: var(--argiva-color-surface-raised);
+}
+
+.line legend {
+  padding-inline: var(--argiva-space-2);
+  font-weight: var(--argiva-font-weight-strong);
+}
+
+.actions [aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+textarea.input {
+  resize: vertical;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--argiva-space-4);
+  margin-block: 0 var(--argiva-space-4);
+}
+
+.links a,
+.cardLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--argiva-size-tap-min);
+  color: inherit;
+}
+
+.details {
+  display: grid;
+  gap: var(--argiva-space-3);
+  margin: 0;
+}
+
+.details dt {
+  color: var(--argiva-color-text-muted);
+  font-size: var(--argiva-font-size-sm);
+}
+
+.details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.charges {
+  display: grid;
+  gap: var(--argiva-space-2);
+  margin: 0;
+  padding-left: var(--argiva-space-5);
+  overflow-wrap: anywhere;
+}
+
+.warning {
+  margin: 0;
+  padding: var(--argiva-space-3);
+  border: 2px solid var(--argiva-color-feedback-error);
+  color: var(--argiva-color-feedback-error);
+}
+
+/* Old and new values. Phone first: each row stacks, with its own "Old" and "New". */
+.changes {
+  display: block;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.changes thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.changes tbody,
+.changes tr,
+.changes th,
+.changes td {
+  display: block;
+}
+
+.changes tr {
+  padding-block: var(--argiva-space-3);
+  border-top: 1px solid var(--argiva-color-border-default);
+}
+
+.changes th {
+  text-align: left;
+}
+
+.changes tr[data-changed] {
+  padding-left: var(--argiva-space-3);
+  border-left: 3px solid var(--argiva-color-action-bg);
+}
+
+.changed {
+  display: inline-block;
+  padding-inline: var(--argiva-space-2);
+  border: 1px solid currentColor;
+  font-size: var(--argiva-font-size-sm);
+}
+
+.changes td {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  align-items: baseline;
+}
+
+/* Said before the larger screens turn the cells back into table cells. */
+.cellLabel {
+  color: var(--argiva-color-text-muted);
+  font-size: var(--argiva-font-size-sm);
+}
+
+.nothing {
+  color: var(--argiva-color-text-muted);
+}
+
+/* A list of charges in order has one on each line. */
+.value {
+  white-space: pre-line;
+}
+
+@media (min-width: 40rem) {
+  .changes {
+    display: table;
+    table-layout: fixed;
+  }
+
+  .changes thead {
+    position: static;
+    display: table-header-group;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .changes tbody {
+    display: table-row-group;
+  }
+
+  .changes tr {
+    display: table-row;
+  }
+
+  .changes th,
+  .changes td {
+    display: table-cell;
+    padding: var(--argiva-space-2);
+    vertical-align: top;
+  }
+
+  .changes tr[data-changed] th {
+    border-left: 3px solid var(--argiva-color-action-bg);
+  }
+
+  .cellLabel {
+    display: none;
+  }
+}
+
+.card .cardTitle {
+  margin: 0;
+  font-size: var(--argiva-font-size-lg);
+  overflow-wrap: anywhere;
+}
+
+/* Notices at the top of a page sit apart from what follows. */
+.page > .notice {
+  margin-block: 0 var(--argiva-space-4);
+}

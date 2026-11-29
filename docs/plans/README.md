@@ -1,10 +1,20 @@
 # ARGIVA build roadmap
 
-This is the order of work after Phase 0. Each phase ends with a check by the owner before the next one starts. A detailed, step-by-step plan is written at the **start** of each phase, using what was learned in the phase before. The first one is ready: [Phase 1, design system](2026-10-31-phase-1-design-system.md) (done). Next: [Phase 2, foundations](2026-10-31-phase-2-foundations.md).
+One ordered list of what is built and what is left, as of 29 November 2026. Each step ends with a check by the owner before the next one starts. A detailed plan is written at the **start** of each step.
 
-Decisions behind this plan: [docs/decisions.md](../decisions.md). Product and design guides: [PRODUCT.md](../../PRODUCT.md), [DESIGN.md](../../DESIGN.md). Live progress: [sdd/state.json](../../sdd/state.json).
+Live progress: [sdd/state.json](../../sdd/state.json). Decisions: [docs/decisions.md](../decisions.md). Product and design guides: [PRODUCT.md](../../PRODUCT.md), [DESIGN.md](../../DESIGN.md).
 
-## Rules for every phase
+## Why there are phases and stages
+
+The work was first planned as Phases 1 to 8. Between 25 and 27 November 2026 the owner changed the order:
+
+1. An [audit](../audit/2026-11-25-project-audit.md) found faults in the shop and gaps in the data model. The owner chose to fix these before checkout.
+2. The owner set new pricing rules and asked for a dashboard.
+3. The owner chose to build this in four **stages**: pricing and the practice area first.
+
+The stages bring part of Phase 6 (admin) forward and finish most of what Phase 4 (shop) left open. Phase 5 (checkout) follows Stage 4, because checkout needs final prices and real stock. Where the [agreed requirements](../superpowers/specs/2026-11-27-admin-pricing-overview.md) differ from older records, they are newer and apply.
+
+## Rules for every step
 
 - Write the test first, watch it fail, then write the code (test-driven development).
 - The agent never runs `git commit` or `git push`. The owner reviews and commits.
@@ -12,61 +22,68 @@ Decisions behind this plan: [docs/decisions.md](../decisions.md). Product and de
 - Never invent prices, legal facts or tax rules. Use `TODO(owner)` placeholders and list them.
 - UI code uses only `--argiva-*` design variables, never raw colour codes.
 - Every screen is checked on phone, tablet and desktop, with the accessibility checker (axe), the design-quality checker (Impeccable) and Lighthouse.
-- The last task of every phase is documentation, and the phase isn't done until it's finished. It updates:
-  - [README.md](../../README.md);
-  - [docs/setup.md](../setup.md), with any new accounts, services or owner steps;
-  - [docs/runbook.md](../runbook.md), for operations;
-  - a README for each new app or package;
-  - ADRs;
-  - [the docs index](../README.md).
+- The shop must keep working after every step. **Do not launch before Stage 4**, and not before Phase 8 is signed off.
+- The last task of every step is documentation, and the step isn't done until it's finished: [README.md](../../README.md), [setup guide](../setup.md), [runbook](../runbook.md), a README for each new app or package, ADRs and [the docs index](../README.md).
 
-## Phases
+## Done
 
-| Phase | What gets built | Done when | Needs from owner |
-|---|---|---|---|
-| **1. Design system** | `packages/ui` (shared screen components), fonts, motion, image rules and a preview app showing the home hero, product card and product page header in all three themes | Screenshots in 3 sizes × 3 themes pass axe and Impeccable; owner approves the look | Design review |
-| **2. Foundations** | Next.js app `apps/web`, Turborepo, linting, typed config (`packages/config`), Docker image, Docker Compose (Postgres, local file storage), GitHub Actions CI, staging and production setup on Cloud Run, runbook | `docker compose up` runs the app locally; CI is green; staging deploys from `main` | Google Cloud and Neon accounts (free tier); GitHub repo settings |
-| **3. Domain core** | Database schema and migrations (Drizzle), seed data, composition labels, pricing engine (fixed and silver-rate), order price snapshot, stock reservation | All domain rules covered by tests, including "a later rate change never alters an old order" | Silver-rate formula per purity, GST treatment, rounding rule (an example formula is used until then and is clearly marked) |
-| **4. Storefront** | Home, collections, product page, filters, search, cart, Our Story, FAQ, contact and all policy pages (as drafts), SEO data, sitemap | Pages pass the checks on all sizes; mobile speed targets met (LCP < 2.5 s, INP < 200 ms, CLS < 0.1) | Product photos (placeholders until then), policy facts |
-| **5. Checkout and payments** | Customer sign-in, addresses (India only), Razorpay payments behind `PaymentProvider`, webhooks, order emails, stock release on failure or timeout | Test-mode payment works end to end; repeated webhooks are handled safely | Razorpay test keys |
-| **6. Admin** | Role and permission checks, audit log, products and media, silver rates with maker-checker approval, orders, packaging video and invoice, damage claims, re-polishing, policy pages, users and roles, appearance (theme) | Every action is tested against the permission matrix; price changes need a second approver | Names and roles of the first admin users |
-| **7. Analytics and integrations** | PostHog events, admin dashboard (revenue, paid orders, average order value, funnel, bestsellers, slow movers, stock), WhatsApp chat button, Instagram links | Events show up in PostHog; dashboard figures match test data | WhatsApp number; Instagram handle confirmed |
-| **8. Hardening and launch** | Security review (OWASP Top 10), full accessibility pass, speed tuning, end-to-end tests, backups, monitoring, domain and email setup, Razorpay go-live checklist, runbook | Launch checklist complete and signed off by the owner | Domain bought, trademark search done, legal name and address, Razorpay live approval |
+| Step | What it delivered | Plan |
+|---|---|---|
+| Phase 0, discovery | Decisions, recorded as ADRs | [Decisions](../decisions.md) |
+| Phase 1, design system | Themes and shared screen components | [Plan](2026-10-31-phase-1-design-system.md) |
+| Phase 2, foundations | App, tooling, CI, staging setup | [Plan](2026-10-31-phase-2-foundations.md) |
+| Phase 3, domain core | Database, composition labels, first pricing code. Gaps are picked up in Stages 1 to 4 and Phase 5 | [Plan](2026-11-02-phase-3-domain-core.md) |
+| Phase 4, storefront | Shop pages, cart, search, draft policies, SEO. Gaps are picked up in Stages 2 and 4 | [Plan](2026-11-12-phase-4-storefront.md) |
+| Stabilisation | Faults from the audit fixed, database updates on deploy, browser tests. Committed, not yet released | [Plan](../superpowers/plans/2026-11-26-stabilisation.md) |
 
-## How the phases depend on each other
+## Left to do, in order
+
+Items marked **(placement proposed)** were agreed earlier but had no step. Move them if you prefer.
+
+| # | Step | What gets built | Done when | Needs from owner |
+|---|---|---|---|---|
+| 1 | **Release stabilisation and Stage 1** | Stage 1 is built: pricing module, sign-in and roles, silver categories and charges, approvals, practice area, first guide ([plan](../superpowers/plans/2026-11-27-stage1-pricing-signin.md)). Left: commit, merge, deploy | CI is green, staging runs the new version, the first Owner can sign in | Commit and push; [setup guide](../setup.md) cloud steps, including the sign-in secret; remove `config.env` from the public repository |
+| 2 | **Stage 2, products and stock** | Products, sizes, pieces, stock, photos, price approval, full getting-started guide. Shipping weight, dimensions, return eligibility, occasion and style fields **(placement proposed)** | The owner can add a real product with photos from a phone and publish it | Cloudflare R2 account |
+| 3 | **Stage 3, price changes** | Rate-change review and publish, bulk changes, offers, history screen | A rate change shows old and new prices and changes nothing until published | Accountant's confirmation of GST |
+| 4 | **Stage 4, shop update** | Choosing a piece, price display, all filters, homepage sections, cart notices, old pricing code removed. Size guide **(placement proposed)** | The shop sells from the new product data; speed targets met on mobile (LCP < 2.5 s, INP < 200 ms, CLS < 0.1) | Product details, photos, size guide content |
+| 5 | **Phase 5, checkout and payments** | Customer sign-in, India-only addresses, shipping charge, Razorpay behind `PaymentProvider`, webhooks, stock reservation in the database, order price snapshot using the new pricing module, order emails. International selling, built but switched off **(placement proposed)** | A test-mode payment works end to end; repeated webhooks are handled safely; a later price change never alters an order | Domain and email service; Razorpay test keys; shipping fee and carrier |
+| 6a | **Phase 6, orders and after-sales** | Orders, packaging video and invoice, CSV export, damage claims and re-polishing (customer forms and admin handling), new-order alerts, Fulfilment and Support roles | Each action is tested against the permission matrix | Names and roles of staff |
+| 6b | **Phase 6, content and account extras** | Policy editing with draft and publish, theme setting, business settings, new-device sign-in email. Wishlist and moderated reviews **(placement proposed)** | The owner can change a policy and the theme without a developer | Approved policy text; legal details |
+| 7 | **Phase 7, analytics and integrations** | PostHog events, sales dashboard (revenue, paid orders, average order value, funnel, bestsellers, slow movers, stock), WhatsApp button, Instagram links | Events show up in PostHog; dashboard figures match test data | WhatsApp number; Instagram handle confirmed |
+| 8 | **Phase 8, hardening and launch** | Security review (OWASP Top 10), accessibility and speed pass, end-to-end tests, backups, monitoring, domain cut-over, payment go-live, deferred review items | Launch checklist complete and signed off | Trademark search, legal name and address, Razorpay live approval |
 
 ```mermaid
 flowchart LR
-  P1[1 Design system] --> P4[4 Storefront]
-  P2[2 Foundations] --> P3[3 Domain core]
-  P3 --> P4
-  P3 --> P5[5 Checkout and payments]
-  P4 --> P5
-  P3 --> P6[6 Admin]
-  P5 --> P7[7 Analytics]
-  P6 --> P7
-  P7 --> P8[8 Hardening and launch]
+  R[1 Release] --> S2[2 Products] --> S3[3 Price changes] --> S4[4 Shop update] --> P5[5 Checkout] --> A[6a Orders] --> B[6b Content] --> P7[7 Analytics] --> P8[8 Launch]
 ```
 
-Phases 1 and 2 do not depend on each other. They run one after the other here so that the owner reviews one thing at a time.
+## Start early
+
+These take time outside the code, so don't wait for the step that needs them.
+
+| Item | Needed by | Why early |
+|---|---|---|
+| Cloudflare R2 account | Step 2 | Photo upload depends on it |
+| Domain and email service | Step 5 | Order emails and email sign-up depend on it |
+| GST registration and accountant's advice | Steps 3 and 5 | GST stays off until registered |
+| Razorpay account | Step 5 (test), step 8 (live) | Live approval needs published policy, refund, shipping and contact pages |
+| Legal name, address, grievance officer, support contacts | Step 5 at the latest | Required seller disclosures, and likely needed for payment approval |
+| Product photos | Step 4 | The shop shows placeholders without them |
+| Trademark search for "ARGIVA" | Before buying the domain | Avoids renaming later |
 
 ## Where each requirement is built
 
-| Requirement (from the scaffold prompt) | Phase |
+| Requirement | Step |
 |---|---|
-| Product fields, catalog and variant model ([ADR 0006](../adr/0006-catalog-variant-model.md)) | 3, 6 |
-| Silver composition labels (pure function, full tests) | 3 (badge display in 1) |
-| Pricing engine and silver-rate history ([ADR 0007](../adr/0007-pricing-modes-order-snapshot.md)) | 3, 6 |
-| Order price snapshot | 3 |
-| Checkout: India-only, no COD, signed webhooks, stock reservation | 5 |
-| Fulfilment video and invoice | 6 |
-| Damage claims (2 days, video, replacement only) | 6 (customer form in 4) |
-| Re-polishing requests | 6 (customer form in 4) |
-| Admin and permissions ([ADR 0008](../adr/0008-admin-rbac-maker-checker.md)) | 6 |
+| Product fields and stock by piece or count | 2 |
+| Silver composition labels | Done (Phase 3) |
+| Pricing without a built-in formula ([ADR 0016](../adr/0016-pricing-module-and-approval.md)) | 1, 3, 4 |
 | Filters that hide when there is no data | 4 |
-| Analytics and dashboard | 7 |
-| Policy pages as drafts ([ADR 0009](../adr/0009-legal-policy-pages.md)) | 4, 6 |
-| Switchable themes ([ADR 0011](../adr/0011-design-direction-themes.md)) | 1, 6 |
-| Typed config, no hard-coded values ([ADR 0012](../adr/0012-config-driven.md)) | 2 |
-| Hosting, environments, backups ([ADR 0003](../adr/0003-cloud-hosting.md)) | 2, 8 |
-| Security, speed, SEO, accessibility | Every phase; full pass in 8 |
+| Order price snapshot and stock reservation | 5 (early versions from Phase 3) |
+| Checkout: India-only, no cash on delivery, signed webhooks | 5 |
+| Fulfilment video and invoice, damage claims, re-polishing | 6a |
+| Sign-in, roles and approvals ([ADR 0017](../adr/0017-admin-sign-in.md)) | 1; more roles in 6a |
+| Policy pages ([ADR 0009](../adr/0009-legal-policy-pages.md)) | Drafts done (Phase 4); editing in 6b |
+| Switchable themes ([ADR 0011](../adr/0011-design-direction-themes.md)) | Done (Phase 1); setting in 6b |
+| Analytics and dashboard figures | 7 |
+| Security, speed, search engines, accessibility | Every step; full pass in 8 |

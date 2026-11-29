@@ -20,6 +20,8 @@
     "next-env.d.ts",
     "src",
     "e2e",
+    "test",
+    "scripts",
     "e2e/**/*.mts",
     "*.ts",
     ".next/types/**/*.ts",

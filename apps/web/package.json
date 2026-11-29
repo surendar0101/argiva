@@ -8,20 +8,27 @@
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "typecheck": "next typegen && tsc --noEmit",
-    "test:e2e": "tsx e2e/prepare-database.ts && playwright test"
+    "test:e2e": "tsx e2e/prepare-database.ts && playwright test",
+    "owner-account": "tsx scripts/owner.ts"
   },
   "dependencies": {
     "@argiva/config": "workspace:*",
     "@argiva/db": "workspace:*",
     "@argiva/design-tokens": "workspace:*",
     "@argiva/domain": "workspace:*",
+    "@argiva/pricing": "workspace:*",
     "@argiva/ui": "workspace:*",
+    "@better-auth/utils": "0.5.1",
+    "better-auth": "1.7.28",
     "drizzle-orm": "^0.45.4",
-    "next": "16.4.3",
+    "next": "16.4.6",
     "postgres": "^4.0.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "uqr": "^0.1.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
@@ -34,6 +41,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "jsdom": "^31.0.1",
+    "jsqr": "^1.4.0",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vitest": "^5.0.5"

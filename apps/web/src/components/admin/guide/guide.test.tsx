@@ -1,0 +1,111 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GuideData } from '../../../server/admin/guide';
+import { markTried } from '../playground/practice-store';
+import { GuidePanel } from './guide-panel';
+import { ShowGuide } from './show-guide';
+import { guideSteps } from './steps';
+
+const data = (role: GuideData['role'], over: Partial<GuideData> = {}): GuideData => ({
+  role,
+  dismissed: false,
+  categoryDone: role === 'catalog_editor' ? null : false,
+  roundingDone: role === 'owner' ? false : null,
+  ...over,
+});
+
+describe('the steps for each role', () => {
+  it.each([
+    ['owner', ['Create a silver category', 'Set rounding', 'Try the playground']],
+    ['manager', ['Ask for a silver category', 'Try the playground']],
+    ['catalog_editor', ['Try the playground']],
+  ] as const)('%s sees only what the role allows', (role, titles) => {
+    expect(guideSteps(data(role)).map((step) => step.title)).toEqual(titles);
+  });
+
+  it('links each step to a screen the role can open', () => {
+    expect(guideSteps(data('owner')).map((step) => step.href)).toEqual(['/admin/categories/new', '/admin/settings', '/admin/playground']);
+    expect(guideSteps(data('manager')).map((step) => step.href)).toEqual(['/admin/categories/new', '/admin/playground']);
+  });
+
+  it('takes ticks from the data, leaving the playground to the device', () => {
+    expect(guideSteps(data('owner', { categoryDone: true, roundingDone: false })).map((step) => step.done)).toEqual([true, false, 'device']);
+  });
+
+  it('never gives a role a step it may not do, whatever the data says', () => {
+    expect(guideSteps({ role: 'catalog_editor', dismissed: false, categoryDone: true, roundingDone: true })).toHaveLength(1);
+  });
+});
+
+const action = () => vi.fn().mockResolvedValue({ status: 'success', message: 'Done.' });
+
+describe('the guide on Home', () => {
+  beforeEach(() => window.localStorage.clear());
+  afterEach(cleanup);
+
+  const panel = (over: Partial<Parameters<typeof GuidePanel>[0]> = {}) => (
+    <GuidePanel userId="me" dismissed={false} steps={guideSteps(data('owner', { categoryDone: true }))} skip={action()} show={action()} {...over} />
+  );
+  const items = () => within(screen.getByRole('list', { name: 'Getting started steps' })).getAllByRole('listitem');
+
+  it('says in words which steps are done', () => {
+    render(panel());
+    expect(screen.getByRole('heading', { level: 2, name: 'Getting started' })).toBeInTheDocument();
+    expect(screen.getByText('1 of 3 steps done.')).toBeInTheDocument();
+    expect(items()[0]).toHaveTextContent(/Done.*Create a silver category/);
+    expect(items()[1]).toHaveTextContent(/To do.*Set rounding/);
+    expect(items()[2]).toHaveTextContent(/To do.*Try the playground.*this device/);
+  });
+
+  it('ticks the playground only for this person, from this device', () => {
+    markTried(window.localStorage, 'someone-else');
+    render(panel());
+    expect(items()[2]).toHaveTextContent('To do');
+    cleanup();
+    markTried(window.localStorage, 'me');
+    render(panel());
+    expect(items()[2]).toHaveTextContent('Done');
+    expect(screen.getByText('2 of 3 steps done.')).toBeInTheDocument();
+  });
+
+  it('says when all are done', () => {
+    markTried(window.localStorage, 'me');
+    render(panel({ steps: guideSteps(data('catalog_editor')) }));
+    expect(screen.getByText('All steps are done.')).toBeInTheDocument();
+  });
+
+  it('can be skipped, and the answer is announced and focused', async () => {
+    const skip = action();
+    const view = render(panel({ skip }));
+    await userEvent.click(screen.getByRole('button', { name: 'Skip the guide' }));
+    await waitFor(() => expect(skip).toHaveBeenCalled());
+    view.rerender(panel({ skip, dismissed: true }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveFocus());
+    expect(screen.getByRole('status')).toHaveTextContent('Done.');
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show the getting-started guide' })).toBeInTheDocument();
+  });
+
+  it('can be shown again', async () => {
+    const show = action();
+    render(panel({ dismissed: true, show }));
+    await userEvent.click(screen.getByRole('button', { name: 'Show the getting-started guide' }));
+    await waitFor(() => expect(show).toHaveBeenCalled());
+  });
+
+  it('shows a refusal', async () => {
+    const skip = vi.fn().mockResolvedValue({ status: 'error', message: 'Something went wrong.' });
+    render(panel({ skip }));
+    await userEvent.click(screen.getByRole('button', { name: 'Skip the guide' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong.');
+  });
+
+  it('can be replayed from Help, with a way to Home', async () => {
+    const show = action();
+    render(<ShowGuide show={show} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Show the getting-started guide again' }));
+    expect(await screen.findByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/admin');
+    expect(show).toHaveBeenCalled();
+  });
+});

@@ -27,6 +27,8 @@ services:
       STORAGE_DRIVER: local
       STORAGE_LOCAL_DIR: /data/uploads
       DEFAULT_THEME_ID: quiet-luxury
+      # Local-only value for this compose file; real secrets live in Secret Manager.
+      AUTH_SECRET: local-only-compose-secret-not-for-real-use
     ports: ['127.0.0.1:3000:8080']
     volumes: ['uploads:/data/uploads']
 volumes:

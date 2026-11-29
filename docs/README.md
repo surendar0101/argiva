@@ -7,8 +7,8 @@ Start here to find any document in the project. When a new document is added, li
 | Document | Read it when |
 | --- | --- |
 | [Project README](../README.md) | You want to know what's in the repo and how to start the site locally |
-| [Setup guide](setup.md) | You're doing the one-time setup: tools, GitHub, Google Cloud, Neon, GitHub settings |
-| [Runbook](runbook.md) | Day-to-day work: local development, configuration, deploying, rollback, troubleshooting, costs |
+| [Setup guide](setup.md) | You're doing the one-time setup: tools, GitHub, Google Cloud, Neon, GitHub settings, the sign-in secret, Google sign-in and the first Owner |
+| [Runbook](runbook.md) | Day-to-day work: local development, configuration, deploying, rollback, troubleshooting, costs, [admin accounts, lockouts and resets](runbook.md#10-admin-accounts-and-sign-in) |
 
 ## Product and design
 
@@ -38,6 +38,9 @@ Start here to find any document in the project. When a new document is added, li
 | [Phase 4 plan: storefront](plans/2026-11-12-phase-4-storefront.md) | Task-by-task plan for Phase 4 |
 | [Storefront stabilisation design](superpowers/specs/2026-11-26-stabilisation-design.md) | What the 26 November stabilisation work changes, and why |
 | [Storefront stabilisation plan](superpowers/plans/2026-11-26-stabilisation.md) | Task-by-task plan for that work |
+| [Pricing and dashboard requirements](superpowers/specs/2026-11-27-admin-pricing-overview.md) | The owner's agreed pricing, product and dashboard requirements, in four stages |
+| [Stage 1 design: pricing, sign-in and playground](superpowers/specs/2026-11-27-stage1-pricing-signin-design.md) | What stage 1 builds, and why |
+| [Stage 1 plan](superpowers/plans/2026-11-27-stage1-pricing-signin.md) | Task-by-task plan for stage 1 |
 
 ### Architecture Decision Records
 
@@ -58,18 +61,21 @@ Start here to find any document in the project. When a new document is added, li
 | [0013](adr/0013-domain-core-architecture.md) | Domain core architecture and pure business logic |
 | [0014](adr/0014-storefront-architecture.md) | Proposed storefront architecture and draft policy rendering |
 | [0015](adr/0015-migrations-and-browser-tests.md) | Database migrations on deploy and real-browser tests |
+| [0016](adr/0016-pricing-module-and-approval.md) | Pricing module, silver categories and price approval |
+| [0017](adr/0017-admin-sign-in.md) | Admin sign-in, access control and audit log |
 
 ## Apps and packages
 
 | README | What it is |
 | --- | --- |
-| [apps/web](../apps/web/README.md) | The website (Next.js) |
+| [apps/web](../apps/web/README.md) | The website (Next.js): shop and admin |
 | [apps/ui-preview](../apps/ui-preview/README.md) | Preview page for the design system |
 | [packages/ui](../packages/ui/README.md) | Shared React components, themes and fonts |
 | [packages/design-tokens](../packages/design-tokens/README.md) | Colours, type and spacing for each theme |
 | [packages/config](../packages/config/README.md) | Typed settings (the only code that reads environment variables) |
 | [packages/db](../packages/db/README.md) | PostgreSQL schema, Drizzle ORM models and migrations |
-| [packages/domain](../packages/domain/README.md) | Pure business logic: composition labelling, pricing engine, stock reservations |
+| [packages/pricing](../packages/pricing/README.md) | Admin pricing rules, with worked examples |
+| [packages/domain](../packages/domain/README.md) | Pure business logic: admin permissions, composition labelling, older shop pricing, stock reservations |
 
 ## Project state (for the build assistant)
 

@@ -14,6 +14,8 @@ How to read the commands:
 
 ## 1. Overview and checklist
 
+> **Before the admin sign-in work reaches `main`:** if your Google Cloud and GitHub setup already exists, do [section 6, steps 6.1 to 6.3](#6-admin-sign-in-before-the-merge) first. Until then every deploy stops.
+
 Do the steps in this order. Each one depends on the ones before it.
 
 | # | Step | Where | Needed for |
@@ -27,11 +29,13 @@ Do the steps in this order. Each one depends on the ones before it.
 | 7 | Neon project and branches | [4](#4-neon-setup) | Staging and production data |
 | 8 | Database secrets in Google | [3.8](#38-store-the-database-connection-strings-in-secret-manager) | The site can reach the database |
 | 9 | GitHub variables, environments and branch rules | [5](#5-github-settings) | Deploys |
-| 10 | First deploy and check | [6](#6-first-deploy-and-check) | Staging is live |
+| 10 | Admin sign-in secret and its GitHub variable (Google sign-in is optional) | [6](#6-admin-sign-in-before-the-merge) | Deploys, and signing in at `/admin` |
+| 11 | First deploy and check | [7](#7-first-deploy-and-check) | Staging is live |
+| 12 | Create the first Owner and check sign-in | [8](#8-create-the-first-owner-and-check-sign-in) | Using the admin |
 
-Only steps 1, 2 and 5 are needed to work on the site locally. Steps 3–10 are only for putting it on the internet.
+Only steps 1, 2 and 5 are needed to work on the site locally. The other steps are only for putting it on the internet. If the code already on `main` includes the admin, do step 10 before you set `GCP_PROJECT_ID` (step 9), because that variable switches deploys on.
 
-The storefront uses the existing accounts and adds no new service or secret. It does need one extra permission so that deploys can prepare the database: see [section 3.8](#38-store-the-database-connection-strings-in-secret-manager). If you set up Google Cloud before 26 November 2026, run that last command block once **before** merging to `main`. The policies are drafts and require owner and legal review before publication.
+The storefront needs one extra permission so that deploys can prepare the database: see [section 3.8](#38-store-the-database-connection-strings-in-secret-manager). If you set up Google Cloud before 26 November 2026, run that last command block once **before** merging to `main`. The admin sign-in adds one new secret per environment ([section 6](#6-admin-sign-in-before-the-merge)). The policies are drafts and require owner and legal review before publication.
 
 ---
 
@@ -149,7 +153,7 @@ This sets up Google Cloud so that GitHub can deploy the site. Do it once. It tak
 - **Artifact Registry:** Google's storage for container images. CI pushes each built image here.
 - **Service account:** a non-human Google account that a program uses. We make two of them:
   - `argiva-deployer` is used by GitHub Actions to push images and deploy.
-  - `argiva-runtime` is the identity the running website uses. It can read only the database secret.
+  - `argiva-runtime` is the identity the running website uses. It can read only the secrets you give it: the database secret ([3.8](#38-store-the-database-connection-strings-in-secret-manager)) and the sign-in secrets ([section 6](#6-admin-sign-in-before-the-merge)).
 - **Secret Manager:** Google's locked store for secrets such as the database password. The site reads the secret when it starts. The secret never appears in GitHub or in the code.
 - **Workload Identity Federation (WIF):** lets GitHub Actions log in to Google Cloud with a short-lived token that GitHub issues for each workflow run. No long-lived key file is created or stored anywhere, so there is nothing to leak. The token uses a standard called **OIDC** (OpenID Connect).
 - **Role:** a named set of permissions, such as `roles/run.admin`.
@@ -287,7 +291,7 @@ gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" \
 
 Why `run.admin` and not the smaller `run.developer`: the deploy uses `--allow-unauthenticated` so that the public can visit the site. That flag changes who may call the service, and only `run.admin` includes that permission. The role applies to this project only.
 
-The runtime account gets no project-wide roles. Section 3.8 lets it read the two database secrets and nothing else, and lets the deployer read those same two secrets so that it can prepare the database.
+The runtime account gets no project-wide roles. Section 3.8 lets it read the two database secrets, and lets the deployer read those same two secrets so that it can prepare the database. [Section 6](#6-admin-sign-in-before-the-merge) lets the runtime account (not the deployer) read the sign-in secrets.
 
 ### 3.8 Store the database connection strings in Secret Manager
 
@@ -298,15 +302,22 @@ gcloud secrets create argiva-staging-database-url    --replication-policy=user-m
 gcloud secrets create argiva-production-database-url --replication-policy=user-managed --locations="$REGION"
 ```
 
-Add each value without it showing on screen or in your shell history. Run the first line, paste the **staging** connection string, and press Enter:
+Add each value without it showing on screen or in your shell history. Do this in two separate steps; never paste both blocks at once.
+
+First, run this line **on its own**. The terminal then waits and shows nothing. Paste the **staging** connection string and press Enter:
 
 ```sh
 read -rs DB_URL
-printf '%s' "$DB_URL" | gcloud secrets versions add argiva-staging-database-url --data-file=-
+```
+
+Then run these lines. They store the value and forget it. If nothing was pasted, nothing is stored:
+
+```sh
+[ -n "$DB_URL" ] && printf '%s' "$DB_URL" | gcloud secrets versions add argiva-staging-database-url --data-file=-
 unset DB_URL
 ```
 
-Repeat with the **production** connection string and `argiva-production-database-url`.
+Repeat both steps with the **production** connection string and `argiva-production-database-url`.
 
 (`printf '%s'` matters. It sends the value without an extra line break at the end, which would otherwise become part of the password.)
 
@@ -333,7 +344,7 @@ If you are running this in a new terminal, set `PROJECT_ID` first (`PROJECT_ID=<
 
 The trade-off: a GitHub workflow from this repository can now read the database connection strings, including production's. Production deploys still wait for your approval, and the workload identity rule in [section 3.9](#39-let-github-actions-log-in-workload-identity-federation) limits sign-in to this repository. Protect `main` ([section 5.3](#53-protect-the-main-branch)), and don't add collaborators you wouldn't trust with the data. [ADR 0015](adr/0015-migrations-and-browser-tests.md) records the alternative.
 
-To change a value later, run the `read` / `printf` lines again. That adds a new version. Cloud Run reads `latest` whenever an instance starts, so redeploy (or wait for instances to restart) to use the new value.
+To change a value later, do the same two steps again. That adds a new version. Cloud Run reads `latest` whenever an instance starts, so redeploy (or wait for instances to restart) to use the new value.
 
 ### 3.9 Let GitHub Actions log in (Workload Identity Federation)
 
@@ -424,8 +435,14 @@ Go to **Settings → Environments → New environment**. Create `staging` and `p
 | `INSTAGRAM_URL` | `https://www.instagram.com/argiva_silvers/` | `https://www.instagram.com/argiva_silvers/` |
 | `DATABASE_URL_SECRET` | `argiva-staging-database-url` | `argiva-production-database-url` |
 | `CLOUD_RUN_MAX_INSTANCES` | `2` | `2` |
+| `AUTH_SECRET_NAME` (required, [6.3](#63-add-the-github-variable)) | `argiva-staging-auth-secret` | `argiva-production-auth-secret` |
+| `GOOGLE_CLIENT_ID` (optional, [6.4](#64-google-sign-in-optional)) | staging client ID | production client ID |
+| `GOOGLE_CLIENT_SECRET_NAME` (optional, with the one above) | `argiva-staging-google-client-secret` | `argiva-production-google-client-secret` |
+| `TRUSTED_PROXY_RANGES` (optional, [6.5](#65-address-ranges-of-a-proxy-in-front-optional-later)) | leave unset | leave unset |
 
 `CLOUD_RUN_MAX_INSTANCES` caps how many copies of the site can run at once. That limits the cost if something floods the site with traffic.
+The deploy stops at its first step if `APP_ENV` is not `staging` or `production`, if `APP_BASE_URL` is not a full `https://` address, or if `INSTAGRAM_URL` is set to something that is not a full address.
+
 `INSTAGRAM_URL` is optional, but setting the approved profile URL enables the contact/footer links and the Organization structured-data profile.
 
 On the **production** environment also set:
@@ -448,12 +465,203 @@ Go to **Settings → Branches → Add branch protection rule** (or **Rules → R
 
 ---
 
-## 6. First deploy and check
+## 6. Admin sign-in (before the merge)
 
-1. Make sure every variable from section 5 is set, with `GCP_PROJECT_ID` set last.
+The admin at `/admin` needs a **sign-in secret**: a long random value that signs the sign-in cookies and encrypts everyone's authenticator keys. The website refuses to start without it.
+
+> **Do steps 6.1 to 6.3 before this work reaches `main`.**
+>
+> - Without the GitHub variable `AUTH_SECRET_NAME`, the staging deploy stops at its first step, "Check deployment settings". Nothing is built or changed.
+> - If the variable holds a wrong secret name, or the runtime account may not read the secret, the check cannot tell. The deploy fails only at the last release step, "Deploy to Cloud Run", **after** the database has already been updated. The old version keeps serving, and the update only adds tables and columns, so the old version still works. Fix the name or the permission and re-run the workflow.
+> - The real deploy and real Google sign-in are **unproven** until you try them. The deploy workflow has only been tested with a stand-in for Google's tool, and Google sign-in only with a stand-in for Google.
+
+Do each step for **staging** and for **production**. Production must be done before you push your first release tag.
+
+If you are in a new terminal window, paste the block in [section 3.2](#32-choose-names-and-keep-them-in-your-terminal) again.
+
+### 6.1 Create the sign-in secrets
+
+Create one secret per environment, kept in Mumbai like the database secrets:
+
+```sh
+gcloud secrets create argiva-staging-auth-secret    --replication-policy=user-managed --locations="$REGION"
+gcloud secrets create argiva-production-auth-secret --replication-policy=user-managed --locations="$REGION"
+```
+
+Fill each one with its own random value. The value goes straight from the generator into Secret Manager: it is never shown, saved to a file or put in your shell history. You don't need to know it.
+
+```sh
+openssl rand -base64 48 | tr -d '\n' | gcloud secrets versions add argiva-staging-auth-secret --data-file=-
+openssl rand -base64 48 | tr -d '\n' | gcloud secrets versions add argiva-production-auth-secret --data-file=-
+```
+
+The site requires at least 32 characters (this gives 64) and refuses a value starting `local-only`, which marks the examples in this repository.
+
+**Don't change this secret casually.** Adding a new value signs everyone out and breaks every authenticator. Read [runbook section 10](runbook.md#changing-the-sign-in-secret) first.
+
+### 6.2 Let the website read them
+
+Give the **runtime** account access to these two secrets:
+
+```sh
+for SECRET in argiva-staging-auth-secret argiva-production-auth-secret; do
+  gcloud secrets add-iam-policy-binding "$SECRET" \
+    --member="serviceAccount:$RUNTIME_SA" --role="roles/secretmanager.secretAccessor"
+done
+```
+
+The deployer account does **not** need access. Deploys pass only the secret's name to Cloud Run; the only secret a deploy reads is the database address.
+
+### 6.3 Add the GitHub variable
+
+Go to **Settings → Environments**, open `staging`, and add the **environment variable** `AUTH_SECRET_NAME` with the value `argiva-staging-auth-secret`. Do the same in `production` with `argiva-production-auth-secret`. The value is the secret's **name**, never the secret itself.
+
+While you are there, check `APP_BASE_URL` in each environment. It must be exactly the `https://` address people type to open the site, with no `/` at the end. If it differs, the site still deploys and looks healthy, but **signing in fails**.
+
+### 6.4 Google sign-in (optional)
+
+You can skip this now and add it later. Without it, people sign in with email and password, and no Google button is shown.
+
+For each environment:
+
+1. In the [Google Cloud console](https://console.cloud.google.com), choose your project, open **APIs & Services** (or **Google Auth Platform**), and set up the consent screen if asked. Google changes these screens; follow what it shows. If Google limits who may use the app until it is published, add your staff as test users or publish it.
+2. Create an **OAuth client ID** of type **Web application**.
+3. Add this **authorised redirect URI**, using that environment's `APP_BASE_URL`:
+
+   ```
+   <APP_BASE_URL>/api/auth/callback/google
+   ```
+
+4. Google shows a **client ID** and a **client secret**. Store the secret in Secret Manager in three separate steps. Run one block at a time.
+
+   **(a)** Create the empty secret:
+
+   ```sh
+   gcloud secrets create argiva-staging-google-client-secret --replication-policy=user-managed --locations="$REGION"
+   ```
+
+   **(b)** Run this line **on its own**. The terminal then waits and shows nothing. Paste the client secret and press Enter:
+
+   ```sh
+   read -rs GOOGLE_SECRET
+   ```
+
+   **(c)** Store the value, forget it, and let the website read it. If nothing was pasted, nothing is stored; do (b) and (c) again.
+
+   ```sh
+   [ -n "$GOOGLE_SECRET" ] && printf '%s' "$GOOGLE_SECRET" | gcloud secrets versions add argiva-staging-google-client-secret --data-file=-
+   unset GOOGLE_SECRET
+   gcloud secrets add-iam-policy-binding argiva-staging-google-client-secret \
+     --member="serviceAccount:$RUNTIME_SA" --role="roles/secretmanager.secretAccessor"
+   ```
+
+   For production, repeat (a) to (c) with `argiva-production-google-client-secret`.
+5. In that GitHub environment, add **both** variables: `GOOGLE_CLIENT_ID` (the client ID) and `GOOGLE_CLIENT_SECRET_NAME` (the secret's name). Setting only one stops the deploy at its first step.
+6. Deploy (or re-run the latest deploy), then do the Google check in [section 8.4](#84-check-google-sign-in-only-you-can-do-this).
+
+Google sign-in never creates an account. Only a person the Owner has added, who is active, gets in, and only if Google reports their email as verified. They must first have signed in with their temporary password and chosen their own.
+
+### 6.5 Address ranges of a proxy in front (optional, later)
+
+Leave this alone while people reach Cloud Run directly (its `run.app` address, or a domain mapped straight to it).
+
+The site limits how often one visitor address may try to sign in. **If you later put Cloudflare in front**, the site would see Cloudflare's addresses instead of your visitors', and many people would share one limit. Then:
+
+1. Set the environment variable `TRUSTED_PROXY_RANGES` to Cloudflare's address ranges, **all of them, IPv4 and IPv6**, separated by commas. Copy them from Cloudflare's published list at <https://www.cloudflare.com/ips/>. Every part must look like `address/number` (for example `203.0.113.0/24`, which is only a documentation example). No trailing comma. Both the deploy check and the website refuse other forms.
+2. Re-check that list now and then, because it changes.
+3. **Restrict direct access to the `run.app` address**, so that visitors can only arrive through Cloudflare. How to do that is not designed or set up yet. TODO(owner): decide this before putting Cloudflare in front.
+4. Update `APP_BASE_URL` if the public address changes (and the Google redirect address with it).
+
+---
+
+## 7. First deploy and check
+
+1. Make sure every variable from sections 5 and 6 is set, with `GCP_PROJECT_ID` set last.
 2. Follow the [first staging deploy steps](runbook.md#first-deploy-of-staging-the-app_base_url-chicken-and-egg) in the runbook. Staging needs its own web address in `APP_BASE_URL`, and that address is only known after the first deploy.
 3. Open `<staging URL>/api/health`. It should show `"status":"ok"` and the deployed version.
 4. Open `<staging URL>/api/ready`. It should show `"db":"ok"`. If it shows `"db":"down"`, see [runbook section 8](runbook.md#8-troubleshooting).
-5. Tell the assistant that staging is live. Phase 2 is then complete.
+5. Open `<staging URL>/admin`. It should show the sign-in screen.
+6. Create the first Owner ([section 8](#8-create-the-first-owner-and-check-sign-in)).
+7. Tell the assistant that staging is live. Phase 2 is then complete.
 
 From here on, the [runbook](runbook.md) covers releases to production, rollback and costs.
+
+---
+
+## 8. Create the first Owner and check sign-in
+
+Do this **after** a deploy has succeeded for that environment, because the deploy creates the database tables. Do it once for staging and once for production.
+
+### 8.1 Prepare your computer
+
+In Terminal, go to the project folder, with the same code that was deployed, and run:
+
+```sh
+npx --loglevel=error pnpm@12.16.1 install --frozen-lockfile
+npx --loglevel=error pnpm@12.16.1 --filter '@argiva/web^...' run build
+```
+
+The second command is needed: without it the Owner command stops with `ERR_MODULE_NOT_FOUND`.
+
+### 8.2 Point the command at the right database
+
+This reads the staging database address from Secret Manager without showing it. For production, use `argiva-production-database-url`.
+
+```sh
+export DATABASE_URL="$(gcloud secrets versions access latest --secret=argiva-staging-database-url)"
+```
+
+If you paste an address by hand instead, run this line **on its own**, then paste the address (nothing appears) and press Enter:
+
+```sh
+read -rs DATABASE_URL && export DATABASE_URL
+```
+
+Special characters in the database **user name or password** must be percent-encoded, or the command refuses the address:
+
+| Character | `@` | `/` | `?` | `#` | `:` | `%` | space |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Write it as | `%40` | `%2F` | `%3F` | `%23` | `%3A` | `%25` | `%20` |
+
+### 8.3 Create the Owner
+
+Replace the email and name. Use an email you can sign in to with Google if you plan to use Google sign-in.
+
+```sh
+npx --loglevel=error pnpm@12.16.1 owner-account create --email <YOUR_EMAIL> --name "<Your name>"
+unset DATABASE_URL
+```
+
+> **Type `owner-account`, never `pnpm owner`.** `pnpm owner` runs npm's own `owner` command instead of ours, which contacts the public package registry.
+
+The command prints `Database: <host>:<port>/<name>` and then acts at once, without asking. Check that line is the database you meant. It then prints a **temporary password, once only**. If you lose it, first repeat step 8.2 (the last line above made the terminal forget the database address), then run the same command with `reset-password` instead of `create` (no `--name` needed).
+
+| It says | Meaning |
+| --- | --- |
+| `DATABASE_URL is not set` | Step 8.2 was skipped, or this is a new terminal window |
+| `DATABASE_URL is not a usable address` | Check the address and the percent-encoding |
+| `The command failed` straight after the `Database:` line | Nothing changed. Often the database has no tables yet (deploy first) or can't be reached |
+| `An active Owner already exists` | Add people from the admin, or use `reset-password` / `reset-code` |
+| `Someone with this email has already been added` | That email is taken, even if the person is deactivated |
+
+The extra `ERR_PNPM_...` lines pnpm prints after a refusal can be ignored.
+
+Then, in a browser:
+
+1. Open `<APP_BASE_URL>/admin` and sign in with your email and the temporary password.
+2. Choose your own password (12 to 128 characters).
+3. Enter that password again, scan the QR code with an authenticator app (or type the setup key), **save the ten backup codes somewhere safe**, and enter the 6-digit code.
+
+You are in. Add other people under **Staff**. [Runbook section 10](runbook.md#10-admin-accounts-and-sign-in) covers daily use.
+
+Create a second Owner for someone you trust if you can. It is the easiest way back in if you lose your password or phone.
+
+### 8.4 Check Google sign-in (only you can do this)
+
+Only if you set up [6.4](#64-google-sign-in-optional). On staging first:
+
+1. The sign-in screen shows **Sign in with Google**.
+2. A person who was added, is active and has already changed their temporary password gets in with Google. An Owner or Manager is then asked for the authenticator code.
+3. A Google account that was **not** added is refused with "Google sign-in did not work".
+
+If any of these behaves differently, tell the assistant.

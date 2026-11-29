@@ -9,6 +9,7 @@ process.env.STORAGE_DRIVER = 'local';
 process.env.STORAGE_LOCAL_DIR = './.data/uploads';
 process.env.DEFAULT_THEME_ID = 'quiet-luxury';
 process.env.LOG_LEVEL = 'error'; // Suppress logs during tests
+process.env.AUTH_SECRET = 'local-only-unit-test-secret-not-for-real-use'; // Local-only test value
 
 
 // jsdom has no modal dialog support; real behaviour is covered by the browser tests.

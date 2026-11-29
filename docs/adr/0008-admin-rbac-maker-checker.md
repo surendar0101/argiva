@@ -1,6 +1,6 @@
 # 0008. Admin roles, permissions and maker-checker
 
-- Status: Accepted
+- Status: Accepted, except price approval, superseded by [0016](0016-pricing-module-and-approval.md); sign-in as built is in [0017](0017-admin-sign-in.md)
 - Date: 2026-10-31
 - Deciders: Owner (+ agent)
 

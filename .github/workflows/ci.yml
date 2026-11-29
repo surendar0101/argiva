@@ -77,6 +77,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @argiva/web exec playwright install --with-deps chromium
       - run: pnpm build
+      # Both use only the throwaway database above, at E2E_POSTGRES_URL.
+      - run: pnpm test:integration
       - run: pnpm e2e
       - if: failure()
         uses: actions/upload-artifact@v4

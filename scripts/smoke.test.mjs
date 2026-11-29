@@ -17,12 +17,15 @@ const pages = {
   '/collections': { body: '<h1>Collections</h1>' },
   '/policies/shipping': { body: '<h1>Shipping &amp; Delivery</h1>' },
   '/search?q=silver': { body: '<h1>Search silver</h1>' },
+  '/admin': { status: 307, headers: { location: '/admin/sign-in' }, body: '' },
+  '/admin/sign-in': { body: '<h1>Sign in</h1>' },
 };
 
-async function runSmoke(missing) {
+/** `missing` answers 404; `changed` replaces what some addresses answer. */
+async function runSmoke(missing, changed = {}) {
   const server = createServer((request, response) => {
-    const page = request.url === missing ? undefined : pages[request.url];
-    response.writeHead(page ? 200 : 404, page?.headers);
+    const page = request.url === missing ? undefined : { ...pages, ...changed }[request.url];
+    response.writeHead(page ? (page.status ?? 200) : 404, page?.headers);
     response.end(page?.body ?? 'not found');
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -51,3 +54,22 @@ test('fails when a database-backed policy page is missing', { timeout: 60_000 },
   assert.equal(status, 1, output);
   assert.match(output, /FAIL GET \/policies\/shipping/);
 });
+
+test('checks that the admin sends visitors to the sign-in screen', { timeout: 60_000 }, async () => {
+  const { status, output } = await runSmoke();
+  assert.equal(status, 0, output);
+  assert.match(output, /ok\s+GET \/admin redirects to sign-in/);
+});
+
+for (const [what, changed] of [
+  ['shows a page to a visitor', { '/admin': { body: '<h1>Home</h1>' } }],
+  ['redirects somewhere else', { '/admin': { status: 307, headers: { location: '/' } } }],
+  ['redirects to another site', { '/admin': { status: 307, headers: { location: 'https://example.com/admin/sign-in' } } }],
+  ['has no working sign-in screen', { '/admin/sign-in': { status: 500, body: 'error' } }],
+]) {
+  test(`fails when the admin ${what}`, { timeout: 60_000 }, async () => {
+    const { status, output } = await runSmoke(undefined, changed);
+    assert.equal(status, 1, output);
+    assert.match(output, /FAIL GET \/admin redirects to sign-in/);
+  });
+}

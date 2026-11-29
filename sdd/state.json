@@ -1,7 +1,7 @@
 {
   "$comment": "Single source of truth for resuming ARGIVA work in any agentic editor. Update after every decision or completed task.",
   "project": "ARGIVA Silvers e-commerce platform",
-  "updated": "2026-11-27",
+  "updated": "2026-11-29",
   "sources": {
     "prompt": ".github/prompts/scaffold-argiva.prompt.md",
     "brandContent": "docs/brand-content.md",
@@ -17,12 +17,17 @@
     "Docs every phase: the last task of each phase plan updates README.md, docs/setup.md (owner accounts/services), docs/runbook.md (operations), a README per new app/package, ADRs and the docs/README.md index; the phase isn't done without it.",
     "With every code change, update the docs and the Understand-Anything graph in .ua/ (owner, 2026-11-26)."
   ],
-  "currentPhase": "phase-4-storefront",
-  "currentStep": "Stage 1 plan written: docs/superpowers/plans/2026-11-27-stage1-pricing-signin.md (13 tasks). Waiting for owner review, execution choice and the stabilisation release. No product code changed.",
+  "currentPhase": "stage-1-pricing-signin",
+  "currentStep": "2026-11-29: deploy settings check added, roadmap rewritten, clean copy verified. Stage 1 is ready for the owner to commit.",
   "awaitingOwner": [
-    "Review the stage 1 plan and choose execution (Native recommended, or subagent-driven).",
-    "Before building: release stabilisation (deployer secret-access command, pull request, merge when CI passes, check staging) and say whether stage 1 should start on a new branch from main.",
-    "Commit and push the documents and sdd updates."
+    "Commit and push stage 1 on stage-1-pricing-signin (owner runs git). Complete docs/setup.md section 6.1-6.3 before merging to main.",
+    "Optional (does not block): trim sdd/state.json (about 55 KB, read every session) by moving finished history into the sdd logs. Recommended: yes.",
+    "Release stabilisation in parallel: deployer secret-access command (docs/setup.md 3.8), pull request for phase-3-4-storefront, merge when CI passes, check staging.",
+    "Decide (does not block yet): with GST on and ₹10 or ₹50 rounding, the final can fall below your price before tax (₹121 + GST can become ₹100). Recommended: after GST always round to the nearest rupee or only upward.",
+    "Decide (does not block): copied practice categories, including charges hidden from customers, stay in that browser after sign-out. Recommended: clear copied categories at sign-out.",
+    "After you commit stage 1: update the codebase map (.ua/) — the tool needs committed changes (base 3eb98dd).",
+    "Decide (does not block): should a signed-in session also end after a maximum time (for example 12 hours), even when active? Today it ends only after 30 minutes idle. Recommended: yes, 12 hours.",
+    "Optional: move any roadmap items marked 'placement proposed' (docs/plans/README.md)."
   ],
   "phase1": {
     "plan": "docs/plans/2026-10-31-phase-1-design-system.md",
@@ -231,7 +236,14 @@
     "[todo] Owner releases stabilisation: setup command, pull request, CI, merge, staging check",
     "[done] 2026-11-27: brainstorm complete; requirements overview and stage 1 design written and self-checked",
     "[done] 2026-11-27: stage 1 plan written and self-reviewed",
-    "[todo] Execute stage 1 after owner review and stabilisation release"
+    "[done] 2026-11-27: Stage 1 executed through Task 13 (see stage1)",
+    "[done] 2026-11-27: Next.js and eslint-config-next upgraded to 16.4.6 and verified",
+    "[done] 2026-11-28: Task 13, final review, fix round and handover",
+    "[done] Deploy settings check in first deploy step, tests first",
+    "[done] Rewrite docs/plans/README.md as one ordered roadmap",
+    "[done] Update docs, verify, hand over for the owner's commit",
+    "[todo] Owner commits; then update .ua/ (base 3eb98dd), pull request to main, CI, cloud setup, merge, staging check",
+    "[todo] After release: design Stage 2 (products and stock)"
   ],
   "phases": [
     {
@@ -269,6 +281,10 @@
     {
       "id": "phase-8-hardening-launch",
       "status": "not-started"
+    },
+    {
+      "id": "stage-1-pricing-signin",
+      "status": "awaiting-owner"
     }
   ],
   "todos": [
@@ -349,6 +365,7 @@
     }
   ],
   "decisions": {
+    "headroomEvaluation": "2026-11-27: owner asked to evaluate headroom-ai 0.45.0 and install it if effective. Agent evaluation: not installed. Offline replay of 32 past transcripts saved 1.36% (default) and 3.19% (aggressive, model loaded) of estimated tokens. Details in sdd/phase-0-discovery.md.",
     "phase4Execution": {
       "workspace": "Continue the interrupted, uncommitted work in the existing main worktree at the owner's explicit request; moving to a new worktree would omit the in-progress changes.",
       "noCommits": true,
@@ -730,7 +747,13 @@
     "dashboardPlayground": "2026-11-27: option A, a separate clearly marked practice area with sample items, copies of real products and before/after results in words; five-step first-time guide (size list, silver category, product, price, publish), skippable and replayable, per role",
     "mockups": ".superpowers/brainstorm/5529-1795720678/content/ (local, not committed)",
     "buildOrder": "2026-11-27: option B, pricing and playground first, four stages (docs/superpowers/specs/2026-11-27-admin-pricing-overview.md)",
-    "stage1Design": "2026-11-27: owner replied 'okay' to the stage 1 design; treated as approval"
+    "stage1Design": "2026-11-27: owner replied 'okay' to the stage 1 design; treated as approval",
+    "stage1Execution": "2026-11-27: owner chose subagent-driven execution. No commits.",
+    "stage1Branch": "2026-11-27: owner chose A, branch stage-1-pricing-signin from 5e9fa10 while stabilisation is released in parallel",
+    "unticked_rows": "Agent ruling 2026-11-27: an unticked review row keeps its saved price; stage 3 must warn when switching GST on leaves hand-set items without GST",
+    "nextUpgrade": "2026-11-27: owner approved upgrading Next.js 16.4.3 to 16.4.6",
+    "startStepsFix": "2026-11-28: owner asked about the docs; a clean-copy walk showed db:seed and the owner command fail on a fresh checkout. Added the shared-package build step to README (both options), runbook and db README; corrected steps verified. No product code changed. Offered a separate getting-started page.",
+    "2026-11-29": "Owner approved the pre-release deploy settings check and the roadmap rewrite; commit stage 1 first (owner runs git)."
   },
   "openItems": [
     "Legal name, address, grievance officer contact, flat shipping fee amount",
@@ -740,5 +763,110 @@
     "Support email/phone, WhatsApp Business number, grievance officer",
     "Trademark search result",
     "Remove config.env from the public repository (audit risk, not part of stabilisation)"
-  ]
+  ],
+  "resume": {
+    "note": "Stage 1 resume details",
+    "readFirst": [
+      ".superpowers/sdd/2026-11-27-stage1-pricing-signin/RESUME.md",
+      ".superpowers/sdd/2026-11-27-stage1-pricing-signin/progress.md"
+    ]
+  },
+  "stage1": {
+    "plan": "docs/superpowers/plans/2026-11-27-stage1-pricing-signin.md",
+    "spec": "docs/superpowers/specs/2026-11-27-stage1-pricing-signin-design.md",
+    "log": "sdd/stage-1-pricing-signin.md",
+    "branch": "stage-1-pricing-signin",
+    "execution": "subagent per task with task review; no commits (owner rule); review ranges are git tree snapshots",
+    "tasks": [
+      {
+        "task": 1,
+        "title": "Pricing calculation (packages/pricing)",
+        "status": "done",
+        "review": "clean"
+      },
+      {
+        "task": 2,
+        "title": "Price comparison and module documentation",
+        "status": "done",
+        "review": "clean after 1 fix round"
+      },
+      {
+        "task": 3,
+        "title": "Role permissions",
+        "status": "done",
+        "review": "clean"
+      },
+      {
+        "task": 4,
+        "title": "Database tables",
+        "status": "done",
+        "review": "clean after 1 fix round"
+      },
+      {
+        "task": 5,
+        "title": "Sign-in foundation",
+        "status": "done",
+        "review": "clean after 1 fix round"
+      },
+      {
+        "task": 6,
+        "title": "Authenticator code step and admin guard",
+        "status": "done",
+        "review": "complete after 3 fix rounds; one minor residual recorded"
+      },
+      {
+        "task": 7,
+        "title": "Staff, audit log, own-password change, owner-account command",
+        "status": "done",
+        "review": "clean after 2 fix rounds"
+      },
+      {
+        "task": 8,
+        "title": "Categories, charge templates, settings, approvals",
+        "status": "done",
+        "review": "approved"
+      },
+      {
+        "task": 9,
+        "title": "Admin shell, sign-in and staff screens",
+        "status": "done",
+        "review": "approved"
+      },
+      {
+        "task": 10,
+        "title": "Category, settings and approval screens",
+        "status": "done",
+        "review": "clean after 1 fix round"
+      },
+      {
+        "task": 11,
+        "title": "Practice playground, first-time guide, help",
+        "status": "done",
+        "review": "clean after 1 fix round"
+      },
+      {
+        "task": 12,
+        "title": "Admin browser tests, CI and deployment settings",
+        "status": "done",
+        "review": "approved"
+      },
+      {
+        "task": 13,
+        "title": "Documentation and clean-copy verification",
+        "status": "done",
+        "review": "clean after 1 fix round; code map (.ua/) waits for a commit"
+      }
+    ],
+    "alsoDone": [
+      "Next.js and eslint-config-next upgraded 16.4.3 -> 16.4.6 and verified"
+    ],
+    "lastVerification": "2026-11-29 clean copy (controller): install, build, lint, typecheck, unit web 766, config 80, pricing 83, domain 63, db 61, ui 47, scripts 102; integration 287; browser 141; Docker image migrate, seed and smoke pass",
+    "remaining": [
+      "Owner: review, commit, push",
+      "After commit: update .ua/ map (base 3eb98dd)",
+      "Owner: cloud setup in docs/setup.md before merging to main",
+      "Pull request, CI, merge, staging check"
+    ],
+    "handover": "sdd/stage-1-handover.md"
+  }
 }

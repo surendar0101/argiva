@@ -1,0 +1,52 @@
+# Stage 1: pricing module, sign-in and playground
+
+Plan: [stage 1 plan](../docs/superpowers/plans/2026-11-27-stage1-pricing-signin.md)
+
+- 2026-11-27: owner chose subagent-driven execution. Checked: documents committed and pushed (`5e9fa10`); no pull request for stabilisation, `main` unchanged. Pre-flight interface scan done. Asked where to build before starting Task 1.
+- 2026-11-27: owner chose A; branch `stage-1-pricing-signin` created. Task 1 dispatched.
+- Task 1 (pricing calculation) done: 62 tests; review approved with minor items. Owner question recorded about rounding after GST. Task 2 dispatched.
+- Task 2 review: unticked-row meaning was wrong in the docs. Ruling: unticked keeps the saved price. Fix round 1.
+- Task 2 (comparison and README) done after one fix round; 83 pricing tests. Task 3 dispatched.
+- Task 3 (role permissions) done; review approved. Task 4 dispatched.
+- Task 4 review: missing uniqueness rules (accounts, pending change requests, two-factor per user). Fix round 1.
+- Task 4 (database tables) done after one fix round; 31 database tests. Task 5 dispatched.
+- Task 5 built; browser 94 and integration 27 pass on rerun. Next.js 16.4.3 security advisory found; upgrade awaits the owner. Task 5 in review.
+- Task 5 review found three sign-in weaknesses (shared rate limit behind a proxy, unprotected password checks, self-removal of the authenticator). Fix round 1.
+- 2026-11-27: owner approved the Next.js 16.4.6 upgrade; to run after the Task 5 fix round.
+- 2026-11-27 13:36: Task 5 fix round 1 finished; re-check running. Credits reset 14:30 IST; resume note saved.
+- Task 5 (sign-in foundation) done after one fix round.
+- Next.js 16.4.6 upgrade done: tests, integration 32, typecheck, lint, build and browser 94 pass. The local `argiva-web-1` container needs a rebuild to get it. Task 6 dispatched.
+- 2026-11-27 14:34: Task 6 stopped at the usage limit; resumed after the reset.
+- 2026-11-27: Task 6 built; unit, integration 54, typecheck, lint, build and browser 94 pass. In review.
+- 2026-11-27: Task 6 review found two enrolment weaknesses (setup secret readable with only the password; a confirmed authenticator could be reset by a race). Fix round 1.
+- 2026-11-27: re-check found password guessing could exceed the lock limit during authenticator set-up. Fix round 2.
+- 2026-11-27: re-check found set-up could use out-of-date account details after waiting. Fix round 3.
+- 2026-11-27: Task 6 (authenticator step and admin guard) done after three fix rounds; integration 71 pass. Task 7 dispatched.
+- 2026-11-27: Task 7 built (integration 130, browser 94). Found: `pnpm owner` runs the npm tool instead of ours; will be renamed `owner-account`. In review.
+- 2026-11-27: Task 7 review: the owner command could print the database password for unusual addresses. Fix round 1, with the rename.
+- 2026-11-27: Task 7 (staff, audit log, owner-account command) done after two fix rounds; integration 149 pass. One review probe attempted a failed login on the local port 5432 database; nothing changed. Task 8 dispatched.
+- 2026-11-27: Task 8 built (integration 241 pass). In review.
+- 2026-11-27 20:22: Task 8 review stopped at the usage limit; resumed.
+- 2026-11-27: Task 8 (categories, templates, settings, approvals) done; review approved. Task 9 dispatched.
+- 2026-11-27: Task 9 built (integration 255, browser 94 pass). In review.
+- 2026-11-27: Task 9 (admin shell, sign-in and staff screens) done; review approved. Task 10 dispatched.
+- 2026-11-27: Task 10 built (integration 266, browser 94 pass). A test server briefly tried the local port 5432 database; refused, nothing read or written. In review.
+- 2026-11-27: Task 10 review: unapproved values could read as live ones, and one kind of charge reorder was hidden from approval. Fix round 1.
+- 2026-11-27: Task 10 (category, settings and approval screens) done after one fix round. Task 11 dispatched.
+- 2026-11-27: Task 11 built (integration 277, browser 94 pass). In review.
+- 2026-11-27: Task 11 review: the playground could give a wrong reason for a price change. Fix round 1.
+- 2026-11-27: Task 11 (playground, guide, help) done after one fix round. Task 12 dispatched.
+- 2026-11-27: Task 12 built (browser 140 pass three times, integration 277). In review.
+- 2026-11-27: Task 12 (browser tests, CI, deployment settings) done; review approved. Task 13 dispatched.
+- 2026-11-27: Task 13 documentation written; clean copy: all checks and browser 140 pass, Docker image smoked. Codebase map waits for a commit. In review.
+- 2026-11-28: resumed after the usage limit. All 13 tasks written; Tasks 1-12 reviewed and done; Task 13 in review.
+- 2026-11-28: Task 13 review: one wrong setup instruction (Google client secret) and small documentation issues. Fix round 1.
+- 2026-11-28: Task 13 done. All 13 tasks reviewed. Final whole-stage review started; one deploy problem already found (deploys with Google sign-in configured would fail).
+- 2026-11-28: final review: ready with fixes (Google-configured deploy fails; database errors could log sensitive values). One fix round started.
+- 2026-11-28: final fixes done; integration 287 and browser 141 pass. Re-check running.
+- 2026-11-28: re-check done; one new deploy-safety problem left for the owner. Handover written: stage-1-handover.md.
+- 2026-11-28: fixed the start steps (missing package build before db:seed) in README, runbook and db README; verified on a fresh copy.
+- 2026-11-28: owner's local database had tables without migration history (42P07 / 42P01); diagnosed read-only, recovery added to the runbook, awaiting owner to run it.
+- 2026-11-29: owner asked what is left and why stages replaced the Phase 5 order. Explained from the records; proposed one merged roadmap (awaiting answer). No pull request exists for stabilisation or stage 1. No product code changed.
+- 2026-11-29: owner approved the deploy settings check and roadmap rewrite. Tests first (11 workflow tests failed), then the check in deploy.yml with shared cases in scripts/deploy-setting-cases.json; it also refuses APP_ENV=local (agent ruling; cost if wrong: a one-line change). Runbook, setup guide, handover updated. docs/plans/README.md rewritten as one ordered list; placements of unscheduled items are proposals.
+- 2026-11-29: clean-copy verification passed: install, build, lint, typecheck, unit and script tests, integration 287, browser 141, Docker image migrate, seed, smoke. Throwaway containers and volumes removed; owner's database not changed. Ready for the owner's commit.

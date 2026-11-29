@@ -6,7 +6,8 @@ import { runMigrations } from '@argiva/db/migrate';
 import { eq } from 'drizzle-orm';
 import postgres from 'postgres';
 import { assertTestDatabaseUrl } from './database-guard';
-import { databaseUrl, EMPTY_DATABASE, FULL_DATABASE, POSTGRES_URL } from './databases.mjs';
+import { databaseUrl, EMPTY_DATABASE, FULL_DATABASE, LOGS_DATABASE, POSTGRES_URL } from './databases.mjs';
+import { addPerson, openTestDatabase, SEEDED_PEOPLE } from './test-people';
 
 const webRoot = fileURLToPath(new URL('..', import.meta.url));
 
@@ -77,6 +78,16 @@ async function addTestProducts(): Promise<void> {
   }
 }
 
+/** An Owner, a Manager and a Catalog Editor, each with an authenticator already set up. */
+async function addTestPeople(): Promise<void> {
+  const { db, close } = openTestDatabase();
+  try {
+    for (const person of Object.values(SEEDED_PEOPLE)) await addPerson(db, person);
+  } finally {
+    await close();
+  }
+}
+
 /** Next's standalone output leaves static files out; copy them beside the server. */
 function copyStaticFiles(): void {
   const standalone = `${webRoot}.next/standalone/apps/web`;
@@ -90,7 +101,9 @@ function copyStaticFiles(): void {
 copyStaticFiles();
 await prepare(FULL_DATABASE);
 await prepare(EMPTY_DATABASE);
+await prepare(LOGS_DATABASE);
 await addTestProducts();
+await addTestPeople();
 console.log('✓ Test databases ready');
 // getDb(url) pools are not closed by closeDb(), so end the process explicitly.
 process.exit(0);

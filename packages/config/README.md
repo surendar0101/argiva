@@ -20,6 +20,9 @@ Every setting is listed with an example in the root `.env.example`. Empty or bla
 | `STORAGE_LOCAL_DIR` | When `STORAGE_DRIVER=local` | A folder path | |
 | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | All four when `STORAGE_DRIVER=r2` | Text | |
 | `DEFAULT_THEME_ID` | No | A theme id registered in `@argiva/design-tokens` | The registry's default theme |
+| `AUTH_SECRET` | For the web app (migrate and seed run without it); also whenever Google is set | Text, at least 32 characters. A value starting `local-only` is refused unless `APP_ENV=local`. | |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No; both or neither | Text | |
+| `TRUSTED_PROXY_RANGES` | No | Comma-separated CIDR ranges (IPv4 or IPv6) of proxies in front of the app, such as Cloudflare's published ranges | none |
 
 For what each setting means in each environment, see the [runbook's configuration reference](../../docs/runbook.md#2-configuration-reference).
 
@@ -36,10 +39,12 @@ const { appEnv, baseUrl, instagramUrl, databaseUrl, storage, defaultThemeId } = 
 | `getConfig()` | Reads `process.env` on the first call, checks it, and caches the result. Later calls return the same object. Use this in app code. |
 | `loadConfig(source?)` | Same check without the cache. Takes any key/value object (default `process.env`). Useful in tests. |
 | `ConfigError` | Thrown when settings are invalid. `problems` is a list such as `DATABASE_URL: must start with postgres:// or postgresql://`. The message lists every problem, one per line. |
+| `loadDatabaseUrl(source?)` | Checks and returns `DATABASE_URL` alone (default `process.env`), for commands that only work on the database, such as the owner command and `db:seed`. Throws a `ConfigError` (`DATABASE_URL: is not set`, or the format rule) without echoing the value. |
+| `requireAuthConfig(config)` | Returns `config.auth` (`{ secret, google? }`) or throws a `ConfigError` naming `AUTH_SECRET`. The web app calls it at start-up. |
 | `envSchema` | The zod schema behind the check. |
-| `AppConfig`, `AppEnv`, `StorageConfig` | Types. |
+| `AppConfig`, `AppEnv`, `AuthConfig`, `StorageConfig` | Types. |
 
-`AppConfig` has `appEnv`, `baseUrl`, optional `instagramUrl`, `version`, `logLevel`, `databaseUrl`, `storage` and `defaultThemeId`. `storage` is either `{ driver: 'local', localDir }` or `{ driver: 'r2', accountId, bucket, accessKeyId, secretAccessKey }`.
+`AppConfig` has `appEnv`, `baseUrl`, optional `instagramUrl`, `version`, `logLevel`, `databaseUrl`, `storage`, `defaultThemeId`, optional `auth` (`{ secret, google? }`, present when `AUTH_SECRET` is set) and `trustedProxyRanges` (empty unless set). `storage` is either `{ driver: 'local', localDir }` or `{ driver: 'r2', accountId, bucket, accessKeyId, secretAccessKey }`.
 
 ### Fail fast
 
@@ -62,7 +67,7 @@ There is no build step. The package ships TypeScript source and apps compile it.
 ## How it fits with other packages
 
 - Depends on `@argiva/design-tokens` to check `DEFAULT_THEME_ID` against the theme registry, and on `zod` for the schema.
-- Used by `@argiva/web`.
+- Used by `@argiva/web` and by the migrate and seed commands in `@argiva/db`.
 
 ## Rules for contributors
 
@@ -75,5 +80,6 @@ There is no build step. The package ships TypeScript source and apps compile it.
 
 - [ADR 0012: Configuration-driven, no hard-coded business values](../../docs/adr/0012-config-driven.md)
 - [Runbook](../../docs/runbook.md)
-- [Setup guide](../../docs/setup.md): where cloud settings and secrets are created
+- [Setup guide](../../docs/setup.md): where cloud settings and secrets are created ([sign-in settings](../../docs/setup.md#6-admin-sign-in-before-the-merge))
+- [ADR 0017: Admin sign-in](../../docs/adr/0017-admin-sign-in.md)
 - [ADR 0003: Cloud hosting](../../docs/adr/0003-cloud-hosting.md)

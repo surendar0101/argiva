@@ -10,7 +10,8 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: '*',
-      ...(isProduction ? { allow: '/' } : { disallow: '/' }),
+      // The admin area is never for search engines (its pages are also marked noindex).
+      ...(isProduction ? { allow: '/', disallow: '/admin' } : { disallow: ['/', '/admin'] }),
     },
     sitemap: new URL('/sitemap.xml', baseUrl).toString(),
   };

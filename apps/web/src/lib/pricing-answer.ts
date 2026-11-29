@@ -1,0 +1,58 @@
+/** Turns a pricing service's answer into what the form shows: which box, and whether to offer a reload. */
+import type { PricingFormState } from '../components/admin/form-state';
+import type { FormProblem } from './pricing-form';
+import type { PricingRefusal, PricingRefusalReason, SaveResult } from '../server/admin/pricing-shared';
+
+/** Only names of boxes that are on the form: a message for a box that is not there would be lost. */
+const FIELDS: Partial<Record<PricingRefusalReason, string>> = {
+  invalid_name: 'name',
+  duplicate_name: 'name',
+  invalid_rate: 'rate',
+  invalid_purity: 'purity',
+  invalid_finish: 'finish',
+  invalid_status: 'active',
+  invalid_rounding: 'step',
+  invalid_gst: 'gstEnabled',
+  invalid_gst_rate: 'gstRate',
+  invalid_gst_number: 'gstNumber',
+  gst_number_required: 'gstNumber',
+};
+
+/** The screen is out of step with what is saved. */
+export const OUT_OF_STEP: ReadonlySet<PricingRefusalReason> = new Set([
+  'stale',
+  'not_found',
+  'invalid_details',
+  'already_decided',
+  'superseded',
+]);
+
+export function refusalAnswer({ reason, message }: PricingRefusal): PricingFormState {
+  const field = FIELDS[reason];
+  return { status: 'error', message, ...(field ? { field } : {}), ...(OUT_OF_STEP.has(reason) ? { reload: true } : {}) };
+}
+
+/** A box that could not be read, before anything was sent to a service. */
+export const unreadAnswer = ({ message, field, reload }: FormProblem): PricingFormState => ({
+  status: 'error',
+  message,
+  ...(field ? { field } : {}),
+  ...(reload ? { reload } : {}),
+});
+
+export function savedAnswer(result: Extract<SaveResult, { ok: true }>): PricingFormState {
+  switch (result.status) {
+    case 'applied':
+      return { status: 'saved', message: 'Saved. The change applies now.', target: { id: result.id, version: result.version } };
+    case 'requested':
+      return {
+        status: 'saved',
+        message: 'Sent for approval. Nothing changes until the Owner approves it. It replaces any earlier request still waiting for the same item.',
+      };
+    case 'withdrawn':
+      return {
+        status: 'saved',
+        message: 'The change that was waiting for approval has been withdrawn, because you saved this as it is now. Nothing needs approval.',
+      };
+  }
+}

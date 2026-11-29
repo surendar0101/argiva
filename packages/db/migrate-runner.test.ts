@@ -39,4 +39,22 @@ describe('database migration runner', () => {
     expect(result.status).toBe(1);
     expect(result.output).toContain('ECONNREFUSED');
   }, 20_000);
+
+  test('prints the failed query and its code, never the parameters or the address', () => {
+    const result = runMigrationRunner({ DATABASE_URL: 'postgres://test:do-not-print@127.0.0.1:1/argiva' });
+
+    expect(result.status).toBe(1);
+    expect(result.output).toContain('Database query failed: ');
+    expect(result.output).toContain('(code ECONNREFUSED)');
+    expect(result.output).not.toContain('params');
+    expect(result.output).not.toContain('do-not-print');
+  }, 20_000);
+
+  test('never prints an address the database driver cannot read', () => {
+    const result = runMigrationRunner({ DATABASE_URL: 'postgres://test:do-not-print@[' });
+
+    expect(result.status).toBe(1);
+    expect(result.output).toContain('Database migration failed');
+    expect(result.output).not.toContain('do-not-print');
+  }, 20_000);
 });

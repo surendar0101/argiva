@@ -1,12 +1,17 @@
+import type { ChargeLine, RoundingRule } from '@argiva/pricing';
+import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  check,
+  index,
   integer,
   jsonb,
   numeric,
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -18,8 +23,111 @@ export const users = pgTable('users', {
   email: text('email').notNull().unique(),
   name: text('name').notNull(),
   role: text('role', { enum: userRoleEnum }).notNull(),
+  emailVerified: boolean('email_verified').default(false).notNull(),
+  image: text('image'),
+  active: boolean('active').default(true).notNull(),
+  mustChangePassword: boolean('must_change_password').default(false).notNull(),
+  twoFactorEnabled: boolean('two_factor_enabled').default(false),
+  /** Wrong passwords since the last success or lock; written by the web app's sign-in, not by Better Auth. */
+  failedSignInCount: integer('failed_sign_in_count').default(0).notNull(),
+  /** Password sign-in is refused until this time after too many wrong passwords. */
+  signInLockedUntil: timestamp('sign_in_locked_until', { withTimezone: true }),
+  /** The person skipped the getting-started guide; empty means it is shown on the admin home page. */
+  guideDismissedAt: timestamp('guide_dismissed_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+const timestampTz = (name: string) => timestamp(name, { withTimezone: true });
+
+/*
+ * Sign-in tables for Better Auth 1.7. Property names are the library's field names, so keep them.
+ * Ids come from the database because the library is configured to generate none (`generateId: 'uuid'`).
+ */
+
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    expiresAt: timestampTz('expires_at').notNull(),
+    token: text('token').notNull().unique(),
+    createdAt: timestampTz('created_at').defaultNow().notNull(),
+    updatedAt: timestampTz('updated_at').defaultNow().notNull(),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    userId: uuid('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    /** Set when this session passed the authenticator step. */
+    mfaVerifiedAt: timestampTz('mfa_verified_at'),
+  },
+  (table) => [index('sessions_user_id_idx').on(table.userId)],
+);
+
+export const accounts = pgTable(
+  'accounts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    accountId: text('account_id').notNull(),
+    providerId: text('provider_id').notNull(),
+    userId: uuid('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    accessToken: text('access_token'),
+    refreshToken: text('refresh_token'),
+    idToken: text('id_token'),
+    accessTokenExpiresAt: timestampTz('access_token_expires_at'),
+    refreshTokenExpiresAt: timestampTz('refresh_token_expires_at'),
+    scope: text('scope'),
+    /** Password hash for email and password sign-in; never the password itself. */
+    password: text('password'),
+    createdAt: timestampTz('created_at').defaultNow().notNull(),
+    updatedAt: timestampTz('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('accounts_user_id_idx').on(table.userId),
+    uniqueIndex('accounts_provider_account_unique').on(table.providerId, table.accountId),
+  ],
+);
+
+export const verifications = pgTable(
+  'verifications',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    identifier: text('identifier').notNull(),
+    value: text('value').notNull(),
+    expiresAt: timestampTz('expires_at').notNull(),
+    createdAt: timestampTz('created_at').defaultNow().notNull(),
+    updatedAt: timestampTz('updated_at').defaultNow().notNull(),
+  },
+  (table) => [index('verifications_identifier_idx').on(table.identifier)],
+);
+
+export const twoFactors = pgTable(
+  'two_factors',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    secret: text('secret').notNull(),
+    backupCodes: text('backup_codes').notNull(),
+    userId: uuid('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    verified: boolean('verified').default(true),
+    failedVerificationCount: integer('failed_verification_count').default(0),
+    lockedUntil: timestampTz('locked_until'),
+  },
+  (table) => [
+    index('two_factors_secret_idx').on(table.secret),
+    uniqueIndex('two_factors_user_id_unique').on(table.userId),
+  ],
+);
+
+export const rateLimits = pgTable('rate_limits', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  key: text('key').notNull().unique(),
+  count: integer('count').notNull(),
+  /** Milliseconds since 1970. */
+  lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
 });
 
 export const categories = pgTable('categories', {
@@ -194,6 +302,101 @@ export const auditLogs = pgTable('audit_logs', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
+export const silverCategories = pgTable('silver_categories', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull().unique(),
+  ratePaisePerGram: integer('rate_paise_per_gram').notNull(),
+  purity: text('purity', { enum: purityGradeEnum }).notNull(),
+  purityVerified: boolean('purity_verified').default(false).notNull(),
+  finish: text('finish', { enum: finishTypeEnum }).notNull(),
+  lines: jsonb('lines').$type<ChargeLine[]>().notNull(),
+  active: boolean('active').default(true).notNull(),
+  /** Goes up by one on every change, so an out-of-date change can be refused. */
+  version: integer('version').default(1).notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const silverRateHistory = pgTable(
+  'silver_rate_history',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    categoryId: uuid('category_id')
+      .references(() => silverCategories.id)
+      .notNull(),
+    /** Empty for a category's first rate. */
+    oldRatePaisePerGram: integer('old_rate_paise_per_gram'),
+    newRatePaisePerGram: integer('new_rate_paise_per_gram').notNull(),
+    changedBy: uuid('changed_by')
+      .references(() => users.id)
+      .notNull(),
+    changedAt: timestamp('changed_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('silver_rate_history_category_id_idx').on(table.categoryId)],
+);
+
+export const chargeTemplates = pgTable('charge_templates', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull().unique(),
+  lines: jsonb('lines').$type<ChargeLine[]>().notNull(),
+  version: integer('version').default(1).notNull(),
+  active: boolean('active').default(true).notNull(),
+});
+
+export const roundingModeEnum = ['nearest', 'up'] as const;
+
+/** At most one row (id 1). There is none until the owner first saves; readers use the same defaults. */
+export const pricingSettings = pgTable(
+  'pricing_settings',
+  {
+    id: integer('id').default(1).primaryKey(),
+    roundingStepPaise: integer('rounding_step_paise').$type<RoundingRule['stepPaise']>().default(100).notNull(),
+    roundingMode: text('rounding_mode', { enum: roundingModeEnum }).default('nearest').notNull(),
+    gstEnabled: boolean('gst_enabled').default(false).notNull(),
+    gstRateBasisPoints: integer('gst_rate_basis_points').default(300).notNull(),
+    gstNumber: text('gst_number'),
+    version: integer('version').default(1).notNull(),
+  },
+  (table) => [check('pricing_settings_single_row', sql`${table.id} = 1`)],
+);
+
+export const changeTargetTypeEnum = ['silver_category', 'charge_template'] as const;
+export type ChangeTargetType = (typeof changeTargetTypeEnum)[number];
+
+export const changeStatusEnum = ['pending', 'approved', 'rejected', 'superseded'] as const;
+export type ChangeStatus = (typeof changeStatusEnum)[number];
+
+/** The values of a category or template, before or after a requested change. */
+export type ChangeValues = Record<string, unknown>;
+
+export const changeRequests = pgTable(
+  'change_requests',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    targetType: text('target_type', { enum: changeTargetTypeEnum }).notNull(),
+    /** Empty when the request creates something new; `before` is then empty and `baseVersion` 0. */
+    targetId: uuid('target_id'),
+    baseVersion: integer('base_version').default(0).notNull(),
+    before: jsonb('before').$type<ChangeValues>(),
+    after: jsonb('after').$type<ChangeValues>().notNull(),
+    status: text('status', { enum: changeStatusEnum }).default('pending').notNull(),
+    requestedBy: uuid('requested_by')
+      .references(() => users.id)
+      .notNull(),
+    decidedBy: uuid('decided_by').references(() => users.id),
+    note: text('note'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+  },
+  (table) => [
+    index('change_requests_status_idx').on(table.status),
+    index('change_requests_target_idx').on(table.targetType, table.targetId),
+    // One undecided request per item: supersede the older one before inserting a newer one.
+    uniqueIndex('change_requests_pending_target_unique')
+      .on(table.targetType, table.targetId)
+      .where(sql`${table.status} = 'pending'`),
+  ],
+);
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Category = typeof categories.$inferSelect;
@@ -214,3 +417,18 @@ export type StockReservation = typeof stockReservations.$inferSelect;
 export type NewStockReservation = typeof stockReservations.$inferInsert;
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type NewAuditLog = typeof auditLogs.$inferInsert;
+export type Session = typeof sessions.$inferSelect;
+export type Account = typeof accounts.$inferSelect;
+export type Verification = typeof verifications.$inferSelect;
+export type TwoFactor = typeof twoFactors.$inferSelect;
+export type RateLimit = typeof rateLimits.$inferSelect;
+export type SilverCategory = typeof silverCategories.$inferSelect;
+export type NewSilverCategory = typeof silverCategories.$inferInsert;
+export type SilverRateHistory = typeof silverRateHistory.$inferSelect;
+export type NewSilverRateHistory = typeof silverRateHistory.$inferInsert;
+export type ChargeTemplate = typeof chargeTemplates.$inferSelect;
+export type NewChargeTemplate = typeof chargeTemplates.$inferInsert;
+export type PricingSettings = typeof pricingSettings.$inferSelect;
+export type NewPricingSettings = typeof pricingSettings.$inferInsert;
+export type ChangeRequest = typeof changeRequests.$inferSelect;
+export type NewChangeRequest = typeof changeRequests.$inferInsert;

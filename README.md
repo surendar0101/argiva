@@ -4,19 +4,20 @@
 
 The official website and online store for ARGIVA Silvers.
 
-The current build includes the storefront: home and collection pages, product details, search, a browser-persisted cart, brand information, draft policy routes, and SEO metadata. Checkout, payments and the admin dashboard are later phases.
+The current build includes the storefront (home and collection pages, product details, search, a browser-persisted cart, brand information, draft policy routes and SEO metadata) and the first stage of the admin at `/admin`: sign-in for invited staff, silver categories and charges with Owner approval, rounding and GST settings, staff accounts, a pricing practice area and a first-time guide. Products, stock and photos in the admin, publishing prices to the shop, checkout and payments come later. The shop does not use the new prices yet.
 
 ## What's in the repo
 
 | Path | What it is |
 | --- | --- |
-| `apps/web` | The Next.js 16 storefront: collections, products, cart, search, brand and policy pages, SEO, `/api/health` and `/api/ready` |
+| `apps/web` | The Next.js 16 website: the shop (collections, products, cart, search, brand and policy pages, SEO), the admin at `/admin`, `/api/health` and `/api/ready` |
 | `apps/ui-preview` | A preview page for the design system's components and themes |
 | `packages/ui` | Shared React components, themes and fonts |
 | `packages/design-tokens` | Colours, type and spacing for each theme |
 | `packages/config` | Typed settings. It's the only code that reads environment variables. |
 | `packages/db` | Database schema (Drizzle ORM), migrations and connection pooling |
-| `packages/domain` | Pure business logic: composition labelling, pricing engine, stock reservations |
+| `packages/pricing` | Works out and explains prices from the owner's rates, charges, rounding and GST (used by the admin) |
+| `packages/domain` | Pure business logic: admin permissions, composition labelling, the shop's older pricing code, stock reservations |
 | `scripts/` | Lint checks and the smoke test |
 | `docs/` | [Docs index](docs/README.md): [setup guide](docs/setup.md), [runbook](docs/runbook.md), [decisions (ADRs)](docs/adr/README.md), [plans](docs/plans/README.md), [brand content](docs/brand-content.md) |
 | `sdd/` | Project state and progress logs |
@@ -27,7 +28,8 @@ New to the project? Start with the [setup guide](docs/setup.md). It covers:
 
 - installing the tools;
 - creating the GitHub, Google Cloud and Neon accounts, including which GitHub plan to use;
-- the one-time cloud and GitHub settings needed before the first deploy.
+- the one-time cloud and GitHub settings needed before the first deploy;
+- the [sign-in secret](docs/setup.md#6-admin-sign-in-before-the-merge), which must exist **before** the admin work reaches `main`, and [creating the first Owner](docs/setup.md#8-create-the-first-owner-and-check-sign-in).
 
 To work on the site locally, you only need the tools below.
 
@@ -64,6 +66,7 @@ To work on the site locally, you only need the tools below.
    cp .env.example apps/web/.env.local
    npx --loglevel=error pnpm@12.16.1 install
    set -a; . apps/web/.env.local; set +a
+   npx --loglevel=error pnpm@12.16.1 --filter '@argiva/db^...' run build
    npx --loglevel=error pnpm@12.16.1 --filter @argiva/db db:migrate
    npx --loglevel=error pnpm@12.16.1 --filter @argiva/db db:seed
    ```
@@ -74,7 +77,7 @@ To work on the site locally, you only need the tools below.
    docker compose up -d --build --wait
    ```
 
-5. Open <http://localhost:3000>. The shop has categories and draft policies but no products yet. See the [runbook](docs/runbook.md#storefront-schema-and-content-readiness).
+5. Open <http://localhost:3000>. The shop has categories and draft policies but no products yet. See the [runbook](docs/runbook.md#storefront-schema-and-content-readiness). To use the admin, [create a local Owner](docs/runbook.md#sign-in-to-the-admin-on-your-computer).
 6. Optional: run the same checks CI does:
 
    ```sh
@@ -107,6 +110,7 @@ To work on the site locally, you only need the tools below.
 
    ```sh
    set -a; . apps/web/.env.local; set +a
+   npx --loglevel=error pnpm@12.16.1 --filter '@argiva/db^...' run build
    npx --loglevel=error pnpm@12.16.1 --filter @argiva/db db:migrate
    npx --loglevel=error pnpm@12.16.1 --filter @argiva/db db:seed
    ```
@@ -116,6 +120,8 @@ To work on the site locally, you only need the tools below.
    ```sh
    npx --loglevel=error pnpm@12.16.1 dev
    ```
+
+To use the admin at <http://localhost:3000/admin>, [create a local Owner](docs/runbook.md#sign-in-to-the-admin-on-your-computer). If your `apps/web/.env.local` is older than the admin, add the `AUTH_SECRET` line from `.env.example`.
 
 If a setting is missing or wrong, the website won't start and prints which settings to fix. Every setting is listed in [`.env.example`](.env.example) and the [runbook's configuration reference](docs/runbook.md#2-configuration-reference).
 
@@ -135,14 +141,16 @@ npx --loglevel=error pnpm@12.16.1 ui:preview
 | Lint (ESLint, no-hex-colours, no-hard-coded-values, style-variable names) | `npx --loglevel=error pnpm@12.16.1 lint` |
 | Check types | `npx --loglevel=error pnpm@12.16.1 typecheck` |
 | Run all tests | `npx --loglevel=error pnpm@12.16.1 test` |
-| Browser tests (after a build; needs the local database) | `npx --loglevel=error pnpm@12.16.1 e2e` |
+| Integration tests (set `E2E_POSTGRES_URL`) | `npx --loglevel=error pnpm@12.16.1 test:integration` |
+| Browser tests (after a build; set `E2E_POSTGRES_URL` to a local Postgres server, [how](docs/runbook.md#browser-tests)) | `npx --loglevel=error pnpm@12.16.1 e2e` |
+| Create or reset an Owner (never `pnpm owner`; [how](docs/runbook.md#the-owner-command)) | `npx --loglevel=error pnpm@12.16.1 owner-account <command>` |
 
-CI runs the first four in this order, then builds the Docker image and runs the smoke test, and separately runs the [browser tests](docs/runbook.md#browser-tests).
+CI runs the first four in this order, then builds the Docker image and runs the smoke test, and separately runs the integration and [browser tests](docs/runbook.md#browser-tests) on a throwaway database.
 
 ## Deploying
 
 - Merging to `main` deploys to **staging** on Google Cloud Run (Mumbai), once CI passes. The deploy prepares the database first.
 - Pushing a version tag such as `v1.0.0` promotes the same image to **production**, after the owner approves it.
-- The deploy workflows do nothing until the one-time cloud setup is finished. See the [setup guide](docs/setup.md), sections 3–5.
+- The deploy workflows do nothing until the one-time cloud setup is finished. See the [setup guide](docs/setup.md), sections 3–6. Once switched on, they stop unless the sign-in secret's variable is set.
 
 For rollback and troubleshooting, see the [runbook](docs/runbook.md).

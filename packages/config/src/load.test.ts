@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ConfigError, loadConfig } from './index';
+import { ConfigError, loadConfig, loadDatabaseUrl, requireAuthConfig } from './index';
 
 const valid = {
   APP_ENV: 'local',
@@ -29,6 +30,7 @@ describe('loadConfig', () => {
       databaseUrl: valid.DATABASE_URL,
       storage: { driver: 'local', localDir: './.data/uploads' },
       defaultThemeId: 'quiet-luxury',
+      trustedProxyRanges: [],
     });
   });
 
@@ -95,5 +97,130 @@ describe('loadConfig', () => {
       return;
     }
     throw new Error('expected ConfigError');
+  });
+
+  describe('sign-in settings', () => {
+    const secret = 'local-only-test-secret-0123456789abcdef';
+
+    it('allows sign-in settings to be absent (migrate and seed do not need them)', () => {
+      expect(loadConfig(valid).auth).toBeUndefined();
+    });
+
+    it('reads the sign-in secret', () => {
+      expect(loadConfig({ ...valid, AUTH_SECRET: secret }).auth).toEqual({ secret });
+    });
+
+    it('refuses a sign-in secret shorter than 32 characters without echoing it', () => {
+      const problems = problemsOf({ ...valid, AUTH_SECRET: 'short-secret-value' });
+      expect(problems).toEqual(['AUTH_SECRET: must be at least 32 characters']);
+      expect(problems.join()).not.toContain('short-secret-value');
+    });
+
+    it('reads Google credentials when both are set', () => {
+      expect(
+        loadConfig({ ...valid, AUTH_SECRET: secret, GOOGLE_CLIENT_ID: 'id.local', GOOGLE_CLIENT_SECRET: 'not-real' }).auth,
+      ).toEqual({ secret, google: { clientId: 'id.local', clientSecret: 'not-real' } });
+    });
+
+    it.each([
+      ['GOOGLE_CLIENT_ID', { GOOGLE_CLIENT_ID: 'id.local' }, 'GOOGLE_CLIENT_SECRET'],
+      ['GOOGLE_CLIENT_SECRET', { GOOGLE_CLIENT_SECRET: 'not-real' }, 'GOOGLE_CLIENT_ID'],
+    ])('refuses %s without its partner', (_name, extra, missing) => {
+      expect(problemsOf({ ...valid, AUTH_SECRET: secret, ...extra })).toEqual([
+        `${missing}: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together`,
+      ]);
+    });
+
+    it('refuses Google credentials without a sign-in secret', () => {
+      expect(problemsOf({ ...valid, GOOGLE_CLIENT_ID: 'id.local', GOOGLE_CLIENT_SECRET: 'not-real' })).toEqual([
+        'AUTH_SECRET: required when Google sign-in is configured',
+      ]);
+    });
+
+    it('requireAuthConfig returns the settings or throws a ConfigError naming AUTH_SECRET', () => {
+      expect(requireAuthConfig(loadConfig({ ...valid, AUTH_SECRET: secret }))).toEqual({ secret });
+      expect(() => requireAuthConfig(loadConfig(valid))).toThrow(ConfigError);
+      expect(() => requireAuthConfig(loadConfig(valid))).toThrow(/AUTH_SECRET: required/);
+    });
+  });
+
+  describe('sign-in secret outside local', () => {
+    const https = { ...valid, APP_BASE_URL: 'https://staging.example.test' };
+
+    it.each(['staging', 'production'])('refuses a local-only secret when APP_ENV=%s', (appEnv) => {
+      expect(problemsOf({ ...https, APP_ENV: appEnv, AUTH_SECRET: 'local-only-example-secret-change-me-0123456789' })).toEqual([
+        'AUTH_SECRET: a local-only example secret cannot be used outside local',
+      ]);
+    });
+
+    it('accepts a local-only secret locally and a real one elsewhere', () => {
+      expect(loadConfig({ ...valid, AUTH_SECRET: 'local-only-example-secret-change-me-0123456789' }).auth).toBeDefined();
+      expect(
+        loadConfig({ ...https, APP_ENV: 'production', AUTH_SECRET: 'q7Vd9w2LkP0sX4mZ8rT1yB6nC3hJ5gF0aE' }).auth,
+      ).toBeDefined();
+    });
+  });
+
+  describe('trusted proxy ranges', () => {
+    it('reads comma-separated IPv4 and IPv6 ranges, trimming spaces', () => {
+      expect(loadConfig({ ...valid, TRUSTED_PROXY_RANGES: '203.0.113.0/24, 2001:db8::/32' }).trustedProxyRanges).toEqual([
+        '203.0.113.0/24',
+        '2001:db8::/32',
+      ]);
+    });
+
+    // The deploy workflow's settings check is tested against the same list.
+    const cases = JSON.parse(
+      readFileSync(new URL('../../../scripts/proxy-range-cases.json', import.meta.url), 'utf8'),
+    ) as { valid: string[]; invalid: string[] };
+
+    it.each(cases.valid)('accepts %j', (value) => {
+      expect(() => loadConfig({ ...valid, TRUSTED_PROXY_RANGES: value })).not.toThrow();
+    });
+
+    it.each(cases.invalid)('refuses %j', (value) => {
+      expect(problemsOf({ ...valid, TRUSTED_PROXY_RANGES: value })).toEqual([
+        'TRUSTED_PROXY_RANGES: must be comma-separated CIDR ranges such as 203.0.113.0/24',
+      ]);
+    });
+  });
+});
+
+// The deploy workflow's settings check is tested against the same list, so the two cannot drift.
+describe('deployment settings shared with the deploy check', () => {
+  const cases = JSON.parse(
+    readFileSync(new URL('../../../scripts/deploy-setting-cases.json', import.meta.url), 'utf8'),
+  ) as { valid: Record<string, string>[]; invalid: { setting: string; value: string }[] };
+
+  const deployed = { ...valid, APP_ENV: 'staging', APP_BASE_URL: 'https://staging.example.com' };
+
+  it.each(cases.valid)('accepts %j', (settings) => {
+    expect(() => loadConfig({ ...deployed, ...settings })).not.toThrow();
+  });
+
+  it.each(cases.invalid)('refuses %j', ({ setting, value }) => {
+    expect(() => loadConfig({ ...deployed, [setting]: value })).toThrow(new RegExp(`${setting}: `));
+  });
+});
+
+describe('loadDatabaseUrl (commands that only touch the database)', () => {
+  it('reads DATABASE_URL alone, without any other setting', () => {
+    expect(loadDatabaseUrl({ DATABASE_URL: valid.DATABASE_URL })).toBe(valid.DATABASE_URL);
+  });
+
+  it.each([{}, { DATABASE_URL: '' }, { DATABASE_URL: '   ' }])('refuses when it is missing (%j)', (env) => {
+    expect(() => loadDatabaseUrl(env)).toThrow(ConfigError);
+    expect(() => loadDatabaseUrl(env)).toThrow(/DATABASE_URL: is not set/);
+  });
+
+  it('refuses an address that is not Postgres, without echoing it', () => {
+    try {
+      loadDatabaseUrl({ DATABASE_URL: 'mysql://user:secret-pw@host/db' });
+      throw new Error('expected ConfigError');
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConfigError);
+      expect((error as ConfigError).problems).toEqual(['DATABASE_URL: must start with postgres:// or postgresql://']);
+      expect((error as Error).message).not.toContain('secret-pw');
+    }
   });
 });

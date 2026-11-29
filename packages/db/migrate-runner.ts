@@ -2,6 +2,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
+import { redactDatabaseError } from './src/redact.js';
 
 const migrationsFolder = fileURLToPath(new URL('./drizzle', import.meta.url));
 
@@ -26,7 +27,7 @@ if (scriptPath && import.meta.url === pathToFileURL(scriptPath).href) {
       await runMigrations(url);
       console.log('✓ Database migrations applied');
     } catch (error) {
-      console.error('✗ Database migration failed:', error);
+      console.error('✗ Database migration failed:', redactDatabaseError(error));
       process.exitCode = 1;
     }
   }

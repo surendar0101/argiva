@@ -5,7 +5,7 @@ How to run argiva on your own computer, deploy, roll back, and fix common proble
 Who this is for:
 
 - **Developers** need section 1 and section 2.
-- **The owner** does the one-time setup first: accounts, tools, Google Cloud, Neon and GitHub settings. All of it is in the [setup guide](setup.md). Sections 6–9 are for everyone after that.
+- **The owner** does the one-time setup first: accounts, tools, Google Cloud, Neon, GitHub settings and the sign-in secret. All of it is in the [setup guide](setup.md). Sections 6–10 are for everyone after that; [section 10](#10-admin-accounts-and-sign-in) covers admin accounts, lockouts and resets.
 
 How to read the commands:
 
@@ -13,7 +13,7 @@ How to read the commands:
 - No real secret appears in this file. When a command needs a password or connection string, you type it into your own terminal and it never gets saved to a file or to your shell history.
 - Commands are for macOS (zsh). They also work in bash.
 
-Related documents: [ADR 0003 cloud hosting](adr/0003-cloud-hosting.md), [ADR 0004 tech stack](adr/0004-tech-stack.md), [ADR 0012 config-driven](adr/0012-config-driven.md), [Phase 2 plan](plans/2026-10-31-phase-2-foundations.md).
+Related documents: [ADR 0003 cloud hosting](adr/0003-cloud-hosting.md), [ADR 0004 tech stack](adr/0004-tech-stack.md), [ADR 0012 config-driven](adr/0012-config-driven.md), [ADR 0016 pricing](adr/0016-pricing-module-and-approval.md), [ADR 0017 admin sign-in](adr/0017-admin-sign-in.md), [Phase 2 plan](plans/2026-10-31-phase-2-foundations.md).
 
 ---
 
@@ -79,6 +79,8 @@ To stop it, run `docker compose down`. Add `-v` to also delete the local databas
 
    The dev server runs inside `apps/web`, so it reads `apps/web/.env.local`. A `.env` file at the repo root is **not** read by the dev server. Git ignores both files, so they never get committed.
 
+   If you made this file before the admin existed, add the `AUTH_SECRET` line from `.env.example` to it. Without it the server stops at start.
+
 3. Start only the database from Docker:
 
    ```sh
@@ -105,13 +107,16 @@ With the local database running, and `apps/web/.env.local` created from `.env.ex
 set -a
 . apps/web/.env.local
 set +a
+npx --loglevel=error pnpm@12.16.1 --filter '@argiva/db^...' run build
 npx --loglevel=error pnpm@12.16.1 --filter @argiva/db db:migrate
 npx --loglevel=error pnpm@12.16.1 --filter @argiva/db db:seed
 ```
 
+- The `run build` line builds the shared packages that `db:seed` and the owner command load. Without it, a fresh checkout fails with `Cannot find module ... design-tokens/dist`.
 - `db:migrate` applies pending database changes. It uses only `DATABASE_URL`, and stops if that is not set. Check that it names the database you mean.
-- `db:seed` adds the **reference data**: the six categories and eight draft policy pages. It adds only missing rows and never changes or deletes existing ones.
+- `db:seed` adds the **reference data**: the six categories and eight draft policy pages. It adds only missing rows and never changes or deletes existing ones. Like `db:migrate`, it needs only `DATABASE_URL`, stops if that is not set, and adds to whichever database it names.
 - Both are safe to run again.
+- If either fails on the database, it prints `Database query failed:` with the query and an error code, never the values sent ([database errors in the logs](#database-errors-in-the-logs)).
 
 There are **no sample products**. Collections show "There are no products in this collection yet." until real products are entered.
 
@@ -128,6 +133,38 @@ All policy rows are `draft`. The public page shows a draft notice, and draft pol
 
 The SEO routes use `APP_BASE_URL`: `/sitemap.xml` is built from active categories, published products and stored policy pages, and `/robots.txt` permits indexing only in production.
 
+**If your local database applied an earlier version of the admin migration** (`0002`), made while the admin was still being built, the migration is not applied again or fails. You may see `already exists` from `db:migrate`, or an admin page may fail because a table or column is missing. Reset the local database the same way. It **permanently deletes your local database and uploaded files**, including local admin accounts:
+
+```sh
+docker compose down -v
+docker compose up -d --wait db
+```
+
+Then run the migrate and seed commands again, and create a local Owner again.
+
+**If `db:migrate` fails with code `42P07` (a table already exists) and `db:seed` then fails with `42P01` (a table is missing),** your local database has tables but no record of the changes that made them. To start clean and keep the old database under another name (stop the website container first with `docker compose stop web`):
+
+```sh
+docker compose exec db psql -U argiva -d postgres -c 'ALTER DATABASE argiva RENAME TO argiva_old'
+docker compose exec db psql -U argiva -d postgres -c 'CREATE DATABASE argiva'
+```
+
+Then run the migrate and seed commands again. This is for your local database only, never staging or production.
+
+### Sign in to the admin on your computer
+
+After the migrate command, build once and create a local Owner. This `DATABASE_URL` is the local database from `docker-compose.yml`:
+
+```sh
+npx --loglevel=error pnpm@12.16.1 --filter '@argiva/web^...' run build
+DATABASE_URL=postgres://argiva:argiva_local_only@127.0.0.1:5432/argiva \
+  npx --loglevel=error pnpm@12.16.1 owner-account create --email <YOUR_EMAIL> --name "<Your name>"
+```
+
+Open <http://localhost:3000/admin> and sign in with the temporary password it prints. Type the address exactly as `APP_BASE_URL` has it: `http://127.0.0.1:3000` is a different address to the sign-in check, and sign-in fails there. Google sign-in is off locally unless you set both Google values.
+
+The command is `owner-account`. Never type `pnpm owner`: that runs npm's own `owner` command, which contacts the public package registry.
+
 ### Business details still needed from the owner
 
 The site shows **"Details coming soon."** in their place. They must be filled in before launch:
@@ -142,19 +179,25 @@ Policy text lives in the database. Changing the seed file does not update rows t
 
 ### Browser tests
 
-These open the built site in a real browser at phone and desktop widths. They need the local database server running; they create and **drop** their own databases, `argiva_e2e` and `argiva_empty_e2e`, and refuse any database that isn't local or doesn't end in `_e2e`.
+These open the built site and admin in a real browser at phone and desktop widths. You must say which Postgres server to use in `E2E_POSTGRES_URL`: there is no default, so the tests never reach a database you did not name. They create and **drop** their own databases there, `argiva_e2e`, `argiva_empty_e2e` and `argiva_logs_e2e`, and refuse any database that isn't local or doesn't end in `_e2e`.
+
+With the local database from this runbook:
 
 ```sh
 docker compose up -d --wait db
+export E2E_POSTGRES_URL=postgres://argiva:argiva_local_only@127.0.0.1:5432
 npx --loglevel=error pnpm@12.16.1 --filter @argiva/web exec playwright install chromium   # once
 npx --loglevel=error pnpm@12.16.1 build
 npx --loglevel=error pnpm@12.16.1 e2e
 ```
 
-- They use ports 3200 and 3201.
-- To use another local Postgres server, set `E2E_POSTGRES_URL=postgres://<USER>:<PASSWORD>@127.0.0.1:<PORT>` (no database name).
+- The address is a server with its port and no database name: `postgres://<USER>:<PASSWORD>@127.0.0.1:<PORT>`.
+- The integration tests (`npx --loglevel=error pnpm@12.16.1 test:integration`) need the same variable; they use the database `argiva_it_e2e`.
+- They use ports 3200 to 3203. Port 3202 runs the site with made-up Google settings, to show the Google button; Google itself is never contacted. Port 3203 runs a site whose database one test breaks on purpose, to check that no sign-in token or other value reaches the server's output.
+- The admin tests add their own test accounts to `argiva_e2e`. Those passwords and authenticator secrets are for tests only.
 - Run `build` again after changing code; the tests run the last build.
 - On failure, the output names the page and fault.
+- Real Google sign-in can't be tested here. Once Google credentials exist, the owner checks it on staging: an added person gets in (Owner and Manager are then asked for the authenticator code), and a Google account that wasn't added is refused.
 
 ### Other everyday commands
 
@@ -164,11 +207,12 @@ npx --loglevel=error pnpm@12.16.1 e2e
 | Run lint checks (ESLint, no-hex-colours, no-hard-coded-values, and the check that every `--argiva-*` style variable exists) | `npx --loglevel=error pnpm@12.16.1 lint` |
 | Check TypeScript types | `npx --loglevel=error pnpm@12.16.1 typecheck` |
 | Run unit tests | `npx --loglevel=error pnpm@12.16.1 test` |
-| Run browser tests (after a build) | `npx --loglevel=error pnpm@12.16.1 e2e` |
+| Run integration tests (needs `E2E_POSTGRES_URL`, see [Browser tests](#browser-tests)) | `npx --loglevel=error pnpm@12.16.1 test:integration` |
+| Run browser tests (after a build; needs `E2E_POSTGRES_URL`) | `npx --loglevel=error pnpm@12.16.1 e2e` |
 | Generate database migrations | `npx --loglevel=error pnpm@12.16.1 --filter @argiva/db db:generate` |
 | Apply database migrations | `npx --loglevel=error pnpm@12.16.1 --filter @argiva/db db:migrate` |
 
-ESLint skips third-party and generated folders, including `.claude/`, `.agents/` (agent skills) and `.ua/` (codebase map). CI runs build, lint, typecheck and test in that order (the `verify` job). Two more jobs follow: `container` builds the Docker image, creates the tables and reference data and runs the smoke test; `e2e` runs the browser tests.
+ESLint skips third-party and generated folders, including `.claude/`, `.agents/` (agent skills) and `.ua/` (codebase map). CI runs build, lint, typecheck and test in that order (the `verify` job). Two more jobs follow: `container` builds the Docker image, creates the tables and reference data and runs the smoke test; `e2e` runs the integration tests and then the browser tests against its own throwaway database.
 
 ### Note on the npm registry used by the Docker build
 
@@ -212,6 +256,10 @@ Where each value comes from:
 | `R2_ACCESS_KEY_ID` | Cloudflare R2 access key ID. | Required when `r2`. Secret. | — | Not used yet |
 | `R2_SECRET_ACCESS_KEY` | Cloudflare R2 secret key. | Required when `r2`. Secret. | — | Not used yet |
 | `DEFAULT_THEME_ID` | Site theme until the admin "Appearance" setting exists. | Optional. `quiet-luxury`, `warm-craft` or `modern-bold`. Defaults to the design-token default. | `quiet-luxury` | Not set (uses the default) |
+| `AUTH_SECRET` | Signs sign-in cookies and encrypts authenticator keys and backup codes. [Changing it](#changing-the-sign-in-secret) has consequences. | Required by the website (migrate, seed and the Owner command run without it). At least 32 characters. A value starting `local-only` is refused unless `APP_ENV=local`. Secret. | See `.env.example` (local only) | Secret Manager secret named in `AUTH_SECRET_NAME` |
+| `GOOGLE_CLIENT_ID` | Google sign-in. | Optional. Set both Google values or neither. | — | GitHub environment variable `GOOGLE_CLIENT_ID` |
+| `GOOGLE_CLIENT_SECRET` | Google sign-in. | As above. Secret. | — | Secret Manager secret named in `GOOGLE_CLIENT_SECRET_NAME` |
+| `TRUSTED_PROXY_RANGES` | Address ranges of a proxy in front of the site, skipped when finding the visitor's address for sign-in limits. | Optional. Comma-separated `address/number` ranges, no trailing comma. Needed if Cloudflare is put in front ([setup guide 6.5](setup.md#65-address-ranges-of-a-proxy-in-front-optional-later)). | — | GitHub environment variable `TRUSTED_PROXY_RANGES` |
 
 Note on storage: in the cloud, `STORAGE_DRIVER=local` with `/tmp/uploads` is temporary. Cloud Run's disk is wiped whenever an instance stops. Nothing uploads files yet. A later phase switches the cloud to Cloudflare R2 before any upload feature ships.
 
@@ -261,13 +309,15 @@ flowchart LR
 
   If step 3 fails, nothing is deployed and the old version keeps serving. Steps 3–5 are the same for production.
 
-> **Before the first merge of this change to `main`:** give the deployer access to the database secrets ([setup guide section 3.8](setup.md#38-store-the-database-connection-strings-in-secret-manager)). Without it the deploy stops at the migration step.
+> **Before the admin sign-in work reaches `main`:** create the sign-in secret, let the runtime account read it, and add the `AUTH_SECRET_NAME` variable ([setup guide 6.1 to 6.3](setup.md#6-admin-sign-in-before-the-merge)). Without the variable, the deploy stops at its first step. With a wrong name or missing access, it stops only at the release step, after the database has been updated.
+>
+> The deployer also needs access to the database secrets ([setup guide section 3.8](setup.md#38-store-the-database-connection-strings-in-secret-manager)), or the deploy stops at the migration step.
 - **Production is manual.** It deploys the **same image** that staging built and tested. It never rebuilds.
 
-Every deploy sets:
+Every deploy first checks its settings (the "Check deployment settings" step), before anything is built or changed: `APP_ENV` must be `staging` or `production`, `APP_BASE_URL` must be a full `https://` address, `INSTAGRAM_URL` must be a full address if set, `AUTH_SECRET_NAME` must be set, the two Google variables must be set together or not at all, `TRUSTED_PROXY_RANGES` must be well formed, and the plain settings must not contain `|`. It then sets:
 
-- the variables `APP_ENV`, `APP_BASE_URL`, `APP_VERSION` (= the commit SHA), `STORAGE_DRIVER=local` and `STORAGE_LOCAL_DIR=/tmp/uploads`;
-- the secret `DATABASE_URL` (latest version);
+- the variables `APP_ENV`, `APP_BASE_URL`, `INSTAGRAM_URL`, `APP_VERSION` (= the commit SHA), `STORAGE_DRIVER=local` and `STORAGE_LOCAL_DIR=/tmp/uploads`, plus `GOOGLE_CLIENT_ID` and `TRUSTED_PROXY_RANGES` when set;
+- the secrets `DATABASE_URL` and `AUTH_SECRET`, plus `GOOGLE_CLIENT_SECRET` when Google is configured (latest versions). These lists replace what the service had, so removing a GitHub variable removes the setting at the next deploy;
 - 1 CPU, 512 MiB memory, 0 minimum instances (scales to zero), at most `CLOUD_RUN_MAX_INSTANCES` instances, up to 80 requests per instance at once, port 8080.
 
 ### Release to production
@@ -304,7 +354,7 @@ Cloud Run gives each service its address only after the first deploy, but the ap
 
 4. Put that address into staging's `APP_BASE_URL`, then on the Actions tab re-run the latest "Deploy staging" run.
 
-The placeholder is harmless for this one deploy. Nothing in Phase 2 builds links from `APP_BASE_URL`, and the smoke test reads the address from `gcloud`, not from the variable. Do the same for production's first deploy if its custom domain isn't connected yet.
+With the placeholder, the deploy and its smoke test pass and the shop works, but **nobody can sign in to the admin**: sign-in only accepts requests from the address in `APP_BASE_URL`, and shows "Sign-in did not work". Finish steps 3 and 4 before using the admin. Then [create the first Owner](setup.md#8-create-the-first-owner-and-check-sign-in). Do the same for production's first deploy if its custom domain isn't connected yet, and update `APP_BASE_URL` (and the Google redirect address) when it is.
 
 ---
 
@@ -341,7 +391,36 @@ Another option: on the GitHub Actions tab, re-run the "Deploy production" run of
 ## 8. Troubleshooting
 
 **The app exits at start with `Invalid configuration:`**
-The lines that follow name each bad setting, in the form `VARIABLE: what's wrong`. Fix the value in `apps/web/.env.local` (locally) or in the GitHub environment variables (cloud), then restart or redeploy. Common causes: `APP_BASE_URL` without `https://` outside local, a missing `DATABASE_URL`, or a typo in `APP_ENV`.
+The lines that follow name each bad setting, in the form `VARIABLE: what's wrong`. Fix the value in `apps/web/.env.local` (locally) or in the GitHub environment variables and Secret Manager (cloud), then restart or redeploy. Common causes: `APP_BASE_URL` without `https://` outside local, a missing `DATABASE_URL` or `AUTH_SECRET`, only one of the two Google values, or a typo in `APP_ENV`.
+
+**The deploy fails at "Check deployment settings"**
+Nothing was built or changed. The message says which: correct `APP_ENV`, `APP_BASE_URL` or `INSTAGRAM_URL` ([setup guide 5.2](setup.md#52-environments)); add `AUTH_SECRET_NAME` ([setup guide 6.3](setup.md#63-add-the-github-variable)); set both Google variables or neither; fix `TRUSTED_PROXY_RANGES` ([6.5](setup.md#65-address-ranges-of-a-proxy-in-front-optional-later)); or remove `|` from a setting.
+
+**The deploy fails at "Deploy to Cloud Run"**
+The database has already been updated; the old version keeps serving. Two common causes:
+
+- The message mentions a secret: the name in `AUTH_SECRET_NAME` (or `GOOGLE_CLIENT_SECRET_NAME`) is wrong, the secret has no value, or the runtime account may not read it ([setup guide 6.1 and 6.2](setup.md#61-create-the-sign-in-secrets)).
+- The message says the new version did not start: it may have refused a setting at start-up. [Read the logs](#8-troubleshooting) for `Invalid configuration:`; the lines after it name the setting (for example an `AUTH_SECRET` shorter than 32 characters). The deploy cannot check a secret's value beforehand, so this is where it first shows: the new version prints the problem and exits as soon as it starts.
+
+Fix the cause and re-run the workflow.
+
+**Everyone gets "Sign-in did not work" at the admin sign-in screen**
+Most often `APP_BASE_URL` is not the address in the browser (a placeholder, a different domain, `http` for `https`, or `127.0.0.1` for `localhost`). The log shows `Invalid origin`. Correct the setting and redeploy, or open the address that matches. The smoke test does not catch this.
+
+**"Sign-in is unavailable right now"**
+The [audit log](#if-the-audit-log-cannot-be-written) could not be written.
+
+**"Too many tries" for several people who hardly tried**
+If a proxy such as Cloudflare is in front, set `TRUSTED_PROXY_RANGES` ([setup guide 6.5](setup.md#65-address-ranges-of-a-proxy-in-front-optional-later)).
+
+**The code or authenticator set-up screen shows "Something went wrong"**
+Several faults look the same on screen. **Read the logs before resetting any authenticator** (see "Reading the logs" below):
+
+| The log shows | Cause | What to do |
+| --- | --- | --- |
+| `invalid tag` | The stored authenticator key cannot be read: the sign-in secret has changed | [Changing the sign-in secret](#changing-the-sign-in-secret) |
+| `Database query failed:` naming `audit_logs` | The audit entry could not be written | [If the audit log cannot be written](#if-the-audit-log-cannot-be-written) |
+| `Database query failed:` naming another table, or a connection code such as `ECONNREFUSED` | The database | Check Neon and `/api/ready` |
 
 **`/api/ready` returns 503 with `"db":"down"`**
 The app couldn't reach the database within 2 seconds.
@@ -353,8 +432,11 @@ The app couldn't reach the database within 2 seconds.
 Nothing was deployed. Read the step's log:
 - `PERMISSION_DENIED` on the secret: run the deployer command in [setup guide section 3.8](setup.md#38-store-the-database-connection-strings-in-secret-manager).
 - `ERR_MODULE_NOT_FOUND`: the packages the seed depends on weren't built; the "Install database tools" step does that.
-- A connection error: check the Neon dashboard and the secret's value, then re-run the workflow.
-- A migration error: fix the migration in a new commit. Don't edit one that has already been applied anywhere.
+- `DATABASE_URL: is not set` or `DATABASE_URL: must start with postgres://`: the secret named by `DATABASE_URL_SECRET` is empty or holds something else.
+- `Database query failed:` with a connection code (`ECONNREFUSED`, `ENOTFOUND`, `CONNECT_TIMEOUT`), or `28P01` (wrong password): check the Neon dashboard and the secret's value, then re-run the workflow.
+- `Database query failed:` with another code, from a migration: fix the migration in a new commit. Don't edit one that has already been applied anywhere. The log gives the statement and the [code](#database-errors-in-the-logs), not the database's own message; to see that, run the statement yourself against a copy of the database (for example a Neon branch).
+
+This step uses only the database address. The site's other settings are checked when it starts, at "Deploy to Cloud Run".
 
 **A policy route returns 404, or policy URLs are missing from `/sitemap.xml`**
 The route and sitemap use rows from the `policies` table. Run [the migrate and seed commands](#storefront-schema-and-content-readiness) against the intended database; deploys do this automatically.
@@ -372,6 +454,19 @@ gcloud run services logs read <SERVICE> --region asia-south1
 ```
 
 Or, in the Google Cloud console, open **Cloud Run → `<SERVICE>` → Logs**.
+
+#### Database errors in the logs
+
+A failed database query carries everything it was sent: session tokens, password hashes, encrypted authenticator keys, email addresses and typed text. The server, `db:migrate` and `db:seed` remove all of that before logging. What you see is:
+
+```text
+Error: Database query failed: select ... from "sessions" where "sessions"."token" = $1 (code 42P01)
+```
+
+- The query keeps its `$1` placeholders. The values, and the database's own message and detail (which can repeat a row's values), are **not logged**.
+- The code tells you what happened. Common ones: `42P01` a table is missing and `42703` a column is missing (run the migrations); `23505` a duplicate value; `23503` a row that something else refers to; `28P01` wrong password; `53300` too many connections; `57014` cancelled or timed out; `ECONNREFUSED`, `ENOTFOUND` or `CONNECT_TIMEOUT` the database could not be reached. The full list is in the [PostgreSQL error codes](https://www.postgresql.org/docs/current/errcodes-appendix.html).
+- A `digest` beside the error is the number shown on the error screen, for matching a report to a log line.
+- This covers what the app writes with `console.error` and `console.warn` and the sign-in library's log. When adding logging, use those; text written another way is not checked.
 
 **The deploy fails at the "auth" step**
 - Check `GCP_WIF_PROVIDER` and `GCP_DEPLOY_SA` against [setup guide section 3.9](setup.md#39-let-github-actions-log-in-workload-identity-federation).
@@ -399,7 +494,7 @@ The aim is roughly ₹0 a month while traffic is low. A ₹500 alert ([setup gui
 | --- | --- | --- |
 | Cloud Run | Scales to zero instances when idle, and charges only while handling requests. Expected to stay within the free tier at our expected traffic. | <https://cloud.google.com/run/pricing> |
 | Artifact Registry | The cleanup policy keeps only the last 10 images. Expected to stay within the free tier, or cost a few rupees. | <https://cloud.google.com/artifact-registry/pricing> |
-| Secret Manager | Two small secrets, read only when an instance starts. Expected to stay within the free tier. | <https://cloud.google.com/secret-manager/pricing> |
+| Secret Manager | A few small secrets (database and sign-in per environment, plus Google if used), read when an instance starts and during deploys. Expected to stay within the free tier. | <https://cloud.google.com/secret-manager/pricing> |
 | Workload Identity Federation | No charge expected for this use. | Google Cloud IAM docs |
 | Neon | Free plan. Pauses when idle. | <https://neon.tech/pricing> |
 
@@ -415,3 +510,207 @@ gcloud artifacts repositories describe argiva --location=asia-south1 --format='v
 
 1. Check **Billing → Reports** in the console to see which service is costing money.
 2. Lower `CLOUD_RUN_MAX_INSTANCES` if traffic is the cause.
+
+---
+
+## 10. Admin accounts and sign-in
+
+The admin is at `<APP_BASE_URL>/admin`. Why it works this way: [ADR 0017](adr/0017-admin-sign-in.md) (sign-in) and [ADR 0016](adr/0016-pricing-module-and-approval.md) (pricing). First-time setup: [setup guide sections 6 and 8](setup.md#6-admin-sign-in-before-the-merge).
+
+### Roles
+
+| | Owner | Manager | Catalog Editor |
+| --- | --- | --- | --- |
+| See categories and charge templates, use the playground and help | Yes | Yes | Yes |
+| Change categories and charge templates | Applies at once | Sent to the Owner for approval | No |
+| Approve or reject changes | Yes | No | No |
+| Rounding and GST settings, staff | Yes | No | No |
+| Authenticator code at sign-in | Required | Required | Not asked, unless they set one up in an earlier role |
+
+### Signing in and being signed out
+
+1. Email and password, or Google if configured.
+2. First time, or after a password reset: choose a new password (12 to 128 characters).
+3. Owner and Manager: first time, set up an authenticator app and save ten backup codes; afterwards, enter the 6-digit code (or a backup code, which works once).
+
+- A person is **signed out after 30 minutes without activity** (accurate to about a minute). Opening admin pages and saving count as activity. Typing in a form, or practising in the playground, does not, so unsaved work can be lost.
+- There is no maximum session length while someone stays active.
+- **Sign out** ends that browser's sign-in only.
+- The admin needs JavaScript.
+- Playground practice is kept in that browser, including copied categories with their charges, and is **not** removed by signing out. Use **Reset** on a shared device.
+
+### Adding staff
+
+The Owner opens **Staff**, enters the name, email and role, and presses **Add person**. A temporary password is shown **once**. Give it to the person privately (nothing is emailed). It does not expire; they must replace it at first sign-in. If it is lost, use **Reset password**.
+
+- A person's name and email cannot be edited. For a wrong email, deactivate that entry and add the person with the correct one.
+- A role change applies at their next click.
+- **Deactivate** signs the person out at once and stops them signing in. **Reactivate** restores them. People are never deleted.
+- The last active Owner cannot be deactivated or made another role.
+- Keep at least two Owners if you can.
+
+### Limits and lockouts
+
+All counted in the database, so they apply across all running copies of the site.
+
+| What | Limit | What happens | Ends |
+| --- | --- | --- | --- |
+| Wrong passwords for one person (sign-in, authenticator set-up and password change together) | 10 in a row | Password checks refused for **15 minutes**, even with the right password | After 15 minutes, or a password reset |
+| Wrong authenticator or backup codes for one person | 10 in a row | Code step refused for **15 minutes** | After 15 minutes, or an authenticator reset |
+| Sign-in attempts from one network address | 3 in 10 seconds | "Too many tries" | After a few seconds |
+| Code entries by one person | 5 a minute | "Too many tries" | After a minute |
+| Starting authenticator set-up | 3 a minute | "Too many tries" | After a minute |
+| Changing your own password | 5 a minute | "Too many tries" | After a minute |
+
+Anyone who knows a staff email can lock that person's password for 15 minutes by guessing wrongly 10 times. The password lock does not stop Google sign-in. A password reset ends the lock, but the person gets a new temporary password and the guesser can try again.
+
+### Resets
+
+| Problem | What to do |
+| --- | --- |
+| Someone forgot their password, or wants it changed | An Owner: **Staff → Reset password**. They are signed out and get a temporary password |
+| An Owner needs their own password reset | Another Owner does it, or run the [Owner command](#the-owner-command) with `reset-password`. You cannot reset your own on the Staff screen |
+| Someone lost their phone but has backup codes | On the code screen, use a backup code |
+| Phone lost and no backup codes, or **all backup codes used** | An Owner: **Staff → Reset authenticator**. They set it up again and get new codes. There is no way to make new backup codes only |
+| The only Owner lost their phone and codes | Owner command with `reset-code` |
+| A password or phone may be in the wrong hands | Reset the password and the authenticator (each signs them out), or deactivate them |
+
+**Changing your own password** is only offered at the forced step, after a temporary password. At any other time, ask another Owner to reset it, or use the Owner command.
+
+Before the first authenticator code is confirmed, the password is the only protection: whoever signs in first sets up the authenticator. If someone else may have done that, reset both the password and the authenticator.
+
+### The Owner command
+
+Runs on your computer against the database named in `DATABASE_URL`. It acts only on Owners. Prepare as in [setup guide 8.1 and 8.2](setup.md#81-prepare-your-computer). Then run **only the one command you need**. Each acts at once.
+
+New temporary password for an Owner:
+
+```sh
+npx --loglevel=error pnpm@12.16.1 owner-account reset-password --email <OWNER_EMAIL>
+```
+
+Remove an Owner's authenticator, so they can set up a new one:
+
+```sh
+npx --loglevel=error pnpm@12.16.1 owner-account reset-code --email <OWNER_EMAIL>
+```
+
+Add a new Owner (works only when no Owner is active):
+
+```sh
+npx --loglevel=error pnpm@12.16.1 owner-account create --email <NEW_EMAIL> --name "<Name>"
+```
+
+When you have finished, make the terminal forget the database address (repeat step 8.2 before another command):
+
+```sh
+unset DATABASE_URL
+```
+
+Check the `Database:` line each command prints. **Never type `pnpm owner`**: that runs npm's own `owner` command, which contacts the public package registry.
+
+### If every Owner is deactivated
+
+The admin prevents this, so it can only follow a direct change in the database. Run `owner-account create` with an email that **has never been added**; an existing email is refused, and `reset-password` refuses a deactivated Owner. Sign in as the new Owner and reactivate people under **Staff**.
+
+### Approvals and pricing settings
+
+- A Manager's change waits until an Owner approves or rejects it. A newer request for the same item replaces the older one. Saving an item as it is now takes back the Manager's own waiting request; another person's request stays, and the screen says it is still waiting. If the item changed after the request was made, approval is refused: reject it and ask for it again.
+- Categories and templates are deactivated, never deleted. Every category rate is kept in the rate history.
+- Limits: GST rate 0% to 40%; percentage charges up to 1000%; 20 charges per item. The GST number's format is **not** checked, so check it yourself. Confirm the GST rate with your accountant (TODO(owner)).
+- **Check large rounding steps with GST on.** With a ₹10 or ₹50 step rounding to the nearest, the final amount can be **below the price before GST** ([worked examples](../packages/pricing/README.md#warning-large-rounding-steps-with-gst)). Whether to change this is an open owner decision.
+- The shop does not use these prices yet.
+
+### The audit log
+
+Recorded: sign-ins and refused sign-ins, code checks, password changes, staff changes, Owner command actions, category, template and settings changes, and change requests with their decisions. An email nobody has is recorded as `unknown`, without the typed text. Not recorded: attempts stopped by the "too many tries" limits, badly formed requests, passwords typed on the authenticator set-up screen (wrong ones still count towards the lock), sign-outs and idle sign-outs.
+
+There is no screen yet; you read it in the database. The intended readers are the Owner and Manager, but that is **policy only and not enforced**: whoever holds the database connection string (or can open the database in Neon) can read it, including staff names and emails, and can change it. Limit who has that access. In the Neon SQL editor:
+
+```sql
+select a.created_at, a.action, coalesce(u.email, '-') as who, a.entity_type, a.entity_id, a.details
+from audit_logs a left join users u on u.id = a.user_id
+order by a.created_at desc limit 100;
+```
+
+- It is **add-only because the app never changes or deletes entries**. The database itself does not prevent it: anyone with the database connection can.
+- It is never trimmed, and **it grows under attack**: every refused password adds a row. The per-address limit slows one source, not many. Watch the database size if you see many `sign_in.password_failed` rows. How long to keep entries is not decided (TODO(owner)).
+
+### If the audit log cannot be written
+
+The admin refuses rather than act without a record:
+
+- password sign-ins fail with "Sign-in is unavailable right now", and Google sign-ins fail too;
+- codes are not accepted, and password, staff, category and settings changes are not saved;
+- the Owner command reports that nothing changed.
+
+Wrong passwords and codes are still counted. There is no switch to turn the log off. To recover:
+
+1. Read the logs ([section 8](#8-troubleshooting)). A successful password or Google sign-in that could not be recorded logs `the audit entry could not be written` with the database's error code. On the code and set-up screens look for `Database query failed:` naming `audit_logs`; category and settings saves log `pricing admin: the transaction failed`; otherwise look for a database error. A refused wrong password may log nothing about it.
+2. Check the database in the Neon dashboard: is it available, and within its storage limit?
+3. Run [`db:migrate`](#storefront-schema-and-content-readiness) against that database, in case a table is missing. Check that nobody changed the database user's permissions.
+4. Try signing in again.
+
+### Changing the sign-in secret
+
+Change `AUTH_SECRET` only if it may have leaked. Tested effects:
+
+| What | After the change |
+| --- | --- |
+| Signed-in people | **Everyone is signed out** |
+| Passwords | Still work |
+| Authenticator apps | **Stop working.** The stored keys are encrypted with the secret and can no longer be read. The code screen shows "Something went wrong" |
+| Backup codes | **Stop working** ("That backup code is not right"), and each try counts towards the code lock |
+| A Google sign-in in progress | Fails; start again |
+
+To change it:
+
+1. Make sure you can run the [Owner command](#the-owner-command) against this database, and know an Owner's email.
+2. Add a new value (staging shown; use the production secret for production):
+
+   ```sh
+   openssl rand -base64 48 | tr -d '\n' | gcloud secrets versions add argiva-staging-auth-secret --data-file=-
+   ```
+
+3. Re-run the latest deploy, then [confirm the new version is serving](#confirm-a-new-version-is-serving). Until it is, running copies may still use the old value.
+4. Run `owner-account reset-code` for one Owner.
+5. That Owner signs in, sets up their authenticator, and uses **Staff → Reset authenticator** for **every** other person who had one, including other Owners.
+6. Each of them signs in with their password and sets up again.
+
+#### Confirm a new version is serving
+
+A deploy creates a new **revision**. List them and the traffic each receives:
+
+```sh
+gcloud run revisions list --service <SERVICE> --region asia-south1
+```
+
+The newest revision must be created after you changed the secret, be healthy, and be the one serving. If traffic was pinned during an earlier [rollback](#7-rollback), it **stays on the old revision**. Send it to the newest one:
+
+```sh
+gcloud run services update-traffic <SERVICE> --region asia-south1 --to-latest
+```
+
+#### If the change was a mistake
+
+Add the previous value back as a new version. Authenticators that were not reset or set up again then start working again (any set up while the new value was in use must be reset).
+
+1. Find the earlier version number:
+
+   ```sh
+   gcloud secrets versions list argiva-staging-auth-secret
+   ```
+
+2. Replace `<N>` with that number and run the block. It adds nothing if the old value cannot be read:
+
+   ```sh
+   OLD_VALUE="$(gcloud secrets versions access <N> --secret=argiva-staging-auth-secret)"
+   if [ -n "$OLD_VALUE" ]; then
+     printf '%s' "$OLD_VALUE" | gcloud secrets versions add argiva-staging-auth-secret --data-file=-
+   else
+     echo "Nothing added. Check the version number."
+   fi
+   unset OLD_VALUE
+   ```
+
+3. Check that `versions list` now shows a new, enabled version. Only then re-run the latest deploy, and [confirm it is serving](#confirm-a-new-version-is-serving).

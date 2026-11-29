@@ -1,15 +1,24 @@
 import { pathToFileURL } from 'node:url';
-import { closeDb, getDb, seedDatabase } from './src/index.js';
+import { ConfigError, loadDatabaseUrl } from '@argiva/config';
+import { getDb, redactDatabaseError, seedDatabase } from './src/index.js';
 
+/**
+ * Adds the reference data. It needs DATABASE_URL only, like `db:migrate`: a deploy runs both
+ * without the web app's settings.
+ */
 export async function runSeed(): Promise<void> {
+  let db: ReturnType<typeof getDb> | undefined;
   try {
-    await seedDatabase(getDb());
+    db = getDb(loadDatabaseUrl());
+    await seedDatabase(db);
     console.log('✓ Database seeded successfully');
   } catch (error) {
-    console.error('✗ Database seed failed:', error);
+    // A missing or unusable address is explained by its message alone, which never repeats it.
+    console.error('✗ Database seed failed:', error instanceof ConfigError ? error.message : redactDatabaseError(error));
     process.exitCode = 1;
   } finally {
-    await closeDb();
+    // A client made for a named address is ours to close; `closeDb` knows only the app's shared one.
+    await (db as { $client?: { end(): Promise<void> } } | undefined)?.$client?.end();
   }
 }
 
