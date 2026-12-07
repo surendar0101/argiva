@@ -53,3 +53,9 @@ Plan: [stage 1 plan](../docs/superpowers/plans/2026-11-27-stage1-pricing-signin.
 - 2026-11-29: stage 1 committed and pushed (46f11ef). Read-only cloud check: no auth secrets, no AUTH_SECRET_NAME in either GitHub environment, deployer has no accessor on the database secrets; production APP_BASE_URL is 'https://'. Nothing changed in the cloud.
 - 2026-11-29: PR #3 merged (b7e919e); CI and staging deploy passed; staging health reports b7e919e. Started the lean code-map update: incremental tool asked for a full rebuild (251 files changed); reusing 301 unchanged nodes, 7 file-analyzer runs.
 - 2026-11-29: code map updated to 46f11ef. 251 changed files re-read in 7 agent runs; unchanged nodes reused; 16 document links repointed to the moved shop pages; layers (added Admin and Pricing) and tour (16 steps) updated by the controller. 447 files, 917 nodes, 2464 edges; validation 0 issues, 11 unconnected-file warnings. temp.sh (owner's copy of the cloud commands) excluded and left in place. Not committed.
+- 2026-12-08: owner has not bought the domain and will set production APP_BASE_URL, test staging and the admin later. Recorded; will guide domain steps when told.
+- 2026-12-08: owner said to proceed to Stage 2 (will commit as they go), then asked for all remaining steps first. Gave the list from docs/plans/README.md.
+- 2026-12-08: Stage 2 design started. Found: ADR 0006 puts purity and finish on the variant, while the 26-27 November flow picks one silver category per product. Asked the owner (question 1).
+- 2026-12-08: Stage 2 Q1 answered: A (one silver type and finish per product, with Copy product).
+- 2026-12-08: asked Stage 2 Q2 (when an Editor's new piece goes on sale) with role proposals from the approved matrix.
+- 2026-12-08: Stage 2 Q2 answered: A. Laid out the build approaches (new tables beside old, or extend old) and a two-part split.

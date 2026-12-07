@@ -22,6 +22,7 @@ The stages bring part of Phase 6 (admin) forward and finish most of what Phase 4
 - Never invent prices, legal facts or tax rules. Use `TODO(owner)` placeholders and list them.
 - UI code uses only `--argiva-*` design variables, never raw colour codes.
 - Every screen is checked on phone, tablet and desktop, with the accessibility checker (axe), the design-quality checker (Impeccable) and Lighthouse.
+- Every new admin feature can be tried in the practice area, in the same release.
 - The shop must keep working after every step. **Do not launch before Stage 4**, and not before Phase 8 is signed off.
 - The last task of every step is documentation, and the step isn't done until it's finished: [README.md](../../README.md), [setup guide](../setup.md), [runbook](../runbook.md), a README for each new app or package, ADRs and [the docs index](../README.md).
 

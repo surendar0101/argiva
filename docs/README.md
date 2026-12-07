@@ -40,6 +40,8 @@ Start here to find any document in the project. When a new document is added, li
 | [Storefront stabilisation plan](superpowers/plans/2026-11-26-stabilisation.md) | Task-by-task plan for that work |
 | [Pricing and dashboard requirements](superpowers/specs/2026-11-27-admin-pricing-overview.md) | The owner's agreed pricing, product and dashboard requirements, in four stages |
 | [Stage 1 design: pricing, sign-in and playground](superpowers/specs/2026-11-27-stage1-pricing-signin-design.md) | What stage 1 builds, and why |
+| [Stage 2 design: products, stock and photos](superpowers/specs/2026-12-08-stage2-products-stock-design.md) | What stage 2 builds in two parts |
+| [Stage 2a plan](superpowers/plans/2026-12-08-stage2a-products-stock-prices.md) | Task-by-task plan for products, stock and prices |
 | [Stage 1 plan](superpowers/plans/2026-11-27-stage1-pricing-signin.md) | Task-by-task plan for stage 1 |
 
 ### Architecture Decision Records
