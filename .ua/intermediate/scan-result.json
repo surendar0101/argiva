@@ -148,7 +148,7 @@
     {
       "path": "apps/web/README.md",
       "language": "markdown",
-      "sizeLines": 210,
+      "sizeLines": 223,
       "fileCategory": "docs"
     },
     {
@@ -166,7 +166,7 @@
     {
       "path": "apps/web/e2e/admin-forbidden.spec.ts",
       "language": "typescript",
-      "sizeLines": 198,
+      "sizeLines": 289,
       "fileCategory": "code"
     },
     {
@@ -178,7 +178,13 @@
     {
       "path": "apps/web/e2e/admin-playground.spec.ts",
       "language": "typescript",
-      "sizeLines": 63,
+      "sizeLines": 119,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/e2e/admin-products.spec.ts",
+      "language": "typescript",
+      "sizeLines": 332,
       "fileCategory": "code"
     },
     {
@@ -190,7 +196,7 @@
     {
       "path": "apps/web/e2e/admin-screens.spec.ts",
       "language": "typescript",
-      "sizeLines": 161,
+      "sizeLines": 289,
       "fileCategory": "code"
     },
     {
@@ -622,7 +628,7 @@
     {
       "path": "apps/web/src/app/admin/help/examples.ts",
       "language": "typescript",
-      "sizeLines": 39,
+      "sizeLines": 63,
       "fileCategory": "code"
     },
     {
@@ -634,13 +640,25 @@
     {
       "path": "apps/web/src/app/admin/help/page.tsx",
       "language": "typescript",
-      "sizeLines": 137,
+      "sizeLines": 242,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/admin/layout.tsx",
       "language": "typescript",
       "sizeLines": 14,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/admin/lists/actions.ts",
+      "language": "typescript",
+      "sizeLines": 44,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/admin/lists/page.tsx",
+      "language": "typescript",
+      "sizeLines": 31,
       "fileCategory": "code"
     },
     {
@@ -652,19 +670,73 @@
     {
       "path": "apps/web/src/app/admin/page.tsx",
       "language": "typescript",
-      "sizeLines": 75,
+      "sizeLines": 64,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/admin/pages.test.tsx",
       "language": "typescript",
-      "sizeLines": 501,
+      "sizeLines": 733,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/admin/playground/page.tsx",
       "language": "typescript",
-      "sizeLines": 35,
+      "sizeLines": 41,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/admin/products/[id]/check/page.tsx",
+      "language": "typescript",
+      "sizeLines": 24,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/admin/products/[id]/page.tsx",
+      "language": "typescript",
+      "sizeLines": 50,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/admin/products/[id]/price/page.tsx",
+      "language": "typescript",
+      "sizeLines": 73,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/admin/products/[id]/sizes/page.tsx",
+      "language": "typescript",
+      "sizeLines": 45,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/admin/products/actions.test.ts",
+      "language": "typescript",
+      "sizeLines": 226,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/admin/products/actions.ts",
+      "language": "typescript",
+      "sizeLines": 192,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/admin/products/new/page.tsx",
+      "language": "typescript",
+      "sizeLines": 36,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/admin/products/page.tsx",
+      "language": "typescript",
+      "sizeLines": 92,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/admin/products/pages.test.tsx",
+      "language": "typescript",
+      "sizeLines": 351,
       "fileCategory": "code"
     },
     {
@@ -760,13 +832,13 @@
     {
       "path": "apps/web/src/components/admin/admin-form.tsx",
       "language": "typescript",
-      "sizeLines": 196,
+      "sizeLines": 214,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/admin-shell.test.tsx",
       "language": "typescript",
-      "sizeLines": 71,
+      "sizeLines": 73,
       "fileCategory": "code"
     },
     {
@@ -778,7 +850,7 @@
     {
       "path": "apps/web/src/components/admin/admin.module.css",
       "language": "css",
-      "sizeLines": 632,
+      "sizeLines": 640,
       "fileCategory": "markup"
     },
     {
@@ -802,13 +874,13 @@
     {
       "path": "apps/web/src/components/admin/form-state.ts",
       "language": "typescript",
-      "sizeLines": 38,
+      "sizeLines": 41,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/guide/guide-panel.tsx",
       "language": "typescript",
-      "sizeLines": 101,
+      "sizeLines": 107,
       "fileCategory": "code"
     },
     {
@@ -820,7 +892,7 @@
     {
       "path": "apps/web/src/components/admin/guide/guide.test.tsx",
       "language": "typescript",
-      "sizeLines": 111,
+      "sizeLines": 134,
       "fileCategory": "code"
     },
     {
@@ -832,7 +904,7 @@
     {
       "path": "apps/web/src/components/admin/guide/steps.ts",
       "language": "typescript",
-      "sizeLines": 49,
+      "sizeLines": 72,
       "fileCategory": "code"
     },
     {
@@ -868,7 +940,7 @@
     {
       "path": "apps/web/src/components/admin/playground/playground.module.css",
       "language": "css",
-      "sizeLines": 101,
+      "sizeLines": 132,
       "fileCategory": "markup"
     },
     {
@@ -880,7 +952,7 @@
     {
       "path": "apps/web/src/components/admin/playground/playground.tsx",
       "language": "typescript",
-      "sizeLines": 355,
+      "sizeLines": 423,
       "fileCategory": "code"
     },
     {
@@ -904,7 +976,145 @@
     {
       "path": "apps/web/src/components/admin/playground/practice-store.ts",
       "language": "typescript",
-      "sizeLines": 365,
+      "sizeLines": 383,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/catalog-actions.ts",
+      "language": "typescript",
+      "sizeLines": 243,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/change.ts",
+      "language": "typescript",
+      "sizeLines": 87,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/copy-real.ts",
+      "language": "typescript",
+      "sizeLines": 145,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/practice-answers.ts",
+      "language": "typescript",
+      "sizeLines": 213,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/practice-products.test.ts",
+      "language": "typescript",
+      "sizeLines": 774,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/practice-products.ts",
+      "language": "typescript",
+      "sizeLines": 14,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/price-actions.ts",
+      "language": "typescript",
+      "sizeLines": 189,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/pricing.ts",
+      "language": "typescript",
+      "sizeLines": 57,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/product-list-view.tsx",
+      "language": "typescript",
+      "sizeLines": 83,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/product-screens.tsx",
+      "language": "typescript",
+      "sizeLines": 159,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/products-practice.test.tsx",
+      "language": "typescript",
+      "sizeLines": 360,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/products-practice.tsx",
+      "language": "typescript",
+      "sizeLines": 182,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/role-panel.tsx",
+      "language": "typescript",
+      "sizeLines": 88,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/samples.ts",
+      "language": "typescript",
+      "sizeLines": 146,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/stock-actions.ts",
+      "language": "typescript",
+      "sizeLines": 251,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/store.ts",
+      "language": "typescript",
+      "sizeLines": 63,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/stored.ts",
+      "language": "typescript",
+      "sizeLines": 200,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/try-in-playground.test.tsx",
+      "language": "typescript",
+      "sizeLines": 48,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/try-in-playground.tsx",
+      "language": "typescript",
+      "sizeLines": 63,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/types.ts",
+      "language": "typescript",
+      "sizeLines": 92,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/use-practice.ts",
+      "language": "typescript",
+      "sizeLines": 54,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/values-view.tsx",
+      "language": "typescript",
+      "sizeLines": 94,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/views.ts",
+      "language": "typescript",
+      "sizeLines": 148,
       "fileCategory": "code"
     },
     {
@@ -916,13 +1126,19 @@
     {
       "path": "apps/web/src/components/admin/pricing/approval-list.test.tsx",
       "language": "typescript",
-      "sizeLines": 154,
+      "sizeLines": 212,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/pricing/approval-list.tsx",
       "language": "typescript",
-      "sizeLines": 176,
+      "sizeLines": 205,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/pricing/approval-view.ts",
+      "language": "typescript",
+      "sizeLines": 33,
       "fileCategory": "code"
     },
     {
@@ -952,7 +1168,7 @@
     {
       "path": "apps/web/src/components/admin/pricing/line-editor.tsx",
       "language": "typescript",
-      "sizeLines": 273,
+      "sizeLines": 275,
       "fileCategory": "code"
     },
     {
@@ -992,6 +1208,132 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/src/components/admin/products/charges-form.tsx",
+      "language": "typescript",
+      "sizeLines": 85,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/check-summary.tsx",
+      "language": "typescript",
+      "sizeLines": 44,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/choices.ts",
+      "language": "typescript",
+      "sizeLines": 12,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/details-form.tsx",
+      "language": "typescript",
+      "sizeLines": 331,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/details-summary.tsx",
+      "language": "typescript",
+      "sizeLines": 42,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/fixtures.ts",
+      "language": "typescript",
+      "sizeLines": 74,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/home-products.tsx",
+      "language": "typescript",
+      "sizeLines": 125,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/list-forms.tsx",
+      "language": "typescript",
+      "sizeLines": 153,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/lists-panel.tsx",
+      "language": "typescript",
+      "sizeLines": 54,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/open-product.tsx",
+      "language": "typescript",
+      "sizeLines": 47,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/piece-forms.tsx",
+      "language": "typescript",
+      "sizeLines": 109,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/price-form.tsx",
+      "language": "typescript",
+      "sizeLines": 39,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/price-step.tsx",
+      "language": "typescript",
+      "sizeLines": 198,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/price-views.tsx",
+      "language": "typescript",
+      "sizeLines": 78,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/product-action-buttons.tsx",
+      "language": "typescript",
+      "sizeLines": 39,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/product-forms.test.tsx",
+      "language": "typescript",
+      "sizeLines": 301,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/product-shell.tsx",
+      "language": "typescript",
+      "sizeLines": 65,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/products.module.css",
+      "language": "css",
+      "sizeLines": 39,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/sizes-form.tsx",
+      "language": "typescript",
+      "sizeLines": 103,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/sizes-step.tsx",
+      "language": "typescript",
+      "sizeLines": 126,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/step-form.tsx",
+      "language": "typescript",
+      "sizeLines": 85,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/src/components/admin/refused.tsx",
       "language": "typescript",
       "sizeLines": 16,
@@ -1006,7 +1348,7 @@
     {
       "path": "apps/web/src/components/admin/sections.ts",
       "language": "typescript",
-      "sizeLines": 27,
+      "sizeLines": 29,
       "fileCategory": "code"
     },
     {
@@ -1294,13 +1636,13 @@
     {
       "path": "apps/web/src/lib/change-view.test.ts",
       "language": "typescript",
-      "sizeLines": 108,
+      "sizeLines": 147,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/lib/change-view.ts",
       "language": "typescript",
-      "sizeLines": 99,
+      "sizeLines": 128,
       "fileCategory": "code"
     },
     {
@@ -1354,7 +1696,67 @@
     {
       "path": "apps/web/src/lib/pricing-limits.ts",
       "language": "typescript",
-      "sizeLines": 18,
+      "sizeLines": 31,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/product-answer.ts",
+      "language": "typescript",
+      "sizeLines": 27,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/product-charges.ts",
+      "language": "typescript",
+      "sizeLines": 140,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/product-checklist.test.ts",
+      "language": "typescript",
+      "sizeLines": 27,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/product-checklist.ts",
+      "language": "typescript",
+      "sizeLines": 20,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/product-form.test.ts",
+      "language": "typescript",
+      "sizeLines": 230,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/product-form.ts",
+      "language": "typescript",
+      "sizeLines": 231,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/product-labels.ts",
+      "language": "typescript",
+      "sizeLines": 17,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/product-rules.test.ts",
+      "language": "typescript",
+      "sizeLines": 30,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/product-schema.ts",
+      "language": "typescript",
+      "sizeLines": 313,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/refusal-messages.ts",
+      "language": "typescript",
+      "sizeLines": 123,
       "fileCategory": "code"
     },
     {
@@ -1379,6 +1781,18 @@
       "path": "apps/web/src/lib/seo.ts",
       "language": "typescript",
       "sizeLines": 119,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/value-schemas.ts",
+      "language": "typescript",
+      "sizeLines": 58,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/weights.ts",
+      "language": "typescript",
+      "sizeLines": 51,
       "fileCategory": "code"
     },
     {
@@ -1414,7 +1828,13 @@
     {
       "path": "apps/web/src/server/admin/audit.ts",
       "language": "typescript",
-      "sizeLines": 103,
+      "sizeLines": 117,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/catalog-schema.integration.test.ts",
+      "language": "typescript",
+      "sizeLines": 228,
       "fileCategory": "code"
     },
     {
@@ -1426,19 +1846,43 @@
     {
       "path": "apps/web/src/server/admin/change-requests.ts",
       "language": "typescript",
-      "sizeLines": 191,
+      "sizeLines": 269,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/editor-prices.integration.test.ts",
+      "language": "typescript",
+      "sizeLines": 195,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/server/admin/guide.integration.test.ts",
       "language": "typescript",
-      "sizeLines": 133,
+      "sizeLines": 154,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/server/admin/guide.ts",
       "language": "typescript",
-      "sizeLines": 71,
+      "sizeLines": 76,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/home-stock.integration.test.ts",
+      "language": "typescript",
+      "sizeLines": 58,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/lists.integration.test.ts",
+      "language": "typescript",
+      "sizeLines": 241,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/lists.ts",
+      "language": "typescript",
+      "sizeLines": 239,
       "fileCategory": "code"
     },
     {
@@ -1472,15 +1916,87 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/src/server/admin/piece-charges.integration.test.ts",
+      "language": "typescript",
+      "sizeLines": 174,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/pieces.integration.test.ts",
+      "language": "typescript",
+      "sizeLines": 404,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/pieces.ts",
+      "language": "typescript",
+      "sizeLines": 317,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/price-target.ts",
+      "language": "typescript",
+      "sizeLines": 113,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/prices.integration.test.ts",
+      "language": "typescript",
+      "sizeLines": 489,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/prices.ts",
+      "language": "typescript",
+      "sizeLines": 382,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/src/server/admin/pricing-admin.integration.test.ts",
       "language": "typescript",
-      "sizeLines": 1184,
+      "sizeLines": 1198,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/server/admin/pricing-shared.ts",
       "language": "typescript",
-      "sizeLines": 440,
+      "sizeLines": 339,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/product-choices.integration.test.ts",
+      "language": "typescript",
+      "sizeLines": 31,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/product-draft.ts",
+      "language": "typescript",
+      "sizeLines": 47,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/product-reads.ts",
+      "language": "typescript",
+      "sizeLines": 393,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/product-writes.ts",
+      "language": "typescript",
+      "sizeLines": 57,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/products.integration.test.ts",
+      "language": "typescript",
+      "sizeLines": 704,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/products.ts",
+      "language": "typescript",
+      "sizeLines": 343,
       "fileCategory": "code"
     },
     {
@@ -1496,9 +2012,15 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/src/server/admin/saved-price.ts",
+      "language": "typescript",
+      "sizeLines": 26,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/src/server/admin/settings.ts",
       "language": "typescript",
-      "sizeLines": 145,
+      "sizeLines": 151,
       "fileCategory": "code"
     },
     {
@@ -1511,6 +2033,18 @@
       "path": "apps/web/src/server/admin/staff.ts",
       "language": "typescript",
       "sizeLines": 324,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/stock.integration.test.ts",
+      "language": "typescript",
+      "sizeLines": 313,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/stock.ts",
+      "language": "typescript",
+      "sizeLines": 271,
       "fileCategory": "code"
     },
     {
@@ -1576,7 +2110,7 @@
     {
       "path": "apps/web/src/server/auth/mfa.integration.test.ts",
       "language": "typescript",
-      "sizeLines": 772,
+      "sizeLines": 776,
       "fileCategory": "code"
     },
     {
@@ -1634,6 +2168,12 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/test/catalog-fixtures.ts",
+      "language": "typescript",
+      "sizeLines": 195,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/test/integration-database.ts",
       "language": "typescript",
       "sizeLines": 23,
@@ -1672,7 +2212,7 @@
     {
       "path": "docs/README.md",
       "language": "markdown",
-      "sizeLines": 86,
+      "sizeLines": 89,
       "fileCategory": "docs"
     },
     {
@@ -1778,9 +2318,15 @@
       "fileCategory": "docs"
     },
     {
+      "path": "docs/adr/0018-product-and-stock-model.md",
+      "language": "markdown",
+      "sizeLines": 64,
+      "fileCategory": "docs"
+    },
+    {
       "path": "docs/adr/README.md",
       "language": "markdown",
-      "sizeLines": 20,
+      "sizeLines": 22,
       "fileCategory": "docs"
     },
     {
@@ -1798,7 +2344,7 @@
     {
       "path": "docs/decisions.md",
       "language": "markdown",
-      "sizeLines": 29,
+      "sizeLines": 30,
       "fileCategory": "docs"
     },
     {
@@ -1834,19 +2380,19 @@
     {
       "path": "docs/plans/README.md",
       "language": "markdown",
-      "sizeLines": 89,
+      "sizeLines": 91,
       "fileCategory": "docs"
     },
     {
       "path": "docs/runbook.md",
       "language": "markdown",
-      "sizeLines": 716,
+      "sizeLines": 808,
       "fileCategory": "docs"
     },
     {
       "path": "docs/setup.md",
       "language": "markdown",
-      "sizeLines": 667,
+      "sizeLines": 669,
       "fileCategory": "docs"
     },
     {
@@ -1886,6 +2432,12 @@
       "fileCategory": "docs"
     },
     {
+      "path": "docs/superpowers/plans/2026-12-08-stage2a-products-stock-prices.md",
+      "language": "markdown",
+      "sizeLines": 239,
+      "fileCategory": "docs"
+    },
+    {
       "path": "docs/superpowers/specs/2026-11-12-storefront-design.md",
       "language": "markdown",
       "sizeLines": 73,
@@ -1913,6 +2465,12 @@
       "path": "docs/superpowers/specs/2026-11-27-stage1-pricing-signin-design.md",
       "language": "markdown",
       "sizeLines": 115,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-12-08-stage2-products-stock-design.md",
+      "language": "markdown",
+      "sizeLines": 160,
       "fileCategory": "docs"
     },
     {
@@ -1978,7 +2536,7 @@
     {
       "path": "packages/db/README.md",
       "language": "markdown",
-      "sizeLines": 91,
+      "sizeLines": 112,
       "fileCategory": "docs"
     },
     {
@@ -2012,6 +2570,12 @@
       "fileCategory": "data"
     },
     {
+      "path": "packages/db/drizzle/0004_dry_meggan.sql",
+      "language": "sql",
+      "sizeLines": 137,
+      "fileCategory": "data"
+    },
+    {
       "path": "packages/db/drizzle/meta/0000_snapshot.json",
       "language": "json",
       "sizeLines": 875,
@@ -2036,9 +2600,15 @@
       "fileCategory": "config"
     },
     {
+      "path": "packages/db/drizzle/meta/0004_snapshot.json",
+      "language": "json",
+      "sizeLines": 2882,
+      "fileCategory": "config"
+    },
+    {
       "path": "packages/db/drizzle/meta/_journal.json",
       "language": "json",
-      "sizeLines": 33,
+      "sizeLines": 40,
       "fileCategory": "config"
     },
     {
@@ -2092,13 +2662,13 @@
     {
       "path": "packages/db/src/schema.test.ts",
       "language": "typescript",
-      "sizeLines": 351,
+      "sizeLines": 570,
       "fileCategory": "code"
     },
     {
       "path": "packages/db/src/schema.ts",
       "language": "typescript",
-      "sizeLines": 434,
+      "sizeLines": 673,
       "fileCategory": "code"
     },
     {
@@ -2212,13 +2782,13 @@
     {
       "path": "packages/domain/README.md",
       "language": "markdown",
-      "sizeLines": 45,
+      "sizeLines": 93,
       "fileCategory": "docs"
     },
     {
       "path": "packages/domain/package.json",
       "language": "json",
-      "sizeLines": 18,
+      "sizeLines": 21,
       "fileCategory": "config"
     },
     {
@@ -2236,19 +2806,19 @@
     {
       "path": "packages/domain/src/index.ts",
       "language": "typescript",
-      "sizeLines": 4,
+      "sizeLines": 6,
       "fileCategory": "code"
     },
     {
       "path": "packages/domain/src/permissions.test.ts",
       "language": "typescript",
-      "sizeLines": 65,
+      "sizeLines": 81,
       "fileCategory": "code"
     },
     {
       "path": "packages/domain/src/permissions.ts",
       "language": "typescript",
-      "sizeLines": 46,
+      "sizeLines": 76,
       "fileCategory": "code"
     },
     {
@@ -2261,6 +2831,30 @@
       "path": "packages/domain/src/pricing.ts",
       "language": "typescript",
       "sizeLines": 138,
+      "fileCategory": "code"
+    },
+    {
+      "path": "packages/domain/src/product-changes.test.ts",
+      "language": "typescript",
+      "sizeLines": 268,
+      "fileCategory": "code"
+    },
+    {
+      "path": "packages/domain/src/product-changes.ts",
+      "language": "typescript",
+      "sizeLines": 292,
+      "fileCategory": "code"
+    },
+    {
+      "path": "packages/domain/src/products.test.ts",
+      "language": "typescript",
+      "sizeLines": 264,
+      "fileCategory": "code"
+    },
+    {
+      "path": "packages/domain/src/products.ts",
+      "language": "typescript",
+      "sizeLines": 171,
       "fileCategory": "code"
     },
     {
@@ -2708,9 +3302,9 @@
       "fileCategory": "config"
     }
   ],
-  "totalFiles": 447,
-  "filteredByIgnore": 586,
-  "estimatedComplexity": "large",
+  "totalFiles": 546,
+  "filteredByIgnore": 587,
+  "estimatedComplexity": "very-large",
   "importMap": {
     ".dockerignore": [],
     ".env.example": [],
@@ -2751,6 +3345,10 @@
       "apps/web/e2e/test-settings.mjs"
     ],
     "apps/web/e2e/admin-playground.spec.ts": [
+      "apps/web/e2e/admin-fixtures.ts",
+      "apps/web/e2e/test-people.ts"
+    ],
+    "apps/web/e2e/admin-products.spec.ts": [
       "apps/web/e2e/admin-fixtures.ts",
       "apps/web/e2e/test-people.ts"
     ],
@@ -3063,10 +3661,31 @@
       "apps/web/src/components/admin/guide/show-guide.tsx",
       "apps/web/src/components/admin/playground/explain-change.ts",
       "apps/web/src/components/admin/refused.tsx",
+      "apps/web/src/lib/product-labels.ts",
       "apps/web/src/lib/rupees.ts",
       "apps/web/src/server/admin/open-admin.ts"
     ],
     "apps/web/src/app/admin/layout.tsx": [],
+    "apps/web/src/app/admin/lists/actions.ts": [
+      "apps/web/src/components/admin/form-state.ts",
+      "apps/web/src/lib/pricing-answer.ts",
+      "apps/web/src/lib/product-answer.ts",
+      "apps/web/src/lib/product-form.ts",
+      "apps/web/src/server/admin/lists.ts",
+      "apps/web/src/server/admin/open-admin.ts",
+      "apps/web/src/server/admin/stock.ts"
+    ],
+    "apps/web/src/app/admin/lists/page.tsx": [
+      "apps/web/src/app/admin/lists/actions.ts",
+      "apps/web/src/components/admin/admin-shell.tsx",
+      "apps/web/src/components/admin/pricing/unavailable.tsx",
+      "apps/web/src/components/admin/products/list-forms.tsx",
+      "apps/web/src/components/admin/products/lists-panel.tsx",
+      "apps/web/src/components/admin/refused.tsx",
+      "apps/web/src/server/admin/lists.ts",
+      "apps/web/src/server/admin/open-admin.ts",
+      "apps/web/src/server/admin/stock.ts"
+    ],
     "apps/web/src/app/admin/not-found.tsx": [
       "apps/web/src/components/admin/admin.module.css"
     ],
@@ -3078,13 +3697,14 @@
       "apps/web/src/components/admin/guide/guide-panel.tsx",
       "apps/web/src/components/admin/guide/steps.ts",
       "apps/web/src/components/admin/pricing/approval-list.tsx",
+      "apps/web/src/components/admin/pricing/approval-view.ts",
       "apps/web/src/components/admin/pricing/unavailable.tsx",
+      "apps/web/src/components/admin/products/home-products.tsx",
       "apps/web/src/components/admin/refused.tsx",
-      "apps/web/src/lib/change-view.ts",
-      "apps/web/src/lib/when.ts",
       "apps/web/src/server/admin/change-requests.ts",
       "apps/web/src/server/admin/guide.ts",
-      "apps/web/src/server/admin/open-admin.ts"
+      "apps/web/src/server/admin/open-admin.ts",
+      "apps/web/src/server/admin/product-reads.ts"
     ],
     "apps/web/src/app/admin/pages.test.tsx": [
       "apps/web/src/app/admin/categories/[id]/page.tsx",
@@ -3109,6 +3729,95 @@
       "apps/web/src/components/admin/refused.tsx",
       "apps/web/src/server/admin/categories.ts",
       "apps/web/src/server/admin/open-admin.ts"
+    ],
+    "apps/web/src/app/admin/products/[id]/check/page.tsx": [
+      "apps/web/src/components/admin/products/check-summary.tsx",
+      "apps/web/src/components/admin/products/open-product.tsx",
+      "apps/web/src/components/admin/products/product-shell.tsx",
+      "apps/web/src/components/admin/refused.tsx",
+      "apps/web/src/server/admin/open-admin.ts"
+    ],
+    "apps/web/src/app/admin/products/[id]/page.tsx": [
+      "apps/web/src/app/admin/products/actions.ts",
+      "apps/web/src/components/admin/pricing/unavailable.tsx",
+      "apps/web/src/components/admin/products/details-form.tsx",
+      "apps/web/src/components/admin/products/details-summary.tsx",
+      "apps/web/src/components/admin/products/open-product.tsx",
+      "apps/web/src/components/admin/products/product-shell.tsx",
+      "apps/web/src/components/admin/refused.tsx",
+      "apps/web/src/server/admin/open-admin.ts"
+    ],
+    "apps/web/src/app/admin/products/[id]/price/page.tsx": [
+      "apps/web/src/app/admin/products/actions.ts",
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/playground/products/try-in-playground.tsx",
+      "apps/web/src/components/admin/pricing/unavailable.tsx",
+      "apps/web/src/components/admin/products/open-product.tsx",
+      "apps/web/src/components/admin/products/price-step.tsx",
+      "apps/web/src/components/admin/products/product-shell.tsx",
+      "apps/web/src/components/admin/refused.tsx",
+      "apps/web/src/server/admin/categories.ts",
+      "apps/web/src/server/admin/change-requests.ts",
+      "apps/web/src/server/admin/open-admin.ts",
+      "apps/web/src/server/admin/prices.ts"
+    ],
+    "apps/web/src/app/admin/products/[id]/sizes/page.tsx": [
+      "apps/web/src/app/admin/products/actions.ts",
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/products/open-product.tsx",
+      "apps/web/src/components/admin/products/product-shell.tsx",
+      "apps/web/src/components/admin/products/sizes-step.tsx",
+      "apps/web/src/components/admin/refused.tsx",
+      "apps/web/src/server/admin/lists.ts",
+      "apps/web/src/server/admin/open-admin.ts"
+    ],
+    "apps/web/src/app/admin/products/actions.test.ts": [
+      "apps/web/src/app/admin/lists/actions.ts",
+      "apps/web/src/app/admin/products/actions.ts"
+    ],
+    "apps/web/src/app/admin/products/actions.ts": [
+      "apps/web/src/components/admin/form-state.ts",
+      "apps/web/src/lib/pricing-answer.ts",
+      "apps/web/src/lib/product-answer.ts",
+      "apps/web/src/lib/product-charges.ts",
+      "apps/web/src/lib/product-form.ts",
+      "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/server/admin/open-admin.ts",
+      "apps/web/src/server/admin/pieces.ts",
+      "apps/web/src/server/admin/prices.ts",
+      "apps/web/src/server/admin/product-reads.ts",
+      "apps/web/src/server/admin/products.ts",
+      "apps/web/src/server/admin/stock.ts",
+      "apps/web/src/server/auth/guard.ts"
+    ],
+    "apps/web/src/app/admin/products/new/page.tsx": [
+      "apps/web/src/app/admin/products/actions.ts",
+      "apps/web/src/components/admin/admin-shell.tsx",
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/pricing/unavailable.tsx",
+      "apps/web/src/components/admin/products/details-form.tsx",
+      "apps/web/src/components/admin/products/open-product.tsx",
+      "apps/web/src/components/admin/refused.tsx",
+      "apps/web/src/server/admin/open-admin.ts"
+    ],
+    "apps/web/src/app/admin/products/page.tsx": [
+      "apps/web/src/components/admin/admin-shell.tsx",
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/pricing/unavailable.tsx",
+      "apps/web/src/components/admin/refused.tsx",
+      "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/server/admin/open-admin.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/app/admin/products/pages.test.tsx": [
+      "apps/web/src/app/admin/lists/page.tsx",
+      "apps/web/src/app/admin/products/[id]/check/page.tsx",
+      "apps/web/src/app/admin/products/[id]/page.tsx",
+      "apps/web/src/app/admin/products/[id]/price/page.tsx",
+      "apps/web/src/app/admin/products/[id]/sizes/page.tsx",
+      "apps/web/src/app/admin/products/new/page.tsx",
+      "apps/web/src/app/admin/products/page.tsx",
+      "apps/web/src/components/admin/products/fixtures.ts"
     ],
     "apps/web/src/app/admin/settings/actions.ts": [
       "apps/web/src/components/admin/form-state.ts",
@@ -3282,6 +3991,7 @@
       "apps/web/src/components/admin/playground/practice-form.tsx",
       "apps/web/src/components/admin/playground/practice-readers.ts",
       "apps/web/src/components/admin/playground/practice-store.ts",
+      "apps/web/src/components/admin/playground/products/products-practice.tsx",
       "apps/web/src/components/admin/playground/publish-list.tsx",
       "apps/web/src/components/admin/use-hydrated.ts",
       "apps/web/src/lib/pricing-labels.ts",
@@ -3307,6 +4017,193 @@
       "apps/web/src/components/admin/playground/explain-change.ts",
       "apps/web/src/lib/pricing-limits.ts"
     ],
+    "apps/web/src/components/admin/playground/products/catalog-actions.ts": [
+      "apps/web/src/components/admin/playground/products/change.ts",
+      "apps/web/src/components/admin/playground/products/samples.ts",
+      "apps/web/src/components/admin/playground/products/types.ts",
+      "apps/web/src/lib/pricing-limits.ts",
+      "apps/web/src/lib/product-charges.ts",
+      "apps/web/src/lib/product-schema.ts",
+      "apps/web/src/lib/refusal-messages.ts",
+      "apps/web/src/server/admin/lists.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/change.ts": [
+      "apps/web/src/components/admin/playground/products/stored.ts",
+      "apps/web/src/components/admin/playground/products/types.ts",
+      "apps/web/src/lib/refusal-messages.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/copy-real.ts": [
+      "apps/web/src/components/admin/playground/products/change.ts",
+      "apps/web/src/components/admin/playground/products/types.ts",
+      "apps/web/src/components/admin/products/choices.ts",
+      "apps/web/src/lib/pricing-limits.ts",
+      "apps/web/src/lib/product-schema.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/practice-answers.ts": [
+      "apps/web/src/components/admin/form-state.ts",
+      "apps/web/src/components/admin/playground/products/catalog-actions.ts",
+      "apps/web/src/components/admin/playground/products/price-actions.ts",
+      "apps/web/src/components/admin/playground/products/stock-actions.ts",
+      "apps/web/src/components/admin/playground/products/types.ts",
+      "apps/web/src/components/admin/playground/products/use-practice.ts",
+      "apps/web/src/lib/pricing-answer.ts",
+      "apps/web/src/lib/pricing-form.ts",
+      "apps/web/src/lib/product-charges.ts",
+      "apps/web/src/lib/product-form.ts",
+      "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/lib/refusal-messages.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/practice-products.test.ts": [
+      "apps/web/src/components/admin/playground/practice-store.ts",
+      "apps/web/src/components/admin/playground/products/practice-products.ts",
+      "apps/web/src/lib/product-schema.ts",
+      "apps/web/src/lib/refusal-messages.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/practice-products.ts": [],
+    "apps/web/src/components/admin/playground/products/price-actions.ts": [
+      "apps/web/src/components/admin/playground/products/change.ts",
+      "apps/web/src/components/admin/playground/products/pricing.ts",
+      "apps/web/src/components/admin/playground/products/stored.ts",
+      "apps/web/src/components/admin/playground/products/types.ts",
+      "apps/web/src/lib/product-charges.ts",
+      "apps/web/src/lib/product-schema.ts",
+      "apps/web/src/lib/refusal-messages.ts",
+      "apps/web/src/server/admin/prices.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/pricing.ts": [
+      "apps/web/src/components/admin/playground/products/types.ts",
+      "apps/web/src/lib/product-charges.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/product-list-view.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/playground/playground.module.css",
+      "apps/web/src/components/admin/playground/products/types.ts",
+      "apps/web/src/components/admin/playground/products/views.ts",
+      "apps/web/src/components/admin/products/home-products.tsx",
+      "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/product-screens.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/playground/products/practice-answers.ts",
+      "apps/web/src/components/admin/playground/products/price-actions.ts",
+      "apps/web/src/components/admin/playground/products/types.ts",
+      "apps/web/src/components/admin/playground/products/views.ts",
+      "apps/web/src/components/admin/products/check-summary.tsx",
+      "apps/web/src/components/admin/products/details-form.tsx",
+      "apps/web/src/components/admin/products/details-summary.tsx",
+      "apps/web/src/components/admin/products/price-step.tsx",
+      "apps/web/src/components/admin/products/product-action-buttons.tsx",
+      "apps/web/src/components/admin/products/products.module.css",
+      "apps/web/src/components/admin/products/sizes-step.tsx",
+      "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/products-practice.test.tsx": [
+      "apps/web/src/components/admin/playground/playground.tsx",
+      "apps/web/src/components/admin/playground/practice-store.ts",
+      "apps/web/src/components/admin/playground/products/products-practice.tsx",
+      "apps/web/src/components/admin/playground/products/store.ts",
+      "apps/web/src/lib/refusal-messages.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/products-practice.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/playground/playground.module.css",
+      "apps/web/src/components/admin/playground/products/practice-answers.ts",
+      "apps/web/src/components/admin/playground/products/product-list-view.tsx",
+      "apps/web/src/components/admin/playground/products/product-screens.tsx",
+      "apps/web/src/components/admin/playground/products/role-panel.tsx",
+      "apps/web/src/components/admin/playground/products/types.ts",
+      "apps/web/src/components/admin/playground/products/use-practice.ts",
+      "apps/web/src/components/admin/playground/products/values-view.tsx",
+      "apps/web/src/components/admin/playground/products/views.ts",
+      "apps/web/src/components/admin/pricing/approval-list.tsx",
+      "apps/web/src/components/admin/pricing/approval-view.ts",
+      "apps/web/src/components/admin/products/list-forms.tsx",
+      "apps/web/src/components/admin/products/lists-panel.tsx",
+      "apps/web/src/components/admin/use-hydrated.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/role-panel.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/playground/playground.module.css"
+    ],
+    "apps/web/src/components/admin/playground/products/samples.ts": [
+      "apps/web/src/components/admin/playground/products/types.ts",
+      "apps/web/src/lib/pricing-limits.ts",
+      "apps/web/src/lib/product-schema.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/stock-actions.ts": [
+      "apps/web/src/components/admin/playground/products/change.ts",
+      "apps/web/src/components/admin/playground/products/types.ts",
+      "apps/web/src/lib/pricing-limits.ts",
+      "apps/web/src/lib/product-charges.ts",
+      "apps/web/src/lib/product-schema.ts",
+      "apps/web/src/lib/refusal-messages.ts",
+      "apps/web/src/lib/weights.ts",
+      "apps/web/src/server/admin/pieces.ts",
+      "apps/web/src/server/admin/stock.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/store.ts": [
+      "apps/web/src/components/admin/playground/practice-store.ts",
+      "apps/web/src/components/admin/playground/products/samples.ts",
+      "apps/web/src/components/admin/playground/products/stored.ts",
+      "apps/web/src/components/admin/playground/products/types.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/stored.ts": [
+      "apps/web/src/components/admin/playground/products/types.ts",
+      "apps/web/src/lib/pricing-labels.ts",
+      "apps/web/src/lib/pricing-limits.ts",
+      "apps/web/src/lib/product-schema.ts",
+      "apps/web/src/lib/value-schemas.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/try-in-playground.test.tsx": [
+      "apps/web/src/components/admin/playground/products/samples.ts",
+      "apps/web/src/components/admin/playground/products/store.ts",
+      "apps/web/src/components/admin/playground/products/try-in-playground.tsx",
+      "apps/web/src/components/admin/playground/products/views.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/try-in-playground.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/playground/practice-store.ts",
+      "apps/web/src/components/admin/playground/products/copy-real.ts",
+      "apps/web/src/components/admin/playground/products/store.ts",
+      "apps/web/src/components/admin/products/choices.ts",
+      "apps/web/src/components/admin/use-hydrated.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/types.ts": [
+      "apps/web/src/lib/product-schema.ts",
+      "apps/web/src/server/admin/categories.ts",
+      "apps/web/src/server/admin/lists.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/use-practice.ts": [
+      "apps/web/src/components/admin/playground/practice-store.ts",
+      "apps/web/src/components/admin/playground/products/store.ts",
+      "apps/web/src/components/admin/playground/products/types.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/values-view.tsx": [
+      "apps/web/src/components/admin/admin-form.tsx",
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/playground/playground.module.css",
+      "apps/web/src/components/admin/playground/products/practice-answers.ts",
+      "apps/web/src/components/admin/playground/products/types.ts",
+      "apps/web/src/components/admin/playground/products/views.ts",
+      "apps/web/src/components/admin/pricing/category-editor.tsx",
+      "apps/web/src/components/admin/pricing/save-status.tsx",
+      "apps/web/src/components/admin/use-admin-action.ts",
+      "apps/web/src/lib/pricing-labels.ts",
+      "apps/web/src/lib/rupees.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/views.ts": [
+      "apps/web/src/components/admin/playground/products/pricing.ts",
+      "apps/web/src/components/admin/playground/products/types.ts",
+      "apps/web/src/components/admin/products/choices.ts",
+      "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/server/admin/change-requests.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
     "apps/web/src/components/admin/playground/publish-list.tsx": [
       "apps/web/src/components/admin/admin.module.css",
       "apps/web/src/components/admin/playground/explain-change.ts",
@@ -3328,6 +4225,12 @@
       "apps/web/src/components/admin/use-admin-action.ts",
       "apps/web/src/components/admin/use-hydrated.ts",
       "apps/web/src/lib/change-view.ts"
+    ],
+    "apps/web/src/components/admin/pricing/approval-view.ts": [
+      "apps/web/src/components/admin/pricing/approval-list.tsx",
+      "apps/web/src/lib/change-view.ts",
+      "apps/web/src/lib/when.ts",
+      "apps/web/src/server/admin/change-requests.ts"
     ],
     "apps/web/src/components/admin/pricing/category-editor.tsx": [
       "apps/web/src/components/admin/admin-form.tsx",
@@ -3404,6 +4307,172 @@
     "apps/web/src/components/admin/pricing/use-pricing-form.ts": [
       "apps/web/src/components/admin/form-state.ts",
       "apps/web/src/components/admin/use-admin-action.ts"
+    ],
+    "apps/web/src/components/admin/products/charges-form.tsx": [
+      "apps/web/src/components/admin/admin-form.tsx",
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/pricing/line-editor.tsx",
+      "apps/web/src/components/admin/products/step-form.tsx",
+      "apps/web/src/lib/change-view.ts",
+      "apps/web/src/lib/rupees.ts"
+    ],
+    "apps/web/src/components/admin/products/check-summary.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/products/price-views.tsx",
+      "apps/web/src/lib/product-checklist.ts",
+      "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/components/admin/products/choices.ts": [
+      "apps/web/src/server/admin/categories.ts",
+      "apps/web/src/server/admin/lists.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/components/admin/products/details-form.tsx": [
+      "apps/web/src/components/admin/admin-form.tsx",
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/form-state.ts",
+      "apps/web/src/components/admin/pricing/save-status.tsx",
+      "apps/web/src/components/admin/pricing/use-pricing-form.ts",
+      "apps/web/src/components/admin/products/choices.ts",
+      "apps/web/src/components/admin/products/step-form.tsx",
+      "apps/web/src/components/admin/use-hydrated.ts",
+      "apps/web/src/lib/pricing-labels.ts",
+      "apps/web/src/lib/product-charges.ts",
+      "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/lib/rupees.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/components/admin/products/details-summary.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/products/choices.ts",
+      "apps/web/src/lib/pricing-labels.ts",
+      "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/components/admin/products/fixtures.ts": [
+      "apps/web/src/components/admin/products/choices.ts",
+      "apps/web/src/server/admin/categories.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/components/admin/products/home-products.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/components/admin/products/list-forms.tsx": [
+      "apps/web/src/components/admin/admin-form.tsx",
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/products/step-form.tsx",
+      "apps/web/src/components/admin/use-hydrated.ts",
+      "apps/web/src/lib/pricing-limits.ts",
+      "apps/web/src/server/admin/lists.ts"
+    ],
+    "apps/web/src/components/admin/products/lists-panel.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/products/list-forms.tsx",
+      "apps/web/src/components/admin/products/step-form.tsx",
+      "apps/web/src/server/admin/lists.ts"
+    ],
+    "apps/web/src/components/admin/products/open-product.tsx": [
+      "apps/web/src/components/admin/admin-shell.tsx",
+      "apps/web/src/components/admin/pricing/unavailable.tsx",
+      "apps/web/src/components/admin/products/choices.ts",
+      "apps/web/src/server/admin/categories.ts",
+      "apps/web/src/server/admin/lists.ts",
+      "apps/web/src/server/admin/product-reads.ts",
+      "apps/web/src/server/auth/guard.ts"
+    ],
+    "apps/web/src/components/admin/products/piece-forms.tsx": [
+      "apps/web/src/components/admin/admin-form.tsx",
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/products/step-form.tsx",
+      "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/lib/rupees.ts",
+      "apps/web/src/lib/weights.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/components/admin/products/price-form.tsx": [
+      "apps/web/src/components/admin/admin-form.tsx",
+      "apps/web/src/components/admin/products/step-form.tsx"
+    ],
+    "apps/web/src/components/admin/products/price-step.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/pricing/unavailable.tsx",
+      "apps/web/src/components/admin/products/charges-form.tsx",
+      "apps/web/src/components/admin/products/price-form.tsx",
+      "apps/web/src/components/admin/products/price-views.tsx",
+      "apps/web/src/components/admin/products/products.module.css",
+      "apps/web/src/components/admin/products/step-form.tsx",
+      "apps/web/src/lib/change-view.ts",
+      "apps/web/src/lib/product-charges.ts",
+      "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/server/admin/categories.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/components/admin/products/price-views.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/lib/rupees.ts",
+      "apps/web/src/lib/when.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/components/admin/products/product-action-buttons.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/products/step-form.tsx",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/components/admin/products/product-forms.test.tsx": [
+      "apps/web/src/components/admin/form-state.ts",
+      "apps/web/src/components/admin/products/charges-form.tsx",
+      "apps/web/src/components/admin/products/details-form.tsx",
+      "apps/web/src/components/admin/products/fixtures.ts",
+      "apps/web/src/components/admin/products/list-forms.tsx",
+      "apps/web/src/components/admin/products/piece-forms.tsx",
+      "apps/web/src/components/admin/products/price-form.tsx",
+      "apps/web/src/components/admin/products/price-step.tsx",
+      "apps/web/src/components/admin/products/sizes-form.tsx",
+      "apps/web/src/lib/product-form.ts"
+    ],
+    "apps/web/src/components/admin/products/product-shell.tsx": [
+      "apps/web/src/app/admin/products/actions.ts",
+      "apps/web/src/components/admin/admin-shell.tsx",
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/products/product-action-buttons.tsx",
+      "apps/web/src/components/admin/products/products.module.css",
+      "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/server/admin/product-reads.ts",
+      "apps/web/src/server/auth/guard.ts"
+    ],
+    "apps/web/src/components/admin/products/products.module.css": [],
+    "apps/web/src/components/admin/products/sizes-form.tsx": [
+      "apps/web/src/components/admin/admin-form.tsx",
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/products/step-form.tsx",
+      "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/lib/rupees.ts",
+      "apps/web/src/server/admin/lists.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/components/admin/products/sizes-step.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/pricing/unavailable.tsx",
+      "apps/web/src/components/admin/products/piece-forms.tsx",
+      "apps/web/src/components/admin/products/price-views.tsx",
+      "apps/web/src/components/admin/products/products.module.css",
+      "apps/web/src/components/admin/products/sizes-form.tsx",
+      "apps/web/src/components/admin/products/step-form.tsx",
+      "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/lib/rupees.ts",
+      "apps/web/src/server/admin/lists.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/components/admin/products/step-form.tsx": [
+      "apps/web/src/components/admin/admin-form.tsx",
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/form-state.ts",
+      "apps/web/src/components/admin/pricing/save-status.tsx",
+      "apps/web/src/components/admin/use-admin-action.ts",
+      "apps/web/src/components/admin/use-hydrated.ts"
     ],
     "apps/web/src/components/admin/refused.tsx": [
       "apps/web/src/components/admin/admin-shell.tsx",
@@ -3591,6 +4660,49 @@
     ],
     "apps/web/src/lib/pricing-labels.ts": [],
     "apps/web/src/lib/pricing-limits.ts": [],
+    "apps/web/src/lib/product-answer.ts": [
+      "apps/web/src/components/admin/form-state.ts",
+      "apps/web/src/lib/pricing-answer.ts",
+      "apps/web/src/server/admin/pricing-shared.ts"
+    ],
+    "apps/web/src/lib/product-charges.ts": [
+      "apps/web/src/lib/pricing-limits.ts",
+      "apps/web/src/lib/refusal-messages.ts"
+    ],
+    "apps/web/src/lib/product-checklist.test.ts": [
+      "apps/web/src/lib/product-checklist.ts"
+    ],
+    "apps/web/src/lib/product-checklist.ts": [],
+    "apps/web/src/lib/product-form.test.ts": [
+      "apps/web/src/lib/product-form.ts"
+    ],
+    "apps/web/src/lib/product-form.ts": [
+      "apps/web/src/lib/pricing-form.ts",
+      "apps/web/src/lib/pricing-labels.ts",
+      "apps/web/src/lib/pricing-limits.ts",
+      "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/lib/rupees.ts",
+      "apps/web/src/lib/weights.ts",
+      "apps/web/src/server/admin/lists.ts",
+      "apps/web/src/server/admin/pieces.ts",
+      "apps/web/src/server/admin/prices.ts",
+      "apps/web/src/server/admin/product-draft.ts",
+      "apps/web/src/server/admin/stock.ts"
+    ],
+    "apps/web/src/lib/product-labels.ts": [],
+    "apps/web/src/lib/product-rules.test.ts": [
+      "apps/web/src/lib/product-charges.ts",
+      "apps/web/src/lib/weights.ts"
+    ],
+    "apps/web/src/lib/product-schema.ts": [
+      "apps/web/src/lib/pricing-labels.ts",
+      "apps/web/src/lib/pricing-limits.ts",
+      "apps/web/src/lib/product-charges.ts",
+      "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/lib/refusal-messages.ts",
+      "apps/web/src/lib/value-schemas.ts"
+    ],
+    "apps/web/src/lib/refusal-messages.ts": [],
     "apps/web/src/lib/rupees.test.ts": [
       "apps/web/src/lib/rupees.ts"
     ],
@@ -3604,6 +4716,13 @@
     "apps/web/src/lib/seo.ts": [
       "apps/web/src/lib/catalog.ts"
     ],
+    "apps/web/src/lib/value-schemas.ts": [
+      "apps/web/src/lib/pricing-limits.ts",
+      "apps/web/src/lib/refusal-messages.ts"
+    ],
+    "apps/web/src/lib/weights.ts": [
+      "apps/web/src/lib/pricing-limits.ts"
+    ],
     "apps/web/src/lib/when.ts": [],
     "apps/web/src/proxy.test.ts": [
       "apps/web/src/proxy.ts"
@@ -3616,6 +4735,7 @@
     ],
     "apps/web/src/security-headers.ts": [],
     "apps/web/src/server/admin/audit.ts": [],
+    "apps/web/src/server/admin/catalog-schema.integration.test.ts": [],
     "apps/web/src/server/admin/categories.ts": [
       "apps/web/src/lib/pricing-limits.ts",
       "apps/web/src/server/admin/pricing-shared.ts",
@@ -3623,11 +4743,22 @@
     ],
     "apps/web/src/server/admin/change-requests.ts": [
       "apps/web/src/lib/pricing-limits.ts",
+      "apps/web/src/lib/refusal-messages.ts",
       "apps/web/src/server/admin/audit.ts",
       "apps/web/src/server/admin/categories.ts",
+      "apps/web/src/server/admin/price-target.ts",
+      "apps/web/src/server/admin/prices.ts",
       "apps/web/src/server/admin/pricing-shared.ts",
+      "apps/web/src/server/admin/saved-price.ts",
       "apps/web/src/server/admin/templates.ts",
       "apps/web/src/server/auth/guard.ts"
+    ],
+    "apps/web/src/server/admin/editor-prices.integration.test.ts": [
+      "apps/web/src/server/admin/pieces.ts",
+      "apps/web/src/server/admin/prices.ts",
+      "apps/web/src/server/admin/products.ts",
+      "apps/web/src/server/admin/stock.ts",
+      "apps/web/test/catalog-fixtures.ts"
     ],
     "apps/web/src/server/admin/guide.integration.test.ts": [
       "apps/web/src/server/admin/categories.ts",
@@ -3638,6 +4769,21 @@
     "apps/web/src/server/admin/guide.ts": [
       "apps/web/src/server/admin/pricing-shared.ts",
       "apps/web/src/server/admin/staff.ts",
+      "apps/web/src/server/auth/guard.ts"
+    ],
+    "apps/web/src/server/admin/home-stock.integration.test.ts": [
+      "apps/web/src/server/admin/product-reads.ts",
+      "apps/web/src/server/admin/stock.ts",
+      "apps/web/test/catalog-fixtures.ts"
+    ],
+    "apps/web/src/server/admin/lists.integration.test.ts": [
+      "apps/web/src/server/admin/lists.ts",
+      "apps/web/src/server/auth/guard.ts"
+    ],
+    "apps/web/src/server/admin/lists.ts": [
+      "apps/web/src/lib/product-schema.ts",
+      "apps/web/src/server/admin/audit.ts",
+      "apps/web/src/server/admin/pricing-shared.ts",
       "apps/web/src/server/auth/guard.ts"
     ],
     "apps/web/src/server/admin/open-admin.test.ts": [
@@ -3658,6 +4804,56 @@
       "apps/web/src/server/admin/change-requests.ts",
       "apps/web/src/server/auth/guard.ts"
     ],
+    "apps/web/src/server/admin/piece-charges.integration.test.ts": [
+      "apps/web/src/server/admin/pieces.ts",
+      "apps/web/src/server/admin/prices.ts",
+      "apps/web/src/server/admin/products.ts",
+      "apps/web/test/catalog-fixtures.ts"
+    ],
+    "apps/web/src/server/admin/pieces.integration.test.ts": [
+      "apps/web/src/server/admin/pieces.ts",
+      "apps/web/src/server/admin/products.ts",
+      "apps/web/test/catalog-fixtures.ts"
+    ],
+    "apps/web/src/server/admin/pieces.ts": [
+      "apps/web/src/lib/product-schema.ts",
+      "apps/web/src/lib/refusal-messages.ts",
+      "apps/web/src/lib/weights.ts",
+      "apps/web/src/server/admin/audit.ts",
+      "apps/web/src/server/admin/pricing-shared.ts",
+      "apps/web/src/server/admin/product-draft.ts",
+      "apps/web/src/server/admin/product-reads.ts",
+      "apps/web/src/server/admin/product-writes.ts",
+      "apps/web/src/server/auth/guard.ts"
+    ],
+    "apps/web/src/server/admin/price-target.ts": [
+      "apps/web/src/lib/product-charges.ts",
+      "apps/web/src/server/admin/audit.ts",
+      "apps/web/src/server/admin/pricing-shared.ts",
+      "apps/web/src/server/admin/product-reads.ts",
+      "apps/web/src/server/admin/settings.ts"
+    ],
+    "apps/web/src/server/admin/prices.integration.test.ts": [
+      "apps/web/src/server/admin/categories.ts",
+      "apps/web/src/server/admin/change-requests.ts",
+      "apps/web/src/server/admin/pending-for.ts",
+      "apps/web/src/server/admin/pieces.ts",
+      "apps/web/src/server/admin/prices.ts",
+      "apps/web/src/server/admin/product-reads.ts",
+      "apps/web/src/server/admin/products.ts",
+      "apps/web/src/server/admin/stock.ts",
+      "apps/web/test/catalog-fixtures.ts"
+    ],
+    "apps/web/src/server/admin/prices.ts": [
+      "apps/web/src/lib/product-schema.ts",
+      "apps/web/src/server/admin/audit.ts",
+      "apps/web/src/server/admin/price-target.ts",
+      "apps/web/src/server/admin/pricing-shared.ts",
+      "apps/web/src/server/admin/product-reads.ts",
+      "apps/web/src/server/admin/product-writes.ts",
+      "apps/web/src/server/admin/saved-price.ts",
+      "apps/web/src/server/auth/guard.ts"
+    ],
     "apps/web/src/server/admin/pricing-admin.integration.test.ts": [
       "apps/web/src/server/admin/categories.ts",
       "apps/web/src/server/admin/change-requests.ts",
@@ -3667,13 +4863,58 @@
     ],
     "apps/web/src/server/admin/pricing-shared.ts": [
       "apps/web/src/lib/pricing-limits.ts",
+      "apps/web/src/lib/product-charges.ts",
+      "apps/web/src/lib/refusal-messages.ts",
+      "apps/web/src/lib/value-schemas.ts",
       "apps/web/src/server/admin/audit.ts",
+      "apps/web/src/server/auth/guard.ts"
+    ],
+    "apps/web/src/server/admin/product-choices.integration.test.ts": [
+      "apps/web/src/server/admin/product-reads.ts",
+      "apps/web/src/server/admin/stock.ts",
+      "apps/web/test/catalog-fixtures.ts"
+    ],
+    "apps/web/src/server/admin/product-draft.ts": [
+      "apps/web/src/lib/product-charges.ts",
+      "apps/web/src/lib/product-schema.ts",
+      "apps/web/src/server/admin/audit.ts",
+      "apps/web/src/server/admin/pricing-shared.ts"
+    ],
+    "apps/web/src/server/admin/product-reads.ts": [
+      "apps/web/src/lib/pricing-limits.ts",
+      "apps/web/src/server/admin/audit.ts",
+      "apps/web/src/server/admin/pricing-shared.ts",
+      "apps/web/src/server/admin/product-draft.ts",
+      "apps/web/src/server/admin/saved-price.ts",
+      "apps/web/src/server/auth/guard.ts"
+    ],
+    "apps/web/src/server/admin/product-writes.ts": [
+      "apps/web/src/server/admin/audit.ts",
+      "apps/web/src/server/admin/pricing-shared.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/server/admin/products.integration.test.ts": [
+      "apps/web/src/server/admin/product-draft.ts",
+      "apps/web/src/server/admin/product-reads.ts",
+      "apps/web/src/server/admin/products.ts",
+      "apps/web/src/server/auth/guard.ts"
+    ],
+    "apps/web/src/server/admin/products.ts": [
+      "apps/web/src/lib/pricing-limits.ts",
+      "apps/web/src/lib/product-charges.ts",
+      "apps/web/src/lib/refusal-messages.ts",
+      "apps/web/src/server/admin/audit.ts",
+      "apps/web/src/server/admin/pricing-shared.ts",
+      "apps/web/src/server/admin/product-draft.ts",
+      "apps/web/src/server/admin/product-reads.ts",
+      "apps/web/src/server/admin/product-writes.ts",
       "apps/web/src/server/auth/guard.ts"
     ],
     "apps/web/src/server/admin/qr.test.ts": [
       "apps/web/src/server/admin/qr.ts"
     ],
     "apps/web/src/server/admin/qr.ts": [],
+    "apps/web/src/server/admin/saved-price.ts": [],
     "apps/web/src/server/admin/settings.ts": [
       "apps/web/src/lib/pricing-limits.ts",
       "apps/web/src/server/admin/audit.ts",
@@ -3690,6 +4931,22 @@
     ],
     "apps/web/src/server/admin/staff.ts": [
       "apps/web/src/server/admin/audit.ts",
+      "apps/web/src/server/auth/guard.ts"
+    ],
+    "apps/web/src/server/admin/stock.integration.test.ts": [
+      "apps/web/src/server/admin/pieces.ts",
+      "apps/web/src/server/admin/product-reads.ts",
+      "apps/web/src/server/admin/stock.ts",
+      "apps/web/test/catalog-fixtures.ts"
+    ],
+    "apps/web/src/server/admin/stock.ts": [
+      "apps/web/src/lib/pricing-limits.ts",
+      "apps/web/src/lib/product-schema.ts",
+      "apps/web/src/lib/refusal-messages.ts",
+      "apps/web/src/server/admin/audit.ts",
+      "apps/web/src/server/admin/pricing-shared.ts",
+      "apps/web/src/server/admin/product-reads.ts",
+      "apps/web/src/server/admin/product-writes.ts",
       "apps/web/src/server/auth/guard.ts"
     ],
     "apps/web/src/server/admin/templates.ts": [
@@ -3762,6 +5019,11 @@
       "apps/web/src/server/auth/guard.ts",
       "apps/web/src/server/auth/password.ts"
     ],
+    "apps/web/test/catalog-fixtures.ts": [
+      "apps/web/src/server/admin/product-draft.ts",
+      "apps/web/src/server/admin/products.ts",
+      "apps/web/src/server/auth/guard.ts"
+    ],
     "apps/web/test/integration-database.ts": [
       "apps/web/e2e/database-guard.ts",
       "apps/web/e2e/databases.mjs"
@@ -3791,6 +5053,7 @@
     "docs/adr/0015-migrations-and-browser-tests.md": [],
     "docs/adr/0016-pricing-module-and-approval.md": [],
     "docs/adr/0017-admin-sign-in.md": [],
+    "docs/adr/0018-product-and-stock-model.md": [],
     "docs/adr/README.md": [],
     "docs/audit/2026-11-25-project-audit.md": [],
     "docs/brand-content.md": [],
@@ -3809,11 +5072,13 @@
     "docs/superpowers/plans/2026-11-24-storefront-safe-states-and-docs.md": [],
     "docs/superpowers/plans/2026-11-26-stabilisation.md": [],
     "docs/superpowers/plans/2026-11-27-stage1-pricing-signin.md": [],
+    "docs/superpowers/plans/2026-12-08-stage2a-products-stock-prices.md": [],
     "docs/superpowers/specs/2026-11-12-storefront-design.md": [],
     "docs/superpowers/specs/2026-11-24-phase-4-review-followup-design.md": [],
     "docs/superpowers/specs/2026-11-26-stabilisation-design.md": [],
     "docs/superpowers/specs/2026-11-27-admin-pricing-overview.md": [],
     "docs/superpowers/specs/2026-11-27-stage1-pricing-signin-design.md": [],
+    "docs/superpowers/specs/2026-12-08-stage2-products-stock-design.md": [],
     "eslint.config.mjs": [],
     "package.json": [],
     "packages/config/README.md": [],
@@ -3834,10 +5099,12 @@
     "packages/db/drizzle/0001_wooden_invaders.sql": [],
     "packages/db/drizzle/0002_melodic_selene.sql": [],
     "packages/db/drizzle/0003_tired_silhouette.sql": [],
+    "packages/db/drizzle/0004_dry_meggan.sql": [],
     "packages/db/drizzle/meta/0000_snapshot.json": [],
     "packages/db/drizzle/meta/0001_snapshot.json": [],
     "packages/db/drizzle/meta/0002_snapshot.json": [],
     "packages/db/drizzle/meta/0003_snapshot.json": [],
+    "packages/db/drizzle/meta/0004_snapshot.json": [],
     "packages/db/drizzle/meta/_journal.json": [],
     "packages/db/migrate-runner.test.ts": [],
     "packages/db/migrate-runner.ts": [
@@ -3905,6 +5172,17 @@
     "packages/domain/src/pricing.ts": [
       "packages/domain/src/composition.ts"
     ],
+    "packages/domain/src/product-changes.test.ts": [
+      "packages/domain/src/product-changes.ts",
+      "packages/domain/src/products.ts"
+    ],
+    "packages/domain/src/product-changes.ts": [
+      "packages/domain/src/products.ts"
+    ],
+    "packages/domain/src/products.test.ts": [
+      "packages/domain/src/products.ts"
+    ],
+    "packages/domain/src/products.ts": [],
     "packages/domain/src/reservation.test.ts": [
       "packages/domain/src/reservation.ts"
     ],
@@ -4069,5 +5347,5 @@
     "tsconfig.base.json": [],
     "turbo.json": []
   },
-  "contentDigest": "5a7b0d16ba64c87ab8c766b70589ea4dc0e6618aaf7fce95a76fbb9c4403dc0f"
+  "contentDigest": "f149757fe91c3e8266cbc5acaca99c3945152acabbc4e3cb1bd3f46a62f6be06"
 }
