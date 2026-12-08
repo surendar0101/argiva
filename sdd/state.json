@@ -20,9 +20,8 @@
     "During builds, save progress after every step (state.json, stage log, ledger, RESUME.md) so work can resume if credits run out (owner, 2026-12-08)."
   ],
   "currentPhase": "stage-2-products-stock",
-  "currentStep": "2026-12-08: owner committed 2a (af60a98) and opened a pull request; CI running. Local app restarted with migration 0004. Next: CI, merge, staging check; code map; 2b.",
+  "currentStep": "2026-12-08: code map updated (uncommitted). Watching the staging deploy of 2a.",
   "awaitingOwner": [
-    "Wait for CI on the 2a pull request, merge, check staging. Neon confirmed Postgres 18.",
     "Decide: may a Manager clear a saved price at once without approval? (today: yes)",
     "Owner will test staging and the admin later (create first Owner: docs/setup.md section 8).",
     "DOMAIN NOT BOUGHT YET (owner, 2026-12-08). Production APP_BASE_URL stays 'https://' until then; no production release tag before. When the owner says the domain is bought, walk them through the domain, Cloudflare DNS, Zoho Mail, SPF/DKIM/DMARC, APP_BASE_URL (staging and production), Google redirect address and Resend steps (ADR 0001, docs/setup.md). Do not raise it earlier except where a step needs it (Phase 5 needs domain and email).",
@@ -888,7 +887,7 @@
   },
   "stage2": {
     "spec": "docs/superpowers/specs/2026-12-08-stage2-products-stock-design.md",
-    "status": "2a-committed-ci-running",
+    "status": "2a-merged",
     "parts": [
       "2a products, stock, prices",
       "2b photos, publishing, guide"
@@ -911,8 +910,8 @@
     ],
     "inProgress": null,
     "remaining": [
-      "CI, merge, staging check",
-      "Update .ua/ map (commit af60a98)",
+      "Staging check",
+      "Owner: commit .ua/ and sdd/",
       "Plan and build 2b: photos, publishing, guide"
     ],
     "ownerQuestions": [

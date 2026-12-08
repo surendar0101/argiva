@@ -34,3 +34,5 @@ Earlier entries from 8 December are in [stage-1-pricing-signin.md](stage-1-prici
 - Whole-change review: ready to merge, 6 minor findings; fixing five of them in one round.
 - 2a finished: final fix wave re-reviewed clean, controller checks pass, handover written (sdd/stage-2a-handover.md). Awaiting the owner's commit.
 - Owner confirmed Neon is Postgres 18 and committed 2a (af60a98); CI running. At the owner's request restarted the local dev server and applied migration 0004 and the reference seed to the local database.
+- 2a merged (PR #4). Watching CI and staging deploy; code map update started (lean, 143 files).
+- Code map updated to 96e6cd8: 546 files, 1294 nodes, 3916 edges, 17-step tour, validation 0 issues. Uncommitted.
