@@ -158,3 +158,8 @@ The getting-started checklist gains the product steps, limited to each role's ta
 ## Left to the builder
 
 File layout, table and column names, libraries, image sizes, exact wording (plain English) and task order.
+
+## Changes after 2a (owner, 8 December 2026)
+
+- Only the Owner may make a change that clears or removes a saved price. A Manager is told to ask the Owner.
+- Practice data on a device is cleared at sign-out.

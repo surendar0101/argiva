@@ -43,6 +43,7 @@ Start here to find any document in the project. When a new document is added, li
 | [Stage 2 design: products, stock and photos](superpowers/specs/2026-12-08-stage2-products-stock-design.md) | What stage 2 builds in two parts: 2a (built) and 2b |
 | [Stage 1 plan](superpowers/plans/2026-11-27-stage1-pricing-signin.md) | Task-by-task plan for stage 1 |
 | [Stage 2a plan](superpowers/plans/2026-12-08-stage2a-products-stock-prices.md) | Task-by-task plan for products, stock and prices |
+| [Stage 2b plan](superpowers/plans/2026-12-08-stage2b-photos-publishing.md) | Task-by-task plan for photos, publishing and the guide |
 
 ### Architecture Decision Records
 

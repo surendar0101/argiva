@@ -20,14 +20,13 @@
     "During builds, save progress after every step (state.json, stage log, ledger, RESUME.md) so work can resume if credits run out (owner, 2026-12-08)."
   ],
   "currentPhase": "stage-2-products-stock",
-  "currentStep": "2026-12-08: code map updated (uncommitted). Watching the staging deploy of 2a.",
+  "currentStep": "2026-12-08: 2b plan written and self-reviewed; awaiting the owner's review. Execution: subagent-driven (default).",
   "awaitingOwner": [
-    "Decide: may a Manager clear a saved price at once without approval? (today: yes)",
+    "Review the 2b plan (docs/superpowers/plans/2026-12-08-stage2b-photos-publishing.md) and its five decisions; create a branch for 2b. Cloudflare R2 account needed before real uploads on staging.",
     "Owner will test staging and the admin later (create first Owner: docs/setup.md section 8).",
     "DOMAIN NOT BOUGHT YET (owner, 2026-12-08). Production APP_BASE_URL stays 'https://' until then; no production release tag before. When the owner says the domain is bought, walk them through the domain, Cloudflare DNS, Zoho Mail, SPF/DKIM/DMARC, APP_BASE_URL (staging and production), Google redirect address and Resend steps (ADR 0001, docs/setup.md). Do not raise it earlier except where a step needs it (Phase 5 needs domain and email).",
     "Optional (does not block): trim sdd/state.json (about 55 KB, read every session) by moving finished history into the sdd logs. Recommended: yes.",
     "Decide (does not block yet): with GST on and ₹10 or ₹50 rounding, the final can fall below your price before tax (₹121 + GST can become ₹100). Recommended: after GST always round to the nearest rupee or only upward.",
-    "Decide (does not block): copied practice categories AND products (real prices, charges hidden from customers) stay in that browser after sign-out. Recommended: clear all copied data at sign-out.",
     "Decide (does not block): should a signed-in session also end after a maximum time (for example 12 hours), even when active? Today it ends only after 30 minutes idle. Recommended: yes, 12 hours.",
     "Optional: move any roadmap items marked 'placement proposed' (docs/plans/README.md)."
   ],
@@ -251,7 +250,8 @@
     "[done] Write the 2a plan, self-review, owner review and execution choice",
     "[done] 2a Tasks 1-11, final review, fix wave, handover",
     "[todo] After owner commit: update .ua/ map",
-    "[todo] Stage 2b plan (photos, publishing, guide); needs Cloudflare R2 account"
+    "[todo] Stage 2b plan (photos, publishing, guide); needs Cloudflare R2 account",
+    "[done] Write 2b plan, self-review, owner review; execute subagent-driven"
   ],
   "phases": [
     {
@@ -296,7 +296,7 @@
     },
     {
       "id": "stage-2-products-stock",
-      "status": "2a-awaiting-owner"
+      "status": "2a-released-to-staging"
     }
   ],
   "todos": [
@@ -771,7 +771,9 @@
     "stage2PiecePublishing": "2026-12-08: owner chose A: a piece-rate piece copying an approved size price goes on sale at once; a calculator piece waits for the Owner. Role proposals not corrected: Owner and Manager publish; Editors change drafts only but may add pieces and update stock on live products; Manager prices wait for the Owner.",
     "stage2Approach": "2026-12-08: owner chose new product tables beside the old ones (A), built in two releases: 2a products, stock, prices; 2b photos, publishing, guide.",
     "stage2DesignApproved": "2026-12-08: owner approved the stage 2 design and its calls, adding: every newly introduced feature must be tryable in the playground.",
-    "defaultExecution": "2026-12-08: owner chose subagent-driven for 2a and as the default for every plan. 2a plan accepted with its three decisions."
+    "defaultExecution": "2026-12-08: owner chose subagent-driven for 2a and as the default for every plan. 2a plan accepted with its three decisions.",
+    "managerClearingPrice": "2026-12-08: owner chose A: only the Owner may make a change that clears or removes a saved price; a Manager is stopped and told to ask the Owner.",
+    "practiceCopiesSignOut": "2026-12-08: owner: clear practice copies at sign-out; no need to store them."
   },
   "openItems": [
     "Legal name, address, grievance officer contact, flat shipping fee amount",
@@ -887,7 +889,7 @@
   },
   "stage2": {
     "spec": "docs/superpowers/specs/2026-12-08-stage2-products-stock-design.md",
-    "status": "2a-merged",
+    "status": "2b-plan-awaiting-review",
     "parts": [
       "2a products, stock, prices",
       "2b photos, publishing, guide"
@@ -910,14 +912,12 @@
     ],
     "inProgress": null,
     "remaining": [
-      "Staging check",
-      "Owner: commit .ua/ and sdd/",
-      "Plan and build 2b: photos, publishing, guide"
+      "Owner: commit .ua/ and sdd/; create staging Owner and try the screens",
+      "Plan and build 2b: photos, publishing, guide (needs Cloudflare R2)"
     ],
-    "ownerQuestions": [
-      "Should a Manager be able to clear a saved price at once (by reweighing or removing a priced item), when their new price needs Owner approval?"
-    ],
+    "ownerQuestions": [],
     "lastVerification": "2026-12-08 final: typecheck, lint, unit web 1044/domain 167/pricing 83/config 80/db 69/ui 47, scripts 102, integration 654; browser 161 (last fix agent)",
-    "handover": "sdd/stage-2a-handover.md"
+    "handover": "sdd/stage-2a-handover.md",
+    "plan2b": "docs/superpowers/plans/2026-12-08-stage2b-photos-publishing.md"
   }
 }

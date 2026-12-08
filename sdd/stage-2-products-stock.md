@@ -36,3 +36,7 @@ Earlier entries from 8 December are in [stage-1-pricing-signin.md](stage-1-prici
 - Owner confirmed Neon is Postgres 18 and committed 2a (af60a98); CI running. At the owner's request restarted the local dev server and applied migration 0004 and the reference seed to the local database.
 - 2a merged (PR #4). Watching CI and staging deploy; code map update started (lean, 143 files).
 - Code map updated to 96e6cd8: 546 files, 1294 nodes, 3916 edges, 17-step tour, validation 0 issues. Uncommitted.
+- CI on main and staging deploy passed; staging reports f6b75e9, ready 200, /admin redirects to sign-in. Screens not tried by anyone on staging.
+- Owner committed the code map and notes; will try staging later. Decided: Manager price clearing requires approval; practice copies are cleared at sign-out. Asked how the approval should work.
+- Owner chose A for Manager price clearing (only the Owner; Manager is told to ask). Writing the 2b plan.
+- 2b plan written (12 tasks) and self-reviewed; design amended with the two owner decisions. Awaiting review.
