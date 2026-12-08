@@ -6,7 +6,15 @@ export type AdminAction =
   | 'pricing.approve'
   | 'settings.edit'
   | 'staff.manage'
-  | 'audit.view';
+  | 'audit.view'
+  | 'products.view'
+  /** Which products a role may edit is narrowed by `mayEditDetails`. */
+  | 'products.edit'
+  | 'products.price'
+  /** Publish, unpublish and archive. */
+  | 'products.manage'
+  | 'stock.edit'
+  | 'lists.manage';
 
 export type ChangeMode = 'apply' | 'request' | 'none';
 
@@ -25,10 +33,32 @@ const PERMISSIONS: ReadonlyMap<AdminRole, ReadonlySet<AdminAction>> = new Map<
       'settings.edit',
       'staff.manage',
       'audit.view',
+      'products.view',
+      'products.edit',
+      'products.price',
+      'products.manage',
+      'stock.edit',
+      'lists.manage',
     ]),
   ],
-  ['manager', new Set<AdminAction>(['pricing.view', 'pricing.edit', 'audit.view'])],
-  ['catalog_editor', new Set<AdminAction>(['pricing.view'])],
+  [
+    'manager',
+    new Set<AdminAction>([
+      'pricing.view',
+      'pricing.edit',
+      'audit.view',
+      'products.view',
+      'products.edit',
+      'products.price',
+      'products.manage',
+      'stock.edit',
+      'lists.manage',
+    ]),
+  ],
+  [
+    'catalog_editor',
+    new Set<AdminAction>(['pricing.view', 'products.view', 'products.edit', 'stock.edit']),
+  ],
 ]);
 
 const CHANGE_MODES: ReadonlyMap<AdminRole, ChangeMode> = new Map<AdminRole, ChangeMode>([

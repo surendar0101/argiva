@@ -1,7 +1,18 @@
 /** Every admin screen passes the accessibility checks and fits the window; none is advertised. */
-import { chargeTemplates, silverCategories } from '@argiva/db';
+import {
+  catalogPieces,
+  catalogProducts,
+  catalogProductSizes,
+  categories,
+  chargeTemplates,
+  occasions,
+  silverCategories,
+  sizeLists,
+  sizeValues,
+} from '@argiva/db';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { eq } from 'drizzle-orm';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -35,7 +46,14 @@ const SCREENS = [
   'code',
   'enrol',
   'help',
+  'lists',
   'playground',
+  'products',
+  'products/[id]',
+  'products/[id]/check',
+  'products/[id]/price',
+  'products/[id]/sizes',
+  'products/new',
   'settings',
   'sign-in',
   'staff',
@@ -132,10 +150,73 @@ test("the Owner's screens", async ({ page, db, openBrowser }) => {
   await visit(page, '/admin/categories/templates/new', 'Add a template');
   await visit(page, '/admin/settings', 'Settings');
   await visit(page, '/admin/playground', 'Playground (practice)');
+  // Every view of practice products.
+  await visit(page, '/admin/playground?tab=products', 'Playground (practice)');
+  const press = async (name: string | RegExp) => {
+    await page.getByRole('button', { name }).first().click();
+    await check(page, 'Playground (practice)');
+  };
+  await page.getByText(/can and cannot do$/).click();
+  await press('Practice kada');
+  await press('2 Sizes and pieces');
+  await press('3 Price');
+  await press('4 Check');
+  await press('Lists');
+  await press('Silver and settings');
+  await page.getByText('Add a practice silver category').click();
+  await check(page, 'Playground (practice)');
+  await press(/^Approvals/);
+  await press('Products');
+  await press('New practice product');
   await visit(page, '/admin/help', 'Help');
   await openForm(page, '/admin/staff', 'Add person');
   await check(page, 'Staff');
   await visit(page, '/admin/no-such-page', 'Page not found');
+});
+
+test('the product and list screens', async ({ page, db }) => {
+  test.slow();
+  const owner = await addOwnPerson(db, 'owner');
+  const tag = owner.id.slice(0, 8);
+  const [category] = await db.select().from(categories).limit(1);
+  const lines = [{ id: 'm', name: 'Making charge', basis: 'per_gram' as const, value: 2000, customerVisible: true }];
+  const [silver] = await db
+    .insert(silverCategories)
+    .values({ name: `For products ${tag}`, ratePaisePerGram: 10000, purity: '92.5', finish: 'plain', lines })
+    .returning();
+  const [list] = await db.insert(sizeLists).values({ name: `Sizes ${tag}` }).returning();
+  const [value] = await db.insert(sizeValues).values({ listId: list!.id, label: '12', position: 0 }).returning();
+  await db.insert(occasions).values({ name: `Occasion ${tag}` });
+  const [product] = await db
+    .insert(catalogProducts)
+    .values({
+      name: `Shown kada ${tag}`,
+      code: `SK-${tag}`.toUpperCase(),
+      categoryId: category!.id,
+      tracking: 'piece',
+      method: 'calculator',
+      silverCategoryId: silver!.id,
+      sizeListId: list!.id,
+    })
+    .returning();
+  const [size] = await db.insert(catalogProductSizes).values({ productId: product!.id, sizeValueId: value!.id }).returning();
+  await db
+    .insert(catalogPieces)
+    .values({ productId: product!.id, sizeId: size!.id, code: `${product!.code}-1`, weightCentigrams: 1000, state: 'waiting_price' });
+
+  await signIn(page, owner);
+  // With this product, Home has a draft, something waiting for a price and low stock.
+  await check(page, 'Home');
+  await visit(page, '/admin/lists', 'Lists');
+  await visit(page, '/admin/products', 'Products');
+  await visit(page, '/admin/products/new', 'Add a product');
+  for (const step of ['', '/sizes', '/price', '/check']) {
+    await visit(page, `/admin/products/${product!.id}${step}`, product!.name);
+  }
+  // The parts that start folded away.
+  await page.goto(`/admin/products/${product!.id}/price`);
+  await page.getByText(`Charges for ${product!.code}-1 only`).click();
+  await check(page, product!.name);
 });
 
 test('what other roles see: a waiting request, read-only pages and a refusal', async ({ page, db }) => {
@@ -148,6 +229,53 @@ test('what other roles see: a waiting request, read-only pages and a refusal', a
   await check(page, 'Home');
   await visit(page, `/admin/categories/${category!.id}`, category!.name);
   await visit(page, '/admin/staff', 'You cannot open this page');
+});
+
+test('product screens with a price waiting, and as a Catalog Editor sees a live product', async ({
+  page,
+  db,
+  openBrowser,
+}) => {
+  test.slow();
+  const manager = await addOwnPerson(db, 'manager');
+  const owner = await addOwnPerson(db, 'owner');
+  const editor = await addOwnPerson(db, 'catalog_editor');
+  const tag = manager.id.slice(0, 8);
+  const [category] = await db.select().from(categories).limit(1);
+  const [product] = await db
+    .insert(catalogProducts)
+    .values({
+      name: `Waiting ring ${tag}`,
+      code: `WR-${tag}`.toUpperCase(),
+      categoryId: category!.id,
+      tracking: 'count',
+      method: 'piece_rate',
+      purity: '92.5',
+      finish: 'plain',
+    })
+    .returning();
+  await db.insert(catalogProductSizes).values({ productId: product!.id, quantity: 2 });
+  const path = `/admin/products/${product!.id}`;
+
+  await signIn(page, manager);
+  await visit(page, `${path}/price`, product!.name);
+  await page.getByLabel('Price of One size in rupees, before GST').fill('450');
+  await page.getByRole('button', { name: 'Send price for One size for approval' }).click();
+  await expect(page.getByRole('status').filter({ hasText: SENT_FOR_APPROVAL })).toBeVisible();
+  await check(page, product!.name);
+
+  const theirs = await openBrowser();
+  await theirs.emulateMedia({ reducedMotion: 'reduce' });
+  await signIn(theirs, owner);
+  await expect(theirs.getByRole('listitem').filter({ hasText: `Product code ${product!.code}` })).toBeVisible();
+  await check(theirs, 'Home');
+  await visit(theirs, `${path}/price`, product!.name);
+
+  await db.update(catalogProducts).set({ state: 'published' }).where(eq(catalogProducts.id, product!.id));
+  const reading = await openBrowser();
+  await reading.emulateMedia({ reducedMotion: 'reduce' });
+  await signIn(reading, editor);
+  for (const step of ['', '/sizes', '/price', '/check']) await visit(reading, `${path}${step}`, product!.name);
 });
 
 test('admin pages are not in the sitemap, and search engines are told to stay out', async ({ page, request }) => {

@@ -142,18 +142,21 @@
   scroll-padding-bottom: 5rem;
 }
 
-/* More than four sections take two rows along the bottom of a phone, three to a row. */
+/* More than four sections take two rows along the bottom of a phone, four to a row. */
 @media (max-width: 47.999rem) {
   .menu ul:has(li:nth-child(5)) {
     flex-wrap: wrap;
   }
 
   .menu ul:has(li:nth-child(5)) li {
-    flex: 1 0 33.333%;
+    flex: 1 0 25%;
+    max-width: 50%;
   }
 
   .menu ul:has(li:nth-child(5)) a {
     min-height: var(--argiva-size-tap-min);
+    padding-inline: var(--argiva-space-1);
+    font-size: var(--argiva-font-size-sm);
   }
 
   .shell:has(.menu li:nth-child(5)) .page {
@@ -474,6 +477,11 @@ textarea.input {
   align-items: center;
   gap: var(--argiva-space-4);
   margin-block: 0 var(--argiva-space-4);
+}
+
+.plainList {
+  padding: 0;
+  list-style: none;
 }
 
 .links a,

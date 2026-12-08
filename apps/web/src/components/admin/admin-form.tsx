@@ -10,6 +10,7 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
 } from 'react';
 import styles from './admin.module.css';
 import { useHydrated } from './use-hydrated';
@@ -144,6 +145,23 @@ export function Field({ name, label, hint, ...input }: InputHTMLAttributes<HTMLI
       <label htmlFor={inputId}>{label}</label>
       <Hint id={hintId}>{hint}</Hint>
       <input className={styles.input} {...input} {...control} />
+      {error}
+    </div>
+  );
+}
+
+export function TextAreaField({
+  name,
+  label,
+  hint,
+  ...area
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & { name: string; label: ReactNode; hint?: string }) {
+  const { inputId, hintId, error, control } = useField(name, Boolean(hint));
+  return (
+    <div className={styles.field}>
+      <label htmlFor={inputId}>{label}</label>
+      <Hint id={hintId}>{hint}</Hint>
+      <textarea className={styles.input} rows={3} {...area} {...control} />
       {error}
     </div>
   );

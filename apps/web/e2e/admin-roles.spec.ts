@@ -13,16 +13,16 @@ import {
 import { addOwnPerson, personByEmail, SEEDED_PEOPLE } from './test-people';
 
 const MENUS = [
-  { who: 'owner', menu: ['Home', 'Categories', 'Playground', 'Settings', 'Staff', 'Help'], refused: [] },
+  { who: 'owner', menu: ['Home', 'Products', 'Lists', 'Categories', 'Playground', 'Settings', 'Staff', 'Help'], refused: [] },
   {
     who: 'manager',
-    menu: ['Home', 'Categories', 'Playground', 'Help'],
+    menu: ['Home', 'Products', 'Lists', 'Categories', 'Playground', 'Help'],
     refused: ['/admin/settings', '/admin/staff'],
   },
   {
     who: 'editor',
-    menu: ['Home', 'Categories', 'Playground', 'Help'],
-    refused: ['/admin/settings', '/admin/staff', '/admin/categories/new', '/admin/categories/templates/new'],
+    menu: ['Home', 'Products', 'Categories', 'Playground', 'Help'],
+    refused: ['/admin/settings', '/admin/staff', '/admin/lists', '/admin/categories/new', '/admin/categories/templates/new'],
   },
 ] as const;
 

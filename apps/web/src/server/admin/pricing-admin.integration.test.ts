@@ -1165,6 +1165,20 @@ describe('when the audit entry cannot be written', () => {
   });
 });
 
+describe('price requests whose size or piece is gone', () => {
+  it.each(['size_price', 'piece_price'] as const)('leaves a %s request out of the list and refuses to approve it', async (targetType) => {
+    const [request] = await db
+      .insert(changeRequests)
+      .values({ targetType, targetId: crypto.randomUUID(), baseVersion: 1, after: { name: 'Toe ring' }, requestedBy: manager.id })
+      .returning();
+    expect(ok(await listPendingRequests(owner)).requests).toEqual([]);
+    const before = await snapshot();
+    expect(await decideRequest(owner, request!.id, 'approve')).toMatchObject({ ok: false, reason: 'not_found' });
+    expect(await snapshot()).toEqual(before);
+    await db.delete(changeRequests).where(eq(changeRequests.id, request!.id));
+  });
+});
+
 describe('every pricing audit entry', () => {
   it('names an actor and holds only plain values', async () => {
     const { draft, id } = await existingCategory(owner);

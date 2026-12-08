@@ -1,0 +1,226 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { saveLowStockLimitAction, saveSizeListAction, saveTagAction } from '../lists/actions';
+import {
+  addPiecesAction,
+  archiveProductAction,
+  copyProductAction,
+  movePieceAction,
+  restoreProductAction,
+  saveChargesAction,
+  saveDetailsAction,
+  savePieceChargesAction,
+  savePieceWeightAction,
+  savePriceAction,
+  saveSizesAction,
+  setQuantityAction,
+  suggestCodeAction,
+} from './actions';
+
+const m = vi.hoisted(() => ({
+  openAdminAction: vi.fn(),
+  revalidatePath: vi.fn(),
+  redirect: vi.fn(),
+  createProduct: vi.fn(),
+  updateProduct: vi.fn(),
+  copyProduct: vi.fn(),
+  archiveProduct: vi.fn(),
+  restoreProduct: vi.fn(),
+  suggestProductCode: vi.fn(),
+  getProduct: vi.fn(),
+  saveSizes: vi.fn(),
+  setQuantity: vi.fn(),
+  saveLowStockLimit: vi.fn(),
+  addPieces: vi.fn(),
+  movePiece: vi.fn(),
+  updatePiece: vi.fn(),
+  savePrice: vi.fn(),
+  saveSizeList: vi.fn(),
+  saveTag: vi.fn(),
+}));
+vi.mock('../../../server/admin/open-admin', () => ({ openAdminAction: m.openAdminAction }));
+vi.mock('next/cache', () => ({ revalidatePath: m.revalidatePath }));
+vi.mock('next/navigation', () => ({ redirect: m.redirect }));
+vi.mock('../../../server/admin/products', () => ({
+  createProduct: m.createProduct,
+  updateProduct: m.updateProduct,
+  copyProduct: m.copyProduct,
+  archiveProduct: m.archiveProduct,
+  restoreProduct: m.restoreProduct,
+  suggestProductCode: m.suggestProductCode,
+}));
+vi.mock('../../../server/admin/product-reads', () => ({ getProduct: m.getProduct }));
+vi.mock('../../../server/admin/stock', () => ({
+  saveSizes: m.saveSizes,
+  setQuantity: m.setQuantity,
+  saveLowStockLimit: m.saveLowStockLimit,
+}));
+vi.mock('../../../server/admin/pieces', () => ({ addPieces: m.addPieces, movePiece: m.movePiece, updatePiece: m.updatePiece }));
+vi.mock('../../../server/admin/prices', () => ({ savePrice: m.savePrice }));
+vi.mock('../../../server/admin/lists', () => ({ saveSizeList: m.saveSizeList, saveTag: m.saveTag }));
+
+const viewer = { id: 'u1', name: 'Asha', email: 'asha@example.test', role: 'owner' as const };
+const form = (fields: Record<string, string>) => {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(fields)) data.set(key, value);
+  return data;
+};
+const target = { id: 'p1', expectedVersion: '2' };
+const details = (over: Record<string, string> = {}) =>
+  form({ name: 'Toe ring', code: 'TR-1', categoryId: 'c1', tracking: 'count', method: 'piece_rate', purity: '92.5', finish: 'plain', ...over });
+const product = {
+  id: 'p1',
+  version: 2,
+  method: 'calculator',
+  silverCategoryId: 's1',
+  name: 'Kada',
+  lineOverrides: [{ kind: 'remove', id: 'design' }],
+};
+
+const cases = [
+  ['saveDetailsAction', () => saveDetailsAction(details()), 'products.edit'],
+  ['suggestCodeAction', () => suggestCodeAction('c1'), 'products.edit'],
+  ['saveSizesAction', () => saveSizesAction(form({ productId: 'p1', expectedVersion: '1' })), 'products.edit'],
+  ['setQuantityAction', () => setQuantityAction(form({ sizeId: 's', expectedVersion: '1', quantity: '2' })), 'stock.edit'],
+  ['addPiecesAction', () => addPiecesAction(form({ productId: 'p1', expectedVersion: '1', sizeId: 's', weights: '2' })), 'stock.edit'],
+  ['movePieceAction', () => movePieceAction(form({ pieceId: 'x', expectedVersion: '1', to: 'sold' })), 'stock.edit'],
+  ['savePieceWeightAction', () => savePieceWeightAction(form({ pieceId: 'x', expectedVersion: '1', weight: '2' })), 'products.edit'],
+  // Charges are the Owner's and Managers', as prices are.
+  ['savePieceChargesAction', () => savePieceChargesAction(form({ pieceId: 'x', expectedVersion: '1' })), 'products.price'],
+  ['saveChargesAction', () => saveChargesAction(form({ productId: 'p1', expectedVersion: '2' })), 'products.price'],
+  ['savePriceAction', () => savePriceAction(form({ targetType: 'size', targetId: 's', expectedVersion: '1', price: '10' })), 'products.price'],
+  ['copyProductAction', () => copyProductAction(form(target)), 'products.edit'],
+  ['archiveProductAction', () => archiveProductAction(form(target)), 'products.manage'],
+  ['restoreProductAction', () => restoreProductAction(form(target)), 'products.manage'],
+  ['saveSizeListAction', () => saveSizeListAction(form({ name: 'Ring' })), 'lists.manage'],
+  ['saveTagAction', () => saveTagAction(form({ kind: 'style', name: 'Temple' })), 'lists.manage'],
+  ['saveLowStockLimitAction', () => saveLowStockLimitAction(form({ limit: '2' })), 'lists.manage'],
+] as const;
+
+const services = () =>
+  Object.entries(m)
+    .filter(([name]) => !['openAdminAction', 'revalidatePath', 'redirect'].includes(name))
+    .map(([, service]) => service);
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  m.openAdminAction.mockResolvedValue({ allowed: true, viewer });
+  for (const service of services()) service.mockResolvedValue({ ok: true, version: 3, id: 'new', codes: ['K-1'], state: 'sold' });
+  m.getProduct.mockResolvedValue({ ok: true, product });
+});
+
+describe('product and list actions', () => {
+  it.each(cases)('%s refuses a wrong role and does nothing', async (_name, run, action) => {
+    m.openAdminAction.mockResolvedValue({ allowed: false, message: 'Your role does not allow this.' });
+    expect(await run()).toEqual({ status: 'error', message: 'Your role does not allow this.' });
+    expect(m.openAdminAction).toHaveBeenCalledWith(action);
+    for (const service of services()) expect(service).not.toHaveBeenCalled();
+    expect(m.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it.each(cases)('%s lets the guard’s redirect through', async (_name, run) => {
+    m.openAdminAction.mockRejectedValue(new Error('REDIRECT /admin/code'));
+    await expect(run()).rejects.toThrow('REDIRECT /admin/code');
+    for (const service of services()) expect(service).not.toHaveBeenCalled();
+  });
+});
+
+describe('saving details', () => {
+  it('creates a draft and moves on to sizes', async () => {
+    await saveDetailsAction(details());
+    expect(m.createProduct).toHaveBeenCalledWith(viewer, expect.objectContaining({ name: 'Toe ring' }));
+    expect(m.redirect).toHaveBeenCalledWith('/admin/products/new/sizes');
+  });
+
+  it('keeps the charge changes while the silver category stays, and drops them when it changes', async () => {
+    const kada = (silver: string) => details({ ...target, method: 'calculator', silverCategoryId: silver });
+    expect(await saveDetailsAction(kada('s1'))).toMatchObject({ status: 'saved', target: { id: 'new', version: 3 } });
+    expect(m.updateProduct).toHaveBeenLastCalledWith(viewer, expect.objectContaining({ lineOverrides: product.lineOverrides, expectedVersion: 2 }));
+    await saveDetailsAction(kada('s2'));
+    expect(m.updateProduct).toHaveBeenLastCalledWith(viewer, expect.objectContaining({ lineOverrides: [] }));
+    expect(m.redirect).not.toHaveBeenCalled();
+  });
+
+  it('puts a refusal at its box without redrawing', async () => {
+    m.createProduct.mockResolvedValue({ ok: false, reason: 'duplicate_code', message: 'This product code is already used.' });
+    expect(await saveDetailsAction(details())).toEqual({ status: 'error', field: 'code', message: 'This product code is already used.' });
+    expect(m.revalidatePath).not.toHaveBeenCalled();
+    expect(m.redirect).not.toHaveBeenCalled();
+  });
+});
+
+describe('saving charges for the product', () => {
+  it('changes only the charges, from the version on screen', async () => {
+    await saveChargesAction(form({ productId: 'p1', expectedVersion: '2', baseId: 'design', 'mode-design': 'keep' }));
+    expect(m.updateProduct).toHaveBeenCalledWith(viewer, expect.objectContaining({ id: 'p1', name: 'Kada', expectedVersion: 2, lineOverrides: [] }));
+  });
+});
+
+describe('pieces and prices', () => {
+  it('names a bad weight without calling the service', async () => {
+    const data = form({ productId: 'p1', expectedVersion: '1', sizeId: 's', weights: '2.5\nabc' });
+    expect(await addPiecesAction(data)).toMatchObject({ field: 'weights', message: expect.stringMatching(/^"abc".*dot/) as string });
+    expect(m.addPieces).not.toHaveBeenCalled();
+  });
+
+  it('says which pieces were added', async () => {
+    expect(await addPiecesAction(form({ productId: 'p1', expectedVersion: '1', sizeId: 's', weights: '2' }))).toEqual({
+      status: 'saved',
+      message: 'Added 1 piece: K-1.',
+    });
+  });
+
+  it('sends rupees as paise and says a Manager’s price went for approval', async () => {
+    m.savePrice.mockResolvedValue({ ok: true, status: 'requested', requestId: 'r' });
+    expect(await savePriceAction(form({ targetType: 'piece', targetId: 'x', expectedVersion: '1', price: '12.5' }))).toMatchObject({
+      status: 'saved',
+      message: expect.stringMatching(/^Sent for approval/) as string,
+    });
+    expect(m.savePrice).toHaveBeenCalledWith(viewer, { target: { type: 'piece', id: 'x' }, expectedVersion: 1, typedPricePaise: 1250 });
+  });
+
+  it('shows a price that cannot be worked out beside the price box', async () => {
+    m.savePrice.mockResolvedValue({ ok: false, reason: 'no_price', message: 'Add the weight to get a price.' });
+    expect(await savePriceAction(form({ targetType: 'size', targetId: 's', expectedVersion: '1', price: '' }))).toEqual({
+      status: 'error',
+      field: 'price',
+      message: 'Add the weight to get a price.',
+    });
+  });
+
+  it('copies into a new draft and opens it', async () => {
+    await copyProductAction(form(target));
+    expect(m.copyProduct).toHaveBeenCalledWith(viewer, 'p1');
+    expect(m.redirect).toHaveBeenCalledWith('/admin/products/new');
+  });
+});
+
+describe('suggesting a code', () => {
+  it('gives the code, or says to choose a category', async () => {
+    m.suggestProductCode.mockResolvedValue({ ok: true, code: 'R-1' });
+    expect(await suggestCodeAction('c1')).toEqual({ status: 'code', code: 'R-1' });
+    expect(await suggestCodeAction('')).toMatchObject({ status: 'error', message: 'Choose a shop category first.' });
+  });
+});
+
+describe('a Catalog Editor and saved prices', () => {
+  const editor = { ...viewer, role: 'catalog_editor' as const };
+  beforeEach(() => {
+    m.openAdminAction.mockResolvedValue({ allowed: true, viewer: editor });
+  });
+
+  it('sends the stored charge changes with details, even when the silver category changes', async () => {
+    await saveDetailsAction(details({ ...target, method: 'calculator', silverCategoryId: 's2' }));
+    expect(m.updateProduct).toHaveBeenCalledWith(editor, expect.objectContaining({ lineOverrides: product.lineOverrides }));
+  });
+
+  it.each([
+    ['the details', () => m.updateProduct, () => saveDetailsAction(details(target)), 'charges_locked'],
+    ['a piece weight', () => m.updatePiece, () => savePieceWeightAction(form({ pieceId: 'x', expectedVersion: '1', weight: '2' })), 'price_protected'],
+    ['the sizes', () => m.saveSizes, () => saveSizesAction(form({ productId: 'p1', expectedVersion: '1' })), 'price_protected'],
+  ])('shows the service refusing %s, without redrawing', async (_name, service, run, reason) => {
+    service().mockResolvedValue({ ok: false, reason, message: 'Plain words.' });
+    expect(await run()).toEqual({ status: 'error', message: 'Plain words.' });
+    expect(m.revalidatePath).not.toHaveBeenCalled();
+  });
+});

@@ -52,6 +52,7 @@ export function LineEditor({
   onEdit,
   removedMessage = 'It is only gone once you save.',
   headingLevel: Heading = 'h2',
+  heading = 'Charges',
 }: {
   initial: ChargeLine[];
   templates?: TemplateChoice[];
@@ -60,6 +61,7 @@ export function LineEditor({
   /** Said after removing a charge. */
   removedMessage?: string;
   headingLevel?: 'h2' | 'h4';
+  heading?: string;
 }) {
   const [entries, setEntries] = useState<Entry[]>(() => initial.map(entryFor));
   const [said, setSaid] = useState('');
@@ -144,7 +146,7 @@ export function LineEditor({
 
   return (
     <div ref={list} className={styles.form}>
-      <Heading>Charges</Heading>
+      <Heading>{heading}</Heading>
       <p className={styles.hint}>
         Charges are added to the silver value in this order. A percentage can include the charges above it.
       </p>

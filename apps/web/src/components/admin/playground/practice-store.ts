@@ -29,6 +29,7 @@ export { explainChange } from './explain-change';
 
 export const PRACTICE_KEY = 'argiva.practice.v1';
 const triedKey = (userId: string) => `argiva.practice.tried.${userId}`;
+const triedProductsKey = (userId: string) => `argiva.practice.products.tried.${userId}`;
 
 export const MAX_PRACTICE_CATEGORIES = 20;
 const MAX_PRACTICE_ITEMS = 10;
@@ -359,6 +360,23 @@ export function markTried(storage: PracticeStorage, userId: string): void {
 export function hasTried(storage: PracticeStorage, userId: string): boolean {
   try {
     return storage?.getItem(triedKey(userId)) === 'yes';
+  } catch {
+    return false;
+  }
+}
+
+/** The same for practice products. */
+export function markTriedProducts(storage: PracticeStorage, userId: string): void {
+  try {
+    storage?.setItem(triedProductsKey(userId), 'yes');
+  } catch {
+    // Not kept: the guide's step simply stays unticked.
+  }
+}
+
+export function hasTriedProducts(storage: PracticeStorage, userId: string): boolean {
+  try {
+    return storage?.getItem(triedProductsKey(userId)) === 'yes';
   } catch {
     return false;
   }

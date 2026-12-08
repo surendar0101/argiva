@@ -1,7 +1,7 @@
 {
   "$comment": "Single source of truth for resuming ARGIVA work in any agentic editor. Update after every decision or completed task.",
   "project": "ARGIVA Silvers e-commerce platform",
-  "updated": "2026-11-29",
+  "updated": "2026-12-08",
   "sources": {
     "prompt": ".github/prompts/scaffold-argiva.prompt.md",
     "brandContent": "docs/brand-content.md",
@@ -15,17 +15,20 @@
     "Never ask for or store secrets in this repo; .env.example only.",
     "Ask one topic at a time with options and a recommendation; record each decision here and in sdd/phase-0-discovery.md.",
     "Docs every phase: the last task of each phase plan updates README.md, docs/setup.md (owner accounts/services), docs/runbook.md (operations), a README per new app/package, ADRs and the docs/README.md index; the phase isn't done without it.",
-    "With every code change, update the docs and the Understand-Anything graph in .ua/ (owner, 2026-11-26)."
+    "With every code change, update the docs and the Understand-Anything graph in .ua/ (owner, 2026-11-26).",
+    "Every new admin feature can be tried in the practice playground, in the same release (owner, 2026-12-08).",
+    "During builds, save progress after every step (state.json, stage log, ledger, RESUME.md) so work can resume if credits run out (owner, 2026-12-08)."
   ],
-  "currentPhase": "stage-1-pricing-signin",
-  "currentStep": "2026-11-29: deploy settings check added, roadmap rewritten, clean copy verified. Stage 1 is ready for the owner to commit.",
+  "currentPhase": "stage-2-products-stock",
+  "currentStep": "2026-12-08: stage 2a built, reviewed and verified; awaiting the owner's commit. Next: code map, then 2b.",
   "awaitingOwner": [
-    "Commit and push stage 1 on stage-1-pricing-signin (owner runs git). Complete docs/setup.md section 6.1-6.3 before merging to main.",
+    "Stage 2a built: check Neon is Postgres 15+, review sdd/stage-2a-handover.md, commit and push stage-2a-products, open a pull request.",
+    "Decide: may a Manager clear a saved price at once without approval? (today: yes)",
+    "Owner will test staging and the admin later (create first Owner: docs/setup.md section 8).",
+    "DOMAIN NOT BOUGHT YET (owner, 2026-12-08). Production APP_BASE_URL stays 'https://' until then; no production release tag before. When the owner says the domain is bought, walk them through the domain, Cloudflare DNS, Zoho Mail, SPF/DKIM/DMARC, APP_BASE_URL (staging and production), Google redirect address and Resend steps (ADR 0001, docs/setup.md). Do not raise it earlier except where a step needs it (Phase 5 needs domain and email).",
     "Optional (does not block): trim sdd/state.json (about 55 KB, read every session) by moving finished history into the sdd logs. Recommended: yes.",
-    "Release stabilisation in parallel: deployer secret-access command (docs/setup.md 3.8), pull request for phase-3-4-storefront, merge when CI passes, check staging.",
     "Decide (does not block yet): with GST on and ₹10 or ₹50 rounding, the final can fall below your price before tax (₹121 + GST can become ₹100). Recommended: after GST always round to the nearest rupee or only upward.",
-    "Decide (does not block): copied practice categories, including charges hidden from customers, stay in that browser after sign-out. Recommended: clear copied categories at sign-out.",
-    "After you commit stage 1: update the codebase map (.ua/) — the tool needs committed changes (base 3eb98dd).",
+    "Decide (does not block): copied practice categories AND products (real prices, charges hidden from customers) stay in that browser after sign-out. Recommended: clear all copied data at sign-out.",
     "Decide (does not block): should a signed-in session also end after a maximum time (for example 12 hours), even when active? Today it ends only after 30 minutes idle. Recommended: yes, 12 hours.",
     "Optional: move any roadmap items marked 'placement proposed' (docs/plans/README.md)."
   ],
@@ -157,7 +160,7 @@
     ],
     "stabilisationPlan": "docs/superpowers/plans/2026-11-26-stabilisation.md",
     "stabilisation": {
-      "status": "committed and pushed (3eb98dd; map 6bbe903); no pull request; CI and staging unverified; deployer secret access unconfirmed",
+      "status": "released to staging via PR #3 (2026-11-29)",
       "verification": "clean copy before commit: build, lint, typecheck, unit 217, script 24, browser 94 pass",
       "deferredMinors": [
         "cart quantity has no upper bound",
@@ -233,7 +236,6 @@
     "[done] Started the app locally on port 3100 with a temporary database",
     "[done] 2026-11-26: targeted .ua/ map update for 3eb98dd (49 changed files re-read by 2 agents; layers and tour kept and patched)",
     "[done] 2026-11-26: owner committed and pushed the map update (6bbe903); state refreshed",
-    "[todo] Owner releases stabilisation: setup command, pull request, CI, merge, staging check",
     "[done] 2026-11-27: brainstorm complete; requirements overview and stage 1 design written and self-checked",
     "[done] 2026-11-27: stage 1 plan written and self-reviewed",
     "[done] 2026-11-27: Stage 1 executed through Task 13 (see stage1)",
@@ -242,8 +244,15 @@
     "[done] Deploy settings check in first deploy step, tests first",
     "[done] Rewrite docs/plans/README.md as one ordered roadmap",
     "[done] Update docs, verify, hand over for the owner's commit",
-    "[todo] Owner commits; then update .ua/ (base 3eb98dd), pull request to main, CI, cloud setup, merge, staging check",
-    "[todo] After release: design Stage 2 (products and stock)"
+    "[todo] After release: design Stage 2 (products and stock)",
+    "[done] Owner committed and pushed stage 1 (46f11ef)",
+    "[done] .ua/ map updated: 447 files, 917 nodes, 2464 edges, 10 layers, 16-step tour, validation 0 issues",
+    "[done] Owner cloud setup; PR #3 merged, CI and staging deploy passed",
+    "[done] Stage 2 design approved",
+    "[done] Write the 2a plan, self-review, owner review and execution choice",
+    "[done] 2a Tasks 1-11, final review, fix wave, handover",
+    "[todo] After owner commit: update .ua/ map",
+    "[todo] Stage 2b plan (photos, publishing, guide); needs Cloudflare R2 account"
   ],
   "phases": [
     {
@@ -284,7 +293,11 @@
     },
     {
       "id": "stage-1-pricing-signin",
-      "status": "awaiting-owner"
+      "status": "released-to-staging"
+    },
+    {
+      "id": "stage-2-products-stock",
+      "status": "2a-awaiting-owner"
     }
   ],
   "todos": [
@@ -753,7 +766,13 @@
     "unticked_rows": "Agent ruling 2026-11-27: an unticked review row keeps its saved price; stage 3 must warn when switching GST on leaves hand-set items without GST",
     "nextUpgrade": "2026-11-27: owner approved upgrading Next.js 16.4.3 to 16.4.6",
     "startStepsFix": "2026-11-28: owner asked about the docs; a clean-copy walk showed db:seed and the owner command fail on a fresh checkout. Added the shared-package build step to README (both options), runbook and db README; corrected steps verified. No product code changed. Offered a separate getting-started page.",
-    "2026-11-29": "Owner approved the pre-release deploy settings check and the roadmap rewrite; commit stage 1 first (owner runs git)."
+    "2026-11-29": "Owner approved the pre-release deploy settings check and the roadmap rewrite; commit stage 1 first (owner runs git).",
+    "domainStatus": "2026-12-08: owner has not bought the domain; will tell the agent when it is bought, then wants step-by-step guidance. Staging uses the Cloud Run address meanwhile. 2026-12-08: owner asked which registrar to use. Suggested Porkbun for both .com and .in (Cloudflare Registrar's list has no .in), DNS on Cloudflare; GoDaddy/BigRock remain fine if INR/UPI billing matters. Owner has not chosen or bought yet. Owner (2026-12-08): business goes India-wide first, global later or alongside. Advice given: Porkbun for .com and .in, Hostinger India if USD auto-pay is a problem; keep DNS on Cloudflare; keep .com primary. Awaiting owner's choice.",
+    "stage2SilverType": "2026-12-08: owner chose A: one product = one silver type and finish; another type is a separate product made with Copy product. Revises ADR 0006 (purity and finish per variant) for the new product model.",
+    "stage2PiecePublishing": "2026-12-08: owner chose A: a piece-rate piece copying an approved size price goes on sale at once; a calculator piece waits for the Owner. Role proposals not corrected: Owner and Manager publish; Editors change drafts only but may add pieces and update stock on live products; Manager prices wait for the Owner.",
+    "stage2Approach": "2026-12-08: owner chose new product tables beside the old ones (A), built in two releases: 2a products, stock, prices; 2b photos, publishing, guide.",
+    "stage2DesignApproved": "2026-12-08: owner approved the stage 2 design and its calls, adding: every newly introduced feature must be tryable in the playground.",
+    "defaultExecution": "2026-12-08: owner chose subagent-driven for 2a and as the default for every plan. 2a plan accepted with its three decisions."
   },
   "openItems": [
     "Legal name, address, grievance officer contact, flat shipping fee amount",
@@ -765,10 +784,10 @@
     "Remove config.env from the public repository (audit risk, not part of stabilisation)"
   ],
   "resume": {
-    "note": "Stage 1 resume details",
+    "note": "Stage 2a done; see the handover.",
     "readFirst": [
-      ".superpowers/sdd/2026-11-27-stage1-pricing-signin/RESUME.md",
-      ".superpowers/sdd/2026-11-27-stage1-pricing-signin/progress.md"
+      "sdd/stage-2a-handover.md",
+      "sdd/stage-2-products-stock.md"
     ]
   },
   "stage1": {
@@ -862,11 +881,44 @@
     ],
     "lastVerification": "2026-11-29 clean copy (controller): install, build, lint, typecheck, unit web 766, config 80, pricing 83, domain 63, db 61, ui 47, scripts 102; integration 287; browser 141; Docker image migrate, seed and smoke pass",
     "remaining": [
-      "Owner: review, commit, push",
-      "After commit: update .ua/ map (base 3eb98dd)",
-      "Owner: cloud setup in docs/setup.md before merging to main",
-      "Pull request, CI, merge, staging check"
+      "Owner: commit map and notes",
+      "Owner: check staging and create the first Owner"
     ],
     "handover": "sdd/stage-1-handover.md"
+  },
+  "stage2": {
+    "spec": "docs/superpowers/specs/2026-12-08-stage2-products-stock-design.md",
+    "status": "2a-built-awaiting-owner-commit",
+    "parts": [
+      "2a products, stock, prices",
+      "2b photos, publishing, guide"
+    ],
+    "plan2a": "docs/superpowers/plans/2026-12-08-stage2a-products-stock-prices.md",
+    "log": "sdd/stage-2-products-stock.md",
+    "execution": "subagent-driven; no commits (owner rule); review ranges are git tree snapshots",
+    "tasksDone": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "inProgress": null,
+    "remaining": [
+      "Owner: check Neon Postgres version, review, commit, push, pull request, staging check",
+      "Update .ua/ after commit (base e4574cf or 8eedea8)",
+      "Plan and build 2b: photos, publishing, guide"
+    ],
+    "ownerQuestions": [
+      "Should a Manager be able to clear a saved price at once (by reweighing or removing a priced item), when their new price needs Owner approval?"
+    ],
+    "lastVerification": "2026-12-08 final: typecheck, lint, unit web 1044/domain 167/pricing 83/config 80/db 69/ui 47, scripts 102, integration 654; browser 161 (last fix agent)",
+    "handover": "sdd/stage-2a-handover.md"
   }
 }

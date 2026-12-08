@@ -4,7 +4,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { MAX_GST_BASIS_POINTS, MAX_GST_NUMBER_LENGTH, PLAIN_TEXT } from '../../lib/pricing-limits';
 import type { Viewer } from '../auth/guard';
-import { recordAudit } from './audit';
+import { recordAudit, type AuditTransaction } from './audit';
 import {
   defaultDeps,
   inTransaction,
@@ -92,6 +92,12 @@ export async function getPricingSettings(deps: PricingDeps = defaultDeps()): Pro
   } catch {
     throw new Error('The pricing settings could not be read. Please try again.');
   }
+  return row ? fromRow(row) : structuredClone(DEFAULTS);
+}
+
+/** The settings in force, read inside the caller's transaction. */
+export async function settingsIn(tx: AuditTransaction): Promise<CurrentPricingSettings> {
+  const [row] = await tx.select().from(pricingSettings).where(eq(pricingSettings.id, SETTINGS_ID));
   return row ? fromRow(row) : structuredClone(DEFAULTS);
 }
 

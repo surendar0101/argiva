@@ -152,3 +152,61 @@ describe('ApprovalList for a Manager, with a request that cannot be approved', (
     expect(screen.getByText('Waiting for the Owner.')).toBeInTheDocument();
   });
 });
+
+describe('ApprovalList with price requests', () => {
+  const price: ApprovalView = {
+    ...request,
+    id: 'p1',
+    kind: 'size_price',
+    name: 'Kada',
+    target: 'Size 12',
+    isNew: false,
+    rows: [{ label: 'Final amount', before: '₹800', after: '₹1,300', change: 'Changed' }],
+  };
+
+  it('names the product and the size or piece, with the old and new price', () => {
+    render(
+      <ApprovalList
+        requests={[price, { ...price, id: 'p2', kind: 'piece_price', target: 'Piece KADA-3', isNew: true }]}
+        canDecide
+        action={action()}
+      />,
+    );
+    const first = card(/^Price change: Kada, Size 12/);
+    expect(first.getByRole('row', { name: /Final amount/ })).toHaveTextContent(/₹800.*₹1,300/);
+    expect(screen.getByRole('listitem', { name: /^New price: Kada, Piece KADA-3/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approve the change to Kada, Size 12' })).toBeInTheDocument();
+  });
+
+  it('says why an out-of-date price cannot be approved', () => {
+    render(<ApprovalList requests={[{ ...price, stale: true }]} canDecide action={action()} />);
+    expect(card(/Kada/).getByText(/worked out from .*has changed since the request/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Approve/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('ApprovalList: what a price card tells the Owner', () => {
+  const price: ApprovalView = { ...request, id: 'p1', kind: 'size_price', name: 'Toe ring', target: 'Size 6', productCode: 'TR-1' };
+
+  it('shows the product code and how many waiting pieces will become available', () => {
+    render(<ApprovalList requests={[{ ...price, waitingPieces: 3 }]} canDecide action={action()} />);
+    const only = card(/Toe ring/);
+    expect(only.getByText(/Product code TR-1/)).toBeInTheDocument();
+    expect(only.getByText('Approving also puts 3 waiting pieces of this size on sale at this price.')).toBeInTheDocument();
+  });
+
+  it('counts one piece in the singular, and says nothing when none are waiting', () => {
+    const view = render(<ApprovalList requests={[{ ...price, waitingPieces: 1 }]} canDecide action={action()} />);
+    expect(screen.getByText('Approving also puts 1 waiting piece of this size on sale at this price.')).toBeInTheDocument();
+    view.rerender(<ApprovalList requests={[{ ...price, waitingPieces: 0 }]} canDecide action={action()} />);
+    expect(screen.queryByText(/waiting piece/)).not.toBeInTheDocument();
+  });
+
+  it('says a price that cannot be read, and offers only to reject it', () => {
+    render(<ApprovalList requests={[{ ...price, stale: true, rows: [], unreadable: true }]} canDecide action={action()} />);
+    expect(screen.getByText(/The requested price cannot be read/)).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Approve/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Reject/ })).toBeInTheDocument();
+  });
+});

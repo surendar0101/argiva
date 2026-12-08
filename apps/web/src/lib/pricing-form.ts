@@ -40,11 +40,11 @@ class Problem extends Error {
   }
 }
 
-function stop(message: string, field?: string, reload?: boolean): never {
+export function stop(message: string, field?: string, reload?: boolean): never {
   throw new Problem({ ok: false, message, ...(field ? { field } : {}), ...(reload ? { reload } : {}) });
 }
 
-function reading<T>(work: () => T): Read<T> {
+export function reading<T>(work: () => T): Read<T> {
   try {
     return { ok: true, input: work() };
   } catch (error) {
@@ -53,13 +53,13 @@ function reading<T>(work: () => T): Read<T> {
   }
 }
 
-const text = (data: FormData, name: string): string => {
+export const text = (data: FormData, name: string): string => {
   const value = data.get(name);
   return typeof value === 'string' ? value : '';
 };
-const ticked = (data: FormData, name: string) => text(data, name) === 'yes';
+export const ticked = (data: FormData, name: string) => text(data, name) === 'yes';
 
-function readName(data: FormData, field: string, max: number, prefix = ''): string {
+export function readName(data: FormData, field: string, max: number, prefix = ''): string {
   const name = text(data, field).normalize('NFC').trim();
   const say = (sentence: string) => stop(prefix ? `${prefix}${sentence}` : sentence[0]!.toUpperCase() + sentence.slice(1), field);
   if (!name) say('enter a name.');
@@ -69,7 +69,7 @@ function readName(data: FormData, field: string, max: number, prefix = ''): stri
   return name;
 }
 
-function choice<K extends string>(data: FormData, field: string, labels: Record<K, string>, message: string): K {
+export function choice<K extends string>(data: FormData, field: string, labels: Record<K, string>, message: string): K {
   const value = text(data, field);
   if (!Object.hasOwn(labels, value)) stop(message, field);
   return value as K;
@@ -97,19 +97,19 @@ function readLine(data: FormData, id: string, number: number): ChargeLine {
   return { id, name, basis, value, percentOf, customerVisible };
 }
 
-function readLines(data: FormData): ChargeLine[] {
+export function readLines(data: FormData): ChargeLine[] {
   const ids = data.getAll('lineId').filter((id) => typeof id === 'string');
   if (ids.length > MAX_LINES) stop(`Use at most ${MAX_LINES} charges.`);
   return ids.map((id, index) => readLine(data, id, index + 1));
 }
 
-function readVersion(data: FormData): number {
+export function readVersion(data: FormData): number {
   const typed = text(data, 'expectedVersion');
   if (!/^\d{1,10}$/.test(typed)) stop('Some details are missing. Reload the page and try again.', undefined, true);
   return Number(typed);
 }
 
-function readTarget(data: FormData): Target {
+export function readTarget(data: FormData): Target {
   const id = text(data, 'id');
   return id ? { id, expectedVersion: readVersion(data) } : {};
 }

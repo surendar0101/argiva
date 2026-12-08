@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import styles from '../admin.module.css';
 import type { FormState } from '../form-state';
-import { deviceStorage, hasTried } from '../playground/practice-store';
+import { deviceStorage, hasTried, hasTriedProducts } from '../playground/practice-store';
 import { useAdminAction } from '../use-admin-action';
 import { useHydrated } from '../use-hydrated';
 import guide from './guide.module.css';
@@ -39,8 +39,14 @@ export function GuidePanel({
     () => hasTried(deviceStorage(), userId),
     () => false,
   );
+  const triedProducts = useSyncExternalStore(
+    watchStorage,
+    () => hasTriedProducts(deviceStorage(), userId),
+    () => false,
+  );
   const answer = useRef<HTMLParagraphElement>(null);
-  const done = (step: GuideStep) => (step.done === 'device' ? tried : step.done);
+  const done = (step: GuideStep) =>
+    step.done === 'device' ? tried : step.done === 'device-products' ? triedProducts : step.done;
   const finished = steps.filter(done).length;
   const success = !pending && state.status === 'success' ? state.message : '';
 

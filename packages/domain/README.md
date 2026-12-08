@@ -1,8 +1,10 @@
 # @argiva/domain
 
-Pure business logic package for ARGIVA e-commerce operations. Has zero database dependencies and executes in any JavaScript/TypeScript runtime.
+Pure business logic package for ARGIVA e-commerce operations. Has zero database dependencies and executes in any JavaScript/TypeScript runtime. Its one dependency is [`@argiva/pricing`](../pricing/README.md), itself pure.
 
 ## Modules
+
+Sections 5 and 6 and the catalogue permissions are recorded in [ADR 0018](../../docs/adr/0018-product-and-stock-model.md).
 
 ### 1. Composition Labelling (`composition.ts`)
 Implements strict silver jewellery naming rules from Brand Content §5:
@@ -29,10 +31,56 @@ Manages stock holds:
 ### 4. Admin Permissions (`permissions.ts`)
 Role-to-action matrix guarding every admin action:
 - **Roles:** `owner`, `manager`, `catalog_editor`.
-- **Actions:** `pricing.view`, `pricing.edit`, `pricing.approve`, `settings.edit`, `staff.manage`, `audit.view`.
+- **Actions and who has them:**
+
+| Action | Owner | Manager | Catalog Editor |
+| --- | --- | --- | --- |
+| `pricing.view` | Yes | Yes | Yes |
+| `pricing.edit` | Yes | Yes | No |
+| `pricing.approve` | Yes | No | No |
+| `settings.edit` | Yes | No | No |
+| `staff.manage` | Yes | No | No |
+| `audit.view` | Yes | Yes | No |
+| `products.view` | Yes | Yes | Yes |
+| `products.edit` (narrowed by `mayEditDetails`) | Yes | Yes | Yes |
+| `stock.edit` | Yes | Yes | Yes |
+| `products.price` (a Manager's price is a request) | Yes | Yes | No |
+| `products.manage` (publish, unpublish, archive) | Yes | Yes | No |
+| `lists.manage` | Yes | Yes | No |
+
 - **Access check:** `can(role, action)` allows only what the matrix grants. Unknown roles (including prototype names such as `toString` or `__proto__`), unknown actions and empty strings are refused.
 - **Change mode:** `changeMode(role)` returns `apply` for owner, `request` for manager, and `none` for every other role.
 - **Where it is enforced:** this module only answers questions. `apps/web` enforces them on the server, in its access guard and again in each admin service ([ADR 0017](../../docs/adr/0017-admin-sign-in.md)).
+
+### 5. Product, Stock and Price Rules (`products.ts`)
+Pure rules for the stage 2 catalogue ([design](../../docs/superpowers/specs/2026-12-08-stage2-products-stock-design.md)), written so the admin server and the practice area can both use them. Types: `Tracking` (`piece`, `count`), `PricingMethod` (`piece_rate`, `calculator`), `ProductState` (`draft`, `published`, `archived`), `PieceState` (`waiting_price`, `available`, `sold`, `withdrawn`) and `SavedPrice` (price before GST, final amount, hand-set mark and the inputs).
+
+- **`savedPriceFrom(input)`:** the `SavedPrice` to store, worked out by `calculatePrice`; otherwise `reason` carries its plain-words detail. A calculator price typed over the suggestion is `handSet`. A piece-rate price has no suggestion, so it is not marked.
+- **`priceBasisKey(input)`:** a text key of everything a price is worked out from, except the typed price. Property order and an empty list of charge changes do not affect it. Used to refuse approving a request after its basis changed.
+- **`newPiece(method, sizePrice)`:** a piece-rate piece with an approved size price is `available` at that price. Any other new piece is `waiting_price` with no price.
+- **`stateAfterPricing(state)`:** `waiting_price` becomes `available`; other states stay.
+- **`mayMovePiece(role, from, to)`:** moves by hand. Anything not listed is refused.
+
+| Move | Who |
+| --- | --- |
+| `available` to `sold` | Owner, Manager, Catalog Editor |
+| `available` or `waiting_price` to `withdrawn` | Owner, Manager, Catalog Editor |
+| `sold` or `withdrawn` to `available` or `waiting_price` | Owner, Manager |
+
+  Only pricing takes a piece from `waiting_price` to `available`. When putting a piece back, the caller picks `available` or `waiting_price` by whether the piece has a price.
+- **`mayEditDetails(role, state)`:** drafts: all three roles; published: Owner and Manager; archived: nobody.
+- **`structureLocked(state, pieceCount, sizesInUse)`:** the way of tracking and of pricing can change only on a draft with no pieces, whose sizes hold no stock and no price.
+- **`parseWeights(text)`:** weights in grams to hundredths of a gram. Entries are separated by new lines, semicolons or a comma followed by a space; `24,6` is refused, never read as two weights. Blank entries are ignored. Each must be above zero with at most 2 decimals, and there may be at most 100. On failure, `entry` is the first one refused; for too many, it is the 101st and `tooMany` is set. A weight over `MAX_WEIGHT_CENTIGRAMS` (100000 g) is refused with `tooHeavy` set.
+- **`nextPieceCode(productCode, from, taken)`:** the first free `CODE-n` at or after `from`, and the next number to try. Storing `next` keeps codes from being reused.
+- **`isLowStock(available, limit)`:** low when `available` is at or below `limit`.
+- **`hasLowStock({ state, tracking, limit, quantities, pieceStates })`:** whether a product shows as low. By count, any size is low; by piece, the available pieces are low and it has had at least one piece. Never for an archived product.
+
+### 6. What Changes Do (`product-changes.ts`)
+The rules for saving sizes, pieces, prices and details, which the admin services and the practice area both call:
+- **Prices:** `priceInputFrom` (what a price is worked out from), `workOutPrice`, `isSamePrice`, `requestDiffers` (a waiting request is out of date), `priceProblem` (archived, or a size that is priced piece by piece), `givesSizePriceToPieces` and `waitsForSizePrice`.
+- **Pieces:** `isPutBack`, `movedTo` (put back as available only with a price) and `stateAfterPieceChange`.
+- **Sizes and lists:** `takesSizeWeights`, `invalidTicks`, `holdsStock`, `pricedSizeTouched`, `isSizeInUse`, `planSizeValues` (used values are retired, not deleted) and `isWaitingForPrice`.
+- **Details:** `settleSilver` (keeps only what the way of pricing uses), `losesCharges`, `codeInitials`, `freeProductCode` and `copyName`.
 
 ## Scripts
 

@@ -77,8 +77,8 @@ Update [sdd/state.json](../../sdd/state.json) and [sdd/phase-4-storefront.md](..
 - Create: [apps/web/src/components/home/heritage-section.module.css](../../apps/web/src/components/home/heritage-section.module.css)
 - Create: [apps/web/src/components/home/promise-section.tsx](../../apps/web/src/components/home/promise-section.tsx)
 - Create: [apps/web/src/components/home/promise-section.module.css](../../apps/web/src/components/home/promise-section.module.css)
-- Modify: [apps/web/src/app/page.tsx](../../apps/web/src/app/page.tsx)
-- Create: [apps/web/src/app/page.test.tsx](../../apps/web/src/app/page.test.tsx)
+- Modify: [apps/web/src/app/page.tsx](../../apps/web/src/app/%28shop%29/page.tsx)
+- Create: [apps/web/src/app/page.test.tsx](../../apps/web/src/app/%28shop%29/page.test.tsx)
 
 **Interfaces:**
 - Consumes: `@argiva/ui` (`Hero`, `ButtonLink`, `Divider`), [docs/brand-content.md](../brand-content.md) §2 copy.
@@ -106,9 +106,9 @@ Update [sdd/state.json](../../sdd/state.json) and [sdd/phase-4-storefront.md](..
 - Create: [apps/web/src/lib/catalog.test.ts](../../apps/web/src/lib/catalog.test.ts)
 - Create: [apps/web/src/components/catalog/filter-bar.tsx](../../apps/web/src/components/catalog/filter-bar.tsx)
 - Create: [apps/web/src/components/catalog/filter-bar.module.css](../../apps/web/src/components/catalog/filter-bar.module.css)
-- Create: [apps/web/src/app/collections/page.tsx](../../apps/web/src/app/collections/page.tsx)
-- Create: [apps/web/src/app/collections/[slug]/page.tsx](../../apps/web/src/app/collections/[slug]/page.tsx)
-- Create: [apps/web/src/app/collections/[slug]/page.test.tsx](../../apps/web/src/app/collections/[slug]/page.test.tsx)
+- Create: [apps/web/src/app/collections/page.tsx](../../apps/web/src/app/%28shop%29/collections/page.tsx)
+- Create: [apps/web/src/app/collections/[slug]/page.tsx](../../apps/web/src/app/%28shop%29/collections/[slug]/page.tsx)
+- Create: [apps/web/src/app/collections/[slug]/page.test.tsx](../../apps/web/src/app/%28shop%29/collections/[slug]/page.test.tsx)
 
 **Interfaces:**
 - Consumes: `@argiva/domain` (`calculateVariantPrice`), `@argiva/db` (seed catalog query / models), `@argiva/ui` (`ProductCard`, `Price`).
@@ -140,8 +140,8 @@ Update [sdd/state.json](../../sdd/state.json) and [sdd/phase-4-storefront.md](..
 - Create: [apps/web/src/components/product/variant-selector.module.css](../../apps/web/src/components/product/variant-selector.module.css)
 - Create: [apps/web/src/components/product/sticky-mobile-cta.tsx](../../apps/web/src/components/product/sticky-mobile-cta.tsx)
 - Create: [apps/web/src/components/product/sticky-mobile-cta.module.css](../../apps/web/src/components/product/sticky-mobile-cta.module.css)
-- Create: [apps/web/src/app/products/[slug]/page.tsx](../../apps/web/src/app/products/[slug]/page.tsx)
-- Create: [apps/web/src/app/products/[slug]/page.test.tsx](../../apps/web/src/app/products/[slug]/page.test.tsx)
+- Create: [apps/web/src/app/products/[slug]/page.tsx](../../apps/web/src/app/%28shop%29/products/[slug]/page.tsx)
+- Create: [apps/web/src/app/products/[slug]/page.test.tsx](../../apps/web/src/app/%28shop%29/products/[slug]/page.test.tsx)
 
 **Interfaces:**
 - Consumes: `@argiva/domain` (`generateCompositionLabel`, `calculateVariantPrice`), `@argiva/ui` (`PurityBadge`, `Price`, `formatWeight`, `Button`).
@@ -167,12 +167,12 @@ Update [sdd/state.json](../../sdd/state.json) and [sdd/phase-4-storefront.md](..
 ### Task 5: Dedicated Cart Page & Search (`/cart` & `/search`)
 
 **Files:**
-- Create: [apps/web/src/app/cart/page.tsx](../../apps/web/src/app/cart/page.tsx)
-- Create: [apps/web/src/app/cart/page.module.css](../../apps/web/src/app/cart/page.module.css)
-- Create: [apps/web/src/app/cart/page.test.tsx](../../apps/web/src/app/cart/page.test.tsx)
-- Create: [apps/web/src/app/search/page.tsx](../../apps/web/src/app/search/page.tsx)
-- Create: [apps/web/src/app/search/page.module.css](../../apps/web/src/app/search/page.module.css)
-- Create: [apps/web/src/app/search/page.test.tsx](../../apps/web/src/app/search/page.test.tsx)
+- Create: [apps/web/src/app/cart/page.tsx](../../apps/web/src/app/%28shop%29/cart/page.tsx)
+- Create: [apps/web/src/app/cart/page.module.css](../../apps/web/src/app/%28shop%29/cart/page.module.css)
+- Create: [apps/web/src/app/cart/page.test.tsx](../../apps/web/src/app/%28shop%29/cart/page.test.tsx)
+- Create: [apps/web/src/app/search/page.tsx](../../apps/web/src/app/%28shop%29/search/page.tsx)
+- Create: [apps/web/src/app/search/page.module.css](../../apps/web/src/app/%28shop%29/search/page.module.css)
+- Create: [apps/web/src/app/search/page.test.tsx](../../apps/web/src/app/%28shop%29/search/page.test.tsx)
 
 **Interfaces:**
 - Consumes: `useCart`, `@argiva/ui` (`Price`, `ButtonLink`, `formatInr`), `catalog.ts`.
@@ -198,13 +198,13 @@ Update [sdd/state.json](../../sdd/state.json) and [sdd/phase-4-storefront.md](..
 ### Task 6: Our Story, FAQ, Contact & Draft Policy Pages
 
 **Files:**
-- Create: [apps/web/src/app/our-story/page.tsx](../../apps/web/src/app/our-story/page.tsx)
-- Create: [apps/web/src/app/faq/page.tsx](../../apps/web/src/app/faq/page.tsx)
-- Create: [apps/web/src/app/contact/page.tsx](../../apps/web/src/app/contact/page.tsx)
+- Create: [apps/web/src/app/our-story/page.tsx](../../apps/web/src/app/%28shop%29/our-story/page.tsx)
+- Create: [apps/web/src/app/faq/page.tsx](../../apps/web/src/app/%28shop%29/faq/page.tsx)
+- Create: [apps/web/src/app/contact/page.tsx](../../apps/web/src/app/%28shop%29/contact/page.tsx)
 - Create: [apps/web/src/components/policy/policy-layout.tsx](../../apps/web/src/components/policy/policy-layout.tsx)
 - Create: [apps/web/src/components/policy/policy-layout.module.css](../../apps/web/src/components/policy/policy-layout.module.css)
-- Create: [apps/web/src/app/policies/[slug]/page.tsx](../../apps/web/src/app/policies/[slug]/page.tsx)
-- Create: [apps/web/src/app/policies/policies.test.tsx](../../apps/web/src/app/policies/policies.test.tsx)
+- Create: [apps/web/src/app/policies/[slug]/page.tsx](../../apps/web/src/app/%28shop%29/policies/[slug]/page.tsx)
+- Create: [apps/web/src/app/policies/policies.test.tsx](../../apps/web/src/app/%28shop%29/policies/policies.test.tsx)
 
 **Interfaces:**
 - Consumes: [docs/brand-content.md](../brand-content.md) verbatim copy, ADR 0009.

@@ -37,7 +37,9 @@ const m = vi.hoisted(() => ({
   getPricingSettings: vi.fn(),
   readGuide: vi.fn(),
   playground: vi.fn(),
+  listProducts: vi.fn(),
 }));
+vi.mock('../../server/admin/product-reads', () => ({ listProducts: m.listProducts }));
 vi.mock('../../server/admin/guide', () => ({ readGuide: m.readGuide }));
 vi.mock('./guide/actions', () => ({ skipGuideAction: vi.fn(), showGuideAction: vi.fn() }));
 vi.mock('../../components/admin/playground/playground', () => ({
@@ -76,6 +78,7 @@ const signInPage = async (query: Record<string, string> = {}) => render(await Si
 beforeEach(() => {
   vi.resetAllMocks();
   m.config.auth = { secret: 's' };
+  m.listProducts.mockResolvedValue({ ok: true, products: [] });
 });
 
 afterEach(cleanup);
@@ -176,7 +179,7 @@ describe('pricing pages', () => {
     });
     m.readGuide.mockResolvedValue({
       ok: true,
-      guide: { role: 'owner', dismissed: false, categoryDone: true, roundingDone: false },
+      guide: { role: 'owner', dismissed: false, categoryDone: true, roundingDone: false, productDone: false },
     });
   });
 
@@ -189,14 +192,14 @@ describe('pricing pages', () => {
     ['new template', () => NewTemplatePage(), 'pricing.edit'],
     ['settings', () => SettingsPage(), 'settings.edit'],
     ['home', () => HomePage(), 'pricing.view'],
-    ['playground', () => PlaygroundPage(), 'pricing.view'],
+    ['playground', () => PlaygroundPage({ searchParams: Promise.resolve({}) }), 'pricing.view'],
     ['help', () => HelpPage(), 'pricing.view'],
   ] as const)('%s checks permission and reads nothing when refused', async (_name, page, action) => {
     m.openAdminPage.mockResolvedValue({ allowed: false, viewer: { ...owner, role: 'catalog_editor' } });
     render(await page());
     expect(m.openAdminPage).toHaveBeenCalledWith(action);
     expect(screen.getByRole('heading', { level: 1, name: 'You cannot open this page' })).toBeInTheDocument();
-    for (const read of [m.listCategories, m.listTemplates, m.listPendingRequests, m.getPricingSettings, m.readGuide, m.playground]) {
+    for (const read of [m.listCategories, m.listTemplates, m.listPendingRequests, m.getPricingSettings, m.readGuide, m.playground, m.listProducts]) {
       expect(read).not.toHaveBeenCalled();
     }
   });
@@ -390,15 +393,21 @@ describe('home, playground and help', () => {
   beforeEach(() => {
     m.listCategories.mockResolvedValue({ ok: true, categories: [category] });
     m.listPendingRequests.mockResolvedValue({ ok: true, requests: [] });
-    m.readGuide.mockResolvedValue({ ok: true, guide: { role: 'owner', dismissed: false, categoryDone: true, roundingDone: false } });
+    m.readGuide.mockResolvedValue({ ok: true, guide: { role: 'owner', dismissed: false, categoryDone: true, roundingDone: false, productDone: false } });
   });
 
   it('home shows the checklist for the viewer, then approvals waiting', async () => {
     as('owner');
     render(await HomePage());
     expect(m.readGuide).toHaveBeenCalledWith(expect.objectContaining({ id: 'u1' }));
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Getting started', 'Approvals waiting']);
-    expect(screen.getByText('1 of 3 steps done.')).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Getting started',
+      'Approvals waiting',
+      'Drafts',
+      'Waiting for a price',
+      'Low stock',
+    ]);
+    expect(screen.getByText('1 of 5 steps done.')).toBeInTheDocument();
   });
 
   it('home says when the guide cannot be loaded, and still shows the rest', async () => {
@@ -411,12 +420,14 @@ describe('home, playground and help', () => {
 
   it.each(['owner', 'manager', 'catalog_editor'] as const)('gives the %s playground only what copying a category needs', async (role) => {
     as(role);
-    render(await PlaygroundPage());
+    render(await PlaygroundPage({ searchParams: Promise.resolve({}) }));
     expect(m.openAdminPage).toHaveBeenCalledWith('pricing.view');
     expect(m.listCategories).toHaveBeenCalledWith(expect.objectContaining({ role }));
     const { id, name, ratePaisePerGram, lines, active } = category;
     expect(m.playground).toHaveBeenCalledWith({
       userId: 'u1',
+      role,
+      tab: 'prices',
       real: { ok: true, categories: [{ id, name, ratePaisePerGram, lines, active }] },
     });
     expect(screen.getByRole('heading', { level: 1, name: 'Playground (practice)' })).toBeInTheDocument();
@@ -426,8 +437,14 @@ describe('home, playground and help', () => {
   it('the playground still opens when categories cannot be read, passing no error details', async () => {
     as('owner');
     m.listCategories.mockResolvedValue({ ok: false, reason: 'unavailable', message: 'Something went wrong.' });
-    render(await PlaygroundPage());
-    expect(m.playground).toHaveBeenCalledWith({ userId: 'u1', real: { ok: false } });
+    render(await PlaygroundPage({ searchParams: Promise.resolve({}) }));
+    expect(m.playground).toHaveBeenCalledWith({ userId: 'u1', role: 'owner', tab: 'prices', real: { ok: false } });
+  });
+
+  it('opens practice products when the address asks for them', async () => {
+    as('manager');
+    render(await PlaygroundPage({ searchParams: Promise.resolve({ tab: 'products' }) }));
+    expect(m.playground).toHaveBeenCalledWith(expect.objectContaining({ tab: 'products' }));
   });
 
   it('help works every example out with the pricing module and offers the guide again', async () => {
@@ -455,8 +472,196 @@ describe('home, playground and help', () => {
       '₹50₹3,450₹3,450',
     ]);
     expect(page).toHaveTextContent(/made-up/i);
+    expect(page).toHaveTextContent('practice does not ask for or check a GST number');
     expect(screen.getByRole('button', { name: 'Show the getting-started guide again' })).toBeInTheDocument();
     expect(m.listCategories).not.toHaveBeenCalled();
+  });
+});
+
+const stocked = {
+  code: 'C-1',
+  categoryId: 'c',
+  categoryName: 'Rings',
+  state: 'draft' as const,
+  tracking: 'count' as const,
+  method: 'piece_rate' as const,
+  version: 1,
+  updatedAt: new Date(),
+  waitingPrice: false,
+  lowStock: false,
+  stockLimit: 1,
+  availablePieces: 0,
+  lowSizes: [] as { label: string | null; quantity: number }[],
+};
+const products = [
+  { ...stocked, id: 'd', name: 'Draft ring', waitingPrice: true },
+  {
+    ...stocked,
+    id: 'c',
+    name: 'Counted ring',
+    state: 'published' as const,
+    lowStock: true,
+    lowSizes: [
+      { label: '12', quantity: 1 },
+      { label: null, quantity: 0 },
+    ],
+  },
+  {
+    ...stocked,
+    id: 'k',
+    name: 'Pieced kada',
+    state: 'published' as const,
+    tracking: 'piece' as const,
+    lowStock: true,
+    stockLimit: 3,
+    availablePieces: 2,
+  },
+];
+
+describe('products on home', () => {
+  const home = async (role: 'owner' | 'manager' | 'catalog_editor', list: object[] = products) => {
+    m.openAdminPage.mockResolvedValue({ allowed: true, viewer: { ...owner, role } });
+    m.readGuide.mockResolvedValue({ ok: false });
+    m.listPendingRequests.mockResolvedValue({ ok: true, requests: [] });
+    m.listProducts.mockResolvedValue({ ok: true, products: list });
+    render(await HomePage());
+  };
+  const section = (name: string) => within(screen.getByRole('region', { name }));
+  const links = (name: string) =>
+    section(name)
+      .queryAllByRole('link')
+      .map((link) => [link.textContent, link.getAttribute('href')]);
+
+  it.each(['owner', 'manager'] as const)('shows a %s drafts, items waiting for a price and low stock', async (role) => {
+    await home(role);
+    expect(m.listProducts).toHaveBeenCalledTimes(1);
+    expect(m.listProducts).toHaveBeenCalledWith(expect.objectContaining({ role }));
+    expect(links('Drafts')).toEqual([['Draft ring', '/admin/products/d']]);
+    expect(links('Waiting for a price')).toEqual([['Draft ring', '/admin/products/d/price']]);
+    expect(links('Low stock')).toEqual([
+      ['Counted ring', '/admin/products/c/sizes'],
+      ['Pieced kada', '/admin/products/k/sizes'],
+    ]);
+  });
+
+  it('says which sizes are low by count, and how many pieces are left by piece', async () => {
+    await home('owner');
+    const low = screen.getByRole('region', { name: 'Low stock' });
+    expect(low).toHaveTextContent('Size 12: 1 left');
+    expect(low).toHaveTextContent('One size: 0 left');
+    expect(low).toHaveTextContent('2 pieces available (limit 3)');
+  });
+
+  it('tells a Manager that a price goes to the Owner', async () => {
+    await home('manager');
+    expect(screen.getByRole('region', { name: 'Waiting for a price' })).toHaveTextContent(/send.*to the Owner/i);
+  });
+
+  it('never asks a Catalog Editor to price anything', async () => {
+    await home('catalog_editor');
+    expect(screen.queryByRole('region', { name: 'Waiting for a price' })).not.toBeInTheDocument();
+    expect(screen.getByRole('main')).not.toHaveTextContent(/price(?!s)\b.*(set|send)|set (a|the|its) price|waiting for a price/i);
+    expect(screen.queryAllByRole('link').filter((link) => link.getAttribute('href')?.endsWith('/price'))).toEqual([]);
+    expect(links('Drafts')).toEqual([['Draft ring', '/admin/products/d']]);
+    expect(links('Low stock').map(([name]) => name)).toEqual(['Counted ring', 'Pieced kada']);
+  });
+
+  it('says when each list is empty', async () => {
+    await home('owner', []);
+    for (const [name, words] of [
+      ['Drafts', 'No drafts.'],
+      ['Waiting for a price', 'Nothing is waiting for a price.'],
+      ['Low stock', 'Nothing is low on stock.'],
+    ] as const) {
+      expect(section(name).getByText(words)).toBeInTheDocument();
+    }
+  });
+
+  it('shows the first five of a long list, with a way to the rest', async () => {
+    const many = Array.from({ length: 7 }, (_, i) => ({ ...stocked, id: `p${i}`, name: `Ring ${i}`, waitingPrice: true, lowStock: true }));
+    await home('owner', many);
+    for (const [name, filter, all] of [
+      ['Drafts', 'draft', 'See all 7 drafts in Products'],
+      ['Waiting for a price', 'waiting_price', 'See all 7 waiting for a price in Products'],
+      ['Low stock', 'low_stock', 'See all 7 low on stock in Products'],
+    ] as const) {
+      expect(links(name)).toHaveLength(6);
+      expect(links(name).at(-1)).toEqual([all, `/admin/products?filter=${filter}`]);
+    }
+  });
+
+  it('says once when products cannot be read, and keeps the rest', async () => {
+    m.openAdminPage.mockResolvedValue({ allowed: true, viewer: owner });
+    m.readGuide.mockResolvedValue({ ok: false });
+    m.listPendingRequests.mockResolvedValue({ ok: true, requests: [] });
+    m.listProducts.mockResolvedValue({ ok: false, reason: 'unavailable', message: 'Products could not be read.' });
+    render(await HomePage());
+    expect(screen.getByText(/Products could not be read\./)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Drafts' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Approvals waiting' })).toBeInTheDocument();
+  });
+});
+
+describe('help about products', () => {
+  const read = async () => {
+    m.openAdminPage.mockResolvedValue({ allowed: true, viewer: { ...owner, role: 'catalog_editor' } });
+    render(await HelpPage());
+    return screen.getByRole('main');
+  };
+
+  it.each([
+    'By piece and by count',
+    'Piece rate and calculator',
+    'Restocking: what waits for the Owner and what does not',
+    'Low stock',
+    'Saved prices stay as they are',
+  ])('has a part called "%s"', async (name) => {
+    await read();
+    expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument();
+  });
+
+  it.each([
+    'Shoppers do not see any of these products yet. That comes in stage 4.',
+    'A Catalog Editor can never change a saved price or charges.',
+    'Changing the weight of a calculator piece or size clears its price.',
+    'A later change to a silver rate, a charge, rounding or GST changes no saved price yet.',
+  ])('says: %s', async (words) => {
+    expect(await read()).toHaveTextContent(words);
+  });
+
+  it('tells every role who sets prices, without saying the reader can', async () => {
+    const page = await read();
+    expect(page).toHaveTextContent(
+      'Products, sizes, stock and prices can be entered now, starting on Products. The Owner and Managers set prices; a Manager’s price waits for the Owner.',
+    );
+    expect(page).not.toHaveTextContent(/you can enter/i);
+  });
+
+  it('says when a product can show as low at all', async () => {
+    expect(await read()).toHaveTextContent('A product kept by piece shows only once it has had a piece. An archived product never shows.');
+  });
+
+  it('explains piece rate in one place', async () => {
+    await read();
+    expect(screen.queryByRole('heading', { name: 'Piece rate' })).not.toBeInTheDocument();
+    const part = screen.getByRole('heading', { name: 'Piece rate and calculator' });
+    expect(part.parentElement).toHaveTextContent(/You type the price, for example ₹500.*GST, when on at the time it is saved, is added to it\./);
+  });
+
+  it('works the restocking rule through with the shared rules', async () => {
+    const page = await read();
+    for (const words of [
+      'Size 6 of a made-up piece-rate toe ring, kept by piece, has an approved price of ₹500.',
+      'each of the 3 new pieces takes ₹500 and is Available at once',
+      'a made-up calculator kada of 24.1 g, also kept by piece',
+      'is Waiting for a price',
+      'The calculator suggests ₹3,192',
+      'For example, a product kept by piece has 3 pieces.',
+      'With 3 pieces available and a limit of 1, it is not low.',
+      'After 2 are sold, 1 is left, so it shows as low.',
+    ]) {
+      expect(page).toHaveTextContent(words);
+    }
   });
 });
 
@@ -497,5 +702,32 @@ describe('rules for every admin screen', () => {
         /two-factor\/|\/change-password['"`]\s*,\s*\{|api\/auth\/change-password|better-auth\/(client|react)|trustDevice|rememberMe|setInterval/,
       );
     }
+  });
+});
+
+describe('home with price requests', () => {
+  const asked = {
+    id: 'p1',
+    targetType: 'size_price' as const,
+    targetId: 's1',
+    name: 'Toe ring',
+    product: { id: 'pr1', code: 'TR-1' },
+    target: 'Size 6',
+    before: null,
+    after: null,
+    waitingPieces: 0,
+    requestedBy: { id: 'u2', name: 'Meena' },
+    createdAt: new Date('2026-12-01T09:30:00Z'),
+    stale: true,
+    nameTaken: false,
+  };
+
+  it('still opens when a request has no readable price', async () => {
+    m.openAdminPage.mockResolvedValue({ allowed: true, viewer: owner });
+    m.readGuide.mockResolvedValue({ ok: false });
+    m.listPendingRequests.mockResolvedValue({ ok: true, requests: [asked] });
+    render(await HomePage());
+    expect(screen.getByText(/The requested price cannot be read/)).toBeInTheDocument();
+    expect(screen.getByText(/Product code TR-1/)).toBeInTheDocument();
   });
 });

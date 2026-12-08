@@ -1,0 +1,39 @@
+/* The four product steps: two by two on a phone, in a row where there is room. */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--argiva-space-2);
+  margin: var(--argiva-space-4) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps a {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  min-height: var(--argiva-size-tap-min);
+  padding: var(--argiva-space-2) var(--argiva-space-3);
+  border: 1px solid var(--argiva-color-border-strong);
+  color: var(--argiva-color-text-primary);
+}
+
+.steps a[aria-current='step'] {
+  border-width: 3px;
+  border-color: var(--argiva-color-action-bg);
+  background: var(--argiva-color-surface-muted);
+  font-weight: var(--argiva-font-weight-strong);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--argiva-size-tap-min);
+  cursor: pointer;
+}
+
+@media (min-width: 40rem) {
+  .steps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

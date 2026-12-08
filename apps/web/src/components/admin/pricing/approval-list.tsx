@@ -12,9 +12,18 @@ import { ReloadOffer } from './save-status';
 
 export interface ApprovalView {
   id: string;
-  kind: 'silver_category' | 'charge_template';
+  kind: 'silver_category' | 'charge_template' | 'size_price' | 'piece_price';
+  /** For a price, the product's name. */
   name: string;
+  /** For a price: "Size 12", "One size" or "Piece KADA-3". */
+  target?: string | undefined;
   isNew: boolean;
+  /** For a price. */
+  productCode?: string | undefined;
+  /** For a piece-rate size price: pieces waiting for a price that approving would put on sale. */
+  waitingPieces?: number | undefined;
+  /** The stored request cannot be read, so there is nothing to compare. */
+  unreadable?: boolean | undefined;
   requestedBy: string;
   /** Already written out for reading. */
   when: string;
@@ -23,10 +32,20 @@ export interface ApprovalView {
   rows: ChangeRow[];
 }
 
-const KIND = { silver_category: 'category', charge_template: 'charge template' } as const;
+const KIND = { silver_category: 'category', charge_template: 'charge template', size_price: 'price', piece_price: 'price' } as const;
+
+const isPrice = (request: ApprovalView) => request.kind === 'size_price' || request.kind === 'piece_price';
+
+/** The item's name; for a price, with the size or piece. */
+const named = (request: ApprovalView) => (request.target ? `${request.name}, ${request.target}` : request.name);
 
 const title = (request: ApprovalView) =>
-  `${request.isNew ? `New ${KIND[request.kind]}` : `Change to ${KIND[request.kind]}`}: ${request.name}`;
+  isPrice(request)
+    ? `${request.isNew ? 'New price' : 'Price change'}: ${named(request)}`
+    : `${request.isNew ? `New ${KIND[request.kind]}` : `Change to ${KIND[request.kind]}`}: ${request.name}`;
+
+const piecesGoingOnSale = (count: number) =>
+  `Approving also puts ${count} waiting ${count === 1 ? 'piece' : 'pieces'} of this size on sale at this price.`;
 
 /** Why approving would be refused, if it would, and what this person can do about it. */
 function blocked(request: ApprovalView, canDecide: boolean): string | null {
@@ -34,7 +53,10 @@ function blocked(request: ApprovalView, canDecide: boolean): string | null {
   const again = request.nameTaken ? 'Send the change again with a different name.' : 'Send the change again.';
   if (request.stale) {
     const next = canDecide ? 'Reject it and ask for the change again.' : again;
-    return `This was changed after the request was made, so it can no longer be approved. ${next}`;
+    const what = isPrice(request)
+      ? 'The price, or what it was worked out from (weight, silver rate, charges, rounding or GST), has changed since the request'
+      : 'This was changed after the request was made';
+    return `${what}, so it can no longer be approved. ${next}`;
   }
   if (request.nameTaken) {
     const next = canDecide ? 'Reject it and ask for a different name.' : again;
@@ -52,10 +74,13 @@ export function ApprovalList({
   requests,
   canDecide,
   action,
+  withoutNotes = false,
 }: {
   requests: ApprovalView[];
   canDecide: boolean;
   action: (data: FormData) => Promise<DecisionState>;
+  /** Practice keeps no notes, so it offers none. */
+  withoutNotes?: boolean;
 }) {
   const { state, pending, run } = useAdminAction(action);
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -121,7 +146,7 @@ export function ApprovalList({
                 onClick={() => decide(request.id, decision)}
               >
                 {label}{' '}
-                <span className="argiva-visually-hidden">the change to {request.name}</span>
+                <span className="argiva-visually-hidden">the change to {named(request)}</span>
               </Button>
             );
             return (
@@ -130,33 +155,37 @@ export function ApprovalList({
                 <p className={styles.hint}>
                   Asked by {request.requestedBy} on {request.when}
                 </p>
+                {request.productCode ? <p className={styles.email}>Product code {request.productCode}</p> : null}
                 {why ? <p className={styles.warning}>{why}</p> : null}
-                <ChangeTable name={request.name} rows={request.rows} />
+                {request.unreadable ? <p>The requested price cannot be read.</p> : <ChangeTable name={named(request)} rows={request.rows} />}
+                {!why && request.waitingPieces ? <p>{piecesGoingOnSale(request.waitingPieces)}</p> : null}
                 {canDecide ? (
                   <>
-                    <div className={styles.field}>
-                      <label htmlFor={`${id}-note`}>
-                        Note{' '}
-                        <span className="argiva-visually-hidden">about {request.name}</span>
-                      </label>
-                      <p id={`${id}-hint`} className={styles.hint}>
-                        Optional, up to 500 characters. It is kept with your decision; it is not shown on screen yet.
-                      </p>
-                      <textarea
-                        id={`${id}-note`}
-                        className={styles.input}
-                        rows={2}
-                        value={notes[request.id] ?? ''}
-                        onChange={(event) => setNotes((all) => ({ ...all, [request.id]: event.target.value }))}
-                        aria-invalid={noteError ? true : undefined}
-                        aria-describedby={noteError ? `${id}-hint ${id}-error` : `${id}-hint`}
-                      />
-                      {noteError ? (
-                        <p id={`${id}-error`} className={styles.error} role="alert">
-                          {noteError}
+                    {withoutNotes ? null : (
+                      <div className={styles.field}>
+                        <label htmlFor={`${id}-note`}>
+                          Note{' '}
+                          <span className="argiva-visually-hidden">about {named(request)}</span>
+                        </label>
+                        <p id={`${id}-hint`} className={styles.hint}>
+                          Optional, up to 500 characters. It is kept with your decision; it is not shown on screen yet.
                         </p>
-                      ) : null}
-                    </div>
+                        <textarea
+                          id={`${id}-note`}
+                          className={styles.input}
+                          rows={2}
+                          value={notes[request.id] ?? ''}
+                          onChange={(event) => setNotes((all) => ({ ...all, [request.id]: event.target.value }))}
+                          aria-invalid={noteError ? true : undefined}
+                          aria-describedby={noteError ? `${id}-hint ${id}-error` : `${id}-hint`}
+                        />
+                        {noteError ? (
+                          <p id={`${id}-error`} className={styles.error} role="alert">
+                            {noteError}
+                          </p>
+                        ) : null}
+                      </div>
+                    )}
                     {mine ? problem(mine, mine.field === 'note') : null}
                     <div className={styles.actions}>
                       {why ? null : decideButton('approve', 'Approve')}
