@@ -74,7 +74,8 @@ function newPiece(method: PricingMethod, sizePrice: SavedPrice | null): { state:
 function stateAfterPricing(current: PieceState): PieceState; // waiting_price -> available; others unchanged
 function mayMovePiece(role: string, from: PieceState, to: PieceState): boolean;
 function mayEditDetails(role: string, state: ProductState): boolean;
-function structureLocked(state: ProductState, pieceCount: number): boolean;
+function structureLocked(state: ProductState, pieceCount: number, sizesInUse: boolean): boolean; // sizesInUse: any size has stock or a price
+function hasLowStock(/* see packages/domain/src/products.ts */): boolean; // only non-archived products with stock to run low
 function parseWeights(text: string): { ok: true; centigrams: number[] } | { ok: false; entry: string };
 function nextPieceCode(productCode: string, from: number, taken: ReadonlySet<string>): { code: string; next: number };
 function isLowStock(available: number, limit: number): boolean; // available <= limit
@@ -118,8 +119,8 @@ expect(priceBasisKey({ ...calc, ratePaisePerGram: 1 })).not.toBe(priceBasisKey(c
 | `sizeLists`, `sizeValues` | name unique; values: `listId`, `label`, `position`, `retired`; unique (`listId`,`label`) |
 | `occasions`, `styles` | name unique, `retired` |
 | `catalogProducts` | `code` unique; `categoryId` → `categories`; `state` default `draft`; `tracking`; `method`; `silverCategoryId` null; `purity`,`purityVerified`,`finish` null; `sizeListId` null (null = one size); detail text fields; `soldAsPair`; `shownFields` jsonb; `lineOverrides` jsonb; `lowStockLimit` null; `nextPieceNumber` default 1; `version` default 1 |
-| `catalogProductSizes` | `productId`, `sizeValueId` null for one size, `quantity` default 0, `weightCentigrams` null, price columns, `version`; unique (`productId`,`sizeValueId`) with nulls not distinct |
-| `catalogPieces` | `productId`, `sizeId`, `code` unique, `weightCentigrams` null, `state`, `lineOverrides`, price columns, `version` |
+| `catalogProductSizes` | `productId`, `sizeValueId` null for one size, `quantity` default 0, `weightCentigrams` null, price columns, `version`, `priceVersion`; unique (`productId`,`sizeValueId`) with nulls not distinct |
+| `catalogPieces` | `productId`, `sizeId`, `code` unique, `weightCentigrams` null, `state`, `lineOverrides`, price columns, `version`, `priceVersion`; foreign key (`sizeId`, `productId`) to sizes |
 | `catalogProductOccasions`, `catalogProductStyles` | join tables |
 | `stockSettings` | single row, `lowStockLimit` default 1 |
 
@@ -183,7 +184,7 @@ suggestPrice(viewer, target): PricingResult<{ result: PriceResult }>;   // saved
 savePrice(viewer, { target, expectedVersion, typedPricePaise?: number }): Promise<SaveResult>; // omitted = take the suggestion
 ```
 
-Owner: applied (`price.saved` audit). Manager: `change_requests` row with `targetType` `size_price`/`piece_price`, `after = { name, productId, price: SavedPrice, basisKey }`. `decideRequest` approval recomputes the input and refuses with `stale` if `priceBasisKey` or the target version differs. Applying a piece price uses `stateAfterPricing`. Applying a size price on a piece-rate product also prices that size's `waiting_price` pieces (plan decision 2). Piece-rate targets require `typedPricePaise`.
+Owner: applied (`price.saved` audit). Manager: `change_requests` row with `targetType` `size_price`/`piece_price`, `after = { name, productId, price: SavedPrice, basisKey }`. `decideRequest` approval recomputes the input and refuses with `stale` if `priceBasisKey` or the target's `priceVersion` differs from the request's `baseVersion` (`version` guards stock and details; `priceVersion` goes up on every saved-price change, including clearing it; restocking or selling never cancels a waiting price). Applying a piece price uses `stateAfterPricing`. Applying a size price on a piece-rate product also prices that size's `waiting_price` pieces (plan decision 2). Piece-rate targets require `typedPricePaise`.
 
 - [ ] **Step 1:** Failing tests: Owner applies; Manager requests and old price stays; Editor refused; approve, reject, replace-with-newer; approval refused after a rate, charge, rounding, GST or weight change; a rate change leaves every saved price unchanged; Review Focus 4; decision 1 and 2.
 - [ ] **Step 2–4:** Fail, implement, pass. Approvals screen shows product, size or piece, old and new price.

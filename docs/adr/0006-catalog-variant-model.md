@@ -1,6 +1,6 @@
 # 0006. Catalog and variant model
 
-- Status: Accepted
+- Status: Accepted, partly superseded by [0018](0018-product-and-stock-model.md): purity and finish are now on the product (one silver type and finish per product), and weight and price are on a size or piece. The shop's older tables still follow this record until stage 4.
 - Date: 2026-10-31
 - Deciders: Owner (+ agent)
 

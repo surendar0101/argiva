@@ -690,14 +690,18 @@ describe('changes made while a call waits for the person lock', () => {
 
   it('a new sign-in for the person does not wait behind the person lock', async () => {
     const person = await addPerson('owner');
-    const started = Date.now();
-    const signedIn = await whileHeld(person.id, () => Promise.resolve(), async () => {
-      const result = await signIn(person.email);
-      return { result, took: Date.now() - started };
+    // The row stays held until the sign-in has answered, so one that queued behind it could not
+    // answer at all. No speed is asserted: the 10 seconds only end that case, which would
+    // otherwise never finish.
+    await db.transaction(async (tx) => {
+      await tx.select({ id: users.id }).from(users).where(eq(users.id, person.id)).for('no key update');
+      let giveUp!: NodeJS.Timeout;
+      const queued = new Promise<'queued'>((resolve) => (giveUp = setTimeout(resolve, 10_000, 'queued')));
+      const signedIn = await Promise.race([signIn(person.email), queued]);
+      clearTimeout(giveUp);
+      expect(signedIn).not.toBe('queued');
+      expect(signedIn).toHaveProperty('token', expect.any(String));
     });
-    expect(signedIn.result.token).toBeTruthy();
-    // Finished before the holder let go (300 ms), so it never queued behind the lock.
-    expect(signedIn.took).toBeLessThan(300);
   });
 });
 

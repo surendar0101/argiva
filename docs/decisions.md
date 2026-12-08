@@ -9,7 +9,7 @@ Short index of decisions. Details, options and consequences are in [docs/adr/](a
 | [0003](adr/0003-cloud-hosting.md) | Hosting | Cloud Run asia-south1 (scale-to-zero), Neon, R2, Cloudflare; local / staging / production |
 | [0004](adr/0004-tech-stack.md) | Stack | TypeScript modular monolith: Next.js, Postgres + Drizzle, Better Auth, Zod, pnpm + Turborepo |
 | [0005](adr/0005-payments-currency.md) | Payments | Razorpay behind `PaymentProvider`; show converted prices, always charge INR; no COD |
-| [0006](adr/0006-catalog-variant-model.md) | Catalog | Purity, finish, weight and price on the variant; composition label generated from verified data |
+| [0006](adr/0006-catalog-variant-model.md) | Catalog | Purity, finish, weight and price on the variant; composition label generated from verified data (placement partly superseded by 0018) |
 | [0007](adr/0007-pricing-modes-order-snapshot.md) | Pricing | Every order line stores the price and all inputs (its fixed or silver-rate modes are superseded by 0016) |
 | [0008](adr/0008-admin-rbac-maker-checker.md) | Admin & RBAC | 5 roles, approved matrix, 2FA, audit log (price approval superseded by 0016) |
 | [0009](adr/0009-legal-policy-pages.md) | Legal pages | 8 policy pages, drafts until owner approves; Bengaluru jurisdiction |
@@ -21,9 +21,10 @@ Short index of decisions. Details, options and consequences are in [docs/adr/](a
 | [0015](adr/0015-migrations-and-browser-tests.md) | Deploy and testing | Deploys migrate and load reference data first; Playwright browser and accessibility tests |
 | [0016](adr/0016-pricing-module-and-approval.md) | Pricing and approval | Owner-configured piece rate or calculator prices in `@argiva/pricing`; silver categories; a Manager asks and the Owner approves; browser-only playground |
 | [0017](adr/0017-admin-sign-in.md) | Admin sign-in | Invited people only (password or Google) with an authenticator code for Owner and Manager; one server guard; 30-minute idle sign-out; add-only audit log |
+| [0018](adr/0018-product-and-stock-model.md) | Products and stock | One silver type and finish per product; by piece or by count; saved prices never move by themselves; a Catalog Editor never changes a saved price; new tables beside the old ones |
 
 ## Tooling notes
 - TypeScript pinned to 6.0.x because Next.js and typescript-eslint need the TypeScript JavaScript API, which 7.0 lacks; revisit when both support 7.
 
 ## Open owner items
-Legal name, address and grievance officer contact; flat shipping fee; shipping aggregator; GST rate and number confirmation, and whether rounding after GST may lower a price (ADR 0016); how long to keep the audit log and how to restrict direct Cloud Run access behind a proxy (ADR 0017); Razorpay account status; support email/phone and WhatsApp number; trademark search.
+Whether a Manager may clear a saved price without approval, by reweighing or removing a priced item (ADR 0018); Legal name, address and grievance officer contact; flat shipping fee; shipping aggregator; GST rate and number confirmation, and whether rounding after GST may lower a price (ADR 0016); how long to keep the audit log and how to restrict direct Cloud Run access behind a proxy (ADR 0017); Razorpay account status; support email/phone and WhatsApp number; trademark search.

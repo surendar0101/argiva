@@ -1,5 +1,5 @@
 /** The playground works wholly in the browser and keeps its practice on the device. */
-import { silverCategories } from '@argiva/db';
+import { catalogProducts, catalogProductSizes, categories, silverCategories } from '@argiva/db';
 import type { Request } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import { expect, heading, signIn, test } from './admin-fixtures';
@@ -60,4 +60,60 @@ test('practising sends nothing to the server and survives a reload', async ({ pa
 
   const [unchanged] = await db.select().from(silverCategories).where(eq(silverCategories.id, category!.id));
   expect(unchanged).toEqual(category);
+});
+
+test('a real product is copied into practice and practised on, changing and sending nothing real', async ({ page, db }) => {
+  test.slow();
+  const owner = await addOwnPerson(db, 'owner');
+  const tag = `${owner.id.slice(0, 8)}-${Date.now() % 100000}`;
+  const [category] = await db.select().from(categories).limit(1);
+  const [product] = await db
+    .insert(catalogProducts)
+    .values({
+      name: `Copied ring ${tag}`,
+      code: `CR-${tag}`.toUpperCase(),
+      categoryId: category!.id,
+      tracking: 'count',
+      method: 'piece_rate',
+      purity: '92.5',
+      purityVerified: false,
+      finish: 'plain',
+    })
+    .returning();
+  await db.insert(catalogProductSizes).values({ productId: product!.id, sizeValueId: null, quantity: 4 });
+  const requests: Request[] = [];
+  page.context().on('request', (request) => requests.push(request));
+  await signIn(page, owner);
+
+  await page.goto(`/admin/products/${product!.id}/price`, { waitUntil: 'networkidle' });
+  let loaded = requests.length;
+  const changing = () => requests.slice(loaded).filter((request) => !['GET', 'HEAD'].includes(request.method()));
+  await page.getByRole('button', { name: 'Try in playground' }).click();
+  await expect(page.getByText(/Nothing real was changed/)).toBeVisible();
+  expect(changing()).toEqual([]);
+
+  await page.getByRole('link', { name: 'Open practice products' }).click();
+  await expect(heading(page, 'Playground (practice)')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  loaded = requests.length;
+  await page.getByRole('button', { name: `Copied ring ${tag}` }).click();
+  await page.getByRole('button', { name: '2 Sizes and pieces' }).click();
+  await page.getByLabel('Quantity of One size').fill('0');
+  await page.getByRole('button', { name: 'Save quantity of One size' }).click();
+  await expect(page.getByText('Quantity saved.')).toBeVisible();
+  await page.getByRole('radio', { name: 'Manager' }).check();
+  await page.getByRole('button', { name: '3 Price' }).click();
+  await page.getByLabel('Price of One size in rupees, before GST').fill('450');
+  await page.getByRole('button', { name: 'Send price for One size for approval' }).click();
+  await expect(page.getByText(/^Sent for approval/)).toBeVisible();
+  await page.getByRole('radio', { name: 'Owner' }).check();
+  await page.getByRole('button', { name: /^Approvals/ }).click();
+  await page.getByRole('button', { name: /^Approve/ }).click();
+  await expect(page.getByText('Approved. The change applies now.')).toBeVisible();
+  // Nothing was asked of the server while practising, plain files aside.
+  const asked = requests.slice(loaded).filter((request) => !new URL(request.url()).pathname.startsWith('/_next/static/'));
+  expect(asked.map((request) => request.url())).toEqual([]);
+
+  const [size] = await db.select().from(catalogProductSizes).where(eq(catalogProductSizes.productId, product!.id));
+  expect(size).toMatchObject({ quantity: 4, priceFinalPaise: null });
 });

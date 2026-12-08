@@ -4,6 +4,8 @@ Each file records one decision: the context, the options considered, the decisio
 
 To change a decision, write a new ADR that supersedes the old one, and set the old one's status to `Superseded by NNNN`. Do not rewrite history.
 
+[0018](0018-product-and-stock-model.md) (products, stock and saved prices) partly supersedes [0006](0006-catalog-variant-model.md).
+
 ## Template
 
 ```markdown

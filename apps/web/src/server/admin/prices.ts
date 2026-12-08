@@ -1,0 +1,382 @@
+import { catalogPieces, catalogProductSizes, changeRequests, type ChangeValues } from '@argiva/db';
+import {
+  changeMode,
+  givesSizePriceToPieces,
+  isSamePrice,
+  requestDiffers,
+  stateAfterPricing,
+  type SavedPrice,
+} from '@argiva/domain';
+import type { PriceResult } from '@argiva/pricing';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { typedPriceSchema } from '../../lib/product-schema';
+import type { Viewer } from '../auth/guard';
+import { recordAudit, type AuditTransaction } from './audit';
+import {
+  findTarget,
+  loadTarget,
+  priceContext,
+  REQUEST_TYPE,
+  suggestionFrom,
+  unpriceable,
+  workOut,
+  type LoadedTarget,
+  type PriceTarget,
+  type PriceTargetType,
+} from './price-target';
+import {
+  auditSuperseded,
+  defaultDeps,
+  inTransaction,
+  isId,
+  mayAttempt,
+  OTHERS_REQUEST_WAITING,
+  refuse,
+  requireActor,
+  stop,
+  takePricingLock,
+  type PricingDeps,
+  type PricingRefusal,
+  type PricingResult,
+  type SaveResult,
+} from './pricing-shared';
+import { findRow } from './product-reads';
+import { supersedePriceRequests } from './product-writes';
+import { requestedPrice } from './saved-price';
+
+/**
+ * Prices of sizes and pieces. The Owner's price applies at once; a Manager's becomes a request that
+ * the Owner approves (change-requests.ts); a Catalog Editor cannot set one. Only the typed price, the
+ * target and the price version the person saw come in: everything else is read here, and worked out
+ * again when a request is approved. `priceVersion` goes up whenever the saved price changes; stock and
+ * state changes leave it alone, so restocking or selling never cancels a waiting price.
+ */
+
+export type { PriceTarget } from './price-target';
+
+export interface SavePriceInput {
+  target: PriceTarget;
+  /** The `priceVersion` of the size or piece the person was looking at. */
+  expectedVersion: number;
+  /** Left out to take the suggestion. Required for piece rate. */
+  typedPricePaise?: number | undefined;
+}
+
+/** What a price request records; `basisKey` says what the price was worked out from. */
+export interface PriceRequestValues {
+  name: string;
+  productId: string;
+  price: SavedPrice;
+  basisKey: string;
+}
+
+function readTarget(target: unknown): PriceTarget | PricingRefusal {
+  if (!target || typeof target !== 'object') return refuse('invalid_details');
+  const { type, id } = target as Record<string, unknown>;
+  if (type !== 'size' && type !== 'piece') return refuse('invalid_details');
+  if (!isId(id)) return refuse('not_found');
+  return { type, id: id.toLowerCase() };
+}
+
+const isRefusal = (value: object): value is PricingRefusal => 'ok' in value && value.ok === false;
+
+/** Stops if no price may be set on this target. */
+function checkPriceable(loaded: LoadedTarget): void {
+  const reason = unpriceable(loaded);
+  if (reason) stop(reason);
+}
+
+/** What the calculator gives for this size or piece now, without a typed price. Owner and Manager. */
+export async function suggestPrice(
+  viewer: Viewer,
+  target: PriceTarget,
+  deps: PricingDeps = defaultDeps(),
+): Promise<PricingResult<{ result: PriceResult }>> {
+  if (!mayAttempt(viewer, 'products.price')) return refuse('forbidden');
+  const read = readTarget(target);
+  if (isRefusal(read)) return read;
+  return inTransaction<PricingResult<{ result: PriceResult }>>(deps, async (tx) => {
+    await requireActor(tx, viewer, 'products.price');
+    const loaded = await loadTarget(tx, read);
+    checkPriceable(loaded);
+    return { ok: true, result: suggestionFrom(await priceContext(tx, loaded.product), loaded) };
+  });
+}
+
+/**
+ * The suggestion for every size or piece of a product that can be priced now, by its id, read in one
+ * go. Each is what `suggestPrice` would give. Sold and withdrawn pieces are left out; a piece-rate or
+ * archived product has none. Owner and Manager.
+ */
+export async function suggestPrices(
+  viewer: Viewer,
+  productId: string,
+  deps: PricingDeps = defaultDeps(),
+): Promise<PricingResult<{ results: Record<string, PriceResult> }>> {
+  type Suggested = PricingResult<{ results: Record<string, PriceResult> }>;
+  if (!mayAttempt(viewer, 'products.price')) return refuse('forbidden');
+  if (!isId(productId)) return refuse('not_found');
+  return inTransaction<Suggested>(deps, async (tx) => {
+    await requireActor(tx, viewer, 'products.price');
+    const product = await findRow(tx, productId);
+    if (product.method !== 'calculator' || product.state === 'archived') return { ok: true, results: {} };
+    const context = await priceContext(tx, product);
+    const sizes = await tx.select().from(catalogProductSizes).where(eq(catalogProductSizes.productId, productId));
+    // A calculator product tracked by piece is priced piece by piece, otherwise size by size.
+    const targets =
+      product.tracking === 'count'
+        ? sizes.map((size) => ({ id: size.id, size, piece: null }))
+        : (
+            await tx
+              .select()
+              .from(catalogPieces)
+              .where(and(eq(catalogPieces.productId, productId), inArray(catalogPieces.state, ['waiting_price', 'available'])))
+          ).map((piece) => ({ id: piece.id, size: sizes.find((size) => size.id === piece.sizeId)!, piece }));
+    return {
+      ok: true,
+      results: Object.fromEntries(targets.map(({ id, size, piece }) => [id, suggestionFrom(context, { product, size, piece })])),
+    };
+  });
+}
+
+const priceColumns = (price: SavedPrice, actorId: string) => ({
+  priceBeforeGstPaise: price.beforeGstPaise,
+  priceFinalPaise: price.finalPaise,
+  priceHandSet: price.handSet,
+  priceInput: price.input,
+  pricedBy: actorId,
+  pricedAt: sql`now()`,
+});
+
+/**
+ * Saves the price on the target, only at the price version that was read, and records it. A piece
+ * waiting for a price becomes available; one sold or withdrawn stays so. A size price of a piece-rate
+ * product tracked by piece also goes to that size's pieces waiting for one (plan decision 2); pieces
+ * with a price keep theirs. Returns the new price version.
+ */
+export async function applyPrice(
+  tx: AuditTransaction,
+  loaded: LoadedTarget,
+  price: SavedPrice,
+  actorId: string,
+  request?: { requestId: string; requestedBy: string },
+): Promise<number> {
+  const columns = priceColumns(price, actorId);
+  const targetType = REQUEST_TYPE[loaded.type];
+  let priceVersion: number | undefined;
+  let pricedPieces: { id: string; priceVersion: number }[] = [];
+  if (loaded.piece) {
+    const state = stateAfterPricing(loaded.piece.state);
+    const [updated] = await tx
+      .update(catalogPieces)
+      .set({
+        ...columns,
+        state,
+        priceVersion: sql`${catalogPieces.priceVersion} + 1`,
+        // `version` guards the state, so it goes up only when the state changes.
+        ...(state === loaded.piece.state ? {} : { version: sql`${catalogPieces.version} + 1` }),
+      })
+      .where(and(eq(catalogPieces.id, loaded.id), eq(catalogPieces.priceVersion, loaded.priceVersion)))
+      .returning({ priceVersion: catalogPieces.priceVersion });
+    priceVersion = updated?.priceVersion;
+  } else {
+    const [updated] = await tx
+      .update(catalogProductSizes)
+      .set({ ...columns, priceVersion: sql`${catalogProductSizes.priceVersion} + 1` })
+      .where(and(eq(catalogProductSizes.id, loaded.id), eq(catalogProductSizes.priceVersion, loaded.priceVersion)))
+      .returning({ priceVersion: catalogProductSizes.priceVersion });
+    priceVersion = updated?.priceVersion;
+    if (priceVersion !== undefined && givesSizePriceToPieces('size', loaded.product)) {
+      pricedPieces = await tx
+        .update(catalogPieces)
+        .set({
+          ...columns,
+          state: 'available',
+          priceVersion: sql`${catalogPieces.priceVersion} + 1`,
+          version: sql`${catalogPieces.version} + 1`,
+        })
+        .where(and(eq(catalogPieces.sizeId, loaded.id), eq(catalogPieces.state, 'waiting_price'), isNull(catalogPieces.priceInput)))
+        .returning({ id: catalogPieces.id, priceVersion: catalogPieces.priceVersion });
+    }
+  }
+  if (priceVersion === undefined) stop('stale');
+  // A price saved now takes the place of any still waiting for this target.
+  await supersedePriceRequests(tx, targetType, [loaded.id], actorId);
+  const productId = loaded.product.id;
+  await recordAudit(tx, {
+    userId: actorId,
+    action: 'price.saved',
+    entityType: loaded.type === 'size' ? 'product_size' : 'piece',
+    entityId: loaded.id,
+    details: {
+      productId,
+      targetType,
+      priceVersion,
+      fromFinalPaise: loaded.price?.finalPaise ?? null,
+      toFinalPaise: price.finalPaise,
+      beforeGstPaise: price.beforeGstPaise,
+      handSet: price.handSet,
+      input: JSON.stringify(price.input),
+      pricedPieces: pricedPieces.length,
+      ...request,
+    },
+  });
+  for (const piece of pricedPieces) {
+    await recordAudit(tx, {
+      userId: actorId,
+      action: 'price.saved',
+      entityType: 'piece',
+      entityId: piece.id,
+      details: { productId, targetType: 'piece_price', priceVersion: piece.priceVersion, fromSize: loaded.id, toFinalPaise: price.finalPaise },
+    });
+  }
+  return priceVersion;
+}
+
+/** Records a Manager's price as a request, replacing any request still waiting for the target. */
+async function requestPrice(
+  tx: AuditTransaction,
+  loaded: LoadedTarget,
+  price: SavedPrice,
+  basisKey: string,
+  actorId: string,
+): Promise<string> {
+  const targetType = REQUEST_TYPE[loaded.type];
+  const replaced = await tx
+    .update(changeRequests)
+    .set({ status: 'superseded', decidedAt: sql`now()` })
+    .where(and(eq(changeRequests.targetType, targetType), eq(changeRequests.targetId, loaded.id), eq(changeRequests.status, 'pending')))
+    .returning({ id: changeRequests.id });
+  const after: PriceRequestValues = { name: loaded.product.name, productId: loaded.product.id, price, basisKey };
+  const [request] = await tx
+    .insert(changeRequests)
+    .values({
+      targetType,
+      targetId: loaded.id,
+      baseVersion: loaded.priceVersion,
+      before: loaded.price as ChangeValues | null,
+      after: after as unknown as ChangeValues,
+      requestedBy: actorId,
+    })
+    .returning({ id: changeRequests.id });
+  const requestId = request!.id;
+  await auditSuperseded(
+    tx,
+    replaced.map((row) => row.id),
+    actorId,
+    { replacedBy: requestId, targetType, itemId: loaded.id },
+  );
+  await recordAudit(tx, {
+    userId: actorId,
+    action: 'change_request.created',
+    entityType: 'change_request',
+    entityId: requestId,
+    details: {
+      targetType,
+      itemId: loaded.id,
+      baseVersion: loaded.priceVersion,
+      from: loaded.price ? JSON.stringify(loaded.price) : null,
+      to: JSON.stringify(after),
+    },
+  });
+  return requestId;
+}
+
+/**
+ * Saves the price of a size or piece: applied at once for an Owner, recorded as a request for a
+ * Manager, refused for anyone else. Without `typedPricePaise` the suggestion is taken.
+ */
+export async function savePrice(viewer: Viewer, input: SavePriceInput, deps: PricingDeps = defaultDeps()): Promise<SaveResult> {
+  if (!mayAttempt(viewer, 'products.price')) return refuse('forbidden');
+  if (!input || typeof input !== 'object') return refuse('invalid_details');
+  const target = readTarget(input.target);
+  if (isRefusal(target)) return target;
+  const { expectedVersion } = input;
+  if (!Number.isSafeInteger(expectedVersion)) return refuse('invalid_details');
+  const typed = typedPriceSchema.safeParse(input.typedPricePaise);
+  if (!typed.success) return refuse('invalid_price');
+
+  return inTransaction<SaveResult>(deps, async (tx) => {
+    const actor = await requireActor(tx, viewer, 'products.price');
+    // The current role decides whether this is a change or a request.
+    const mode = changeMode(actor.role);
+    if (mode === 'none') stop('forbidden');
+    await takePricingLock(tx);
+    const loaded = await loadTarget(tx, target);
+    checkPriceable(loaded);
+    if (loaded.priceVersion !== expectedVersion) stop('stale');
+    const worked = await workOut(tx, loaded, typed.data);
+    if (!worked.ok) stop('no_price', worked.reason);
+    const { price, basisKey } = worked;
+    if (loaded.price && isSamePrice(loaded.price, price, basisKey)) {
+      if (mode !== 'request') stop('nothing_changed');
+      // A Manager sending the price in use takes back their own waiting request, and nobody else's.
+      const withdrawn = await tx
+        .update(changeRequests)
+        .set({ status: 'superseded', decidedAt: sql`now()` })
+        .where(
+          and(
+            eq(changeRequests.targetType, REQUEST_TYPE[loaded.type]),
+            eq(changeRequests.targetId, loaded.id),
+            eq(changeRequests.status, 'pending'),
+            eq(changeRequests.requestedBy, actor.id),
+          ),
+        )
+        .returning({ id: changeRequests.id });
+      const [requestId] = withdrawn.map((row) => row.id);
+      if (!requestId) {
+        const [other] = await tx
+          .select({ id: changeRequests.id })
+          .from(changeRequests)
+          .where(
+            and(
+              eq(changeRequests.targetType, REQUEST_TYPE[loaded.type]),
+              eq(changeRequests.targetId, loaded.id),
+              eq(changeRequests.status, 'pending'),
+            ),
+          )
+          .limit(1);
+        stop('nothing_changed', other ? OTHERS_REQUEST_WAITING : undefined);
+      }
+      await auditSuperseded(tx, [requestId], actor.id, { replacedBy: null, targetType: REQUEST_TYPE[loaded.type], itemId: loaded.id });
+      return { ok: true, status: 'withdrawn', requestId };
+    }
+    if (mode === 'apply') {
+      return { ok: true, status: 'applied', id: loaded.id, version: await applyPrice(tx, loaded, price, actor.id) };
+    }
+    return { ok: true, status: 'requested', requestId: await requestPrice(tx, loaded, price, basisKey, actor.id) };
+  });
+}
+
+/** A request as stored, read back with today's checks. Null if it is not a usable price request. */
+function storedRequest(after: unknown): { price: SavedPrice; typedPricePaise: number | undefined; basisKey: string } | null {
+  const values = after as Partial<PriceRequestValues> | null;
+  const price = requestedPrice(after);
+  if (!values || !price || typeof values.basisKey !== 'string') return null;
+  const typed = typedPriceSchema.safeParse(price.input.typedPricePaise);
+  return typed.success ? { price, typedPricePaise: typed.data, basisKey: values.basisKey } : null;
+}
+
+export interface PriceRequestState {
+  loaded: LoadedTarget;
+  /** Approving would be refused: the price, or what it was worked out from, has changed since. */
+  stale: boolean;
+  /** The price worked out again now; null when it cannot be. */
+  price: SavedPrice | null;
+}
+
+/** How a waiting price request stands now. Null when its size or piece no longer exists. */
+export async function priceRequestState(
+  tx: AuditTransaction,
+  request: { targetType: string; targetId: string | null; baseVersion: number; after: unknown },
+  type: PriceTargetType,
+): Promise<PriceRequestState | null> {
+  if (!request.targetId) return null;
+  const loaded = await findTarget(tx, { type, id: request.targetId });
+  if (!loaded) return null;
+  const stored = storedRequest(request.after);
+  if (!stored || unpriceable(loaded) || loaded.priceVersion !== request.baseVersion) return { loaded, stale: true, price: null };
+  const worked = await workOut(tx, loaded, stored.typedPricePaise);
+  if (!worked.ok) return { loaded, stale: true, price: null };
+  return { loaded, stale: requestDiffers(stored, worked), price: worked.price };
+}

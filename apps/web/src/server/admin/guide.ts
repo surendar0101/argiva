@@ -3,7 +3,7 @@
  * it. A person can only read and change their own; nothing about who they are comes from a form.
  * Whether someone has tried the playground is not here: the playground sends nothing to the server.
  */
-import { changeRequests, pricingSettings, silverCategories, users } from '@argiva/db';
+import { catalogProducts, changeRequests, pricingSettings, silverCategories, users } from '@argiva/db';
 import { can, changeMode, type AdminRole } from '@argiva/domain';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Viewer } from '../auth/guard';
@@ -18,6 +18,8 @@ export interface GuideData {
   categoryDone: boolean | null;
   /** Null when the role has no such step. */
   roundingDone: boolean | null;
+  /** Null when the role has no such step. Done once the shop has any product. */
+  productDone: boolean | null;
 }
 
 export async function readGuide(viewer: Viewer, deps: PricingDeps = defaultDeps()): Promise<PricingResult<{ guide: GuideData }>> {
@@ -42,9 +44,12 @@ export async function readGuide(viewer: Viewer, deps: PricingDeps = defaultDeps(
     const roundingDone = can(actor.role, 'settings.edit')
       ? (await tx.select({ id: pricingSettings.id }).from(pricingSettings).limit(1)).length > 0
       : null;
+    const productDone = can(actor.role, 'products.edit')
+      ? (await tx.select({ id: catalogProducts.id }).from(catalogProducts).limit(1)).length > 0
+      : null;
     return {
       ok: true,
-      guide: { role: actor.role as AdminRole, dismissed: Boolean(me?.dismissedAt), categoryDone, roundingDone },
+      guide: { role: actor.role as AdminRole, dismissed: Boolean(me?.dismissedAt), categoryDone, roundingDone, productDone },
     };
   });
 }

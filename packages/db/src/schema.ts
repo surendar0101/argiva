@@ -1,16 +1,21 @@
-import type { ChargeLine, RoundingRule } from '@argiva/pricing';
+import type { PieceState, PricingMethod, ProductState, SavedPrice, Tracking } from '@argiva/domain';
+import type { ChargeLine, ChargeOverride, RoundingRule } from '@argiva/pricing';
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
   numeric,
   pgTable,
+  primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -359,13 +364,13 @@ export const pricingSettings = pgTable(
   (table) => [check('pricing_settings_single_row', sql`${table.id} = 1`)],
 );
 
-export const changeTargetTypeEnum = ['silver_category', 'charge_template'] as const;
+export const changeTargetTypeEnum = ['silver_category', 'charge_template', 'size_price', 'piece_price'] as const;
 export type ChangeTargetType = (typeof changeTargetTypeEnum)[number];
 
 export const changeStatusEnum = ['pending', 'approved', 'rejected', 'superseded'] as const;
 export type ChangeStatus = (typeof changeStatusEnum)[number];
 
-/** The values of a category or template, before or after a requested change. */
+/** The values of a category, template or price, before or after a requested change. */
 export type ChangeValues = Record<string, unknown>;
 
 export const changeRequests = pgTable(
@@ -395,6 +400,229 @@ export const changeRequests = pgTable(
       .on(table.targetType, table.targetId)
       .where(sql`${table.status} = 'pending'`),
   ],
+);
+
+/*
+ * Products, stock and prices (stage 2). These sit beside `products` and `product_variants`, which
+ * the shop still reads. Weights are integer centigrams and money is integer paise.
+ *
+ * Sizes and pieces have two versions. `version` guards stock and details. `priceVersion` goes up only
+ * when the saved price changes, so restocking or selling does not cancel a waiting price request.
+ */
+
+export const trackingEnum = ['piece', 'count'] as const satisfies readonly Tracking[];
+export const pricingMethodEnum = ['piece_rate', 'calculator'] as const satisfies readonly PricingMethod[];
+export const productStateEnum = ['draft', 'published', 'archived'] as const satisfies readonly ProductState[];
+export const pieceStateEnum = ['waiting_price', 'available', 'sold', 'withdrawn'] as const satisfies readonly PieceState[];
+
+/** What customers will see besides the price. */
+export interface ShownFields {
+  weight: boolean;
+  perPair: boolean;
+  /** Ids of the charge lines shown in the breakdown. */
+  breakdownLineIds: string[];
+}
+
+export const sizeLists = pgTable('size_lists', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull().unique(),
+  /** Covers the list and its values: goes up by one on every change. */
+  version: integer('version').default(1).notNull(),
+});
+
+export const sizeValues = pgTable(
+  'size_values',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    listId: uuid('list_id')
+      .references(() => sizeLists.id)
+      .notNull(),
+    label: text('label').notNull(),
+    position: integer('position').notNull(),
+    retired: boolean('retired').default(false).notNull(),
+  },
+  (table) => [uniqueIndex('size_values_list_label_unique').on(table.listId, table.label)],
+);
+
+export const occasions = pgTable('occasions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull().unique(),
+  retired: boolean('retired').default(false).notNull(),
+});
+
+export const styles = pgTable('styles', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull().unique(),
+  retired: boolean('retired').default(false).notNull(),
+});
+
+export const catalogProducts = pgTable(
+  'catalog_products',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    code: text('code').notNull().unique(),
+    name: text('name').notNull(),
+    categoryId: uuid('category_id')
+      .references(() => categories.id)
+      .notNull(),
+    state: text('state', { enum: productStateEnum }).default('draft').notNull(),
+    tracking: text('tracking', { enum: trackingEnum }).notNull(),
+    method: text('method', { enum: pricingMethodEnum }).notNull(),
+    /** Calculator products take rate, purity, finish and charges from here. */
+    silverCategoryId: uuid('silver_category_id').references(() => silverCategories.id),
+    /** Recorded on the product itself for piece rate. */
+    purity: text('purity', { enum: purityGradeEnum }),
+    purityVerified: boolean('purity_verified'),
+    finish: text('finish', { enum: finishTypeEnum }),
+    /** Empty means one size. */
+    sizeListId: uuid('size_list_id').references(() => sizeLists.id),
+    description: text('description'),
+    careInstructions: text('care_instructions'),
+    returnEligibility: text('return_eligibility'),
+    dimensions: text('dimensions'),
+    shippingWeightCentigrams: integer('shipping_weight_centigrams'),
+    packageNote: text('package_note'),
+    searchTitle: text('search_title'),
+    searchDescription: text('search_description'),
+    soldAsPair: boolean('sold_as_pair').default(false).notNull(),
+    shownFields: jsonb('shown_fields')
+      .$type<ShownFields>()
+      .default({ weight: false, perPair: false, breakdownLineIds: [] })
+      .notNull(),
+    lineOverrides: jsonb('line_overrides').$type<ChargeOverride[]>().default([]).notNull(),
+    /** Empty means the overall limit in `stockSettings`. */
+    lowStockLimit: integer('low_stock_limit'),
+    /** Piece codes are numbered from here and never reused. */
+    nextPieceNumber: integer('next_piece_number').default(1).notNull(),
+    version: integer('version').default(1).notNull(),
+    createdAt: timestampTz('created_at').defaultNow().notNull(),
+    updatedAt: timestampTz('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    check(
+      'catalog_products_calculator_silver',
+      sql`${table.method} <> 'calculator' or ${table.silverCategoryId} is not null`,
+    ),
+    check(
+      'catalog_products_piece_rate_silver',
+      sql`${table.method} <> 'piece_rate' or (${table.purity} is not null and ${table.finish} is not null)`,
+    ),
+  ],
+);
+
+/** The saved price of a size or piece; all empty until one is saved. */
+const priceColumns = () => ({
+  priceBeforeGstPaise: bigint('price_before_gst_paise', { mode: 'number' }),
+  priceFinalPaise: bigint('price_final_paise', { mode: 'number' }),
+  priceHandSet: boolean('price_hand_set'),
+  /** What the price was worked out from. */
+  priceInput: jsonb('price_input').$type<SavedPrice['input']>(),
+  pricedBy: uuid('priced_by').references(() => users.id),
+  pricedAt: timestampTz('priced_at'),
+});
+
+type PriceColumn = 'priceBeforeGstPaise' | 'priceFinalPaise' | 'priceHandSet' | 'priceInput';
+
+/** A price is saved whole or not at all. */
+const priceComplete = (name: string, table: Record<PriceColumn, AnyPgColumn>) =>
+  check(
+    name,
+    sql`num_nonnulls(${table.priceBeforeGstPaise}, ${table.priceFinalPaise}, ${table.priceHandSet}, ${table.priceInput}) in (0, 4)`,
+  );
+
+export const catalogProductSizes = pgTable(
+  'catalog_product_sizes',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    productId: uuid('product_id')
+      .references(() => catalogProducts.id)
+      .notNull(),
+    /** Empty for the one size of a product without a size list. */
+    sizeValueId: uuid('size_value_id').references(() => sizeValues.id),
+    quantity: integer('quantity').default(0).notNull(),
+    weightCentigrams: integer('weight_centigrams'),
+    ...priceColumns(),
+    /** Guards stock and details. */
+    version: integer('version').default(1).notNull(),
+    /** Goes up only when the saved price changes. */
+    priceVersion: integer('price_version').default(1).notNull(),
+  },
+  (table) => [
+    // Empty size values count as equal, so a product has at most one "one size" row.
+    unique('catalog_product_sizes_product_value_unique').on(table.productId, table.sizeValueId).nullsNotDistinct(),
+    // The target of the pieces' key on size and product together.
+    unique('catalog_product_sizes_id_product_unique').on(table.id, table.productId),
+    check('catalog_product_sizes_quantity_not_negative', sql`${table.quantity} >= 0`),
+    priceComplete('catalog_product_sizes_price_complete', table),
+  ],
+);
+
+export const catalogPieces = pgTable(
+  'catalog_pieces',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    productId: uuid('product_id')
+      .references(() => catalogProducts.id)
+      .notNull(),
+    sizeId: uuid('size_id').notNull(),
+    code: text('code').notNull().unique(),
+    weightCentigrams: integer('weight_centigrams'),
+    state: text('state', { enum: pieceStateEnum }).notNull(),
+    /** Applied after the product's changes. */
+    lineOverrides: jsonb('line_overrides').$type<ChargeOverride[]>().default([]).notNull(),
+    ...priceColumns(),
+    /** Guards stock and details. */
+    version: integer('version').default(1).notNull(),
+    /** Goes up only when the saved price changes. */
+    priceVersion: integer('price_version').default(1).notNull(),
+  },
+  (table) => [
+    // On both columns, so a piece cannot use another product's size.
+    foreignKey({
+      name: 'catalog_pieces_size_product_fk',
+      columns: [table.sizeId, table.productId],
+      foreignColumns: [catalogProductSizes.id, catalogProductSizes.productId],
+    }),
+    index('catalog_pieces_product_id_idx').on(table.productId),
+    index('catalog_pieces_size_id_idx').on(table.sizeId),
+    priceComplete('catalog_pieces_price_complete', table),
+  ],
+);
+
+export const catalogProductOccasions = pgTable(
+  'catalog_product_occasions',
+  {
+    productId: uuid('product_id')
+      .references(() => catalogProducts.id)
+      .notNull(),
+    occasionId: uuid('occasion_id')
+      .references(() => occasions.id)
+      .notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.productId, table.occasionId] })],
+);
+
+export const catalogProductStyles = pgTable(
+  'catalog_product_styles',
+  {
+    productId: uuid('product_id')
+      .references(() => catalogProducts.id)
+      .notNull(),
+    styleId: uuid('style_id')
+      .references(() => styles.id)
+      .notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.productId, table.styleId] })],
+);
+
+/** At most one row (id 1). There is none until someone first saves; readers use the same default. */
+export const stockSettings = pgTable(
+  'stock_settings',
+  {
+    id: integer('id').default(1).primaryKey(),
+    lowStockLimit: integer('low_stock_limit').default(1).notNull(),
+  },
+  (table) => [check('stock_settings_single_row', sql`${table.id} = 1`)],
 );
 
 export type User = typeof users.$inferSelect;
@@ -432,3 +660,14 @@ export type PricingSettings = typeof pricingSettings.$inferSelect;
 export type NewPricingSettings = typeof pricingSettings.$inferInsert;
 export type ChangeRequest = typeof changeRequests.$inferSelect;
 export type NewChangeRequest = typeof changeRequests.$inferInsert;
+export type SizeList = typeof sizeLists.$inferSelect;
+export type SizeValue = typeof sizeValues.$inferSelect;
+export type Occasion = typeof occasions.$inferSelect;
+export type Style = typeof styles.$inferSelect;
+export type CatalogProduct = typeof catalogProducts.$inferSelect;
+export type NewCatalogProduct = typeof catalogProducts.$inferInsert;
+export type CatalogProductSize = typeof catalogProductSizes.$inferSelect;
+export type NewCatalogProductSize = typeof catalogProductSizes.$inferInsert;
+export type CatalogPiece = typeof catalogPieces.$inferSelect;
+export type NewCatalogPiece = typeof catalogPieces.$inferInsert;
+export type StockSettings = typeof stockSettings.$inferSelect;

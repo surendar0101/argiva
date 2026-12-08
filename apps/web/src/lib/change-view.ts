@@ -1,9 +1,10 @@
 /** A requested change set out for reading: old and new values in rupees and percentages. */
+import type { SavedPrice } from '@argiva/domain';
 import type { ChargeLine } from '@argiva/pricing';
 import type { CategoryDraft } from '../server/admin/categories';
 import type { TemplateDraft } from '../server/admin/templates';
 import { FINISH_LABELS, PERCENT_OF_LABELS, PURITY_LABELS } from './pricing-labels';
-import { formatPercent, formatRupees } from './rupees';
+import { formatPercent, formatRupees, weightText } from './rupees';
 
 export interface ChangeRow {
   label: string;
@@ -96,4 +97,32 @@ export function templateChanges(before: TemplateDraft | null, after: TemplateDra
   const one = (label: string, show: (values: TemplateDraft) => string) =>
     row(label, before ? show(before) : null, show(after), before === null);
   return [one('Name', (v) => v.name), one('Status', (v) => status(v.active)), ...lineRows(before?.lines ?? null, after.lines)];
+}
+
+function howSet(price: SavedPrice): string {
+  if (price.input.method === 'piece_rate') return 'Typed';
+  return price.handSet ? 'Typed over the calculated price' : 'Worked out by the calculator';
+}
+
+/** What the calculator worked from; nothing for a piece-rate price. */
+const calculatorPart = (price: SavedPrice, show: (input: Extract<SavedPrice['input'], { method: 'calculator' }>) => string) =>
+  price.input.method === 'calculator' ? show(price.input) : null;
+
+/** An old and a new saved price: amounts, GST, how it was set and, for the calculator, what it used. */
+export function priceChanges(before: SavedPrice | null, after: SavedPrice): ChangeRow[] {
+  const isNew = before === null;
+  const one = (label: string, show: (price: SavedPrice) => string | null) =>
+    row(label, before ? show(before) : null, show(after), isNew);
+  return [
+    one('Price before GST', (price) => formatRupees(price.beforeGstPaise)),
+    one('GST', (price) => (price.input.gst.enabled ? formatPercent(price.input.gst.rateBasisPoints) : 'Off')),
+    one('Final amount', (price) => formatRupees(price.finalPaise)),
+    one('How it was set', howSet),
+    one('Weight', (price) =>
+      calculatorPart(price, (input) => (input.weightCentigrams ? `${weightText(input.weightCentigrams)} g` : 'None')),
+    ),
+    one('Silver rate per gram', (price) =>
+      calculatorPart(price, (input) => (input.ratePaisePerGram ? formatRupees(input.ratePaisePerGram) : 'None')),
+    ),
+  ].filter((line) => line.before !== null || line.after !== null);
 }

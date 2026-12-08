@@ -34,7 +34,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const open = (props: Partial<{ real: RealCategories }> = {}) => render(<Playground userId="me" real={props.real ?? real} />);
+const open = (props: Partial<{ real: RealCategories }> = {}) => render(<Playground role="owner" userId="me" real={props.real ?? real} />);
 const region = (name: string | RegExp) => within(screen.getByRole('region', { name }));
 const kada = () => region('Practice kada');
 const ring = () => region('Practice toe ring');
@@ -345,7 +345,7 @@ describe('the playground', () => {
     data.categories[0]!.ratePaisePerGram = 11000;
     window.localStorage.setItem(PRACTICE_KEY, JSON.stringify(data));
     const read = vi.spyOn(Storage.prototype, 'getItem');
-    const element = <Playground userId="me" real={real} />;
+    const element = <Playground role="owner" userId="me" real={real} />;
     const holder = document.createElement('div');
     holder.innerHTML = renderToString(element);
     expect(holder.textContent).toContain('PRACTICE');
@@ -377,7 +377,7 @@ describe('when a wrong box is pointed out', () => {
   afterEach(cleanup);
 
   it('does not complain about boxes of a new charge before the person reaches them', async () => {
-    render(<Playground userId="me" real={real} />);
+    render(<Playground role="owner" userId="me" real={real} />);
     await userEvent.click(within(screen.getByRole('region', { name: 'Practice 92.5' })).getByRole('button', { name: 'Add a charge' }));
     await userEvent.type(screen.getAllByLabelText('Charge name')[2]!, 'Polish');
     await act(() => new Promise((resolve) => setTimeout(resolve, 1000)));
@@ -390,7 +390,7 @@ describe('when a wrong box is pointed out', () => {
   });
 
   it('points out a box that stays wrong while the person is still in it', async () => {
-    render(<Playground userId="me" real={real} />);
+    render(<Playground role="owner" userId="me" real={real} />);
     const box = within(screen.getByRole('region', { name: 'Practice kada' })).getByLabelText('Weight (grams)');
     await userEvent.type(box, 'x');
     expect(box).not.toHaveAttribute('aria-invalid');

@@ -14,6 +14,8 @@ How to read the commands:
 
 ## 1. Overview and checklist
 
+**Products, stock and prices (stage 2a) need no new setup from you:** no new account, secret or GitHub setting. The next deploy adds the new database tables by itself. Photos (stage 2b) will need a Cloudflare R2 account; its steps will be added here then.
+
 > **Before the admin sign-in work reaches `main`:** if your Google Cloud and GitHub setup already exists, do [section 6, steps 6.1 to 6.3](#6-admin-sign-in-before-the-merge) first. Until then every deploy stops.
 
 Do the steps in this order. Each one depends on the ones before it.

@@ -4,7 +4,15 @@
  * send it. Each must be refused and change nothing; at the end the same request from the Owner
  * works, which shows the earlier ones were real requests that could have changed something.
  */
-import { changeRequests, silverCategories, users } from '@argiva/db';
+import {
+  catalogProducts,
+  catalogProductSizes,
+  categories,
+  changeRequests,
+  silverCategories,
+  sizeLists,
+  users,
+} from '@argiva/db';
 import type { Locator, Page } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import {
@@ -41,7 +49,10 @@ async function captureAction(page: Page, button: Locator): Promise<CapturedActio
   });
   await button.click();
   await expect.poll(() => captured?.body.length ?? 0).toBeGreaterThan(0);
-  await page.unroute('**/admin**');
+  // The page may still be fetching other things (links read in advance), each held by the handler
+  // above until its headers are read. Wait for those: plain `unroute` lets them go at once, and the
+  // handler's own `continue` then fails the test with "Route is already handled".
+  await page.unrouteAll({ behavior: 'wait' });
   return captured!;
 }
 
@@ -195,4 +206,84 @@ test('a Catalog Editor, or anyone not past the code step, cannot save a category
 
   expect((await send(page, action)).text).toContain('Saved. The change applies now.');
   expect(await saved()).toHaveLength(1);
+});
+
+test('direct requests about products and lists are refused to those who may not', async ({ page, db, openBrowser }) => {
+  // Several sign-ins in several browsers, and several requests.
+  test.slow();
+  const { owner, manager, editor } = await people(db);
+  const tag = owner.id.slice(0, 8);
+  const name = `Forbidden product ${tag}`;
+  const listName = `Forbidden list ${tag}`;
+  const [category] = await db.select().from(categories).limit(1);
+  const [product] = await db
+    .insert(catalogProducts)
+    .values({
+      name,
+      code: `FB-${tag}`.toUpperCase(),
+      categoryId: category!.id,
+      tracking: 'count',
+      method: 'piece_rate',
+      purity: '92.5',
+      finish: 'plain',
+      state: 'published',
+    })
+    .returning();
+  await db.insert(catalogProductSizes).values({ productId: product!.id });
+  const stored = async () => (await db.select().from(catalogProducts).where(eq(catalogProducts.id, product!.id)))[0]!;
+  const price = async () =>
+    (await db.select().from(catalogProductSizes).where(eq(catalogProductSizes.productId, product!.id)))[0]!
+      .priceBeforeGstPaise;
+  const requestsBy = (person: TestPerson) =>
+    db.select().from(changeRequests).where(eq(changeRequests.requestedBy, person.id));
+  const lists = () => db.select().from(sizeLists).where(eq(sizeLists.name, listName));
+
+  await signIn(page, owner);
+  const asManager = await signedIn(openBrowser, manager);
+  const asEditor = await signedIn(openBrowser, editor);
+  const asEditorOnly = [{ who: 'a Catalog Editor', page: asEditor }];
+  const others = { withoutCode: await passwordOnly(openBrowser, owner), stranger: await openBrowser() };
+
+  // Setting a price: the Owner saves it, a Manager only asks, a Catalog Editor neither.
+  await page.goto(`/admin/products/${product!.id}/price`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Price of One size in rupees, before GST').fill('450');
+  const setPrice = await captureAction(page, page.getByRole('button', { name: 'Save price for One size' }));
+  await expectRefused(setPrice, { wrongRoles: asEditorOnly, ...others }, async () => {
+    expect(await price()).toBeNull();
+    expect(await requestsBy(editor)).toEqual([]);
+  });
+  expect((await send(asManager, setPrice)).text).toContain('Sent for approval.');
+  expect(await price()).toBeNull();
+  expect(await requestsBy(manager)).toMatchObject([{ status: 'pending' }]);
+  expect((await send(page, setPrice)).text).toContain('Saved. The change applies now.');
+  expect(await price()).toBe(45000);
+
+  // The details of a published product: a Catalog Editor may edit drafts, but not this.
+  await page.goto(`/admin/products/${product!.id}`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Name', { exact: true }).fill(`${name} renamed`);
+  const rename = await captureAction(page, page.getByRole('button', { name: 'Save details' }));
+  expect((await send(asEditor, rename)).text).toContain('You do not have permission to do this.');
+  expect((await stored()).name).toBe(name);
+  expect((await send(page, rename)).text).toContain('Details saved.');
+  expect((await stored()).name).toBe(`${name} renamed`);
+
+  // Archiving.
+  await page.goto(`/admin/products/${product!.id}/check`, { waitUntil: 'networkidle' });
+  const archive = await captureAction(page, page.getByRole('button', { name: 'Archive' }));
+  await expectRefused(archive, { wrongRoles: asEditorOnly, ...others }, async () => {
+    expect((await stored()).state).toBe('published');
+  });
+  expect((await send(page, archive)).text).toContain('Archived.');
+  expect((await stored()).state).toBe('archived');
+
+  // The lists.
+  await page.goto('/admin/lists', { waitUntil: 'networkidle' });
+  const fresh = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'New size list' }) });
+  await fresh.getByLabel('Name of the list').fill(listName);
+  await fresh.getByRole('button', { name: 'Add a size' }).click();
+  await fresh.getByLabel('Size 1', { exact: true }).fill('6');
+  const addList = await captureAction(page, fresh.getByRole('button', { name: 'Add size list' }));
+  await expectRefused(addList, { wrongRoles: asEditorOnly, ...others }, async () => expect(await lists()).toEqual([]));
+  expect((await send(page, addList)).status).toBe(200);
+  expect(await lists()).toHaveLength(1);
 });

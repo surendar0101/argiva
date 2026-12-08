@@ -1,0 +1,125 @@
+import { can, changeMode } from '@argiva/domain';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { sizeName, TRACKING_LABELS } from '../../../lib/product-labels';
+import type { ProductFilter, ProductSummary } from '../../../server/admin/product-reads';
+import styles from '../admin.module.css';
+
+/** How many of each list Home shows; the rest are on the Products screen. */
+const SHOWN = 5;
+
+function ProductList({
+  title,
+  filter,
+  all,
+  products,
+  empty,
+  hint,
+  step = '',
+  detail,
+}: {
+  title: string;
+  filter: ProductFilter;
+  /** Names this list in the link to all of it. */
+  all: string;
+  products: ProductSummary[];
+  empty: string;
+  hint: string;
+  /** The product step where this is dealt with. */
+  step?: '' | '/price' | '/sizes';
+  detail?: (product: ProductSummary) => ReactNode;
+}) {
+  const id = `home-${filter}`;
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      {products.length === 0 ? (
+        <p>{empty}</p>
+      ) : (
+        <>
+          <p className={styles.hint}>{hint}</p>
+          <ul className={styles.people}>
+            {products.slice(0, SHOWN).map((product) => (
+              <li key={product.id} className={styles.card}>
+                <Link className={styles.cardLink} href={`/admin/products/${product.id}${step}`}>
+                  {product.name}
+                </Link>
+                <ul className={styles.facts}>
+                  <li>{product.code}</li>
+                  <li>{TRACKING_LABELS[product.tracking]}</li>
+                </ul>
+                {detail?.(product)}
+              </li>
+            ))}
+          </ul>
+          {products.length > SHOWN ? (
+            <p className={styles.links}>
+              <Link href={`/admin/products?filter=${filter}`}>See all {products.length} {all} in Products</Link>
+            </p>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
+}
+
+export function lowDetail(product: ProductSummary) {
+  if (product.tracking === 'piece') {
+    const count = product.availablePieces;
+    return (
+      <p className={styles.email}>
+        {count} {count === 1 ? 'piece' : 'pieces'} available (limit {product.stockLimit})
+      </p>
+    );
+  }
+  return (
+    <p className={styles.email}>
+      {product.lowSizes.map((size) => `${sizeName(size.label)}: ${size.quantity} left`).join('; ')} (limit {product.stockLimit})
+    </p>
+  );
+}
+
+/** Drafts, items waiting for a price and low stock, each only for a role that can do something about it. */
+export function HomeProducts({ role, products }: { role: string; products: ProductSummary[] }) {
+  return (
+    <>
+      {can(role, 'products.edit') ? (
+        <ProductList
+          title="Drafts"
+          filter="draft"
+          all="drafts"
+          products={products.filter((product) => product.state === 'draft')}
+          empty="No drafts."
+          hint="Products not finished yet. Open one to carry on."
+        />
+      ) : null}
+      {can(role, 'products.price') ? (
+        <ProductList
+          title="Waiting for a price"
+          filter="waiting_price"
+          all="waiting for a price"
+          products={products.filter((product) => product.waitingPrice)}
+          empty="Nothing is waiting for a price."
+          hint={
+            changeMode(role) === 'request'
+              ? 'Open one to send its price to the Owner. One you have already sent stays here until the Owner approves it.'
+              : 'Open one to set its price.'
+          }
+          step="/price"
+        />
+      ) : null}
+      {can(role, 'stock.edit') ? (
+        <ProductList
+          title="Low stock"
+          filter="low_stock"
+          all="low on stock"
+          products={products.filter((product) => product.lowStock)}
+          empty="Nothing is low on stock."
+          hint="Open one to update its stock."
+          step="/sizes"
+          detail={lowDetail}
+        />
+      ) : null}
+    </>
+  );
+}

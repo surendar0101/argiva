@@ -5,7 +5,7 @@ How to run argiva on your own computer, deploy, roll back, and fix common proble
 Who this is for:
 
 - **Developers** need section 1 and section 2.
-- **The owner** does the one-time setup first: accounts, tools, Google Cloud, Neon, GitHub settings and the sign-in secret. All of it is in the [setup guide](setup.md). Sections 6–10 are for everyone after that; [section 10](#10-admin-accounts-and-sign-in) covers admin accounts, lockouts and resets.
+- **The owner** does the one-time setup first: accounts, tools, Google Cloud, Neon, GitHub settings and the sign-in secret. All of it is in the [setup guide](setup.md). Sections 6–10 are for everyone after that; [section 10](#10-admin-accounts-and-sign-in) covers admin accounts, lockouts and resets, and [section 11](#11-products-stock-and-prices) covers products, stock and price approvals.
 
 How to read the commands:
 
@@ -13,7 +13,7 @@ How to read the commands:
 - No real secret appears in this file. When a command needs a password or connection string, you type it into your own terminal and it never gets saved to a file or to your shell history.
 - Commands are for macOS (zsh). They also work in bash.
 
-Related documents: [ADR 0003 cloud hosting](adr/0003-cloud-hosting.md), [ADR 0004 tech stack](adr/0004-tech-stack.md), [ADR 0012 config-driven](adr/0012-config-driven.md), [ADR 0016 pricing](adr/0016-pricing-module-and-approval.md), [ADR 0017 admin sign-in](adr/0017-admin-sign-in.md), [Phase 2 plan](plans/2026-10-31-phase-2-foundations.md).
+Related documents: [ADR 0003 cloud hosting](adr/0003-cloud-hosting.md), [ADR 0004 tech stack](adr/0004-tech-stack.md), [ADR 0012 config-driven](adr/0012-config-driven.md), [ADR 0016 pricing](adr/0016-pricing-module-and-approval.md), [ADR 0017 admin sign-in](adr/0017-admin-sign-in.md), [ADR 0018 products and stock](adr/0018-product-and-stock-model.md), [Phase 2 plan](plans/2026-10-31-phase-2-foundations.md).
 
 ---
 
@@ -118,7 +118,7 @@ npx --loglevel=error pnpm@12.16.1 --filter @argiva/db db:seed
 - Both are safe to run again.
 - If either fails on the database, it prints `Database query failed:` with the query and an error code, never the values sent ([database errors in the logs](#database-errors-in-the-logs)).
 
-There are **no sample products**. Collections show "There are no products in this collection yet." until real products are entered.
+There are **no sample products**. Collections show "There are no products in this collection yet." The shop does not read the products entered in the admin ([section 11](#11-products-stock-and-prices)) until stage 4.
 
 **If you seeded your local database before 26 November 2026**, it still holds invented products, a made-up silver rate and old policy text, because the seed never changes existing rows. To start clean, run the following. It **permanently deletes your local database and uploaded files**:
 
@@ -386,6 +386,34 @@ Another option: on the GitHub Actions tab, re-run the "Deploy production" run of
 
 **Database changes aren't rolled back by any of this.** So every migration must keep the previous app version working: add new tables or columns first, and remove or rename old ones only in a later release, once no version that uses them can be rolled back to. Neon's point-in-time restore is the fallback for damaged data.
 
+**Migration `0004` (products, stock and prices) only adds tables**, with their keys and indexes. It changes no existing table or row, so the earlier app still starts and the shop is unaffected. Leave the new tables in place when you roll back; the earlier app ignores them.
+
+### Rolling back after prices have been requested
+
+This applies to rolling back from the stage 2a app to the stage 1 app. Once a Manager has sent a **product price** for approval and it is still waiting, the stage 1 app cannot read the list of waiting requests:
+
+- Home shows "Something went wrong and nothing was saved. Please try again." where the approvals list should be, so **no request can be approved or rejected**, including silver category and charge template ones.
+- Category and charge template pages cannot say whether a change is waiting for them.
+- The rest of the stage 1 admin, and the shop, are not affected. No data is damaged.
+
+**To avoid it:** before rolling back, have the Owner approve or reject every waiting price on Home.
+
+**If you have already rolled back,** either:
+
+1. Send traffic back to the stage 2a revision **by name**, decide the waiting prices, then roll back again. This is the preferred way.
+
+   ```bash
+   gcloud run services update-traffic <SERVICE> --region asia-south1 --to-revisions <STAGE_2A_REVISION>=100
+   ```
+
+   Use `--to-latest` instead only if you rolled back by pinning traffic. If you rolled back by re-running an earlier tag's deploy, the latest revision is the old app.
+2. If that app cannot be used, set the waiting prices aside in the database (Neon SQL editor, on the right database branch). Saved prices stay as they are; the Managers send the prices again later. This direct change is **not** in the audit log, so note who did it and when.
+
+   ```sql
+   update change_requests set status = 'superseded', decided_at = now()
+   where status = 'pending' and target_type in ('size_price', 'piece_price');
+   ```
+
 ---
 
 ## 8. Troubleshooting
@@ -522,6 +550,7 @@ The admin is at `<APP_BASE_URL>/admin`. Why it works this way: [ADR 0017](adr/00
 | | Owner | Manager | Catalog Editor |
 | --- | --- | --- | --- |
 | See categories and charge templates, use the playground and help | Yes | Yes | Yes |
+| Products, stock and prices | See [section 11](#11-products-stock-and-prices) | | |
 | Change categories and charge templates | Applies at once | Sent to the Owner for approval | No |
 | Approve or reject changes | Yes | No | No |
 | Rounding and GST settings, staff | Yes | No | No |
@@ -537,7 +566,7 @@ The admin is at `<APP_BASE_URL>/admin`. Why it works this way: [ADR 0017](adr/00
 - There is no maximum session length while someone stays active.
 - **Sign out** ends that browser's sign-in only.
 - The admin needs JavaScript.
-- Playground practice is kept in that browser, including copied categories with their charges, and is **not** removed by signing out. Use **Reset** on a shared device.
+- Playground practice is kept in that browser and is **not** removed by signing out. This includes copied categories with their charges, and real products copied with **Try in playground**, with their real saved prices and charges (hidden charges too). On a shared device, press both resets: **Reset to the samples** (Prices tab) and **Reset practice products** (Products tab).
 
 ### Adding staff
 
@@ -619,11 +648,12 @@ The admin prevents this, so it can only follow a direct change in the database. 
 - Categories and templates are deactivated, never deleted. Every category rate is kept in the rate history.
 - Limits: GST rate 0% to 40%; percentage charges up to 1000%; 20 charges per item. The GST number's format is **not** checked, so check it yourself. Confirm the GST rate with your accountant (TODO(owner)).
 - **Check large rounding steps with GST on.** With a ₹10 or ₹50 step rounding to the nearest, the final amount can be **below the price before GST** ([worked examples](../packages/pricing/README.md#warning-large-rounding-steps-with-gst)). Whether to change this is an open owner decision.
+- A Manager's **product** prices are approved in the same list ([section 11](#11-products-stock-and-prices)). Changing a silver rate, charge, rounding or GST makes a waiting price that depended on it impossible to approve.
 - The shop does not use these prices yet.
 
 ### The audit log
 
-Recorded: sign-ins and refused sign-ins, code checks, password changes, staff changes, Owner command actions, category, template and settings changes, and change requests with their decisions. An email nobody has is recorded as `unknown`, without the typed text. Not recorded: attempts stopped by the "too many tries" limits, badly formed requests, passwords typed on the authenticator set-up screen (wrong ones still count towards the lock), sign-outs and idle sign-outs.
+Recorded: sign-ins and refused sign-ins, code checks, password changes, staff changes, Owner command actions, category, template and settings changes, size, occasion and style lists, products (saved, copied, archived, restored), sizes, stock, pieces, the low-stock limit, product prices, and change requests with their decisions. An email nobody has is recorded as `unknown`, without the typed text. Not recorded: attempts stopped by the "too many tries" limits, badly formed requests, passwords typed on the authenticator set-up screen (wrong ones still count towards the lock), sign-outs and idle sign-outs.
 
 There is no screen yet; you read it in the database. The intended readers are the Owner and Manager, but that is **policy only and not enforced**: whoever holds the database connection string (or can open the database in Neon) can read it, including staff names and emails, and can change it. Limit who has that access. In the Neon SQL editor:
 
@@ -646,7 +676,7 @@ The admin refuses rather than act without a record:
 
 Wrong passwords and codes are still counted. There is no switch to turn the log off. To recover:
 
-1. Read the logs ([section 8](#8-troubleshooting)). A successful password or Google sign-in that could not be recorded logs `the audit entry could not be written` with the database's error code. On the code and set-up screens look for `Database query failed:` naming `audit_logs`; category and settings saves log `pricing admin: the transaction failed`; otherwise look for a database error. A refused wrong password may log nothing about it.
+1. Read the logs ([section 8](#8-troubleshooting)). A successful password or Google sign-in that could not be recorded logs `the audit entry could not be written` with the database's error code. On the code and set-up screens look for `Database query failed:` naming `audit_logs`; category, settings, product and stock saves log `pricing admin: the transaction failed`; otherwise look for a database error. A refused wrong password may log nothing about it.
 2. Check the database in the Neon dashboard: is it available, and within its storage limit?
 3. Run [`db:migrate`](#storefront-schema-and-content-readiness) against that database, in case a table is missing. Check that nobody changed the database user's permissions.
 4. Try signing in again.
@@ -714,3 +744,65 @@ Add the previous value back as a new version. Authenticators that were not reset
    ```
 
 3. Check that `versions list` now shows a new, enabled version. Only then re-run the latest deploy, and [confirm it is serving](#confirm-a-new-version-is-serving).
+
+---
+
+## 11. Products, stock and prices
+
+For day-to-day work in the admin. Nothing is set up in advance, and **shoppers see none of it until stage 4**. Photos and publishing are not built yet (stage 2b), so every product stays a draft. Why it works this way: [ADR 0018](adr/0018-product-and-stock-model.md). The Help page and the Products tab of the playground explain and rehearse the same rules.
+
+### Who can do what
+
+| | Owner | Manager | Catalog Editor |
+| --- | --- | --- | --- |
+| Create, edit and copy draft products | Yes | Yes | Yes |
+| Add pieces, change stock numbers, mark sold, withdraw | Yes | Yes | Yes |
+| Put a sold or withdrawn piece back | Yes | Yes | No |
+| Set a product price | Applies at once | Waits for the Owner | No |
+| Change charges for a product or piece | Yes | Yes | No |
+| Change the weight of a size or piece that has a price, or remove a priced size | Yes | Yes | No |
+| Archive and restore products | Yes | Yes | No |
+| Size, occasion and style lists, overall low-stock limit | Yes | Yes | No |
+
+Once publishing exists, a Catalog Editor will not change the details of a published product, but will still restock it.
+
+### Entering a product
+
+1. Once: on **Lists**, make the size lists, occasions and styles you use. A product can also have "one size" and needs no list.
+2. A calculator product needs a silver category first, under **Categories**.
+3. **Products → Add a product**, then four steps, each of which you can open again later:
+   1. **Details:** including how you keep count (**by piece** or **by count**) and how the price is set (**piece rate** or **calculator**).
+   2. **Sizes and pieces:** tick the sizes. By count, enter the number in stock. By piece, add pieces: type their weights (one per line, or separated by a comma and a space; a dot for decimals; up to 100 at once), or for piece rate just say how many.
+   3. **Price:** per size, or per piece. The calculator suggests; save the suggestion or type your own, before GST.
+   4. **Check:** what is entered and what is still missing before publishing.
+
+- The way of counting and of pricing can change only while the product is a draft with no pieces, stock or prices.
+- **Copy this product** makes a new draft with the same details, silver, sizes and charges, without prices, stock or pieces. Use it for another silver type or finish. It is refused while the product's silver category or shop category is deactivated.
+- **Archive** hides a product and keeps it; nothing on it can change until it is restored, which makes it a draft again. Archiving sets aside prices waiting for it.
+- If two people change the same thing, the second save is refused: reload and try again. The exceptions are occasion and style names and the overall low-stock limit, where the later save wins.
+- Occasions and styles are retired, never deleted; so is a size that a product uses.
+
+### Stock every day
+
+- Restocking never waits for the Owner: change the number, add pieces, or use **Mark ... sold** and **Withdraw ...**. A sale in the shop does not change online stock by itself.
+- Piece codes (such as `CODE-3`) are never used again.
+- Piece rate by piece: if the size has a price, a new piece takes it and is available at once. Otherwise it waits. Saving or approving a size price also prices that size's waiting pieces. A piece that already has a price keeps it. A piece put back without a price takes its size's, if there is one.
+- A calculator piece waits until it is priced itself.
+
+### Prices and approvals
+
+- The Owner's price applies at once. A Manager's price appears on the Owner's **Home** under **Approvals waiting**, with the old and new price. The old price stays until approval.
+- Approval is refused if the weight, rate, charges, rounding, GST or the price itself changed meanwhile. The request stays listed until the Owner rejects it; the Manager then sends it again.
+- **A saved price never changes by itself.** A new silver rate, charge, rounding or GST setting leaves saved prices alone. A silver category that has been deactivated still prices the products that already use it.
+- **Changing the weight of a calculator piece or size clears its price** (and changing one piece's charges clears that piece's). A cleared piece that was on sale waits again until priced.
+- **A piece's own charges come first.** A new silver category, or removing or leaving out a product charge, is refused while a piece that is for sale or waiting for a price changes that charge. On step 3, **Price**, set it back to "Keep as usual" for the pieces named and save (this clears their prices), then make the change.
+- **"... changes a charge that is no longer there"** (for example after a charge is removed from a silver category): open the product's step 3, **Price**. For the product, choose **Save charges** under "Charges for this product"; for one piece, open "Charges for CODE only" and choose **Save charges for CODE**. Saving drops the change to the missing charge. Do the product first.
+- A Catalog Editor can never change or remove a saved price, or change charges. On a priced draft they can still change the silver category (when no charge changes would be lost) or the "per pair" setting; the saved amounts stay as they are, so check them.
+- A Manager's new price needs approval, but as built **a Manager can still clear a price at once**, by reweighing a calculator item, changing a piece's charges or removing a priced size. Whether that should need approval is an open owner question.
+
+### Low stock
+
+- A product is low when it has the limit or fewer left. By count, one low size is enough. By piece, the available pieces are counted together, once the product has had a piece. Archived products never show.
+- The limit is 1 until changed on **Lists** (all products) or in a product's details (that product).
+- **A draft with no stock yet can appear here too**, as well as under Drafts or Waiting for a price.
+- Home shows the first five drafts, products waiting for a price (Owner and Manager) and low products. **Products** has the same filters and a search.

@@ -14,6 +14,8 @@ export interface AdminSection {
  */
 export const ADMIN_SECTIONS = [
   { id: 'home', label: 'Home', href: '/admin', action: 'pricing.view' },
+  { id: 'products', label: 'Products', href: '/admin/products', action: 'products.view' },
+  { id: 'lists', label: 'Lists', href: '/admin/lists', action: 'lists.manage' },
   { id: 'categories', label: 'Categories', href: '/admin/categories', action: 'pricing.view' },
   // Practice changes nothing, so anyone who may look at prices may use it.
   { id: 'playground', label: 'Playground', href: '/admin/playground', action: 'pricing.view' },

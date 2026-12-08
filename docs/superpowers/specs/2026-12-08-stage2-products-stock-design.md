@@ -1,6 +1,6 @@
 # Stage 2 design: products, stock and photos
 
-Status: **approved by the owner** (8 December 2026), with the addition that every new feature can be tried in the practice area. Read with the [agreed requirements](2026-11-27-admin-pricing-overview.md) and the [stage 1 design](2026-11-27-stage1-pricing-signin-design.md). Points marked *(call)* were settled by the agent and are the owner's to change.
+Status: **approved by the owner** (8 December 2026), with the addition that every new feature can be tried in the practice area. **Part 2a is built** (not yet released); part 2b is next. How 2a behaves where it goes further than this design is in [ADR 0018](../../adr/0018-product-and-stock-model.md). Read with the [agreed requirements](2026-11-27-admin-pricing-overview.md) and the [stage 1 design](2026-11-27-stage1-pricing-signin-design.md). Points marked *(call)* were settled by the agent and are the owner's to change.
 
 ## Intent
 

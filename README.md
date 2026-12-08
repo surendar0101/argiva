@@ -4,7 +4,7 @@
 
 The official website and online store for ARGIVA Silvers.
 
-The current build includes the storefront (home and collection pages, product details, search, a browser-persisted cart, brand information, draft policy routes and SEO metadata) and the first stage of the admin at `/admin`: sign-in for invited staff, silver categories and charges with Owner approval, rounding and GST settings, staff accounts, a pricing practice area and a first-time guide. Products, stock and photos in the admin, publishing prices to the shop, checkout and payments come later. The shop does not use the new prices yet.
+The current build includes the storefront (home and collection pages, product details, search, a browser-persisted cart, brand information, draft policy routes and SEO metadata) and the admin at `/admin`: sign-in for invited staff, silver categories and charges with Owner approval, rounding and GST settings, staff accounts, products with sizes, pieces, stock and approved prices, size, occasion and style lists, low-stock warnings, a practice area for prices and products, and a first-time guide. Photos and publishing, publishing price changes to the shop, checkout and payments come later. The shop does not show the admin's products or prices yet; that is stage 4. How to use products and stock: [runbook section 11](docs/runbook.md#11-products-stock-and-prices).
 
 ## What's in the repo
 
@@ -17,7 +17,7 @@ The current build includes the storefront (home and collection pages, product de
 | `packages/config` | Typed settings. It's the only code that reads environment variables. |
 | `packages/db` | Database schema (Drizzle ORM), migrations and connection pooling |
 | `packages/pricing` | Works out and explains prices from the owner's rates, charges, rounding and GST (used by the admin) |
-| `packages/domain` | Pure business logic: admin permissions, composition labelling, the shop's older pricing code, stock reservations |
+| `packages/domain` | Pure business logic: admin permissions, product, stock and price rules, composition labelling, the shop's older pricing code, stock reservations |
 | `scripts/` | Lint checks and the smoke test |
 | `docs/` | [Docs index](docs/README.md): [setup guide](docs/setup.md), [runbook](docs/runbook.md), [decisions (ADRs)](docs/adr/README.md), [plans](docs/plans/README.md), [brand content](docs/brand-content.md) |
 | `sdd/` | Project state and progress logs |

@@ -16,9 +16,9 @@ afterEach(cleanup);
 
 describe('the menu', () => {
   it.each([
-    ['owner', ['Home', 'Categories', 'Playground', 'Settings', 'Staff', 'Help']],
-    ['manager', ['Home', 'Categories', 'Playground', 'Help']],
-    ['catalog_editor', ['Home', 'Categories', 'Playground', 'Help']],
+    ['owner', ['Home', 'Products', 'Lists', 'Categories', 'Playground', 'Settings', 'Staff', 'Help']],
+    ['manager', ['Home', 'Products', 'Lists', 'Categories', 'Playground', 'Help']],
+    ['catalog_editor', ['Home', 'Products', 'Categories', 'Playground', 'Help']],
   ] as const)('shows %s exactly the sections that exist and the role allows', (role, labels) => {
     render(<AdminShell viewer={viewer(role)} current="home" title="Home" />);
     expect(menu()).toEqual(labels);
@@ -32,6 +32,8 @@ describe('the menu', () => {
   it('only links to pages that exist', () => {
     expect(ADMIN_SECTIONS.map((s) => s.href)).toEqual([
       '/admin',
+      '/admin/products',
+      '/admin/lists',
       '/admin/categories',
       '/admin/playground',
       '/admin/settings',
@@ -60,7 +62,7 @@ describe('Refused', () => {
   it('says plainly that the page cannot be opened, with the person’s own menu', () => {
     render(<Refused viewer={viewer('manager')} />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('You cannot open this page');
-    expect(menu()).toEqual(['Home', 'Categories', 'Playground', 'Help']);
+    expect(menu()).toEqual(['Home', 'Products', 'Lists', 'Categories', 'Playground', 'Help']);
   });
 
   it('works for someone with no admin access: no menu, but sign out', () => {

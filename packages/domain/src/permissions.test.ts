@@ -8,12 +8,28 @@ const ACTIONS: AdminAction[] = [
   'settings.edit',
   'staff.manage',
   'audit.view',
+  'products.view',
+  'products.edit',
+  'products.price',
+  'products.manage',
+  'stock.edit',
+  'lists.manage',
 ];
 
 const ALLOWED: Record<AdminRole, AdminAction[]> = {
   owner: [...ACTIONS],
-  manager: ['pricing.view', 'pricing.edit', 'audit.view'],
-  catalog_editor: ['pricing.view'],
+  manager: [
+    'pricing.view',
+    'pricing.edit',
+    'audit.view',
+    'products.view',
+    'products.edit',
+    'products.price',
+    'products.manage',
+    'stock.edit',
+    'lists.manage',
+  ],
+  catalog_editor: ['pricing.view', 'products.view', 'products.edit', 'stock.edit'],
 };
 
 const ROLES: AdminRole[] = ['owner', 'manager', 'catalog_editor'];

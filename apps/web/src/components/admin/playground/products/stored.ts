@@ -1,0 +1,200 @@
+/**
+ * Checks practice data completely before it is used, so that nothing stored on the device, changed or
+ * half written, can break a screen. Product details are read with the real draft's own rules.
+ */
+import { z } from 'zod';
+import {
+  MAX_AMOUNT_PAISE,
+  MAX_GST_BASIS_POINTS,
+  MAX_LOW_STOCK_LIMIT,
+  MAX_NAME_LENGTH,
+  MAX_PRODUCT_CODE_LENGTH,
+  MAX_QUANTITY,
+  MAX_SIZE_LABEL_LENGTH,
+  MAX_SIZE_VALUES,
+  MAX_WEIGHT_CENTIGRAMS,
+} from '../../../../lib/pricing-limits';
+import { FINISH_LABELS, PURITY_LABELS, ROUNDING_STEPS } from '../../../../lib/pricing-labels';
+import { overridesSchema, parseDraft } from '../../../../lib/product-schema';
+import { label, linesSchema, nameSchema } from '../../../../lib/value-schemas';
+import type { PracticeProduct, PracticeProducts } from './types';
+
+export const MAX_PRACTICE_PRODUCTS = 20;
+export const MAX_PRACTICE_PIECES = 300;
+const MAX_PRACTICE_SIZE_LISTS = 20;
+const MAX_PRACTICE_TAGS = 40;
+const MAX_PRACTICE_CHOICES = 40;
+/** Far more than ordinary practice needs; anything longer is not kept or read. */
+export const MAX_STORED_LENGTH = 2_000_000;
+
+const id = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+const count = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+const positive = z.number().int().min(1).max(MAX_AMOUNT_PAISE);
+const weight = z.number().int().min(1).max(MAX_WEIGHT_CENTIGRAMS).nullable();
+const when = z.iso.datetime();
+
+const keysOf = <K extends string>(labels: Record<K, string>) => Object.keys(labels) as [K, ...K[]];
+
+export const roundingSchema = z.strictObject({
+  stepPaise: z.union(ROUNDING_STEPS.map((step) => z.literal(step))),
+  mode: z.enum(['nearest', 'up']),
+});
+export const gstSchema = z.strictObject({
+  enabled: z.boolean(),
+  rateBasisPoints: z.number().int().min(0).max(MAX_GST_BASIS_POINTS),
+});
+
+export const silverSchema = z.strictObject({
+  id,
+  name: nameSchema,
+  ratePaisePerGram: positive,
+  purity: z.enum(keysOf(PURITY_LABELS)),
+  purityVerified: z.boolean(),
+  finish: z.enum(keysOf(FINISH_LABELS)),
+  lines: linesSchema,
+  active: z.boolean(),
+});
+
+const settings = { rounding: roundingSchema, gst: gstSchema, typedPricePaise: positive.optional() };
+const price = z.strictObject({
+  beforeGstPaise: count,
+  finalPaise: count,
+  handSet: z.boolean(),
+  input: z.discriminatedUnion('method', [
+    z.strictObject({ method: z.literal('piece_rate'), ...settings }),
+    z.strictObject({
+      method: z.literal('calculator'),
+      weightCentigrams: positive.optional(),
+      ratePaisePerGram: positive.optional(),
+      lines: linesSchema,
+      overrides: overridesSchema.optional(),
+      ...settings,
+    }),
+  ]),
+});
+
+const size = z.strictObject({
+  id,
+  sizeValueId: id.nullable(),
+  quantity: z.number().int().min(0).max(MAX_QUANTITY),
+  weightCentigrams: weight,
+  price: price.nullable(),
+  priceVersion: count,
+});
+
+const piece = z.strictObject({
+  id,
+  sizeId: id,
+  code: z.string().min(1).max(MAX_PRODUCT_CODE_LENGTH + 10),
+  weightCentigrams: weight,
+  state: z.enum(['waiting_price', 'available', 'sold', 'withdrawn']),
+  lineOverrides: overridesSchema,
+  price: price.nullable(),
+  priceVersion: count,
+});
+
+/** What a product holds besides its details. */
+const productRecord = z.object({
+  id,
+  state: z.enum(['draft', 'published', 'archived']),
+  nextPieceNumber: z.number().int().min(1),
+  createdAt: when,
+  updatedAt: when,
+  sizes: z.array(size).max(MAX_SIZE_VALUES),
+  pieces: z.array(piece).max(MAX_PRACTICE_PIECES),
+});
+
+const product = z.unknown().transform((value, context): PracticeProduct => {
+  const record = productRecord.safeParse(value);
+  const draft = parseDraft(value);
+  // The cast only settles how optional fields are typed.
+  if (record.success && draft.ok) return { ...draft.details, ...record.data } as PracticeProduct;
+  context.addIssue({ code: 'custom', message: 'not a product' });
+  return z.NEVER;
+});
+
+const tag = z.strictObject({ id, name: nameSchema, retired: z.boolean() });
+
+const request = z.strictObject({
+  id,
+  productId: id,
+  type: z.enum(['size', 'piece']),
+  targetId: id,
+  baseVersion: count,
+  before: price.nullable(),
+  price,
+  basisKey: z.string(),
+  createdAt: when,
+});
+
+const unique = (values: readonly (string | null)[]) => new Set(values).size === values.length;
+const ids = (list: readonly { id: string }[]) => list.map((item) => item.id);
+
+/** Everything a record points at must be there. */
+function holdsTogether(data: PracticeProducts): boolean {
+  const known = {
+    categories: new Set(ids(data.categories)),
+    silver: new Set(ids(data.silver)),
+    occasions: new Set(ids(data.occasions)),
+    styles: new Set(ids(data.styles)),
+  };
+  const lists = [data.categories, data.silver, data.sizeLists, data.occasions, data.styles, data.products, data.requests];
+  if (!lists.every((list) => unique(ids(list)))) return false;
+  const pieces = data.products.flatMap((one) => one.pieces);
+  if (pieces.length > MAX_PRACTICE_PIECES || !unique(pieces.map((one) => one.code)) || !unique(ids(pieces))) return false;
+  if (!unique(data.products.flatMap((one) => ids(one.sizes)))) return false;
+  const productsFit = data.products.every((one) => {
+    const list = data.sizeLists.find((item) => item.id === one.sizeListId);
+    if (one.sizeListId && !list) return false;
+    const values = new Set<string | null>(list ? ids(list.values) : [null]);
+    const sizes = new Set(ids(one.sizes));
+    return (
+      known.categories.has(one.categoryId) &&
+      (!one.silverCategoryId || known.silver.has(one.silverCategoryId)) &&
+      one.occasionIds.every((item) => known.occasions.has(item)) &&
+      one.styleIds.every((item) => known.styles.has(item)) &&
+      unique(one.sizes.map((item) => item.sizeValueId)) &&
+      one.sizes.every((item) => values.has(item.sizeValueId)) &&
+      one.pieces.every((item) => sizes.has(item.sizeId))
+    );
+  });
+  return (
+    productsFit &&
+    unique(data.requests.map((one) => one.targetId)) &&
+    data.requests.every((one) => {
+      const owner = data.products.find((item) => item.id === one.productId);
+      return !!owner && ids(one.type === 'size' ? owner.sizes : owner.pieces).includes(one.targetId);
+    })
+  );
+}
+
+const practice = z.strictObject({
+  revision: count,
+  rounding: roundingSchema,
+  gst: gstSchema,
+  categories: z.array(z.strictObject({ id, name: z.string().min(1).max(MAX_NAME_LENGTH), active: z.boolean() })).max(MAX_PRACTICE_CHOICES),
+  silver: z.array(silverSchema).max(MAX_PRACTICE_CHOICES),
+  sizeLists: z
+    .array(
+      z.strictObject({
+        id,
+        name: nameSchema,
+        values: z.array(z.strictObject({ id, label: label(MAX_SIZE_LABEL_LENGTH, 'size'), retired: z.boolean() })).max(MAX_SIZE_VALUES),
+      }),
+    )
+    .max(MAX_PRACTICE_SIZE_LISTS),
+  occasions: z.array(tag).max(MAX_PRACTICE_TAGS),
+  styles: z.array(tag).max(MAX_PRACTICE_TAGS),
+  lowStockLimit: z.number().int().min(0).max(MAX_LOW_STOCK_LIMIT),
+  products: z.array(product).max(MAX_PRACTICE_PRODUCTS),
+  requests: z.array(request),
+});
+
+/** The data if it is all usable, else null. */
+export function readStored(value: unknown): PracticeProducts | null {
+  const parsed = practice.safeParse(value);
+  if (!parsed.success) return null;
+  // Checked above; the cast only settles how optional fields are typed.
+  const data = parsed.data as PracticeProducts;
+  return holdsTogether(data) ? data : null;
+}

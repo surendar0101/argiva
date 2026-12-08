@@ -1,5 +1,5 @@
 // Runs against the throwaway Postgres prepared by test/integration-database.ts (pnpm test:integration).
-import { changeRequests, closeDb, getDb, pricingSettings, silverCategories, silverRateHistory, users, type UserRole } from '@argiva/db';
+import { catalogProducts, categories, changeRequests, closeDb, getDb, pricingSettings, silverCategories, silverRateHistory, users, type UserRole } from '@argiva/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Viewer } from '../auth/guard';
@@ -46,6 +46,7 @@ beforeEach(async () => {
   await db.delete(silverRateHistory);
   await db.delete(silverCategories);
   await db.delete(pricingSettings);
+  await db.delete(catalogProducts);
 });
 
 afterAll(async () => {
@@ -55,7 +56,7 @@ afterAll(async () => {
 describe('what the guide ticks', () => {
   it('for an Owner: a silver category exists, and settings (with rounding) have been saved', async () => {
     const owner = await addPerson('owner');
-    expect(await read(owner)).toEqual({ role: 'owner', dismissed: false, categoryDone: false, roundingDone: false });
+    expect(await read(owner)).toEqual({ role: 'owner', dismissed: false, categoryDone: false, roundingDone: false, productDone: false });
     expect((await saveCategory(owner, category())).ok).toBe(true);
     expect(await read(owner)).toMatchObject({ categoryDone: true, roundingDone: false });
     const saved = await saveSettings(owner, {
@@ -74,14 +75,34 @@ describe('what the guide ticks', () => {
     const other = await addPerson('manager');
     await saveCategory(owner, category());
     await saveCategory(other, category());
-    expect(await read(manager)).toEqual({ role: 'manager', dismissed: false, categoryDone: false, roundingDone: null });
+    expect(await read(manager)).toEqual({ role: 'manager', dismissed: false, categoryDone: false, roundingDone: null, productDone: false });
     await saveCategory(manager, category());
     expect(await read(manager)).toMatchObject({ categoryDone: true });
   });
 
   it('for a Catalog Editor: neither step', async () => {
     const editor = await addPerson('catalog_editor');
-    expect(await read(editor)).toEqual({ role: 'catalog_editor', dismissed: false, categoryDone: null, roundingDone: null });
+    expect(await read(editor)).toEqual({ role: 'catalog_editor', dismissed: false, categoryDone: null, roundingDone: null, productDone: false });
+  });
+
+  it('ticks the first product for everyone once any product has been entered', async () => {
+    const editor = await addPerson('catalog_editor');
+    const [category] = await db
+      .insert(categories)
+      .values({ name: 'Guide shop category', slug: `guide-test-${Date.now()}` })
+      .returning();
+    await db.insert(catalogProducts).values({
+      name: `Guide product ${++counter}`,
+      code: `GUIDE-${counter}`,
+      categoryId: category!.id,
+      tracking: 'count',
+      method: 'piece_rate',
+      purity: '92.5',
+      purityVerified: false,
+      finish: 'plain',
+    });
+    expect(await read(editor)).toMatchObject({ productDone: true });
+    expect(await read(await addPerson('owner'))).toMatchObject({ productDone: true });
   });
 
   it('goes by the stored role, not the one the caller claims', async () => {

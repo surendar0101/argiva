@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GuideData } from '../../../server/admin/guide';
-import { markTried } from '../playground/practice-store';
+import { markTried, markTriedProducts } from '../playground/practice-store';
 import { GuidePanel } from './guide-panel';
 import { ShowGuide } from './show-guide';
 import { guideSteps } from './steps';
@@ -12,29 +12,44 @@ const data = (role: GuideData['role'], over: Partial<GuideData> = {}): GuideData
   dismissed: false,
   categoryDone: role === 'catalog_editor' ? null : false,
   roundingDone: role === 'owner' ? false : null,
+  productDone: false,
   ...over,
 });
 
 describe('the steps for each role', () => {
   it.each([
-    ['owner', ['Create a silver category', 'Set rounding', 'Try the playground']],
-    ['manager', ['Ask for a silver category', 'Try the playground']],
-    ['catalog_editor', ['Try the playground']],
+    ['owner', ['Create a silver category', 'Set rounding', 'Try the playground', 'Try products in the playground', 'Add your first product']],
+    ['manager', ['Ask for a silver category', 'Try the playground', 'Try products in the playground', 'Add your first product']],
+    ['catalog_editor', ['Try the playground', 'Try products in the playground', 'Add your first product']],
   ] as const)('%s sees only what the role allows', (role, titles) => {
     expect(guideSteps(data(role)).map((step) => step.title)).toEqual(titles);
   });
 
   it('links each step to a screen the role can open', () => {
-    expect(guideSteps(data('owner')).map((step) => step.href)).toEqual(['/admin/categories/new', '/admin/settings', '/admin/playground']);
-    expect(guideSteps(data('manager')).map((step) => step.href)).toEqual(['/admin/categories/new', '/admin/playground']);
+    const products = ['/admin/playground?tab=products', '/admin/products/new'];
+    expect(guideSteps(data('owner')).map((step) => step.href)).toEqual(['/admin/categories/new', '/admin/settings', '/admin/playground', ...products]);
+    expect(guideSteps(data('manager')).map((step) => step.href)).toEqual(['/admin/categories/new', '/admin/playground', ...products]);
   });
 
   it('takes ticks from the data, leaving the playground to the device', () => {
-    expect(guideSteps(data('owner', { categoryDone: true, roundingDone: false })).map((step) => step.done)).toEqual([true, false, 'device']);
+    expect(guideSteps(data('owner', { categoryDone: true, productDone: true })).map((step) => step.done)).toEqual([
+      true,
+      false,
+      'device',
+      'device-products',
+      true,
+    ]);
+  });
+
+  it('tells each role only what it can do with a product', () => {
+    const text = (role: GuideData['role']) => guideSteps(data(role)).at(-1)!.text;
+    expect(text('owner')).toMatch(/set its price/);
+    expect(text('manager')).toMatch(/price.*Owner/);
+    expect(text('catalog_editor')).toMatch(/Owner or a Manager sets the price/);
   });
 
   it('never gives a role a step it may not do, whatever the data says', () => {
-    expect(guideSteps({ role: 'catalog_editor', dismissed: false, categoryDone: true, roundingDone: true })).toHaveLength(1);
+    expect(guideSteps({ role: 'catalog_editor', dismissed: false, categoryDone: true, roundingDone: true, productDone: true })).toHaveLength(3);
   });
 });
 
@@ -52,7 +67,7 @@ describe('the guide on Home', () => {
   it('says in words which steps are done', () => {
     render(panel());
     expect(screen.getByRole('heading', { level: 2, name: 'Getting started' })).toBeInTheDocument();
-    expect(screen.getByText('1 of 3 steps done.')).toBeInTheDocument();
+    expect(screen.getByText('1 of 5 steps done.')).toBeInTheDocument();
     expect(items()[0]).toHaveTextContent(/Done.*Create a silver category/);
     expect(items()[1]).toHaveTextContent(/To do.*Set rounding/);
     expect(items()[2]).toHaveTextContent(/To do.*Try the playground.*this device/);
@@ -66,12 +81,20 @@ describe('the guide on Home', () => {
     markTried(window.localStorage, 'me');
     render(panel());
     expect(items()[2]).toHaveTextContent('Done');
-    expect(screen.getByText('2 of 3 steps done.')).toBeInTheDocument();
+    expect(screen.getByText('2 of 5 steps done.')).toBeInTheDocument();
+  });
+
+  it('ticks trying products separately from trying prices', () => {
+    markTriedProducts(window.localStorage, 'me');
+    render(panel());
+    expect(items()[2]).toHaveTextContent('To do');
+    expect(items()[3]).toHaveTextContent(/Done.*Try products in the playground/);
   });
 
   it('says when all are done', () => {
     markTried(window.localStorage, 'me');
-    render(panel({ steps: guideSteps(data('catalog_editor')) }));
+    markTriedProducts(window.localStorage, 'me');
+    render(panel({ steps: guideSteps(data('catalog_editor', { productDone: true })) }));
     expect(screen.getByText('All steps are done.')).toBeInTheDocument();
   });
 

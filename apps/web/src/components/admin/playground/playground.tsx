@@ -1,13 +1,14 @@
 'use client';
 
 /**
- * The pricing practice area. Everything happens in the browser with `@argiva/pricing`; nothing is
- * sent to the server, and practice is kept only on this device. The real categories that can be
- * copied in arrive with the page.
+ * The practice area: prices here, products under `products/`. Everything happens in the browser;
+ * nothing is sent to the server, and practice is kept only on this device. The real categories that
+ * can be copied in arrive with the page.
  */
+import type { AdminRole } from '@argiva/domain';
 import type { ChargeLine } from '@argiva/pricing';
 import { Button } from '@argiva/ui';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { options, ROUNDING_MODE_LABELS, ROUNDING_STEPS } from '../../../lib/pricing-labels';
 import { formatRupees, percentText } from '../../../lib/rupees';
 import { CheckboxField, Field, SelectField } from '../admin-form';
@@ -34,6 +35,7 @@ import {
   type PracticeData,
   type PracticeRow,
 } from './practice-store';
+import { ProductsPractice } from './products/products-practice';
 import { PublishList } from './publish-list';
 
 export type RealCategories =
@@ -43,16 +45,82 @@ export type RealCategories =
 /** Changes are read out once typing pauses this long. */
 const ANNOUNCE_MS = 900;
 
-export function Playground({ userId, real }: { userId: string; real: RealCategories }) {
+const TABS = [
+  ['prices', 'Prices'],
+  ['products', 'Products'],
+] as const;
+
+export type PlaygroundTab = (typeof TABS)[number][0];
+
+export function Playground({
+  userId,
+  real,
+  role,
+  tab: initial = 'prices',
+}: {
+  userId: string;
+  real: RealCategories;
+  /** The signed-in role, which practice products start as. */
+  role: AdminRole;
+  tab?: PlaygroundTab;
+}) {
   // The device is only read once the page is running, so the server's page and the first one match.
   const hydrated = useHydrated();
+  const [tab, setTab] = useState<PlaygroundTab>(initial);
+  // A tab stays once opened, so what is on it survives looking at the other.
+  const [opened, setOpened] = useState<ReadonlySet<PlaygroundTab>>(new Set([initial]));
+  const buttons = useRef<Partial<Record<PlaygroundTab, HTMLButtonElement | null>>>({});
+
+  const show = (next: PlaygroundTab) => {
+    setTab(next);
+    setOpened((before) => new Set(before).add(next));
+  };
+  const arrows = (event: KeyboardEvent) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const other = tab === 'prices' ? 'products' : 'prices';
+    show(other);
+    buttons.current[other]?.focus();
+  };
+
   return (
     <div className={playground.playground}>
       <div className={playground.banner} role="note" aria-label="Practice">
         <strong>PRACTICE</strong>
         <span>Nothing here changes your shop or your real settings. It is kept only on this device.</span>
       </div>
-      {hydrated ? <Board userId={userId} real={real} /> : <p>Getting your practice ready…</p>}
+      <div className={playground.tabs} role="tablist" aria-label="What to practise">
+        {TABS.map(([id, label]) => (
+          <button
+            key={id}
+            ref={(button) => {
+              buttons.current[id] = button;
+            }}
+            type="button"
+            role="tab"
+            id={`tab-${id}`}
+            aria-selected={tab === id}
+            aria-controls={opened.has(id) ? `panel-${id}` : undefined}
+            tabIndex={tab === id ? 0 : -1}
+            disabled={!hydrated}
+            onClick={() => show(id)}
+            onKeyDown={arrows}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {TABS.filter(([id]) => opened.has(id)).map(([id]) => (
+        <div key={id} id={`panel-${id}`} role="tabpanel" aria-labelledby={`tab-${id}`} hidden={tab !== id}>
+          {id === 'products' ? (
+            <ProductsPractice userId={userId} role={role} />
+          ) : hydrated ? (
+            <Board userId={userId} real={real} />
+          ) : (
+            <p>Getting your practice ready…</p>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

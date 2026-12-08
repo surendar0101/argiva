@@ -5,14 +5,24 @@ import { describe, expect, it } from 'vitest';
 import {
   accounts,
   auditLogs,
+  catalogPieces,
+  catalogProductOccasions,
+  catalogProducts,
+  catalogProductSizes,
+  catalogProductStyles,
   categories,
   changeRequests,
   chargeTemplates,
+  occasions,
   pricingSettings,
   rateLimits,
   sessions,
   silverCategories,
   silverRateHistory,
+  sizeLists,
+  sizeValues,
+  stockSettings,
+  styles,
   twoFactors,
   verifications,
   orderItems,
@@ -98,7 +108,8 @@ function describeColumns(table: PgTable): Record<string, string> {
 function foreignKeys(table: PgTable): string[] {
   return getTableConfig(table).foreignKeys.map((key) => {
     const { columns, foreignTable, foreignColumns } = key.reference();
-    return `${columns[0]!.name} -> ${getTableConfig(foreignTable).name}.${foreignColumns[0]!.name} ${key.onDelete}`;
+    const names = (list: { name: string }[]) => list.map((column) => column.name).join(',');
+    return `${names(columns)} -> ${getTableConfig(foreignTable).name}.${names(foreignColumns)} ${key.onDelete}`;
   });
 }
 
@@ -304,7 +315,12 @@ describe('Pricing administration tables', () => {
       decidedAt: `decided_at ${timestamptz}`,
     });
     expect(changeRequests.status.enumValues).toEqual(['pending', 'approved', 'rejected', 'superseded']);
-    expect(changeRequests.targetType.enumValues).toEqual(['silver_category', 'charge_template']);
+    expect(changeRequests.targetType.enumValues).toEqual([
+      'silver_category',
+      'charge_template',
+      'size_price',
+      'piece_price',
+    ]);
     expect(foreignKeys(changeRequests)).toEqual([
       'requested_by -> users.id no action',
       'decided_by -> users.id no action',
@@ -320,6 +336,182 @@ describe('Pricing administration tables', () => {
   });
 });
 
+/** `name: expression` for each check constraint. */
+function checks(table: PgTable): string[] {
+  return getTableConfig(table).checks.map((check) => `${check.name}: ${new PgDialect().sqlToQuery(check.value).sql}`);
+}
+
+const priceColumns = {
+  priceBeforeGstPaise: 'price_before_gst_paise bigint',
+  priceFinalPaise: 'price_final_paise bigint',
+  priceHandSet: 'price_hand_set boolean',
+  priceInput: 'price_input jsonb',
+  pricedBy: 'priced_by uuid',
+  pricedAt: `priced_at ${timestamptz}`,
+};
+
+const priceCheck = (table: string) =>
+  `${table}_price_complete: num_nonnulls("${table}"."price_before_gst_paise", "${table}"."price_final_paise", "${table}"."price_hand_set", "${table}"."price_input") in (0, 4)`;
+
+const version = 'version integer not null default 1';
+const priceVersion = 'price_version integer not null default 1';
+
+describe('Catalog and stock tables', () => {
+  it('defines size lists and their ordered values', () => {
+    expect(getTableConfig(sizeLists).name).toBe('size_lists');
+    expect(describeColumns(sizeLists)).toEqual({ id, name: 'name text not null unique', version });
+    expect(getTableConfig(sizeValues).name).toBe('size_values');
+    expect(describeColumns(sizeValues)).toEqual({
+      id,
+      listId: 'list_id uuid not null',
+      label: 'label text not null',
+      position: 'position integer not null',
+      retired: 'retired boolean not null default false',
+    });
+    expect(foreignKeys(sizeValues)).toEqual(['list_id -> size_lists.id no action']);
+    expect(uniqueIndexes(sizeValues)).toEqual(['size_values_list_label_unique (list_id,label)']);
+  });
+
+  it('defines occasions and styles', () => {
+    for (const [table, name] of [[occasions, 'occasions'], [styles, 'styles']] as const) {
+      expect(getTableConfig(table).name).toBe(name);
+      expect(describeColumns(table)).toEqual({
+        id,
+        name: 'name text not null unique',
+        retired: 'retired boolean not null default false',
+      });
+    }
+  });
+
+  it('defines catalogProducts as drafts with a unique code', () => {
+    expect(getTableConfig(catalogProducts).name).toBe('catalog_products');
+    expect(describeColumns(catalogProducts)).toEqual({
+      id,
+      code: 'code text not null unique',
+      name: 'name text not null',
+      categoryId: 'category_id uuid not null',
+      state: 'state text not null default "draft"',
+      tracking: 'tracking text not null',
+      method: 'method text not null',
+      silverCategoryId: 'silver_category_id uuid',
+      purity: 'purity text',
+      purityVerified: 'purity_verified boolean',
+      finish: 'finish text',
+      sizeListId: 'size_list_id uuid',
+      description: 'description text',
+      careInstructions: 'care_instructions text',
+      returnEligibility: 'return_eligibility text',
+      dimensions: 'dimensions text',
+      shippingWeightCentigrams: 'shipping_weight_centigrams integer',
+      packageNote: 'package_note text',
+      searchTitle: 'search_title text',
+      searchDescription: 'search_description text',
+      soldAsPair: 'sold_as_pair boolean not null default false',
+      shownFields: 'shown_fields jsonb not null default {"weight":false,"perPair":false,"breakdownLineIds":[]}',
+      lineOverrides: 'line_overrides jsonb not null default []',
+      lowStockLimit: 'low_stock_limit integer',
+      nextPieceNumber: 'next_piece_number integer not null default 1',
+      version,
+      createdAt,
+      updatedAt,
+    });
+    expect(catalogProducts.state.enumValues).toEqual(['draft', 'published', 'archived']);
+    expect(catalogProducts.tracking.enumValues).toEqual(['piece', 'count']);
+    expect(catalogProducts.method.enumValues).toEqual(['piece_rate', 'calculator']);
+    expect(catalogProducts.purity.enumValues).toEqual(['92.5', '80', '60', 'other']);
+    expect(catalogProducts.finish.enumValues).toEqual(['plain', 'oxidised', 'rose_gold']);
+    expect(foreignKeys(catalogProducts)).toEqual([
+      'category_id -> categories.id no action',
+      'silver_category_id -> silver_categories.id no action',
+      'size_list_id -> size_lists.id no action',
+    ]);
+    expect(checks(catalogProducts)).toEqual([
+      `catalog_products_calculator_silver: "catalog_products"."method" <> 'calculator' or "catalog_products"."silver_category_id" is not null`,
+      `catalog_products_piece_rate_silver: "catalog_products"."method" <> 'piece_rate' or ("catalog_products"."purity" is not null and "catalog_products"."finish" is not null)`,
+    ]);
+  });
+
+  it('defines catalogProductSizes with a quantity that cannot go below zero', () => {
+    expect(getTableConfig(catalogProductSizes).name).toBe('catalog_product_sizes');
+    expect(describeColumns(catalogProductSizes)).toEqual({
+      id,
+      productId: 'product_id uuid not null',
+      sizeValueId: 'size_value_id uuid',
+      quantity: 'quantity integer not null default 0',
+      weightCentigrams: 'weight_centigrams integer',
+      ...priceColumns,
+      version,
+      priceVersion,
+    });
+    expect(foreignKeys(catalogProductSizes)).toEqual([
+      'product_id -> catalog_products.id no action',
+      'size_value_id -> size_values.id no action',
+      'priced_by -> users.id no action',
+    ]);
+    expect(
+      getTableConfig(catalogProductSizes).uniqueConstraints.map(
+        (unique) => `${unique.name} (${unique.columns.map((column) => column.name).join(',')}) ${unique.nullsNotDistinct}`,
+      ),
+    ).toEqual([
+      'catalog_product_sizes_product_value_unique (product_id,size_value_id) true',
+      // The target of the pieces' key on size and product together.
+      'catalog_product_sizes_id_product_unique (id,product_id) false',
+    ]);
+    expect(checks(catalogProductSizes)).toEqual([
+      'catalog_product_sizes_quantity_not_negative: "catalog_product_sizes"."quantity" >= 0',
+      priceCheck('catalog_product_sizes'),
+    ]);
+  });
+
+  it('defines catalogPieces with a unique code', () => {
+    expect(getTableConfig(catalogPieces).name).toBe('catalog_pieces');
+    expect(describeColumns(catalogPieces)).toEqual({
+      id,
+      productId: 'product_id uuid not null',
+      sizeId: 'size_id uuid not null',
+      code: 'code text not null unique',
+      weightCentigrams: 'weight_centigrams integer',
+      state: 'state text not null',
+      lineOverrides: 'line_overrides jsonb not null default []',
+      ...priceColumns,
+      version,
+      priceVersion,
+    });
+    expect(catalogPieces.state.enumValues).toEqual(['waiting_price', 'available', 'sold', 'withdrawn']);
+    expect(foreignKeys(catalogPieces)).toEqual([
+      'product_id -> catalog_products.id no action',
+      'priced_by -> users.id no action',
+      'size_id,product_id -> catalog_product_sizes.id,product_id no action',
+    ]);
+    expect(indexedColumns(catalogPieces)).toEqual(['product_id', 'size_id']);
+    expect(checks(catalogPieces)).toEqual([priceCheck('catalog_pieces')]);
+  });
+
+  it('links each product to an occasion or style once', () => {
+    for (const [table, name, column, target] of [
+      [catalogProductOccasions, 'catalog_product_occasions', 'occasion_id', 'occasions'],
+      [catalogProductStyles, 'catalog_product_styles', 'style_id', 'styles'],
+    ] as const) {
+      const config = getTableConfig(table);
+      expect(config.name).toBe(name);
+      expect(config.primaryKeys[0]!.columns.map((c) => c.name)).toEqual(['product_id', column]);
+      expect(foreignKeys(table)).toEqual([
+        'product_id -> catalog_products.id no action',
+        `${column} -> ${target}.id no action`,
+      ]);
+    }
+  });
+
+  it('allows only one stockSettings row, warning at one item', () => {
+    expect(getTableConfig(stockSettings).name).toBe('stock_settings');
+    expect(describeColumns(stockSettings)).toEqual({
+      id: 'id integer pk default 1',
+      lowStockLimit: 'low_stock_limit integer not null default 1',
+    });
+    expect(checks(stockSettings)).toEqual(['stock_settings_single_row: "stock_settings"."id" = 1']);
+  });
+});
+
 describe('Migrations', () => {
   const folder = new URL('../drizzle/', import.meta.url);
   const files = readdirSync(folder).filter((file) => file.endsWith('.sql')).sort();
@@ -329,23 +521,50 @@ describe('Migrations', () => {
       .map((statement) => statement.trim())
       .filter(Boolean);
 
+  const additive = [
+    /^CREATE TABLE /,
+    /^CREATE (UNIQUE )?INDEX /,
+    /^ALTER TABLE "\w+" ADD CONSTRAINT "\w+" FOREIGN KEY /,
+    // A new column on an existing table must be nullable or carry a default.
+    /^ALTER TABLE "\w+" ADD COLUMN "\w+" [a-z ]+( DEFAULT \S+( NOT NULL)?)?;$/,
+  ];
+  const notAdditive = (file: string) =>
+    statements(file).filter((statement) => !additive.some((rule) => rule.test(statement)));
+
   it('adds the stage 1 tables without changing or removing anything', () => {
     const stage1 = files.find((file) => file.startsWith('0002_'));
     expect(stage1).toBeDefined();
-    const additive = [
-      /^CREATE TABLE /,
-      /^CREATE (UNIQUE )?INDEX /,
-      /^ALTER TABLE "\w+" ADD CONSTRAINT "\w+" FOREIGN KEY /,
-      // A new column on an existing table must be nullable or carry a default.
-      /^ALTER TABLE "\w+" ADD COLUMN "\w+" [a-z ]+( DEFAULT \S+( NOT NULL)?)?;$/,
-    ];
-    const other = statements(stage1!).filter((statement) => !additive.some((rule) => rule.test(statement)));
-    expect(other).toEqual([]);
+    expect(notAdditive(stage1!)).toEqual([]);
   });
 
   it('adds the guide column in a new migration that only adds', () => {
     const guide = files.find((file) => file.startsWith('0003_'));
     expect(guide).toBeDefined();
     expect(statements(guide!)).toEqual(['ALTER TABLE "users" ADD COLUMN "guide_dismissed_at" timestamp with time zone;']);
+  });
+
+  it('only creates the catalog and stock tables, leaving every existing table alone', () => {
+    const catalog = files.find((file) => file.startsWith('0004_'));
+    expect(catalog).toBeDefined();
+    expect(notAdditive(catalog!)).toEqual([]);
+    const sql = statements(catalog!);
+    const created = sql.flatMap((statement) => /^CREATE TABLE "(\w+)"/.exec(statement)?.[1] ?? []);
+    expect(created.sort()).toEqual([
+      'catalog_pieces',
+      'catalog_product_occasions',
+      'catalog_product_sizes',
+      'catalog_product_styles',
+      'catalog_products',
+      'occasions',
+      'size_lists',
+      'size_values',
+      'stock_settings',
+      'styles',
+    ]);
+    // Constraints and indexes are added to the new tables only.
+    const changed = sql.flatMap(
+      (statement) => /^(?:ALTER TABLE|CREATE (?:UNIQUE )?INDEX "\w+" ON) "(\w+)"/.exec(statement)?.[1] ?? [],
+    );
+    expect(changed.filter((table) => !created.includes(table))).toEqual([]);
   });
 });

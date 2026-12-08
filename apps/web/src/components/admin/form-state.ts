@@ -23,6 +23,9 @@ export type PricingFormState =
   | { status: 'error'; message: string; field?: string; reload?: boolean }
   | { status: 'saved'; message: string; target?: { id?: string; version: number } };
 
+/** A suggested product code, or why there is none. */
+export type CodeState = { status: 'code'; code: string } | { status: 'error'; message: string };
+
 /** The Owner's answer to a request. */
 export type DecisionState =
   | IdleState

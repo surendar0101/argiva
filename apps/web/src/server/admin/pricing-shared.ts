@@ -1,17 +1,18 @@
 import { changeRequests, getDb, users, type ChangeTargetType, type ChangeValues } from '@argiva/db';
 import { can, changeMode, type AdminAction } from '@argiva/domain';
-import { calculatePrice, type ChargeLine } from '@argiva/pricing';
 import { and, eq, isNull, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
+import { SAMPLE_RATE_PAISE_PER_GRAM } from '../../lib/pricing-limits';
+import { checkCalculable } from '../../lib/product-charges';
 import {
-  HAS_LETTER_OR_NUMBER,
-  MAX_AMOUNT_PAISE,
-  MAX_LINE_NAME_LENGTH,
-  MAX_LINES,
-  MAX_NAME_LENGTH,
-  MAX_PERCENT_BASIS_POINTS,
-  PLAIN_TEXT,
-} from '../../lib/pricing-limits';
+  OTHERS_REQUEST_WAITING,
+  refusalFor,
+  refuse,
+  type PricingRefusal,
+  type PricingRefusalReason,
+  type PricingResult,
+} from '../../lib/refusal-messages';
+import { activeSchema, label, lineSchema, linesSchema, nameSchema, VALUE_MESSAGE } from '../../lib/value-schemas';
 import type { Viewer } from '../auth/guard';
 import { recordAudit, type AuditAction, type AuditTransaction } from './audit';
 
@@ -23,7 +24,7 @@ import { recordAudit, type AuditAction, type AuditTransaction } from './audit';
  * Locking, in this order in every pricing change:
  * 1. the acting person's `users` row (`for share`), so a role change or deactivation in progress
  *    finishes first, and cannot start until this change is done;
- * 2. one transaction-level advisory lock for all pricing changes. They therefore run one after
+ * 2. one transaction-level advisory lock for all pricing, list and product changes. They therefore run one after
  *    another, which keeps names unique (ignoring capital letters), keeps one pending request per
  *    item and applies a request once. There are only a few staff, so waiting is not noticeable.
  * Nothing holding the pricing lock waits for a `users` row it has not locked already, and the staff
@@ -40,50 +41,16 @@ export interface PricingDeps {
 
 export const defaultDeps = (): PricingDeps => ({ db: getDb() });
 
-const MESSAGES = {
-  forbidden: 'You do not have permission to do this.',
-  invalid_details: 'Some details are missing. Reload the page and try again.',
-  invalid_name: 'Enter a name of up to 80 characters, with at least one letter or number.',
-  duplicate_name: 'This name is already used. Choose a different name.',
-  invalid_rate: 'Enter a silver rate per gram that is more than zero and not too large.',
-  invalid_purity: 'Choose a purity from the list.',
-  invalid_finish: 'Choose a finish from the list.',
-  invalid_lines: 'Check the charges.',
-  invalid_status: 'Choose whether this is active or deactivated.',
-  invalid_rounding: 'Choose a rounding step and direction from the list.',
-  invalid_gst: 'Choose whether GST is on or off.',
-  invalid_gst_rate: 'Enter a GST rate from 0% to 40%.',
-  invalid_gst_number: 'Enter a GST number of up to 20 characters.',
-  gst_number_required: 'Enter your GST number before switching GST on.',
-  invalid_note: 'Keep the note to 500 characters of ordinary text.',
-  invalid_decision: 'Choose to approve or reject.',
-  not_found: 'This could not be found. Reload the page and try again.',
-  stale: 'This was changed after you opened it. Nothing was saved. Reload the page and try again.',
-  nothing_changed: 'Nothing has changed, so there is nothing to save.',
-  already_decided: 'This request has already been approved or rejected.',
-  superseded: 'This request was replaced or withdrawn by a newer change. Reload the page to see what is waiting now.',
-  busy: 'Someone else changed this at the same moment. Please try again.',
-  unavailable: 'Something went wrong and nothing was saved. Please try again.',
-} as const;
+export { checkCalculable, OTHERS_REQUEST_WAITING, refusalFor, refuse, SAMPLE_RATE_PAISE_PER_GRAM };
+export { activeSchema, label, lineSchema, linesSchema, nameSchema, VALUE_MESSAGE };
+export type { PricingRefusal, PricingRefusalReason, PricingResult };
 
-/** Said with `nothing_changed` when the request still waiting for the item is someone else's. */
-const OTHERS_REQUEST_WAITING = `${MESSAGES.nothing_changed} Another request for this is still waiting for the Owner.`;
-
-export type PricingRefusalReason = keyof typeof MESSAGES;
-export type PricingRefusal = { ok: false; reason: PricingRefusalReason; message: string };
-export type PricingResult<T extends object = object> = ({ ok: true } & T) | PricingRefusal;
 export type SaveResult =
   | { ok: true; status: 'applied'; id: string; version: number }
   | { ok: true; status: 'requested'; requestId: string }
   /** A Manager saved the item as it is now, so their own request that was waiting for it is taken back. */
   | { ok: true; status: 'withdrawn'; requestId: string }
   | PricingRefusal;
-
-export const refuse = (reason: PricingRefusalReason, message: string = MESSAGES[reason]): PricingRefusal => ({
-  ok: false,
-  reason,
-  message,
-});
 
 /** Thrown inside a transaction so that everything it wrote is undone and the caller gets the refusal. */
 export class Refused extends Error {
@@ -121,7 +88,17 @@ export async function takePricingLock(tx: AuditTransaction): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext('argiva.pricing'))`);
 }
 
-const NAME_CONSTRAINTS: ReadonlySet<string> = new Set(['silver_categories_name_unique', 'charge_templates_name_unique']);
+/** The unique indexes a person can run into, and what to tell them. */
+const UNIQUE_CONSTRAINTS: ReadonlyMap<string, PricingRefusalReason> = new Map<string, PricingRefusalReason>([
+  ['silver_categories_name_unique', 'duplicate_name'],
+  ['charge_templates_name_unique', 'duplicate_name'],
+  ['size_lists_name_unique', 'duplicate_name'],
+  ['occasions_name_unique', 'duplicate_name'],
+  ['styles_name_unique', 'duplicate_name'],
+  ['size_values_list_label_unique', 'duplicate_label'],
+  ['catalog_products_code_unique', 'duplicate_code'],
+  ['catalog_pieces_code_unique', 'duplicate_piece_code'],
+]);
 const PENDING_CONSTRAINT = 'change_requests_pending_target_unique';
 const ATTEMPTS = 3;
 
@@ -146,7 +123,8 @@ export async function inTransaction<T>(deps: PricingDeps, work: (tx: AuditTransa
     } catch (error) {
       if (error instanceof Refused) return error.refusal;
       const { code, constraint } = databaseProblem(error);
-      if (code === '23505' && constraint && NAME_CONSTRAINTS.has(constraint)) return refuse('duplicate_name');
+      const taken = code === '23505' && constraint ? UNIQUE_CONSTRAINTS.get(constraint) : undefined;
+      if (taken) return refuse(taken);
       // 40001 and 40P01: the database asks for the transaction to be run again.
       const collision = (code === '23505' && constraint === PENDING_CONSTRAINT) || code === '40001' || code === '40P01';
       if (collision && attempt < ATTEMPTS) continue;
@@ -155,85 +133,6 @@ export async function inTransaction<T>(deps: PricingDeps, work: (tx: AuditTransa
       return refuse(collision ? 'busy' : 'unavailable');
     }
   }
-}
-
-/** Text kept as typed apart from surrounding spaces, in one Unicode form so equal names compare equal. */
-const label = (max: number, message: string) =>
-  z
-    .string(message)
-    .transform((text) => text.normalize('NFC').trim())
-    .pipe(z.string().min(1, message).max(max, message).regex(PLAIN_TEXT, message).regex(HAS_LETTER_OR_NUMBER, message));
-
-/** The weight (100 g) used to check that the charges can be worked out. */
-const SAMPLE_WEIGHT_CENTIGRAMS = 10_000;
-/** The rate used to check a template, which has no rate of its own. */
-export const SAMPLE_RATE_PAISE_PER_GRAM = 10_000;
-
-export const nameSchema = label(MAX_NAME_LENGTH, MESSAGES.invalid_name);
-
-const VALUE_MESSAGE = 'enter an amount that is zero or more and not too large.';
-
-const lineSchema = z
-  .object(
-    {
-      id: z.string('remove it and add it again.').regex(/^[A-Za-z0-9_-]{1,64}$/, 'remove it and add it again.'),
-      name: label(MAX_LINE_NAME_LENGTH, 'enter a name of up to 60 characters.'),
-      basis: z.enum(['fixed', 'per_gram', 'percent'], 'choose fixed rupees, rupees per gram or percent.'),
-      value: z.number(VALUE_MESSAGE).int(VALUE_MESSAGE).min(0, VALUE_MESSAGE).max(MAX_AMOUNT_PAISE, VALUE_MESSAGE),
-      percentOf: z.unknown().optional(),
-      customerVisible: z.boolean('say whether customers may see it.'),
-    },
-    'remove it and add it again.',
-  )
-  .transform(({ id, name, basis, value, percentOf, customerVisible }, context): ChargeLine => {
-    if (basis !== 'percent') return { id, name, basis, value, customerVisible };
-    const fail = (message: string) => {
-      context.addIssue({ code: 'custom', message });
-      return z.NEVER;
-    };
-    if (percentOf !== 'silver_value' && percentOf !== 'running_total') return fail('choose what the percentage is of.');
-    if (value > MAX_PERCENT_BASIS_POINTS) return fail('enter a percentage of 1000 or less.');
-    return { id, name, basis, value, percentOf, customerVisible };
-  });
-
-const TOO_MANY_LINES = `Use at most ${MAX_LINES} charges.`;
-
-export const linesSchema = z
-  .array(lineSchema, MESSAGES.invalid_lines)
-  .max(MAX_LINES, TOO_MANY_LINES)
-  .refine((lines) => new Set(lines.map((line) => line.id)).size === lines.length, 'Two charges are the same entry. Remove one and add it again.');
-
-export const activeSchema = z.boolean(MESSAGES.invalid_status);
-
-/** The pricing module must be able to work out a price with these charges. */
-export function checkCalculable(lines: ChargeLine[], ratePaisePerGram: number): PricingRefusal | null {
-  const result = calculatePrice({
-    method: 'calculator',
-    weightCentigrams: SAMPLE_WEIGHT_CENTIGRAMS,
-    ratePaisePerGram,
-    lines,
-    rounding: { stepPaise: 100, mode: 'nearest' },
-    gst: { enabled: false, rateBasisPoints: 0 },
-  });
-  if (result.ok) return null;
-  // The pricing module's own sentences speak of its inputs (the weight and rate here are only
-  // samples), so the person is told what it means for the charges.
-  return refuse(
-    'invalid_lines',
-    result.detail.includes('too large')
-      ? 'Check the charges. Together they make a price too large to work out exactly. Make some charges smaller.'
-      : 'Check the charges. A price cannot be worked out with them.',
-  );
-}
-
-/** The first problem Zod found, as a refusal naming the field. */
-export function refusalFor(error: z.ZodError, reasons: Record<string, PricingRefusalReason>): PricingRefusal {
-  const issue = error.issues[0];
-  const [field, index] = issue?.path ?? [];
-  const reason = reasons[String(field)];
-  if (!issue || !reason) return refuse('invalid_details');
-  if (reason !== 'invalid_lines') return refuse(reason);
-  return refuse(reason, typeof index === 'number' ? `Charge ${index + 1}: ${issue.message}` : issue.message);
 }
 
 /** Names are compared ignoring capital letters and surrounding spaces. */
@@ -321,7 +220,7 @@ async function supersede(
 }
 
 /** `replacedBy` is null when the request was withdrawn without a new one. */
-async function auditSuperseded(
+export async function auditSuperseded(
   tx: AuditTransaction,
   ids: string[],
   actorId: string,

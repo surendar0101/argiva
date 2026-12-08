@@ -14,7 +14,7 @@ PostgreSQL database schema, Drizzle ORM models, migrations, and database connect
 - `users`: Administrative and staff users with roles (`owner`, `manager`, `catalog_editor`, `fulfilment`, `support`).
 - `categories`: Catalog categories / collections (Chains & Pendants, Earrings, Bangles & Bracelets, Anklets, Rings, Silver Gifting).
 - `policies`: Database-managed policy pages with structured content blocks and `draft` / `published` status.
-- `products`: Product catalog entries with descriptions, care instructions, and return eligibility policies.
+- `products`: The shop's product catalog entries (the admin's products are in `catalog_*`, below), with descriptions, care instructions, and return eligibility policies.
 - `product_variants`: Variant-level details (SKU, weight, purity grade, finish, pricing mode, fixed price, making charges, stock, is_pair).
 - `silver_rates`: Silver benchmark rates per gram in paise with maker-checker approval records.
 - `orders`: Customer orders, shipping details, total amounts in paise, packaging video and invoice URLs.
@@ -44,12 +44,33 @@ These tables follow Better Auth 1.7. Their TypeScript property names are the lib
 
 Charge lines are stored as `jsonb`, typed as `ChargeLine[]` from [`@argiva/pricing`](../pricing/README.md). The database does not validate their contents, so check them before saving.
 
+### Products, stock and prices
+
+These `catalog_*` tables and their lists sit beside `products` and `product_variants`, which the shop still reads and which are unchanged. Weights are integer centigrams. Value types come from [`@argiva/domain`](../domain/README.md) and [`@argiva/pricing`](../pricing/README.md).
+
+- `size_lists`, `size_values`: named, ordered size values. A label is unique within its list; values are `retired`, not deleted. The list's `version` covers its values.
+- `occasions`, `styles`: names, with `retired`.
+- `catalog_products`: unique `code`, shop category, `state` (`draft` by default), `tracking` (by piece or count), `method` (piece rate or calculator), details, `version`. No `size_list_id` means one size. `next_piece_number` numbers piece codes. `shown_fields` records what customers will see besides the price.
+- `catalog_product_sizes`: one row per ticked size (`size_value_id` empty for one size), with quantity, weight and price. One row per product and size, including one size.
+- `catalog_pieces`: unique `code`, size, weight, `state`, charge changes and price.
+- `catalog_product_occasions`, `catalog_product_styles`: which products carry which.
+- `stock_settings`: the overall low-stock limit. The database allows one row (id 1) and none is seeded; a product's own `low_stock_limit` overrides it.
+
+A saved price is `price_before_gst_paise`, `price_final_paise`, `price_hand_set` and `price_input` (what it was worked out from), with `priced_by` and `priced_at`.
+
+Sizes and pieces have two versions. `version` guards stock and details; `price_version` goes up only when the saved price changes, so restocking or selling does not cancel a waiting price request. The database raises neither: whoever writes the row does.
+
+The database refuses: a price with only some of its first four columns; a quantity below zero; a calculator product without a silver category; a piece-rate product without purity and finish; a piece on another product's size. It does not check that a size value belongs to the product's size list, so check that before saving.
+
+`change_requests.target_type` also allows `size_price` and `piece_price`: a Manager's price waiting for the Owner. `base_version` is then the `price_version` the request was made from. The stage 1 app cannot list these ([rolling back](../../docs/runbook.md#rolling-back-after-prices-have-been-requested)). Why the model is this way: [ADR 0018](../../docs/adr/0018-product-and-stock-model.md).
+
 ## Migrations for the admin
 
 - `0002_melodic_selene.sql`: sign-in columns on `users`, the sign-in tables and the pricing administration tables.
 - `0003_tired_silhouette.sql`: `users.guide_dismissed_at`.
+- `0004_dry_meggan.sql`: the product, stock and price tables. It creates new tables (with their keys and indexes) and changes no existing table.
 
-Both only add things, so the previous app version keeps working. A local database that applied an earlier version of `0002` during development must be [reset](../../docs/runbook.md#storefront-schema-and-content-readiness).
+All only add things, so the previous app version keeps working. A local database that applied an earlier version of `0002` during development must be [reset](../../docs/runbook.md#storefront-schema-and-content-readiness).
 
 ## Scripts
 

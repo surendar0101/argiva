@@ -37,6 +37,20 @@ export type AuditAction =
   | 'category.saved'
   | 'template.saved'
   | 'settings.saved'
+  // Size, occasion and style lists, and products (lists.ts, products.ts)
+  | 'list.saved'
+  | 'product.saved'
+  | 'product.copied'
+  | 'product.archived'
+  | 'product.restored'
+  // Sizes, stock, pieces and the low-stock limit (stock.ts, pieces.ts)
+  | 'stock.sizes_saved'
+  | 'stock.quantity_changed'
+  | 'stock.pieces_added'
+  | 'stock.piece_changed'
+  | 'stock.settings_saved'
+  // Prices of sizes and pieces (prices.ts)
+  | 'price.saved'
   // Changes a Manager asks for (pricing-shared.ts, change-requests.ts)
   | 'change_request.created'
   | 'change_request.superseded'

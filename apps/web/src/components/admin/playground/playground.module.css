@@ -99,3 +99,34 @@
 .about p {
   margin: 0;
 }
+
+.tabs {
+  display: flex;
+  gap: var(--argiva-space-2);
+  border-bottom: 1px solid var(--argiva-color-border-strong);
+}
+
+.tabs button {
+  min-height: var(--argiva-size-tap-min);
+  padding: var(--argiva-space-2) var(--argiva-space-4);
+  border: 3px solid transparent;
+  background: none;
+  color: var(--argiva-color-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tabs button[aria-selected='true'] {
+  border-bottom-color: var(--argiva-color-action-bg);
+  background: var(--argiva-color-surface-muted);
+  font-weight: var(--argiva-font-weight-strong);
+}
+
+.roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--argiva-space-1) var(--argiva-space-4);
+  margin: 0;
+  padding: var(--argiva-space-2) var(--argiva-space-3);
+  border: 1px solid var(--argiva-color-border-strong);
+}
