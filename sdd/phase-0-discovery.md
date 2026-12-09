@@ -147,3 +147,5 @@ Owner chose route A (Cloudflare in front with a forwarding Worker). Registrar is
 2026-12-10: domain Tasks 1-5 built and reviewed (gate in the app, apps/edge Worker, deploy plumbing, docs). Handover: sdd/domain-handover.md. Nothing deployed live yet.
 
 2026-12-10: staging cut-over done and verified by the owner (sign-in, category, visitor IP, R2 photo upload). Learned: an R2 CORS origin written with http:// refuses every upload; a file named .jpeg can be AVIF and is correctly refused. setup 9.3 and 8.1 corrected.
+
+2026-12-10: .ua/ map updated to f823481 (lean ARCHITECTURE_UPDATE: 158 files re-read, layers and tour rebuilt). Note for next time: when forcing the incremental action over the helper's FULL_UPDATE recommendation, write batch-existing.json yourself or the merge drops all unchanged nodes.

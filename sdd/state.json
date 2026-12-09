@@ -20,8 +20,9 @@
     "During builds, save progress after every step (state.json, stage log, ledger, RESUME.md) so work can resume if credits run out (owner, 2026-12-08)."
   ],
   "currentPhase": "stage-2-products-stock",
-  "currentStep": "2026-12-10: staging verified end to end at https://staging.argivasilvers.com (lock on, sign-in, category, visitor IP, R2 photo upload). Next: .ua/ map update, then production decision and email.",
+  "currentStep": "2026-12-10: code map updated (uncommitted). Staging verified. Next: owner commits; then decide email setup vs production.",
   "awaitingOwner": [
+    "Owner: commit the map update (.ua/ and sdd notes) on a new branch update-code-map, PR, merge. Also: your docs-fix commit is on LOCAL main (not pushed); the branch switch carries it.",
     "Security fix (pre-existing): add neon.env and config.env to .dockerignore so local Docker builds stop copying them into the build layer. Recommended: yes, now.",
     "Owner will test staging and the admin later (create first Owner: docs/setup.md section 8).",
     "Optional (does not block): trim sdd/state.json (about 55 KB, read every session) by moving finished history into the sdd logs. Recommended: yes.",
@@ -183,7 +184,7 @@
     "[done] Domain design approved; plan written and self-reviewed: docs/superpowers/plans/2026-12-09-domain-cloudflare-forwarding.md",
     "[todo] Owner reviews the domain plan; then execute Tasks 1-5 (subagent-driven, after or alongside 2b Task 8), then the staging cut-over (Task 6)",
     "[todo] Email setup (Zoho, Resend, SPF/DKIM/DMARC) as its own plan after staging works",
-    "[todo] After the cut-over: update the .ua/ map (apps/edge, edge-gate.ts, proxy.ts, stage 2b files)"
+    "[done] 2026-12-10: .ua/ map updated to f823481: 616 files, 1482 nodes, 3903 edges, 11 layers (new edge layer), 21-step tour, validation no issues. Uncommitted: owner to commit .ua/ and notes."
   ],
   "phases": [
     {
@@ -842,9 +843,7 @@
       10,
       11
     ],
-    "remaining": [
-      "code map (.ua/) update"
-    ],
+    "remaining": [],
     "ownerQuestions": [],
     "lastVerification": "2026-12-08 final: typecheck, lint, unit web 1044/domain 167/pricing 83/config 80/db 69/ui 47, scripts 102, integration 654; browser 161 (last fix agent)",
     "handover": "sdd/stage-2a-handover.md",
@@ -879,7 +878,6 @@
     "handover": "sdd/domain-handover.md",
     "status": "staging-live-verified",
     "remaining": [
-      "Update the .ua/ map (apps/edge, edge-gate.ts, proxy.ts, stage 2b photo files)",
       "Decide when production may go live (needs production secrets, ORIGIN_URL, Cloudflare apex/www record cleanup; setup 10.6)",
       "Optional: photo_type message could mention AVIF; parked minors in sdd/domain-handover.md",
       "Email setup (Zoho, Resend, SPF/DKIM/DMARC) as its own plan"
