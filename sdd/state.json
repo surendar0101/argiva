@@ -20,17 +20,15 @@
     "During builds, save progress after every step (state.json, stage log, ledger, RESUME.md) so work can resume if credits run out (owner, 2026-12-08)."
   ],
   "currentPhase": "stage-2-products-stock",
-  "currentStep": "2026-12-09: stage 2b built (Tasks 1-12, clean copy pass), awaiting owner commit. Domain plan approved; execution waits for a clean base.",
+  "currentStep": "2026-12-10: domain work built and verified; waiting for the owner to commit and merge, then the staging cut-over.",
   "awaitingOwner": [
-    "Commit and push stage 2b (about 72 changed files, owner runs git) BEFORE the domain work starts, so the domain changes (proxy.ts is touched by both) are a separate, clean change. Recommended: yes, now. Handover: sdd/stage-2b-handover.md.",
-    "Review the domain plan: docs/superpowers/plans/2026-12-09-domain-cloudflare-forwarding.md (confirm it captures what you want; execution is subagent-driven by standing choice).",
+    "Commit, PR and merge the domain work (branch domain-cloudflare; two commits suggested: code, then state/sdd notes), then do the staging cut-over with the agent (docs/setup.md section 10). Handover: sdd/domain-handover.md.",
     "Security fix (pre-existing): add neon.env and config.env to .dockerignore so local Docker builds stop copying them into the build layer. Recommended: yes, now.",
     "Owner will test staging and the admin later (create first Owner: docs/setup.md section 8).",
     "Optional (does not block): trim sdd/state.json (about 55 KB, read every session) by moving finished history into the sdd logs. Recommended: yes.",
     "Decide (does not block yet): with GST on and ₹10 or ₹50 rounding, the final can fall below your price before tax (₹121 + GST can become ₹100). Recommended: after GST always round to the nearest rupee or only upward.",
     "Decide (does not block): should a signed-in session also end after a maximum time (for example 12 hours), even when active? Today it ends only after 30 minutes idle. Recommended: yes, 12 hours.",
-    "Optional: move any roadmap items marked 'placement proposed' (docs/plans/README.md).",
-    "Before real photo uploads on staging: create the Cloudflare R2 account (steps come with 2b Task 10)."
+    "Optional: move any roadmap items marked 'placement proposed' (docs/plans/README.md)."
   ],
   "phase1": {
     "plan": "docs/plans/2026-10-31-phase-1-design-system.md",
@@ -710,7 +708,8 @@
     "practiceCopiesSignOut": "2026-12-08: owner: clear practice copies at sign-out; no need to store them.",
     "dockerignoreEnvFiles": "2026-12-09: owner approved adding neon.env and config.env to .dockerignore; done.",
     "domainRoute": "2026-12-09: owner chose route A: Cloudflare free in front (DNS, proxy) with a small forwarding Worker to Cloud Run asia-south1. Domain only at Hostinger, no hosting plan. Design to cover: forwarded host for sign-in and server-action origin checks, visitor IP for rate limits (TRUSTED_PROXY_RANGES), blocking direct run.app access, staging.argivasilvers.com first.",
-    "domainDesignApproved": "2026-12-09: owner approved the Cloudflare forwarding design ('okay')."
+    "domainDesignApproved": "2026-12-09: owner approved the Cloudflare forwarding design ('okay').",
+    "r2Staging": "2026-12-09/10: owner created the R2 bucket argiva-photos-staging, set the four R2 GitHub variables on staging and stored two secrets (runtime account can read, verified). CORS must be changed to https://staging.argivasilvers.com once the Worker serves it. First real upload not yet tried."
   },
   "openItems": [
     "Legal name, address, grievance officer contact, flat shipping fee amount",
@@ -822,7 +821,7 @@
   },
   "stage2": {
     "spec": "docs/superpowers/specs/2026-12-08-stage2-products-stock-design.md",
-    "status": "2b-built-awaiting-commit",
+    "status": "2b-merged-to-main",
     "parts": [
       "2a products, stock, prices",
       "2b photos, publishing, guide"
@@ -844,8 +843,9 @@
       11
     ],
     "remaining": [
-      "Owner: review sdd/stage-2b-handover.md, commit and push stage 2b, then update the .ua/ map",
-      "Owner: create the Cloudflare R2 account before real photo uploads on staging"
+      "Owner: create first Owner on staging and try one real photo upload (setup 8, 9)",
+      "code map (.ua/) update",
+      "domain plan Tasks 1-6"
     ],
     "ownerQuestions": [],
     "lastVerification": "2026-12-08 final: typecheck, lint, unit web 1044/domain 167/pricing 83/config 80/db 69/ui 47, scripts 102, integration 654; browser 161 (last fix agent)",
@@ -865,5 +865,27 @@
       11,
       12
     ]
+  },
+  "domainExecution": {
+    "plan": "docs/superpowers/plans/2026-12-09-domain-cloudflare-forwarding.md",
+    "workspace": ".superpowers/sdd/2026-12-09-domain-cloudflare-forwarding/",
+    "branch": "domain-cloudflare",
+    "tasksDone": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "inProgress": null,
+    "handover": "sdd/domain-handover.md",
+    "status": "built-verified-awaiting-owner-commit",
+    "remaining": [
+      "Owner: commit, PR, merge domain-cloudflare",
+      "Task 6 staging cut-over with the owner (docs/setup.md section 10)",
+      "Update the .ua/ map after the commit",
+      "Parked minors listed in sdd/domain-handover.md"
+    ],
+    "lastVerification": "2026-12-10 clean copy: install, build 9/9, lint, typecheck 9/9; unit web 1345, domain 186, config 88, pricing 83, db 72, ui 47, edge 21, scripts 132; integration ok; e2e 185 (first run had 4 load-related phone axe timeouts, rerun clean); wrangler dry-runs staging and production ok; docker build ok"
   }
 }

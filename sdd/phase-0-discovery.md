@@ -143,3 +143,5 @@ Owner chose route A (Cloudflare in front with a forwarding Worker). Registrar is
 2026-12-09: nameservers moved to Cloudflare (archer, zelda); verified live. Apex and www still point at the Hostinger parking address until the forwarding Worker is built.
 
 2026-12-09: owner approved the Cloudflare forwarding design; plan written at docs/superpowers/plans/2026-12-09-domain-cloudflare-forwarding.md (6 tasks: config setting, app gate, Worker, deploy plumbing, docs, staging cut-over).
+
+2026-12-10: domain Tasks 1-5 built and reviewed (gate in the app, apps/edge Worker, deploy plumbing, docs). Handover: sdd/domain-handover.md. Nothing deployed live yet.
