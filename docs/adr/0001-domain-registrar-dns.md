@@ -16,6 +16,10 @@ ARGIVA has no domain yet. Customers are in India first and international later. 
 - Registrar: GoDaddy or BigRock, at the owner's choice.
 - Nameservers move to Cloudflare (free) for DNS, CDN, TLS and caching.
 
+## Update, 2026-12-09
+
+The registrar actually used is **Hostinger** (domain only, no hosting plan), bought on 2026-12-08 for a 3-year term. Nameservers moved to Cloudflare as decided above. Because Cloud Run in Mumbai has no domain mapping, the route from the domain to the site is a Cloudflare Worker: see [0020](0020-cloudflare-worker-in-front-of-cloud-run.md). Cloudflare's cache is not used for pages for now (the Worker never caches), so the cold-start point under Consequences does not apply yet.
+
 ## Consequences
 - Watch renewal prices; first-year discounts often hide higher renewal fees.
 - Cloudflare sits in front of every environment, and its cached catalog pages hide Cloud Run cold starts (see [0003](0003-cloud-hosting.md)).

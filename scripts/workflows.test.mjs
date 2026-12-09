@@ -105,6 +105,7 @@ const SETTINGS = {
   GOOGLE_CLIENT_ID: '',
   GOOGLE_CLIENT_SECRET_NAME: '',
   TRUSTED_PROXY_RANGES: '',
+  EDGE_SHARED_SECRET_NAME: '',
 };
 
 /** Runs a step's script the way GitHub does (`bash -e`), with only the given settings. */
@@ -126,12 +127,13 @@ test('deploy checks its settings before it touches anything', () => {
 
 test('deploy hands the check and the release the same settings from GitHub variables', () => {
   const text = read('deploy.yml');
-  for (const name of ['AUTH_SECRET_NAME', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET_NAME', 'TRUSTED_PROXY_RANGES']) {
+  for (const name of ['AUTH_SECRET_NAME', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET_NAME', 'TRUSTED_PROXY_RANGES', 'EDGE_SHARED_SECRET_NAME']) {
     assert.ok(text.includes(`      ${name}: \${{ vars.${name} }}\n`), `${name} is not read from the variables`);
   }
-  // Secret values stay in Secret Manager; only the database address is read, for the migration.
+  // Secret values stay in Secret Manager; only the database address (migration) and the edge
+  // secret (smoke test) are read.
   assert.doesNotMatch(text, /secrets\./);
-  assert.equal(text.match(/secrets versions access/g).length, 1);
+  assert.equal(text.match(/secrets versions access/g).length, 2);
 });
 
 const VALID_SETTINGS = [
@@ -430,7 +432,7 @@ test('no secret value is in the deploy workflow: only names, from variables', ()
   const text = read('deploy.yml');
   assert.equal(secretProblem(text), null);
   assert.doesNotMatch(text, /secrets\./);
-  assert.equal(text.match(/secrets versions access/g).length, 1);
+  assert.equal(text.match(/secrets versions access/g).length, 2);
 });
 
 test('the secret scan can fail: it catches a pasted key', () => {
@@ -467,3 +469,91 @@ for (const [what, settings, message] of [
     assert.match(result.stdout + result.stderr, message);
   });
 }
+
+// The Cloudflare forwarder's shared secret (domain work): one optional GitHub variable holding the
+// NAME of a Secret Manager secret.
+const EDGE = { EDGE_SHARED_SECRET_NAME: 'argiva-staging-edge-secret' };
+
+test('the settings check accepts the edge secret name, and none', () => {
+  for (const settings of [EDGE, {}, { EDGE_SHARED_SECRET_NAME: 'a_B-9' }]) {
+    const result = checkSettings(settings);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+  }
+});
+
+for (const [what, value] of [
+  ['a space', 'edge secret'],
+  ['a list separator', 'edge|secret'],
+  ['a comma', 'edge,secret'],
+  ['a slash', 'projects/p/secrets/edge'],
+  ['a trailing newline', 'edge\n'],
+  ['more than 255 characters', 'a'.repeat(256)],
+]) {
+  test(`the settings check refuses an edge secret name with ${what}`, () => {
+    const result = checkSettings({ EDGE_SHARED_SECRET_NAME: value });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stdout + result.stderr, /::error::EDGE_SHARED_SECRET_NAME /);
+  });
+}
+
+test('the release adds the edge secret from Secret Manager only when its variable is set', () => {
+  const { value } = releaseArguments(EDGE);
+  assert.deepEqual(gcloudList(value('--set-secrets')), {
+    DATABASE_URL: 'db-url:latest',
+    AUTH_SECRET: 'auth-secret:latest',
+    EDGE_SHARED_SECRET: 'argiva-staging-edge-secret:latest',
+  });
+  assert.deepEqual(gcloudList(value('--set-env-vars')), PLAIN_ENV);
+  const unset = gcloudList(releaseArguments({}).value('--set-secrets'));
+  assert.ok(!('EDGE_SHARED_SECRET' in unset));
+});
+
+/** The smoke step with gcloud and node replaced by recorders that show what the step hands them. */
+function smokeRun(settings) {
+  const fakes = [
+    'gcloud() {',
+    '  case "$*" in',
+    '    *"secrets versions access"*) echo "fake-edge-value"; echo "secretcall $*" >&2 ;;',
+    '    *"run services describe"*) echo "https://web.example.run.app" ;;',
+    '  esac',
+    '}',
+    'node() { echo "node secret=${EDGE_SHARED_SECRET-unset} args=$*"; }',
+    '',
+  ].join('\n');
+  return runScript(fakes + stepScript('deploy.yml', 'Smoke test'), settings);
+}
+
+test('the smoke step reads the edge secret from Secret Manager, masks it and hands it to the smoke test', () => {
+  const result = smokeRun(EDGE);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stderr, /secretcall .*--secret=argiva-staging-edge-secret/);
+  assert.ok(result.stdout.includes('::add-mask::fake-edge-value'), 'the value is not masked');
+  assert.ok(
+    result.stdout.indexOf('::add-mask::') < result.stdout.indexOf('node secret='),
+    'the value must be masked before the smoke test runs',
+  );
+  assert.match(result.stdout, /node secret=fake-edge-value args=scripts\/smoke\.mjs https:\/\/web\.example\.run\.app --noindex/);
+});
+
+test('the smoke step runs as before, with no secret read, when the variable is unset', () => {
+  const result = smokeRun({});
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.doesNotMatch(result.stderr, /secretcall/);
+  assert.doesNotMatch(result.stdout, /add-mask/);
+  assert.match(result.stdout, /node secret=unset args=scripts\/smoke\.mjs https:\/\/web\.example\.run\.app --noindex/);
+});
+
+test('the edge secret value reaches only the smoke step, and is never written out', () => {
+  const text = read('deploy.yml');
+  // Only its name is a job-wide setting; the value is read inside the smoke step.
+  assert.doesNotMatch(text, /^\s*EDGE_SHARED_SECRET:/m);
+  assert.ok(!text.includes('EDGE_SHARED_SECRET >>'), 'the value must not be appended to a file');
+  const smoke = stepScript('deploy.yml', 'Smoke test');
+  assert.ok(smoke.includes('secrets versions access'));
+  const others = text.replace(smoke, '');
+  // The only other read is the database address, in the migrate step.
+  assert.equal(others.match(/secrets versions access/g).length, 1);
+  // Masking is the one place it is printed, and the runner hides it from then on.
+  const echoed = smoke.split('\n').filter((line) => !line.includes('::add-mask::'));
+  assert.ok(!echoed.some((line) => /\$\{?EDGE_SHARED_SECRET\b/.test(line) && /echo|printf|>>/.test(line)), 'the value is echoed');
+});

@@ -5,7 +5,7 @@ How to run argiva on your own computer, deploy, roll back, and fix common proble
 Who this is for:
 
 - **Developers** need section 1 and section 2.
-- **The owner** does the one-time setup first: accounts, tools, Google Cloud, Neon, GitHub settings and the sign-in secret. All of it is in the [setup guide](setup.md). Sections 6–10 are for everyone after that; [section 10](#10-admin-accounts-and-sign-in) covers admin accounts, lockouts and resets, and [section 11](#11-products-stock-and-prices) covers products, stock and price approvals.
+- **The owner** does the one-time setup first: accounts, tools, Google Cloud, Neon, GitHub settings and the sign-in secret. All of it is in the [setup guide](setup.md). Sections 6–10 are for everyone after that; [section 10](#10-admin-accounts-and-sign-in) covers admin accounts, lockouts and resets, and [section 11](#11-products-stock-and-prices) covers products, stock and price approvals, and [section 12](#12-cloudflare-worker-and-shared-secret) covers the Cloudflare Worker and its shared secret.
 
 How to read the commands:
 
@@ -13,7 +13,7 @@ How to read the commands:
 - No real secret appears in this file. When a command needs a password or connection string, you type it into your own terminal and it never gets saved to a file or to your shell history.
 - Commands are for macOS (zsh). They also work in bash.
 
-Related documents: [ADR 0003 cloud hosting](adr/0003-cloud-hosting.md), [ADR 0004 tech stack](adr/0004-tech-stack.md), [ADR 0012 config-driven](adr/0012-config-driven.md), [ADR 0016 pricing](adr/0016-pricing-module-and-approval.md), [ADR 0017 admin sign-in](adr/0017-admin-sign-in.md), [ADR 0018 products and stock](adr/0018-product-and-stock-model.md), [Phase 2 plan](plans/2026-10-31-phase-2-foundations.md).
+Related documents: [ADR 0020 Cloudflare Worker](adr/0020-cloudflare-worker-in-front-of-cloud-run.md), [ADR 0003 cloud hosting](adr/0003-cloud-hosting.md), [ADR 0004 tech stack](adr/0004-tech-stack.md), [ADR 0012 config-driven](adr/0012-config-driven.md), [ADR 0016 pricing](adr/0016-pricing-module-and-approval.md), [ADR 0017 admin sign-in](adr/0017-admin-sign-in.md), [ADR 0018 products and stock](adr/0018-product-and-stock-model.md), [Phase 2 plan](plans/2026-10-31-phase-2-foundations.md).
 
 ---
 
@@ -260,6 +260,7 @@ Where each value comes from:
 | `GOOGLE_CLIENT_ID` | Google sign-in. | Optional. Set both Google values or neither. | — | GitHub environment variable `GOOGLE_CLIENT_ID` |
 | `GOOGLE_CLIENT_SECRET` | Google sign-in. | As above. Secret. | — | Secret Manager secret named in `GOOGLE_CLIENT_SECRET_NAME` |
 | `TRUSTED_PROXY_RANGES` | Address ranges of a proxy in front of the site, skipped when finding the visitor's address for sign-in limits. | Optional. Comma-separated `address/number` ranges, no trailing comma. Needed if Cloudflare is put in front ([setup guide 6.5](setup.md#65-address-ranges-of-a-proxy-in-front-optional-later)). | — | GitHub environment variable `TRUSTED_PROXY_RANGES` |
+| `EDGE_SHARED_SECRET` | A shared secret that the Cloudflare Worker sends in the `x-argiva-edge` header. When set, the site refuses (403 `Forbidden`) any request without it, except `/api/health` and `/api/ready`. | Optional. At least 32 characters. A value starting `local-only` is refused unless `APP_ENV=local`. Secret. Leave unset locally and wherever Cloudflare is not in front. | Commented out in `.env.example` (leave it unset locally) | Secret Manager secret named in the GitHub variable `EDGE_SHARED_SECRET_NAME` ([setup guide section 10](setup.md#10-domain-and-cloudflare)) |
 
 Note on storage: photos are the only uploads. Online, the app keeps them only in Cloudflare R2: with the four R2 GitHub variables set, the deploy sets `STORAGE_DRIVER=r2` and the runtime reads the two keys from Secret Manager. Without them the deploy keeps `local` with `/tmp/uploads` (wiped whenever an instance stops) and **photo uploading is switched off**, so no file is written there. On a developer's computer `local` writes to `STORAGE_LOCAL_DIR`. See [Photos and publishing](#photos-and-publishing).
 
@@ -426,15 +427,26 @@ This applies to rolling back from the stage 2a app to the stage 1 app. Once a Ma
 The lines that follow name each bad setting, in the form `VARIABLE: what's wrong`. Fix the value in `apps/web/.env.local` (locally) or in the GitHub environment variables and Secret Manager (cloud), then restart or redeploy. Common causes: `APP_BASE_URL` without `https://` outside local, a missing `DATABASE_URL` or `AUTH_SECRET`, only one of the two Google values, or a typo in `APP_ENV`.
 
 **The deploy fails at "Check deployment settings"**
-Nothing was built or changed. The message says which: correct `APP_ENV`, `APP_BASE_URL` or `INSTAGRAM_URL` ([setup guide 5.2](setup.md#52-environments)); add `AUTH_SECRET_NAME` ([setup guide 6.3](setup.md#63-add-the-github-variable)); set both Google variables or neither; fix `TRUSTED_PROXY_RANGES` ([6.5](setup.md#65-address-ranges-of-a-proxy-in-front-optional-later)); or remove `|` from a setting.
+Nothing was built or changed. The message says which: correct `APP_ENV`, `APP_BASE_URL` or `INSTAGRAM_URL` ([setup guide 5.2](setup.md#52-environments)); add `AUTH_SECRET_NAME` ([setup guide 6.3](setup.md#63-add-the-github-variable)); set both Google variables or neither; fix `TRUSTED_PROXY_RANGES` ([6.5](setup.md#65-address-ranges-of-a-proxy-in-front-optional-later)); fix `EDGE_SHARED_SECRET_NAME` if it is not a valid secret name (letters, digits, hyphens and underscores only, 1 to 255 characters); or remove `|` from a setting.
 
 **The deploy fails at "Deploy to Cloud Run"**
 The database has already been updated; the old version keeps serving. Two common causes:
 
-- The message mentions a secret: the name in `AUTH_SECRET_NAME` (or `GOOGLE_CLIENT_SECRET_NAME`) is wrong, the secret has no value, or the runtime account may not read it ([setup guide 6.1 and 6.2](setup.md#61-create-the-sign-in-secrets)).
+- The message mentions a secret: the name in `AUTH_SECRET_NAME` (or `GOOGLE_CLIENT_SECRET_NAME`, or `EDGE_SHARED_SECRET_NAME`) is wrong, the secret has no value, or the runtime account may not read it ([setup guide 6.1 and 6.2](setup.md#61-create-the-sign-in-secrets); for the edge secret, [setup guide 10.3](setup.md#103-the-shared-secret) step 2). An edge secret shorter than 32 characters stops the site at start-up.
 - The message says the new version did not start: it may have refused a setting at start-up. [Read the logs](#8-troubleshooting) for `Invalid configuration:`; the lines after it name the setting (for example an `AUTH_SECRET` shorter than 32 characters). The deploy cannot check a secret's value beforehand, so this is where it first shows: the new version prints the problem and exits as soon as it starts.
 
 Fix the cause and re-run the workflow.
+
+**The smoke test fails with `PERMISSION_DENIED` on the edge secret**
+The deploy account may not read it: grant Secret Accessor on that one secret ([setup guide 10.3](setup.md#103-the-shared-secret) step 2), then re-run the deploy. The new revision is already serving by the time the smoke test runs.
+
+**The public address shows `Forbidden`, or the Worker answers 500 or 502** (only once the Cloudflare Worker is in use)
+Tell them apart by the answer ([how to tell a gate refusal from an app error](#telling-a-gate-refusal-from-an-app-error)):
+
+- `Forbidden` (403, plain text) on the public address: the secret in the Worker and the secret the site read at its last start differ, or the Worker does not carry one. See [rotating the shared secret](#rotating-the-shared-secret).
+- 500 with `Edge is not configured: <NAME> is missing.` or `ORIGIN_URL is not a valid URL.`: the Worker is missing that setting. Look at `apps/edge/wrangler.jsonc` (`ORIGIN_URL`, `PUBLIC_HOST`; for production the origin may still be the marked placeholder) and the Worker secret `EDGE_SHARED_SECRET`. Fix, then deploy the Worker again.
+- 500 or 502 on **every** page straight after the first Worker deploy: see the `cache: 'no-store'` note in [apps/edge/README.md](../apps/edge/README.md).
+- 502 `The site is temporarily unavailable`: the origin gave no answer within 30 seconds (a very slow start, the service down, or a wrong `ORIGIN_URL`). Open the `run.app` address's `/api/health`; if it is healthy, try again, otherwise [read the logs](#8-troubleshooting).
 
 **Everyone gets "Sign-in did not work" at the admin sign-in screen**
 Most often `APP_BASE_URL` is not the address in the browser (a placeholder, a different domain, `http` for `https`, or `127.0.0.1` for `localhost`). The log shows `Invalid origin`. Correct the setting and redeploy, or open the address that matches. The smoke test does not catch this.
@@ -529,6 +541,7 @@ The aim is roughly ₹0 a month while traffic is low. A ₹500 alert ([setup gui
 | Secret Manager | A few small secrets (database and sign-in per environment, plus Google if used), read when an instance starts and during deploys. Expected to stay within the free tier. | <https://cloud.google.com/secret-manager/pricing> |
 | Workload Identity Federation | No charge expected for this use. | Google Cloud IAM docs |
 | Neon | Free plan. Pauses when idle. | <https://neon.tech/pricing> |
+| Cloudflare Worker | Free plan: 100,000 Worker requests a day. Above that a paid plan is needed (about US$5 a month when written; check the page). Counts every page, image and sign-in. | <https://developers.cloudflare.com/workers/platform/pricing/> |
 
 Free-tier limits change. Check each provider's current pricing page instead of relying on numbers written here.
 
@@ -850,3 +863,71 @@ Photos are kept in Cloudflare R2 online (a local folder on a developer's compute
 **Cleaning up expired upload rows.** Rows in `catalog_photo_uploads` older than their `expires_at` are removed 20 at a time whenever anyone starts another upload. A large number can be left if nobody uploads for a long time; they are harmless.
 
 **Audit.** Photos and publishing are in the audit log as `photo.added`, `photo.replaced`, `photo.reordered`, `photo.removed`, `photo.alt_changed`, `product.published` and `product.unpublished`.
+
+---
+
+## 12. Cloudflare Worker and shared secret
+
+Once the domain is live, visitors reach the site through a Cloudflare Worker (`apps/edge`), which adds a shared secret that the site checks ([ADR 0020](adr/0020-cloudflare-worker-in-front-of-cloud-run.md), setup in [setup guide section 10](setup.md#10-domain-and-cloudflare)). **Not yet tried against a real Cloudflare account**, so treat these steps as untested until you have done each once on staging. Run the `wrangler` commands from `apps/edge` after you have run `wrangler login` once.
+
+### Telling a gate refusal from an app error
+
+- **A gate refusal** is answered by the site's proxy before any page runs: status **403**, `content-type: text/plain`, body exactly `Forbidden`, header `cache-control: no-store`. No cookies. It means the request did not carry the right `x-argiva-edge` value.
+- **An app error** has its own page (HTML) or JSON, and appears in the Cloud Run logs. A 403 with a page is not the gate.
+- `/api/health` and `/api/ready` are never refused, so a healthy `/api/health` with a `Forbidden` everywhere else points at the secret, not at the service.
+
+```sh
+curl -si <RUN_APP_URL>/ | head -n 8
+```
+
+### Rotating the shared secret
+
+Rotate it if it may have leaked, and otherwise rarely. The site accepts **one** value at a time, and the Worker sends **one** value, so for a while they disagree and visitors see `Forbidden`. That cannot be removed with the current design. Know exactly when it happens: the deploy gives the site `EDGE_SHARED_SECRET=<name>:latest`, and Cloud Run reads `latest` **whenever an instance starts**. So from the moment the new version exists in Secret Manager, any instance that starts (a cold start, or extra capacity under load) takes the new value, while the Worker still sends the old one. Visitors can get `Forbidden`, possibly from some instances only, until the deploy at the end finishes and every instance has the new value. Do it at a quiet time, staging first (production uses `argiva-production-edge-secret` and `--env production`).
+
+1. Generate a value and send it to **both** places back to back, in one block, so the Worker catches up within seconds of the new version existing:
+
+   ```sh
+   cd apps/edge
+   EDGE_SECRET="$(openssl rand -base64 48 | tr -d '\n')"
+   printf '%s' "$EDGE_SECRET" | gcloud secrets versions add argiva-staging-edge-secret --data-file=-
+   printf '%s' "$EDGE_SECRET" | npx wrangler secret put EDGE_SHARED_SECRET --env staging
+   unset EDGE_SECRET
+   ```
+
+2. **Immediately** re-run the latest deploy for that environment, so a new revision starts with the new value, and [confirm it is serving](#confirm-a-new-version-is-serving). The deploy's smoke test reads `latest`, so it passes. Until this deploy has finished, instances that were already warm still hold the old value and refuse the Worker (`Forbidden`).
+3. Check: the public address works; `curl` to the `run.app` address without the header still gives 403.
+
+If the public site stays `Forbidden`, the two values differ: repeat step 1 and then step 2. To undo, add the previous value as a new version of the secret (see [the sign-in secret's undo steps](#if-the-change-was-a-mistake) for the commands, with this secret's name), put that same value into the Worker with `wrangler secret put` straight away, then re-run the deploy. Doing the Worker second would leave a mismatch while the old value is still in the Worker.
+
+A later improvement would pin a version number in the deploy instead of `latest`, so a new value would reach the site only when you deploy. That removes the cold-start effect; it is a code change that is not made yet.
+
+### Rolling back the Worker
+
+If a Worker deploy broke the site, send the last working version back from `apps/edge`:
+
+```sh
+npx wrangler rollback --env staging      # or --env production
+```
+
+It asks which version, or goes to the previous one. Then open the public address. A rollback of the Worker does not change the shared secret. If the Worker is the problem and you cannot roll back, remove its custom domain in the Cloudflare dashboard (**Workers & Pages → the Worker → Settings → Domains & Routes**) only as a last resort: visitors then cannot reach the site at all.
+
+### Refreshing Cloudflare's address list
+
+Cloudflare's published ranges change now and then. Every few months, or after an unexplained rise in sign-in lockouts:
+
+1. Open <https://www.cloudflare.com/ips/> and copy **all** IPv4 and IPv6 ranges, comma-separated, no trailing comma.
+2. Compare with the GitHub variable `TRUSTED_PROXY_RANGES` in each environment. If they differ, update it and re-run the latest deploy ([setup guide 6.5](setup.md#65-address-ranges-of-a-proxy-in-front-optional-later)).
+
+A range that is missing makes the site see Cloudflare's address instead of the visitor's for some visits, so those visitors share a sign-in limit.
+
+### If Cloudflare is down
+
+The public site is down with it; nothing in this repository can change that. Check <https://www.cloudflarestatus.com>. The site itself is still running, and you can reach it at the `run.app` address by sending the shared secret, from your terminal:
+
+```sh
+SECRET="$(gcloud secrets versions access latest --secret=argiva-staging-edge-secret)"
+curl -si -H "x-argiva-edge: $SECRET" <RUN_APP_URL>/ | head -n 12
+unset SECRET
+```
+
+A browser cannot add that header, and the admin sign-in at the `run.app` address would not work anyway (sign-in accepts only the `APP_BASE_URL` address). So this is for checking that the site is healthy, not for working in the admin. If Cloudflare is down for long, the only fix is to wait.

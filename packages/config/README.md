@@ -23,6 +23,7 @@ Every setting is listed with an example in the root `.env.example`. Empty or bla
 | `AUTH_SECRET` | For the web app (migrate and seed run without it); also whenever Google is set | Text, at least 32 characters. A value starting `local-only` is refused unless `APP_ENV=local`. | |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No; both or neither | Text | |
 | `TRUSTED_PROXY_RANGES` | No | Comma-separated CIDR ranges (IPv4 or IPv6) of proxies in front of the app, such as Cloudflare's published ranges | none |
+| `EDGE_SHARED_SECRET` | No | Text, at least 32 characters. A value starting `local-only` is refused unless `APP_ENV=local`. Cloudflare adds it to every request so the app can refuse requests that did not come through Cloudflare. | none |
 
 For what each setting means in each environment, see the [runbook's configuration reference](../../docs/runbook.md#2-configuration-reference).
 
@@ -44,7 +45,7 @@ const { appEnv, baseUrl, instagramUrl, databaseUrl, storage, defaultThemeId } = 
 | `envSchema` | The zod schema behind the check. |
 | `AppConfig`, `AppEnv`, `AuthConfig`, `StorageConfig` | Types. |
 
-`AppConfig` has `appEnv`, `baseUrl`, optional `instagramUrl`, `version`, `logLevel`, `databaseUrl`, `storage`, `defaultThemeId`, optional `auth` (`{ secret, google? }`, present when `AUTH_SECRET` is set) and `trustedProxyRanges` (empty unless set). `storage` is either `{ driver: 'local', localDir }` or `{ driver: 'r2', accountId, bucket, accessKeyId, secretAccessKey }`.
+`AppConfig` has `appEnv`, `baseUrl`, optional `instagramUrl`, `version`, `logLevel`, `databaseUrl`, `storage`, `defaultThemeId`, optional `auth` (`{ secret, google? }`, present when `AUTH_SECRET` is set), `trustedProxyRanges` (empty unless set) and optional `edgeSecret` (present only when `EDGE_SHARED_SECRET` is set). `storage` is either `{ driver: 'local', localDir }` or `{ driver: 'r2', accountId, bucket, accessKeyId, secretAccessKey }`.
 
 ### Fail fast
 

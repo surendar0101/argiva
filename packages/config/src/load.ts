@@ -21,6 +21,8 @@ export interface AppConfig {
    * client address (TRUSTED_PROXY_RANGES). Empty unless set, e.g. to Cloudflare's published ranges.
    */
   trustedProxyRanges: string[];
+  /** Shared secret Cloudflare adds to every request (EDGE_SHARED_SECRET); the web app refuses requests without it. Absent unless set. */
+  edgeSecret?: string;
 }
 export interface AuthConfig {
   secret: string;
@@ -66,6 +68,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     defaultThemeId: env.DEFAULT_THEME_ID,
     ...(env.AUTH_SECRET ? { auth: authFrom(env, env.AUTH_SECRET) } : {}),
     trustedProxyRanges: env.TRUSTED_PROXY_RANGES ?? [],
+    ...(env.EDGE_SHARED_SECRET ? { edgeSecret: env.EDGE_SHARED_SECRET } : {}),
   };
 }
 

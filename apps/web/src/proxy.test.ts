@@ -2,10 +2,10 @@
 import { NextRequest } from 'next/server';
 import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { config, proxy } from './proxy';
+import { config, isAdminRequest, proxy } from './proxy';
 
 const settings = vi.hoisted(
-  (): { baseUrl: string; appEnv: string; storage: { driver: string; localDir?: string; accountId?: string; bucket?: string } } => ({
+  (): { baseUrl: string; appEnv: string; storage: { driver: string; localDir?: string; accountId?: string; bucket?: string }; edgeSecret?: string } => ({
     baseUrl: 'http://localhost:3000',
     appEnv: 'production',
     storage: { driver: 'local', localDir: './.data' },
@@ -20,6 +20,7 @@ const run = (cookie: string | undefined, method = 'GET', path = '/admin') =>
 beforeEach(() => {
   settings.baseUrl = 'http://localhost:3000';
   settings.storage = { driver: 'local', localDir: './.data' };
+  delete settings.edgeSecret;
 });
 
 const policyOf = (path = '/admin', method = 'GET') =>
@@ -86,20 +87,92 @@ describe('proxy', () => {
     expect(run(`better-auth.session_token=${VALUE}`, 'POST')).toEqual([]);
   });
 
-  it.each(['/admin', '/admin/staff', '/admin/sign-in', '/admin/photo-filesx', '/admin/products/photo-files'])('runs for %s', (url) => {
-    expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
+  const admin = (url: string, headers: Record<string, string> = {}) => isAdminRequest(new NextRequest(`${settings.baseUrl}${url}`, { headers }));
+
+  it.each(['/admin', '/admin/staff', '/admin/sign-in', '/admin/photo-filesx', '/admin/products/photo-files'])('is an admin request: %s', (url) => {
+    expect(admin(url)).toBe(true);
   });
 
   // Photos check the session themselves, and uploads must not be held in memory by the proxy.
   it.each(['/', '/cart', '/administrator', '/api/auth/ok', '/admin/photo-files/pending/x', '/admin/photo-files'])(
-    'does not run for %s',
+    'is not an admin request: %s',
     (url) => {
-      expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
+      expect(admin(url)).toBe(false);
     },
   );
 
-  it('does not run for links fetched in advance', () => {
-    expect(unstable_doesMiddlewareMatch({ config, url: '/admin', headers: { 'next-router-prefetch': '1' } })).toBe(false);
-    expect(unstable_doesMiddlewareMatch({ config, url: '/admin', headers: { purpose: 'prefetch' } })).toBe(false);
+  it('does not treat links fetched in advance as admin requests', () => {
+    expect(admin('/admin', { 'next-router-prefetch': '1' })).toBe(false);
+    expect(admin('/admin', { purpose: 'prefetch' })).toBe(false);
+  });
+
+  it('gives the content security policy and cookie refresh to admin requests only', () => {
+    const cart = proxy(new NextRequest(`${settings.baseUrl}/cart`, { headers: { cookie: `better-auth.session_token=${VALUE}` } }));
+    expect(cart.headers.get('content-security-policy')).toBeNull();
+    expect(cart.headers.getSetCookie()).toEqual([]);
+  });
+});
+
+describe('the matcher', () => {
+  it.each(['/', '/cart', '/_next/static/x.js', '/admin', '/api/health/x', '/api/readyz'])('runs for %s', (url) => {
+    expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
+  });
+
+  it.each(['/api/health', '/api/ready'])('does not run for %s', (url) => {
+    expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
+  });
+});
+
+describe('the edge gate', () => {
+  const SECRET = 'edge-secret-for-tests-only-0123456789';
+  const send = (path: string, headers: Record<string, string> = {}) => proxy(new NextRequest(`${settings.baseUrl}${path}`, { headers }));
+
+  it('refuses a request without the header, with nothing else said', async () => {
+    settings.edgeSecret = SECRET;
+    const res = send('/cart');
+    expect(res.status).toBe(403);
+    expect(await res.text()).toBe('Forbidden');
+    expect(res.headers.get('content-type')).toMatch(/^text\/plain/);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.getSetCookie()).toEqual([]);
+  });
+
+  it('also guards the photo route, which skips only the admin behaviour', () => {
+    settings.edgeSecret = SECRET;
+    const put = (headers: Record<string, string>) =>
+      proxy(new NextRequest(`${settings.baseUrl}/admin/photo-files/pending/x`, { method: 'PUT', headers: { cookie: `better-auth.session_token=${VALUE}`, ...headers } }));
+    expect(put({}).status).toBe(403);
+    const ok = put({ 'x-argiva-edge': SECRET });
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get('content-security-policy')).toBeNull();
+    expect(ok.headers.getSetCookie()).toEqual([]);
+  });
+
+  it('passes on a request with the header', () => {
+    settings.edgeSecret = SECRET;
+    const res = send('/cart', { 'x-argiva-edge': SECRET });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('x-middleware-next')).toBe('1');
+  });
+
+  it('still refuses an admin request that claims to be a prefetch', () => {
+    settings.edgeSecret = SECRET;
+    expect(send('/admin', { 'next-router-prefetch': '1' }).status).toBe(403);
+    expect(send('/admin', { purpose: 'prefetch' }).status).toBe(403);
+  });
+
+  it('keeps the admin behaviour for a request with the header', () => {
+    settings.edgeSecret = SECRET;
+    const res = send('/admin', { 'x-argiva-edge': SECRET });
+    expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+  });
+
+  it('does not refuse the health route', () => {
+    settings.edgeSecret = SECRET;
+    expect(send('/api/health').status).toBe(200);
+  });
+
+  it('refuses nothing when no secret is set', () => {
+    expect(send('/cart').status).toBe(200);
   });
 });

@@ -1,0 +1,31 @@
+// Domain values live here (config, not code). Secrets do not: set EDGE_SHARED_SECRET per
+// environment with `wrangler secret put EDGE_SHARED_SECRET --env <staging|production>`.
+{
+  // No public *.workers.dev address: the Worker is reachable only through its custom domains.
+  "workers_dev": false,
+  "name": "argiva-edge",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "env": {
+    "staging": {
+      "name": "argiva-edge-staging",
+      "vars": {
+        "ORIGIN_URL": "https://argiva-web-staging-uocpsarwha-el.a.run.app",
+        "PUBLIC_HOST": "staging.argivasilvers.com"
+      },
+      "routes": [{ "pattern": "staging.argivasilvers.com", "custom_domain": true }]
+    },
+    "production": {
+      "name": "argiva-edge-production",
+      "vars": {
+        // PLACEHOLDER: the production Cloud Run URL is not known until the first production deploy.
+        "ORIGIN_URL": "https://REPLACE-WITH-PRODUCTION-CLOUD-RUN-URL.a.run.app",
+        "PUBLIC_HOST": "argivasilvers.com"
+      },
+      "routes": [
+        { "pattern": "argivasilvers.com", "custom_domain": true },
+        { "pattern": "www.argivasilvers.com", "custom_domain": true }
+      ]
+    }
+  }
+}
