@@ -1,6 +1,6 @@
 # ARGIVA build roadmap
 
-One ordered list of what is built and what is left, as of 8 December 2026. Each step ends with a check by the owner before the next one starts. A detailed plan is written at the **start** of each step.
+One ordered list of what is built and what is left, as of 10 December 2026. Each step ends with a check by the owner before the next one starts. A detailed plan is written at the **start** of each step.
 
 Live progress: [sdd/state.json](../../sdd/state.json). Decisions: [docs/decisions.md](../decisions.md). Product and design guides: [PRODUCT.md](../../PRODUCT.md), [DESIGN.md](../../DESIGN.md).
 
@@ -35,6 +35,7 @@ The stages bring part of Phase 6 (admin) forward and finish most of what Phase 4
 | Phase 2, foundations | App, tooling, CI, staging setup | [Plan](2026-10-31-phase-2-foundations.md) |
 | Phase 3, domain core | Database, composition labels, first pricing code. Gaps are picked up in Stages 1 to 4 and Phase 5 | [Plan](2026-11-02-phase-3-domain-core.md) |
 | Phase 4, storefront | Shop pages, cart, search, draft policies, SEO. Gaps are picked up in Stages 2 and 4 | [Plan](2026-11-12-phase-4-storefront.md) |
+| Domain route (Cloudflare) | A Cloudflare Worker forwards the domain to Cloud Run; the site refuses requests that skip it (built; not yet tried against a real Cloudflare account, and the owner's setup in [setup guide section 10](../setup.md#10-domain-and-cloudflare) is still to do) | [Plan](../superpowers/plans/2026-12-09-domain-cloudflare-forwarding.md), [ADR 0020](../adr/0020-cloudflare-worker-in-front-of-cloud-run.md) |
 | Stabilisation | Faults from the audit fixed, database updates on deploy, browser tests. Committed, not yet released | [Plan](../superpowers/plans/2026-11-26-stabilisation.md) |
 
 ## Left to do, in order
@@ -66,7 +67,7 @@ These take time outside the code, so don't wait for the step that needs them.
 | Item | Needed by | Why early |
 |---|---|---|
 | Cloudflare R2 account | Step 2b | Photo upload depends on it; the owner confirms a real upload on staging |
-| Domain and email service | Step 5 | Order emails and email sign-up depend on it |
+| Email service for the domain | Step 5 | The domain is bought and the route to the site is built (Cloudflare Worker, [ADR 0020](../adr/0020-cloudflare-worker-in-front-of-cloud-run.md)); mailboxes and order emails depend on the email service still to be set up |
 | GST registration and accountant's advice | Steps 3 and 5 | GST stays off until registered |
 | Razorpay account | Step 5 (test), step 8 (live) | Live approval needs published policy, refund, shipping and contact pages |
 | Legal name, address, grievance officer, support contacts | Step 5 at the latest | Required seller disclosures, and likely needed for payment approval |

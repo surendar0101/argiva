@@ -2,6 +2,7 @@ import { getConfig } from '@argiva/config';
 import { NextResponse, type NextRequest } from 'next/server';
 import { contentSecurityPolicy, DEV_SOCKETS, uploadOrigin } from './security-headers';
 import { sessionCookies } from './server/auth/session-cookie';
+import { EDGE_HEADER, edgeGateRefuses } from './server/edge-gate';
 
 /**
  * Keeps someone who is only browsing the admin signed in. Pages cannot set cookies while they
@@ -14,6 +15,12 @@ import { sessionCookies } from './server/auth/session-cookie';
  * cookies, and signing out must stay signed out).
  */
 export function proxy(request: NextRequest): NextResponse {
+  // Nothing may reach the site except through the Cloudflare Worker. There is no prefetch
+  // exemption here: a direct caller must not get past by sending a prefetch header.
+  if (edgeGateRefuses({ pathname: request.nextUrl.pathname, header: request.headers.get(EDGE_HEADER), secret: getConfig().edgeSecret })) {
+    return new NextResponse('Forbidden', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+  if (!isAdminRequest(request)) return NextResponse.next();
   const response = NextResponse.next();
   // Scripts on the admin may connect to this site and to the photo storage, and nowhere else. It
   // depends on the settings of the running site, so it is set here and not at build time.
@@ -37,25 +44,25 @@ export function proxy(request: NextRequest): NextResponse {
   return response;
 }
 
-// Next reads this at build time, so it is written out in full.
+/**
+ * The admin-only behaviour (content security policy, cookie refresh) applies to /admin and
+ * everything under it except the photo route, which checks the session itself. The photo route
+ * still passes through the edge gate above, so Next buffers its PUT upload bodies in the proxy up
+ * to the proxy body limit (10 MiB by default; larger bodies are truncated). That is acceptable:
+ * PUT uploads exist only with the local storage driver (online, uploads go straight to R2), and
+ * MAX_PHOTO_BYTES equals that limit (next-config.test.ts pins it). Links fetched in advance are
+ * not the person doing something, so they are left alone too.
+ */
+export function isAdminRequest(request: NextRequest): boolean {
+  const { pathname } = request.nextUrl;
+  if (pathname !== '/admin' && !pathname.startsWith('/admin/')) return false;
+  if (pathname === '/admin/photo-files' || pathname.startsWith('/admin/photo-files/')) return false;
+  if (request.headers.has('next-router-prefetch')) return false;
+  return request.headers.get('purpose') !== 'prefetch';
+}
+
+// Next reads this at build time, so it is written out in full. It covers everything except the
+// two routes the hosting platform's health checks call directly.
 export const config = {
-  matcher: [
-    {
-      source: '/admin',
-      // Links fetched in advance are not the person doing something.
-      missing: [
-        { type: 'header', key: 'next-router-prefetch' },
-        { type: 'header', key: 'purpose', value: 'prefetch' },
-      ],
-    },
-    {
-      // Everything under /admin except the photo route, which checks the session itself and passes
-      // on the refreshed cookie, and whose uploads must not be held in memory by the proxy.
-      source: '/admin/((?!photo-files(?:/|$)).*)',
-      missing: [
-        { type: 'header', key: 'next-router-prefetch' },
-        { type: 'header', key: 'purpose', value: 'prefetch' },
-      ],
-    },
-  ],
+  matcher: ['/((?!api/health$|api/ready$).*)'],
 };

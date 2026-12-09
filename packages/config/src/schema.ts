@@ -42,6 +42,7 @@ export const envSchema = z
       .custom<ThemeId>((v) => typeof v === 'string' && isThemeId(v), { message: 'must be a registered theme id' })
       .default(defaultThemeId),
     AUTH_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
+    EDGE_SHARED_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
     GOOGLE_CLIENT_ID: optionalText,
     GOOGLE_CLIENT_SECRET: optionalText,
     TRUSTED_PROXY_RANGES: cidrList.optional(),
@@ -69,6 +70,13 @@ export const envSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['AUTH_SECRET'],
+        message: 'a local-only example secret cannot be used outside local',
+      });
+    }
+    if (env.APP_ENV !== 'local' && env.EDGE_SHARED_SECRET?.startsWith(LOCAL_ONLY_SECRET_PREFIX)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['EDGE_SHARED_SECRET'],
         message: 'a local-only example secret cannot be used outside local',
       });
     }

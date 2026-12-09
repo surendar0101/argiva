@@ -179,6 +179,39 @@ describe('loadConfig', () => {
     });
   });
 
+  describe('edge shared secret', () => {
+    const edge = 'e'.repeat(32);
+    const https = { ...valid, APP_BASE_URL: 'https://staging.example.test' };
+
+    it('has no edgeSecret key when not set', () => {
+      expect('edgeSecret' in loadConfig(valid)).toBe(false);
+    });
+
+    it('reads a 32-character value', () => {
+      expect(loadConfig({ ...valid, EDGE_SHARED_SECRET: edge }).edgeSecret).toBe(edge);
+    });
+
+    it('refuses a 31-character value, naming the setting', () => {
+      expect(problemsOf({ ...valid, EDGE_SHARED_SECRET: 'e'.repeat(31) })).toEqual([
+        'EDGE_SHARED_SECRET: must be at least 32 characters',
+      ]);
+    });
+
+    it('treats an empty value as not set', () => {
+      expect('edgeSecret' in loadConfig({ ...valid, EDGE_SHARED_SECRET: '' })).toBe(false);
+    });
+
+    it.each(['staging', 'production'])('refuses a local-only value when APP_ENV=%s', (appEnv) => {
+      expect(
+        problemsOf({ ...https, APP_ENV: appEnv, EDGE_SHARED_SECRET: 'local-only-edge-secret-0123456789abcdef' }),
+      ).toEqual(['EDGE_SHARED_SECRET: a local-only example secret cannot be used outside local']);
+    });
+
+    it('accepts a local-only value locally', () => {
+      expect(loadConfig({ ...valid, EDGE_SHARED_SECRET: 'local-only-edge-secret-0123456789abcdef' }).edgeSecret).toBeDefined();
+    });
+  });
+
   describe('trusted proxy ranges', () => {
     it('reads comma-separated IPv4 and IPv6 ranges, trimming spaces', () => {
       expect(loadConfig({ ...valid, TRUSTED_PROXY_RANGES: '203.0.113.0/24, 2001:db8::/32' }).trustedProxyRanges).toEqual([

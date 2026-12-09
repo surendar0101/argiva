@@ -7,8 +7,8 @@ Start here to find any document in the project. When a new document is added, li
 | Document | Read it when |
 | --- | --- |
 | [Project README](../README.md) | You want to know what's in the repo and how to start the site locally |
-| [Setup guide](setup.md) | You're doing the one-time setup: tools, GitHub, Google Cloud, Neon, GitHub settings, the sign-in secret, Google sign-in, the first Owner and [photo storage (Cloudflare R2)](setup.md#9-photo-storage-cloudflare-r2-optional) |
-| [Runbook](runbook.md) | Day-to-day work: local development, configuration, deploying, rollback, troubleshooting, costs, [admin accounts, lockouts and resets](runbook.md#10-admin-accounts-and-sign-in), [products, stock and price approvals](runbook.md#11-products-stock-and-prices), [photos, publishing and storage problems](runbook.md#photos-and-publishing) |
+| [Setup guide](setup.md) | You're doing the one-time setup: tools, GitHub, Google Cloud, Neon, GitHub settings, the sign-in secret, Google sign-in, the first Owner and [photo storage (Cloudflare R2)](setup.md#9-photo-storage-cloudflare-r2-optional) and the [domain and Cloudflare Worker](setup.md#10-domain-and-cloudflare) |
+| [Runbook](runbook.md) | Day-to-day work: local development, configuration, deploying, rollback, troubleshooting, costs, [admin accounts, lockouts and resets](runbook.md#10-admin-accounts-and-sign-in), [products, stock and price approvals](runbook.md#11-products-stock-and-prices), [photos, publishing and storage problems](runbook.md#photos-and-publishing), [the Cloudflare Worker and its shared secret](runbook.md#12-cloudflare-worker-and-shared-secret) |
 
 ## Product and design
 
@@ -41,6 +41,8 @@ Start here to find any document in the project. When a new document is added, li
 | [Pricing and dashboard requirements](superpowers/specs/2026-11-27-admin-pricing-overview.md) | The owner's agreed pricing, product and dashboard requirements, in four stages |
 | [Stage 1 design: pricing, sign-in and playground](superpowers/specs/2026-11-27-stage1-pricing-signin-design.md) | What stage 1 builds, and why |
 | [Stage 2 design: products, stock and photos](superpowers/specs/2026-12-08-stage2-products-stock-design.md) | What stage 2 builds in two parts: 2a and 2b (both built, awaiting the owner's commit) |
+| [Domain and Cloudflare design](superpowers/specs/2026-12-09-domain-cloudflare-forwarding-design.md) | How the domain reaches Cloud Run through a Cloudflare Worker, and why |
+| [Domain and Cloudflare plan](superpowers/plans/2026-12-09-domain-cloudflare-forwarding.md) | Task-by-task plan for that work |
 | [Stage 1 plan](superpowers/plans/2026-11-27-stage1-pricing-signin.md) | Task-by-task plan for stage 1 |
 | [Stage 2a plan](superpowers/plans/2026-12-08-stage2a-products-stock-prices.md) | Task-by-task plan for products, stock and prices |
 | [Stage 2b plan](superpowers/plans/2026-12-08-stage2b-photos-publishing.md) | Task-by-task plan for photos, publishing and the guide |
@@ -68,12 +70,14 @@ Start here to find any document in the project. When a new document is added, li
 | [0017](adr/0017-admin-sign-in.md) | Admin sign-in, access control and audit log |
 | [0018](adr/0018-product-and-stock-model.md) | Products, stock and saved prices |
 | [0019](adr/0019-photo-storage-and-publishing.md) | Photo storage and publishing |
+| [0020](adr/0020-cloudflare-worker-in-front-of-cloud-run.md) | Cloudflare Worker in front of Cloud Run |
 
 ## Apps and packages
 
 | README | What it is |
 | --- | --- |
 | [apps/web](../apps/web/README.md) | The website (Next.js): shop and admin |
+| [apps/edge](../apps/edge/README.md) | The Cloudflare Worker that forwards the domain to the website |
 | [apps/ui-preview](../apps/ui-preview/README.md) | Preview page for the design system |
 | [packages/ui](../packages/ui/README.md) | Shared React components, themes and fonts |
 | [packages/design-tokens](../packages/design-tokens/README.md) | Colours, type and spacing for each theme |

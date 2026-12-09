@@ -30,6 +30,9 @@ jobs:
       GOOGLE_CLIENT_SECRET_NAME: ${{ vars.GOOGLE_CLIENT_SECRET_NAME }}
       # Optional comma-separated CIDR ranges of proxies in front of the site (such as Cloudflare's).
       TRUSTED_PROXY_RANGES: ${{ vars.TRUSTED_PROXY_RANGES }}
+      # Optional: the name of the Secret Manager secret shared with the Cloudflare forwarder. When
+      # set, the site refuses requests that do not carry it. Never the secret itself.
+      EDGE_SHARED_SECRET_NAME: ${{ vars.EDGE_SHARED_SECRET_NAME }}
       # Photo uploads are optional: set all four or none. The two secret variables hold names of
       # Secret Manager secrets, never the keys themselves.
       R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
@@ -43,6 +46,9 @@ jobs:
           fail() { echo "::error::$1"; exit 1; }
           [ -n "$AUTH_SECRET_NAME" ] || fail "AUTH_SECRET_NAME is not set. Add this variable with the name of the Secret Manager secret that holds the sign-in secret. The site cannot start without it."
           [ "${GOOGLE_CLIENT_ID:+set}" = "${GOOGLE_CLIENT_SECRET_NAME:+set}" ] || fail "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET_NAME must be set together, or both left unset."
+          # A Secret Manager name: letters, digits, hyphens and underscores only, so it can sit in the
+          # release step's comma-separated list and in a command line.
+          [[ -z "$EDGE_SHARED_SECRET_NAME" || "$EDGE_SHARED_SECRET_NAME" =~ ^[A-Za-z0-9_-]{1,255}$ ]] || fail "EDGE_SHARED_SECRET_NAME must be the name of a Secret Manager secret: up to 255 letters, digits, hyphens or underscores, with no spaces or |."
           # Photo uploads: all four or none, and say which are missing.
           r2_set=0; r2_missing=""
           for name in R2_ACCOUNT_ID R2_BUCKET R2_ACCESS_KEY_SECRET_NAME R2_SECRET_KEY_SECRET_NAME; do
@@ -154,6 +160,9 @@ jobs:
             settings="$settings|GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID"
             secrets="$secrets,GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET_NAME:latest"
           fi
+          if [ -n "$EDGE_SHARED_SECRET_NAME" ]; then
+            secrets="$secrets,EDGE_SHARED_SECRET=$EDGE_SHARED_SECRET_NAME:latest"
+          fi
           if [ -n "$TRUSTED_PROXY_RANGES" ]; then
             settings="$settings|TRUSTED_PROXY_RANGES=$TRUSTED_PROXY_RANGES"
           fi
@@ -163,6 +172,14 @@ jobs:
             --set-env-vars "$settings" \
             --set-secrets "$secrets"
       - name: Smoke test
+        # When the site requires the edge secret, this step reads the value (the deploy account
+        # needs access to this one secret), masks it and gives it to the smoke test alone.
         run: |
+          set -euo pipefail
+          if [ -n "$EDGE_SHARED_SECRET_NAME" ]; then
+            EDGE_SHARED_SECRET="$(gcloud secrets versions access latest --secret="$EDGE_SHARED_SECRET_NAME")"
+            echo "::add-mask::$EDGE_SHARED_SECRET"
+            export EDGE_SHARED_SECRET
+          fi
           URL="$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')"
           if [ "$APP_ENV" = "production" ]; then node scripts/smoke.mjs "$URL"; else node scripts/smoke.mjs "$URL" --noindex; fi

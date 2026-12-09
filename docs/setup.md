@@ -14,7 +14,7 @@ How to read the commands:
 
 ## 1. Overview and checklist
 
-**Products, stock and prices (stage 2a) need no new setup from you:** no new account, secret or GitHub setting. The next deploy adds the new database tables by itself. Photos (stage 2b) need a Cloudflare R2 account: see [section 9](#9-photo-storage-cloudflare-r2-optional). Without it the site deploys as before, with photo uploading off.
+**Products, stock and prices (stage 2a) need no new setup from you:** no new account, secret or GitHub setting. The next deploy adds the new database tables by itself. Photos (stage 2b) need a Cloudflare R2 account: see [section 9](#9-photo-storage-cloudflare-r2-optional). Without it the site deploys as before, with photo uploading off. Showing the site at your own domain (**not yet tried against a real Cloudflare account**) is [section 10](#10-domain-and-cloudflare).
 
 > **Before the admin sign-in work reaches `main`:** if your Google Cloud and GitHub setup already exists, do [section 6, steps 6.1 to 6.3](#6-admin-sign-in-before-the-merge) first. Until then every deploy stops.
 
@@ -34,6 +34,7 @@ Do the steps in this order. Each one depends on the ones before it.
 | 10 | Admin sign-in secret and its GitHub variable (Google sign-in is optional) | [6](#6-admin-sign-in-before-the-merge) | Deploys, and signing in at `/admin` |
 | 11 | First deploy and check | [7](#7-first-deploy-and-check) | Staging is live |
 | 12 | Create the first Owner and check sign-in | [8](#8-create-the-first-owner-and-check-sign-in) | Using the admin |
+| 13 | Domain and Cloudflare: show the site at `argivasilvers.com` (staging first) | [10](#10-domain-and-cloudflare) | Visitors using your own address |
 
 Only steps 1, 2 and 5 are needed to work on the site locally. The other steps are only for putting it on the internet. If the code already on `main` includes the admin, do step 10 before you set `GCP_PROJECT_ID` (step 9), because that variable switches deploys on.
 
@@ -441,6 +442,9 @@ Go to **Settings → Environments → New environment**. Create `staging` and `p
 | `GOOGLE_CLIENT_ID` (optional, [6.4](#64-google-sign-in-optional)) | staging client ID | production client ID |
 | `GOOGLE_CLIENT_SECRET_NAME` (optional, with the one above) | `argiva-staging-google-client-secret` | `argiva-production-google-client-secret` |
 | `TRUSTED_PROXY_RANGES` (optional, [6.5](#65-address-ranges-of-a-proxy-in-front-optional-later)) | leave unset | leave unset |
+| `EDGE_SHARED_SECRET_NAME` (optional, only with the Cloudflare forwarder) | `argiva-staging-edge-secret` | `argiva-production-edge-secret` |
+
+`EDGE_SHARED_SECRET_NAME` is the **name** of a Secret Manager secret, never its value (letters, digits, hyphens and underscores, up to 255). When set, the deploy gives the site that secret, and the site then refuses any request that does not carry it. The deploy's smoke test reads the value to send it, so the deploy service account (`GCP_DEPLOY_SA`) needs **Secret Manager Secret Accessor on this one secret** (grant it on the secret, not on the project). The value is masked in the deploy log and is given to the smoke test step only. The full Cloudflare setup is in [section 10](#10-domain-and-cloudflare).
 
 `CLOUD_RUN_MAX_INSTANCES` caps how many copies of the site can run at once. That limits the cost if something floods the site with traffic.
 The deploy stops at its first step if `APP_ENV` is not `staging` or `production`, if `APP_BASE_URL` is not a full `https://` address, or if `INSTAGRAM_URL` is set to something that is not a full address.
@@ -512,7 +516,7 @@ for SECRET in argiva-staging-auth-secret argiva-production-auth-secret; do
 done
 ```
 
-The deployer account does **not** need access. Deploys pass only the secret's name to Cloud Run; the only secret a deploy reads is the database address.
+The deployer account does **not** need access. Deploys pass only the secret's name to Cloud Run; the only secrets a deploy reads are the database address and, once you do [section 10](#10-domain-and-cloudflare), the edge secret (for the smoke test).
 
 ### 6.3 Add the GitHub variable
 
@@ -565,13 +569,13 @@ Google sign-in never creates an account. Only a person the Owner has added, who 
 
 ### 6.5 Address ranges of a proxy in front (optional, later)
 
-Leave this alone while people reach Cloud Run directly (its `run.app` address, or a domain mapped straight to it).
+Leave this alone while people reach Cloud Run directly (its `run.app` address). The Cloudflare route is set up in [section 10](#10-domain-and-cloudflare).
 
 The site limits how often one visitor address may try to sign in. **If you later put Cloudflare in front**, the site would see Cloudflare's addresses instead of your visitors', and many people would share one limit. Then:
 
 1. Set the environment variable `TRUSTED_PROXY_RANGES` to Cloudflare's address ranges, **all of them, IPv4 and IPv6**, separated by commas. Copy them from Cloudflare's published list at <https://www.cloudflare.com/ips/>. Every part must look like `address/number` (for example `203.0.113.0/24`, which is only a documentation example). No trailing comma. Both the deploy check and the website refuse other forms.
 2. Re-check that list now and then, because it changes.
-3. **Restrict direct access to the `run.app` address**, so that visitors can only arrive through Cloudflare. How to do that is not designed or set up yet. TODO(owner): decide this before putting Cloudflare in front.
+3. **Restrict direct access to the `run.app` address**, so that visitors can only arrive through Cloudflare. **Done by the Cloudflare Worker work** ([ADR 0020](adr/0020-cloudflare-worker-in-front-of-cloud-run.md)): the Worker adds a shared secret that the site checks. The steps are in [section 10](#10-domain-and-cloudflare); points 1, 2 and 4 are repeated there in order.
 4. Update `APP_BASE_URL` if the public address changes (and the Google redirect address with it).
 
 ---
@@ -685,7 +689,7 @@ Product photos are stored in Cloudflare R2. Until you do this section, deploys w
 
 ### 9.2 An access key limited to this bucket
 
-In **R2 Object Storage → Manage API tokens → Create API token**: permission **Object Read & Write**, applied to **only this bucket**. Copy the **Access Key ID** and **Secret Access Key** now; Cloudflare shows the secret once. Trade-off: a key limited to one bucket can only harm that bucket if it leaks; an account-wide key would put every bucket at risk. Also note your **Account ID** (shown on the R2 overview page).
+In **R2 Object Storage → Manage API tokens → Create API token**, create an **Account API token** (not a User API token) with permission **Object Read & Write**, applied to **only this bucket**, **TTL forever**, and **no client IP address filtering** (the website's servers have no fixed address). Copy the **Access Key ID** and **Secret Access Key** now; Cloudflare shows the secret once. Trade-off: a key limited to one bucket can only harm that bucket if it leaks; an account-wide key would put every bucket at risk. Also note your **Account ID** (shown on the R2 overview page).
 
 ### 9.3 Cross-origin rule (CORS)
 
@@ -695,7 +699,7 @@ Browsers upload straight to R2 with a signed address, so the bucket must allow i
 - Allowed methods: `PUT`.
 - Allowed headers: `content-type`.
 
-Trade-off: allowing only the exact address stops other websites from using a stolen upload link from a visitor's browser; the cost is that this rule must be edited whenever the site address changes. Your domain `argivasilvers.com` is bought but the route to Cloud Run is not chosen yet: until then use the real Cloud Run address of that environment, and replace it with the final address once known (a wrong address shows up as upload errors in the browser).
+Trade-off: allowing only the exact address stops other websites from using a stolen upload link from a visitor's browser; the cost is that this rule must be edited whenever the site address changes. The route to the website is now chosen (a Cloudflare Worker, [section 10](#10-domain-and-cloudflare)). Once the Worker serves an environment, change this rule to that environment's exact public address, for example `https://staging.argivasilvers.com`, and remove the `run.app` address from it. Until then use the real Cloud Run address of that environment. A wrong address shows up as upload errors in the browser.
 
 ### 9.4 Delete unfinished uploads after 1 day
 
@@ -733,3 +737,145 @@ In each environment (**Settings → Environments**) add all four, or none. If on
 | `R2_SECRET_KEY_SECRET_NAME` | `argiva-staging-r2-key-secret` (the secret's **name**) |
 
 With all four set, the next deploy runs the site with `STORAGE_DRIVER=r2`. From stage 2b **every** deploy uses **1 GiB** of memory, with or without the four settings (photo processing needs more than the earlier 512 MiB; with the default request-based billing, Cloud Run charges for memory only while handling requests, so with scale-to-zero the extra cost is small; this does not hold if you switch the service to instance-based billing). To switch uploading off again, remove the four variables and redeploy.
+
+---
+
+## 10. Domain and Cloudflare
+
+This makes the site answer at your own address, for example `https://staging.argivasilvers.com`, instead of the long `run.app` address. Why this route was chosen, and what it costs: [ADR 0020](adr/0020-cloudflare-worker-in-front-of-cloud-run.md). In short: Cloudflare (free) holds your domain's DNS, and a small **Worker** (code in `apps/edge`) passes each visit on to Cloud Run. The Worker also adds a **shared secret**, and the site refuses any visit that does not carry it, so nobody can bypass Cloudflare through the `run.app` address.
+
+**Not yet tried against a real Cloudflare account or a real Cloud Run service.** The code is tested against stand-ins. Expect to check the first staging deploy carefully (10.8) and to fix a setting here if something differs.
+
+Do staging first. Production comes later, after staging works and you decide the site may be seen.
+
+### 10.1 Already done
+
+- A Cloudflare account exists and `argivasilvers.com` is added to it.
+- At Hostinger (where the domain is registered; you bought only the domain, no hosting) the nameservers are set to the two Cloudflare names Cloudflare showed you (yours are `archer` and `zelda`, ending `.ns.cloudflare.com`). Cloudflare shows "Active" for the domain once the change has spread.
+
+Nothing else is needed from Hostinger.
+
+### 10.2 Cloudflare dashboard settings
+
+In the Cloudflare dashboard, open the domain, then:
+
+1. **SSL/TLS → Overview**: set the encryption mode to **Full (strict)**. Trade-off: it makes Cloudflare insist on a valid certificate for any proxied address of this domain, and costs nothing here. The Worker's own calls to the `run.app` address are always encrypted whatever this setting says, so this protects other records you may add later, not the Worker. "Flexible" would send visits to such servers unencrypted; never choose it.
+2. **SSL/TLS → Edge Certificates**: turn on **Always Use HTTPS**. The Worker also redirects plain `http` to `https`, so this is a second layer.
+
+### 10.3 The shared secret
+
+The secret is a long random value that lives in two places that must match: Google Secret Manager (for the site) and the Worker. You never need to see it. Order matters, so follow the steps as numbered. Run these in the terminal where you did section 3.2 (so `$REGION`, `$RUNTIME_SA` and `$DEPLOYER_SA` are set).
+
+1. Create the secret, kept in Mumbai like the others (production gets its own, `argiva-production-edge-secret`, later). It has no value yet:
+
+   ```sh
+   gcloud secrets create argiva-staging-edge-secret --replication-policy=user-managed --locations="$REGION"
+   ```
+
+2. Let **both** accounts read it:
+
+   ```sh
+   gcloud secrets add-iam-policy-binding argiva-staging-edge-secret \
+     --member="serviceAccount:$RUNTIME_SA" --role="roles/secretmanager.secretAccessor"
+   gcloud secrets add-iam-policy-binding argiva-staging-edge-secret \
+     --member="serviceAccount:$DEPLOYER_SA" --role="roles/secretmanager.secretAccessor"
+   ```
+
+   Why both: the **runtime** account hands the value to the website, which checks it on every visit. The **deployer** account reads it during a deploy so that the smoke test can send it (otherwise the test would be refused). Grant it on this one secret only, never on the whole project. This is an exception to the rule in section 6.2 that the deployer reads almost nothing.
+3. Log in to Cloudflare from your terminal (**once**; it opens a browser):
+
+   ```sh
+   cd apps/edge
+   npx --loglevel=error pnpm@12.16.1 install     # only if you have not installed the project yet
+   npx wrangler login
+   ```
+
+4. **Deploy the Worker first** (10.4). The secret can only be set on a Worker that exists.
+5. Then generate the value once, send it to both places, and forget it. It is never printed or saved in a file. Still in `apps/edge`:
+
+   ```sh
+   EDGE_SECRET="$(openssl rand -base64 48 | tr -d '\n')"
+   printf '%s' "$EDGE_SECRET" | gcloud secrets versions add argiva-staging-edge-secret --data-file=-
+   printf '%s' "$EDGE_SECRET" | npx wrangler secret put EDGE_SHARED_SECRET --env staging
+   unset EDGE_SECRET
+   ```
+
+6. Last, in GitHub, **Settings → Environments → staging**, add the variable `EDGE_SHARED_SECRET_NAME` with the value `argiva-staging-edge-secret` (the **name**, never the value; see [5.2](#52-environments)), and re-run the latest staging deploy.
+
+From that deploy, any request to the site without the secret gets `403 Forbidden`, except `/api/health` and `/api/ready`.
+
+### 10.4 Deploy the Worker for staging
+
+From the project folder, always through the package script, never a bare `wrangler deploy` (that targets no environment):
+
+```sh
+npx --loglevel=error pnpm@12.16.1 --filter @argiva/edge deploy:staging
+```
+
+Until its secret exists (step 10.3.5) the Worker answers every request with `500 Edge is not configured: EDGE_SHARED_SECRET is missing.` That is harmless on staging.
+
+`apps/edge/wrangler.jsonc` holds the staging values: `staging.argivasilvers.com` as the public address and the staging Cloud Run address as the origin. Check that origin: get the real address with
+
+```sh
+gcloud run services describe argiva-web-staging --region asia-south1 --format='value(status.url)'
+```
+
+and if it differs from `env.staging.vars.ORIGIN_URL` in `apps/edge/wrangler.jsonc`, edit that line to match, then run `npx --loglevel=error pnpm@12.16.1 --filter @argiva/edge test` and deploy again.
+
+**DNS for staging is automatic.** The Worker's custom-domain setting makes Cloudflare create the DNS record for `staging.argivasilvers.com` on deploy. You add nothing by hand.
+
+### 10.5 Order in one line
+
+Create the secret and grant both accounts (10.3.1-2), `wrangler login` (10.3.3), deploy the Worker (10.4), put the value in both places (10.3.5), set the GitHub variable and redeploy the website (10.3.6, 10.7). If you set `EDGE_SHARED_SECRET_NAME` and redeploy the website **before** the Worker carries the same value, the public site shows `403 Forbidden` to everyone. That is harmless (nothing is lost) but confusing.
+
+### 10.6 DNS for production (later)
+
+Do this only when you are ready to show the real site.
+
+1. In Cloudflare **DNS → Records**, **delete** the existing record for the bare domain (an `A` record pointing at Hostinger's parking address `2.57.91.91`, shown as proxied) and the `www` `CNAME`. The Worker's custom domains replace them, and Cloudflare will not create them while old records exist.
+2. Deploy the website to production once, read its Cloud Run address:
+
+   ```sh
+   gcloud run services describe argiva-web --region asia-south1 --format='value(status.url)'
+   ```
+
+3. In `apps/edge/wrangler.jsonc`, replace the marked placeholder `ORIGIN_URL` under `production` with that address. Edit that one line, then run `npx --loglevel=error pnpm@12.16.1 --filter @argiva/edge test`.
+4. Deploy the production Worker first: `npx --loglevel=error pnpm@12.16.1 --filter @argiva/edge deploy:production`.
+5. Then do 10.3 for production (secret `argiva-production-edge-secret`, a different random value, `--env production`, GitHub variable in the `production` environment).
+
+`www` is also served by the Worker, which sends `www` visitors to `https://argivasilvers.com` with a redirect.
+
+### 10.7 Tell the website its public address and Cloudflare's ranges
+
+In each GitHub environment (**Settings → Environments**):
+
+| Name | Value |
+| --- | --- |
+| `APP_BASE_URL` | the public address, for example `https://staging.argivasilvers.com` (no `/` at the end). Sign-in works only from this exact address. |
+| `TRUSTED_PROXY_RANGES` | all of Cloudflare's published ranges, **IPv4 and IPv6**, comma-separated, copied from <https://www.cloudflare.com/ips/> ([6.5](#65-address-ranges-of-a-proxy-in-front-optional-later) says how to write them). Without this the site sees Cloudflare's addresses as visitors and every visitor shares one sign-in limit. |
+
+Then:
+
+- Change the **Google sign-in redirect address** to the new public address, if you use Google sign-in ([6.4](#64-google-sign-in-optional)).
+- Change the **R2 CORS rule** to the exact public address ([9.3](#93-cross-origin-rule-cors)).
+- Re-run the latest deploy so the new settings reach the site.
+
+### 10.8 Check staging
+
+Do each in order. Write down anything that differs.
+
+1. **The direct address is closed.** With `<RUN_APP_URL>` the staging `run.app` address:
+
+   ```sh
+   curl -s -o /dev/null -w '%{http_code}\n' <RUN_APP_URL>/              # expect 403
+   curl -s -o /dev/null -w '%{http_code}\n' <RUN_APP_URL>/api/health    # expect 200
+   ```
+
+2. **The public address works.** Open `https://staging.argivasilvers.com`: the shop appears. `http://staging.argivasilvers.com` redirects to `https://`.
+3. **The Worker runs.** If the public address answers 500 or 502 on **every** page, read [runbook, troubleshooting](runbook.md#8-troubleshooting) and the "`cache: 'no-store'`" note in [apps/edge/README.md](../apps/edge/README.md). That setting is untested against a real Cloudflare Worker and is the first thing to suspect.
+4. **Sign in** at `/admin` and create a category (any test one).
+5. **The visitor address is right.** The newest session row for your sign-in should show **your own public address** as `ip_address`, not a Cloudflare address. In the Neon console open the staging branch, then **SQL Editor**, and run `select ip_address, created_at from sessions order by created_at desc limit 1;`. Compare the result with your own public address (a "what is my IP" website shows it). If it shows a Cloudflare address, `TRUSTED_PROXY_RANGES` is missing or incomplete.
+6. **If the deploy's smoke test passed but the public site answers `Forbidden`**, suspect a stray byte (such as a trailing newline) in the value the Worker holds: the smoke step trims the value it reads, the Worker does not. Put it in again exactly: `gcloud secrets versions access latest --secret=argiva-staging-edge-secret | npx wrangler secret put EDGE_SHARED_SECRET --env staging` (or generate a new one with `printf '%s'` as in 10.3.5, which adds no newline).
+7. **Photos** (if you did section 9): upload a photo from the public address. A failure that mentions the browser or CORS means 9.3 still has the old address.
+
+Costs: the Cloudflare free plan covers 100,000 Worker requests a day. Check [Cloudflare's current pricing page](https://developers.cloudflare.com/workers/platform/pricing/) before you rely on that, and see the [runbook](runbook.md#12-cloudflare-worker-and-shared-secret) for day-to-day care.

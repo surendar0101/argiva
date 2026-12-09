@@ -4,7 +4,7 @@ Short index of decisions. Details, options and consequences are in [docs/adr/](a
 
 | # | Decision | Summary |
 |---|---|---|
-| [0001](adr/0001-domain-registrar-dns.md) | Domain & DNS | `argivasilvers.com` (+ `.in` redirect), GoDaddy/BigRock, Cloudflare DNS/CDN |
+| [0001](adr/0001-domain-registrar-dns.md) | Domain & DNS | `argivasilvers.com` (+ `.in` redirect), Cloudflare DNS; registrar actually used: Hostinger (domain only, bought 2026-12-08) |
 | [0002](adr/0002-email.md) | Email | Zoho Mail mailboxes; Resend for transactional email behind an interface |
 | [0003](adr/0003-cloud-hosting.md) | Hosting | Cloud Run asia-south1 (scale-to-zero), Neon, R2, Cloudflare; local / staging / production |
 | [0004](adr/0004-tech-stack.md) | Stack | TypeScript modular monolith: Next.js, Postgres + Drizzle, Better Auth, Zod, pnpm + Turborepo |
@@ -23,6 +23,7 @@ Short index of decisions. Details, options and consequences are in [docs/adr/](a
 | [0017](adr/0017-admin-sign-in.md) | Admin sign-in | Invited people only (password or Google) with an authenticator code for Owner and Manager; one server guard; 30-minute idle sign-out; add-only audit log |
 | [0018](adr/0018-product-and-stock-model.md) | Products and stock | One silver type and finish per product; by piece or by count; saved prices never move by themselves; a Catalog Editor never changes a saved price; only the Owner clears or removes one; new tables beside the old ones |
 | [0019](adr/0019-photo-storage-and-publishing.md) | Photos and publishing | Browser uploads straight to Cloudflare R2 (local folder on a developer's computer); the server checks size, rewrites every picture and strips location data; photos shown to signed-in staff only; Owner and Manager publish; a published product cannot lose what publishing needs; practice photos stay on the device |
+| [0020](adr/0020-cloudflare-worker-in-front-of-cloud-run.md) | Domain route | A Cloudflare Worker forwards the domain to Cloud Run (a load balancer costs too much, Singapore mapping is preview, Firebase Hosting drops cookies); a shared secret makes the site refuse direct `run.app` calls; Cloudflare down means the site is down |
 
 ## Tooling notes
 - TypeScript pinned to 6.0.x because Next.js and typescript-eslint need the TypeScript JavaScript API, which 7.0 lacks; revisit when both support 7.
@@ -31,7 +32,8 @@ Short index of decisions. Details, options and consequences are in [docs/adr/](a
 - Only the Owner clears or removes a saved price; a Manager is told to ask the Owner (8 December 2026). A Manager may still reweigh a priced piece-rate piece, because its price stays.
 - Practice data on a device is cleared at sign-out (8 December 2026). A session that ends by itself clears it when the sign-in page next opens on that device.
 - Stage 2b plan accepted ("go ahead with 2b"), with the design's choices: up to 5 photos per product and per piece, JPEG, PNG or WebP up to 10 MB, location data removed, photos private to signed-in staff until stage 4, Owner and Manager publish and unpublish, practice photos never leave the device ([ADR 0019](adr/0019-photo-storage-and-publishing.md)).
+- Domain route chosen: Cloudflare Worker in front of Cloud Run (route A, 9 December 2026), [ADR 0020](adr/0020-cloudflare-worker-in-front-of-cloud-run.md). Not yet tried against a real Cloudflare account.
 - Not yet confirmed by the owner: a real photo upload to R2 on staging, after the Cloudflare account is created.
 
 ## Open owner items
-Legal name, address and grievance officer contact; flat shipping fee; shipping aggregator; GST rate and number confirmation, and whether rounding after GST may lower a price (ADR 0016); how long to keep the audit log and how to restrict direct Cloud Run access behind a proxy (ADR 0017); Razorpay account status; support email/phone and WhatsApp number; trademark search.
+Legal name, address and grievance officer contact; flat shipping fee; shipping aggregator; GST rate and number confirmation, and whether rounding after GST may lower a price (ADR 0016); how long to keep the audit log and, once the production Cloud Run address is known, putting it in the Worker's production setting (the restriction of direct Cloud Run access is built: ADR 0020); Razorpay account status; support email/phone and WhatsApp number; trademark search.
