@@ -1,4 +1,5 @@
 import {
+  catalogPhotos,
   catalogPieces,
   catalogProductOccasions,
   catalogProducts,
@@ -24,8 +25,9 @@ import {
   type Tracking,
 } from '@argiva/domain';
 import type { ChargeOverride } from '@argiva/pricing';
-import { and, asc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { smallPhoto, type ShownPhoto } from '../../lib/photo-files';
 import { DEFAULT_LOW_STOCK_LIMIT, MAX_NAME_LENGTH } from '../../lib/pricing-limits';
 import type { Viewer } from '../auth/guard';
 import type { AuditTransaction } from './audit';
@@ -72,6 +74,11 @@ export interface ProductPieceView {
   priceVersion: number;
 }
 
+export interface ProductPhotoView extends ShownPhoto {
+  /** Null for a photo of the product itself. */
+  pieceId: string | null;
+}
+
 export interface PendingPriceRequest {
   id: string;
   targetType: 'size_price' | 'piece_price';
@@ -90,6 +97,8 @@ export interface ProductView extends ProductDetails {
   updatedAt: Date;
   /** What the silver is: the product's own record, or its silver category's. */
   composition: { purity: PurityGrade; purityVerified: boolean; finish: FinishType };
+  /** The product's own first, then each piece's; within each, the main one first. */
+  photos: ProductPhotoView[];
   /** In size list order. */
   sizes: ProductSizeView[];
   pieces: ProductPieceView[];
@@ -97,7 +106,7 @@ export interface ProductView extends ProductDetails {
   pendingPriceRequests: PendingPriceRequest[];
 }
 
-export type ProductFilter = 'draft' | 'waiting_price' | 'low_stock' | 'archived';
+export type ProductFilter = 'draft' | 'published' | 'waiting_price' | 'low_stock' | 'archived';
 
 export interface ProductSummary {
   id: string;
@@ -120,6 +129,8 @@ export interface ProductSummary {
   availablePieces: number;
   /** By count, the sizes that make it low, in list order; empty otherwise. */
   lowSizes: { label: string | null; quantity: number }[];
+  /** The main photo of the product, if it has one. */
+  photo: ShownPhoto | null;
 }
 
 
@@ -234,6 +245,12 @@ export async function getProduct(
       .where(eq(catalogPieces.productId, id))
       // Shorter codes first, so CODE-10 follows CODE-9.
       .orderBy(sql`length(${catalogPieces.code})`, asc(catalogPieces.code));
+    const photos = await tx
+      .select()
+      .from(catalogPhotos)
+      .where(eq(catalogPhotos.productId, id))
+      // Nulls (the product's own) first.
+      .orderBy(sql`${catalogPhotos.pieceId} nulls first`, asc(catalogPhotos.position), asc(catalogPhotos.createdAt));
     return {
       ok: true,
       product: {
@@ -244,6 +261,7 @@ export async function getProduct(
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
         composition,
+        photos: photos.map((photo) => ({ ...smallPhoto(photo), pieceId: photo.pieceId })),
         sizes: sizes.map(({ size, label }) => ({
           id: size.id,
           sizeValueId: size.sizeValueId,
@@ -299,7 +317,7 @@ export async function listShopCategories(
 
 const querySchema = z.object({
   search: z.string().trim().max(MAX_NAME_LENGTH).optional(),
-  filter: z.enum(['draft', 'waiting_price', 'low_stock', 'archived']).optional(),
+  filter: z.enum(['draft', 'published', 'waiting_price', 'low_stock', 'archived']).optional(),
 });
 
 /** Products by name. Archived ones appear only under the `archived` filter. */
@@ -324,7 +342,7 @@ export async function listProducts(
       .where(
         and(
           filter === 'archived' ? eq(catalogProducts.state, 'archived') : ne(catalogProducts.state, 'archived'),
-          filter === 'draft' ? eq(catalogProducts.state, 'draft') : undefined,
+          filter === 'draft' || filter === 'published' ? eq(catalogProducts.state, filter) : undefined,
           pattern ? or(ilike(catalogProducts.name, pattern), ilike(catalogProducts.code, pattern)) : undefined,
         ),
       )
@@ -344,6 +362,15 @@ export async function listProducts(
           .from(catalogPieces)
           .where(inArray(catalogPieces.productId, ids))
       : [];
+    const mainPhotos = new Map<string, ShownPhoto>();
+    if (ids.length) {
+      const own = await tx
+        .select()
+        .from(catalogPhotos)
+        .where(and(inArray(catalogPhotos.productId, ids), isNull(catalogPhotos.pieceId)))
+        .orderBy(asc(catalogPhotos.position), asc(catalogPhotos.createdAt));
+      for (const photo of own) if (!mainPhotos.has(photo.productId)) mainPhotos.set(photo.productId, smallPhoto(photo));
+    }
     const [settings] = await tx.select().from(stockSettings);
     const overallLimit = settings?.lowStockLimit ?? DEFAULT_LOW_STOCK_LIMIT;
 
@@ -384,6 +411,7 @@ export async function listProducts(
                 .filter(({ size }) => isLowStock(size.quantity, limit))
                 .map(({ size, label }) => ({ label, quantity: size.quantity }))
             : [],
+        photo: mainPhotos.get(product.id) ?? null,
       };
     });
     const wanted = (product: ProductSummary) =>

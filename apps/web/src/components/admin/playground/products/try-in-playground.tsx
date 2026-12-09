@@ -13,14 +13,18 @@ import styles from '../../admin.module.css';
 import type { ProductChoices } from '../../products/choices';
 import { useHydrated } from '../../use-hydrated';
 import { deviceStorage } from '../practice-store';
+import { useCleared } from '../use-cleared';
 import { copyRealProduct } from './copy-real';
 import { loadProducts, saveProducts } from './store';
 
 export function TryInPlayground({ role, product, choices }: { role: AdminRole; product: ProductView; choices: ProductChoices }) {
   const hydrated = useHydrated();
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const { cleared, check } = useCleared();
 
   function copy() {
+    // Signed out elsewhere since this page opened: the real values must not be kept again.
+    if (check()) return;
     const storage = deviceStorage();
     const loaded = loadProducts(storage);
     const outcome = copyRealProduct(loaded.state, role, product, choices);
@@ -30,30 +34,34 @@ export function TryInPlayground({ role, product, choices }: { role: AdminRole; p
     const copied = outcome.state.products.find((one) => one.id === outcome.id)!;
     setResult({
       ok: true,
-      message: `Copied “${copied.name}” (${copied.code}) into practice, with its sizes, pieces, stock, silver category and lists. Its real saved prices and charges, including charges hidden from customers, are now kept on this device. Nothing real was changed.${loaded.warning ? ` ${loaded.warning}` : ''}`,
+      message: `Copied “${copied.name}” (${copied.code}) into practice, with its sizes, pieces, stock, silver category and lists. Its real saved prices and charges, including charges hidden from customers, are now kept on this device until sign-out. Nothing real was changed.${loaded.warning ? ` ${loaded.warning}` : ''}`,
     });
   }
+
+  const shown = cleared
+    ? { ok: false, message: 'You have been signed out, or the sign-in page was opened, since this page loaded. Reload this page before copying.' }
+    : result;
 
   return (
     <div className={styles.form}>
       <h2>Practise with this product</h2>
       <p className={styles.hint}>
-        Makes a copy in the playground to try prices on. The copy, with its real prices and charges, stays on this device.
+        Makes a copy in the playground to try prices on. The copy, with its real prices and charges, stays on this device until you sign out.
       </p>
       <div className={styles.actions}>
-        <Button variant="outline" disabled={!hydrated} onClick={copy}>
+        <Button variant="outline" disabled={!hydrated || cleared} onClick={copy}>
           Try in playground
         </Button>
       </div>
-      <p className={result?.ok ? styles.success : styles.quiet} role="status">
-        {result?.ok ? result.message : ''}
+      <p className={shown?.ok ? styles.success : styles.quiet} role="status">
+        {shown?.ok ? shown.message : ''}
       </p>
-      {result && !result.ok ? (
+      {shown && !shown.ok ? (
         <p className={styles.error} role="alert">
-          {result.message}
+          {shown.message}
         </p>
       ) : null}
-      {result?.ok ? (
+      {shown?.ok ? (
         <p className={styles.links}>
           <Link href="/admin/playground?tab=products">Open practice products</Link>
         </p>

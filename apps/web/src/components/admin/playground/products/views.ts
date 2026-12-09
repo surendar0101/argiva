@@ -7,6 +7,7 @@ import { sizeName } from '../../../../lib/product-labels';
 import type { PendingRequest } from '../../../../server/admin/change-requests';
 import type { ProductFilter, ProductSummary, ProductView } from '../../../../server/admin/product-reads';
 import type { ProductChoices } from '../../products/choices';
+import type { PhotoUrls } from './photo-urls';
 import { requestState } from './pricing';
 import type { PracticeProduct, PracticeProducts } from './types';
 
@@ -35,11 +36,16 @@ function sizesOf(state: PracticeProducts, product: PracticeProduct) {
     .map((size) => ({ ...size, label: values.find((value) => value.id === size.sizeValueId)?.label ?? null }));
 }
 
-export function practiceView(state: PracticeProducts, productId: string): ProductView | null {
+/** The size of the picture is not known without loading it, so the page lets it take its own height. */
+const SHOWN_WIDTH = 400;
+const SHOWN_HEIGHT = 300;
+
+/** `urls` holds the pictures of this page; photos it does not hold are shown as not kept. */
+export function practiceView(state: PracticeProducts, productId: string, urls?: PhotoUrls): ProductView | null {
   const product = state.products.find((one) => one.id === productId);
   if (!product) return null;
   const copy = structuredClone(product);
-  const { sizes, pieces, createdAt, updatedAt, ...details } = copy;
+  const { sizes, pieces, photos, createdAt, updatedAt, ...details } = copy;
   delete (details as Partial<PracticeProduct>).nextPieceNumber;
   const silver = state.silver.find((one) => one.id === product.silverCategoryId);
   const version = state.revision;
@@ -51,6 +57,14 @@ export function practiceView(state: PracticeProducts, productId: string): Produc
     composition: silver
       ? { purity: silver.purity, purityVerified: silver.purityVerified, finish: silver.finish }
       : { purity: product.purity!, purityVerified: product.purityVerified ?? false, finish: product.finish! },
+    photos: photos.map(({ id, alt, pieceId }) => ({
+      id,
+      alt,
+      pieceId,
+      src: urls?.get(id) ?? '',
+      width: SHOWN_WIDTH,
+      height: SHOWN_HEIGHT,
+    })),
     sizes: sizesOf(state, { ...product, sizes }).map((size) => ({ ...size, version })),
     // Shorter codes first, so CODE-10 follows CODE-9.
     pieces: pieces
@@ -77,7 +91,7 @@ export function practiceSummaries(
   const wanted = search?.trim().toLowerCase() ?? '';
   return byName(state.products)
     .filter((product) => (filter === 'archived') === (product.state === 'archived'))
-    .filter((product) => filter !== 'draft' || product.state === 'draft')
+    .filter((product) => (filter !== 'draft' && filter !== 'published') || product.state === filter)
     .filter((product) => `${product.name}\n${product.code}`.toLowerCase().includes(wanted))
     .map((product): ProductSummary => {
       const limit = product.lowStockLimit ?? state.lowStockLimit;
@@ -113,6 +127,7 @@ export function practiceSummaries(
           lowStock && product.tracking === 'count'
             ? sizes.filter((size) => isLowStock(size.quantity, limit)).map(({ label, quantity }) => ({ label, quantity }))
             : [],
+        photo: null,
       };
     })
     .filter((product) => (filter === 'waiting_price' ? product.waitingPrice : filter === 'low_stock' ? product.lowStock : true));

@@ -14,7 +14,7 @@ How to read the commands:
 
 ## 1. Overview and checklist
 
-**Products, stock and prices (stage 2a) need no new setup from you:** no new account, secret or GitHub setting. The next deploy adds the new database tables by itself. Photos (stage 2b) will need a Cloudflare R2 account; its steps will be added here then.
+**Products, stock and prices (stage 2a) need no new setup from you:** no new account, secret or GitHub setting. The next deploy adds the new database tables by itself. Photos (stage 2b) need a Cloudflare R2 account: see [section 9](#9-photo-storage-cloudflare-r2-optional). Without it the site deploys as before, with photo uploading off.
 
 > **Before the admin sign-in work reaches `main`:** if your Google Cloud and GitHub setup already exists, do [section 6, steps 6.1 to 6.3](#6-admin-sign-in-before-the-merge) first. Until then every deploy stops.
 
@@ -667,3 +667,69 @@ Only if you set up [6.4](#64-google-sign-in-optional). On staging first:
 3. A Google account that was **not** added is refused with "Google sign-in did not work".
 
 If any of these behaves differently, tell the assistant.
+
+---
+
+## 9. Photo storage: Cloudflare R2 (optional)
+
+Product photos are stored in Cloudflare R2. Until you do this section, deploys work as before and photo uploading stays off. Do it once for staging and, if you want a separate bucket, again for production. **Not yet tried against a real R2 account:** the code is tested against a stand-in, so expect to check the first real upload (and fix a setting here) before relying on it.
+
+**Cost.** Checked on 9 December 2026 on [Cloudflare's R2 pricing page](https://developers.cloudflare.com/r2/pricing/): the free allowance each month is 10 GB of Standard storage, 1 million Class A (write) operations and 10 million Class B (read) operations, and there is no charge for data sent to the internet. It applies to Standard storage only. That page did not say whether a payment method is needed, and I could not confirm it elsewhere. **Cloudflare may ask for a payment method when you enable R2; confirm on their screens**, and check the pricing page again before you rely on these numbers, because they can change.
+
+### 9.1 Account and a private bucket
+
+1. Create a Cloudflare account at cloudflare.com, then open **R2 Object Storage** in the dashboard and enable it (this is where a payment method may be requested).
+2. **Create bucket.** Name it, for example, `argiva-photos` (staging) or `argiva-photos-production`. Lowercase letters, digits and hyphens only.
+3. Location: choose the **Asia-Pacific** hint. Trade-off: it keeps photos closer to visitors and to the Mumbai (asia-south1) server, and it is only a hint; Cloudflare may place the data elsewhere. You cannot change a bucket's location later.
+4. Leave **public access off** (no `r2.dev` address, no custom domain). Trade-off: the site reads photos through its own server, which is a little slower than public links but means only signed-in staff can see photos (nobody else can, published or not, until stage 4), and no one can list your bucket.
+
+### 9.2 An access key limited to this bucket
+
+In **R2 Object Storage → Manage API tokens → Create API token**: permission **Object Read & Write**, applied to **only this bucket**. Copy the **Access Key ID** and **Secret Access Key** now; Cloudflare shows the secret once. Trade-off: a key limited to one bucket can only harm that bucket if it leaks; an account-wide key would put every bucket at risk. Also note your **Account ID** (shown on the R2 overview page).
+
+### 9.3 Cross-origin rule (CORS)
+
+Browsers upload straight to R2 with a signed address, so the bucket must allow it. Bucket → **Settings → CORS policy → Add**, with:
+
+- Allowed origins: the exact site address only, for example `https://staging.example.com`, with no trailing `/`, no `*`.
+- Allowed methods: `PUT`.
+- Allowed headers: `content-type`.
+
+Trade-off: allowing only the exact address stops other websites from using a stolen upload link from a visitor's browser; the cost is that this rule must be edited whenever the site address changes. Your domain `argivasilvers.com` is bought but the route to Cloud Run is not chosen yet: until then use the real Cloud Run address of that environment, and replace it with the final address once known (a wrong address shows up as upload errors in the browser).
+
+### 9.4 Delete unfinished uploads after 1 day
+
+Bucket → **Settings → Object lifecycle rules → Add rule**: prefix `pending/`, **delete objects 1 day** after upload. Trade-off: a photo that was uploaded but never attached to a product is removed automatically (no clutter, no cost); the cost is that a person who walks away for more than a day must upload again.
+
+### 9.5 Put the two keys in Secret Manager
+
+Type each value into your own terminal when prompted; never put them in a file or chat. For production use `production` in place of `staging`.
+
+```sh
+printf 'Access Key ID: '; read -rs KEY_ID; echo
+printf '%s' "$KEY_ID" | gcloud secrets create argiva-staging-r2-key-id --data-file=- --replication-policy=automatic
+unset KEY_ID
+printf 'Secret Access Key: '; read -rs KEY_SECRET; echo
+printf '%s' "$KEY_SECRET" | gcloud secrets create argiva-staging-r2-key-secret --data-file=- --replication-policy=automatic
+unset KEY_SECRET
+
+for SECRET in argiva-staging-r2-key-id argiva-staging-r2-key-secret; do
+  gcloud secrets add-iam-policy-binding "$SECRET" \
+    --member="serviceAccount:$RUNTIME_SA" --role="roles/secretmanager.secretAccessor"
+done
+```
+
+The **runtime** account (`$RUNTIME_SA`, section 3.2) needs access; the deployer does not, because a deploy passes only the secret names. Trade-off: the keys live in Google, not GitHub, so they never appear in a workflow or its logs; rotating them means adding a new secret version and redeploying.
+
+### 9.6 GitHub variables
+
+In each environment (**Settings → Environments**) add all four, or none. If only some are set the deploy stops at its first step and names the missing ones.
+
+| Name | Value |
+| --- | --- |
+| `R2_ACCOUNT_ID` | the Cloudflare Account ID |
+| `R2_BUCKET` | the bucket name, such as `argiva-photos` |
+| `R2_ACCESS_KEY_SECRET_NAME` | `argiva-staging-r2-key-id` (the secret's **name**) |
+| `R2_SECRET_KEY_SECRET_NAME` | `argiva-staging-r2-key-secret` (the secret's **name**) |
+
+With all four set, the next deploy runs the site with `STORAGE_DRIVER=r2`. From stage 2b **every** deploy uses **1 GiB** of memory, with or without the four settings (photo processing needs more than the earlier 512 MiB; with the default request-based billing, Cloud Run charges for memory only while handling requests, so with scale-to-zero the extra cost is small; this does not hold if you switch the service to instance-based billing). To switch uploading off again, remove the four variables and redeploy.

@@ -1,5 +1,5 @@
 // Runs against the throwaway Postgres prepared by test/integration-database.ts (pnpm test:integration).
-import { catalogProducts, categories, changeRequests, closeDb, getDb, pricingSettings, silverCategories, silverRateHistory, users, type UserRole } from '@argiva/db';
+import { catalogPhotos, catalogPhotoUploads, catalogProducts, categories, changeRequests, closeDb, getDb, pricingSettings, silverCategories, silverRateHistory, users, type UserRole } from '@argiva/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Viewer } from '../auth/guard';
@@ -46,6 +46,8 @@ beforeEach(async () => {
   await db.delete(silverRateHistory);
   await db.delete(silverCategories);
   await db.delete(pricingSettings);
+  await db.delete(catalogPhotoUploads);
+  await db.delete(catalogPhotos);
   await db.delete(catalogProducts);
 });
 
@@ -56,7 +58,7 @@ afterAll(async () => {
 describe('what the guide ticks', () => {
   it('for an Owner: a silver category exists, and settings (with rounding) have been saved', async () => {
     const owner = await addPerson('owner');
-    expect(await read(owner)).toEqual({ role: 'owner', dismissed: false, categoryDone: false, roundingDone: false, productDone: false });
+    expect(await read(owner)).toEqual({ role: 'owner', dismissed: false, categoryDone: false, roundingDone: false, productDone: false, photoDone: false, publishDone: false });
     expect((await saveCategory(owner, category())).ok).toBe(true);
     expect(await read(owner)).toMatchObject({ categoryDone: true, roundingDone: false });
     const saved = await saveSettings(owner, {
@@ -75,14 +77,14 @@ describe('what the guide ticks', () => {
     const other = await addPerson('manager');
     await saveCategory(owner, category());
     await saveCategory(other, category());
-    expect(await read(manager)).toEqual({ role: 'manager', dismissed: false, categoryDone: false, roundingDone: null, productDone: false });
+    expect(await read(manager)).toEqual({ role: 'manager', dismissed: false, categoryDone: false, roundingDone: null, productDone: false, photoDone: false, publishDone: false });
     await saveCategory(manager, category());
     expect(await read(manager)).toMatchObject({ categoryDone: true });
   });
 
   it('for a Catalog Editor: neither step', async () => {
     const editor = await addPerson('catalog_editor');
-    expect(await read(editor)).toEqual({ role: 'catalog_editor', dismissed: false, categoryDone: null, roundingDone: null, productDone: false });
+    expect(await read(editor)).toEqual({ role: 'catalog_editor', dismissed: false, categoryDone: null, roundingDone: null, productDone: false, photoDone: false, publishDone: null });
   });
 
   it('ticks the first product for everyone once any product has been entered', async () => {
@@ -103,6 +105,42 @@ describe('what the guide ticks', () => {
     });
     expect(await read(editor)).toMatchObject({ productDone: true });
     expect(await read(await addPerson('owner'))).toMatchObject({ productDone: true });
+  });
+
+  it('ticks photos once any product has a photo, and publishing once any product was published', async () => {
+    const editor = await addPerson('catalog_editor');
+    const owner = await addPerson('owner');
+    const [category] = await db
+      .insert(categories)
+      .values({ name: 'Guide photo category', slug: `guide-photo-${Date.now()}` })
+      .returning();
+    const [product] = await db
+      .insert(catalogProducts)
+      .values({
+        name: `Guide product ${++counter}`,
+        code: `GUIDE-${counter}`,
+        categoryId: category!.id,
+        tracking: 'count',
+        method: 'piece_rate',
+        purity: '92.5',
+        purityVerified: false,
+        finish: 'plain',
+      })
+      .returning();
+    expect(await read(editor)).toMatchObject({ photoDone: false, publishDone: null });
+    expect(await read(owner)).toMatchObject({ photoDone: false, publishDone: false });
+    await db.insert(catalogPhotos).values({
+      productId: product!.id,
+      position: 0,
+      keyPrefix: `photos/${product!.id}/guide`,
+      width: 400,
+      height: 300,
+      alt: 'Guide',
+      createdBy: owner.id,
+    });
+    await db.update(catalogProducts).set({ state: 'published', publishedAt: new Date() }).where(eq(catalogProducts.id, product!.id));
+    expect(await read(editor)).toMatchObject({ photoDone: true, publishDone: null });
+    expect(await read(owner)).toMatchObject({ photoDone: true, publishDone: true });
   });
 
   it('goes by the stored role, not the one the caller claims', async () => {

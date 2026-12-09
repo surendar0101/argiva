@@ -188,6 +188,23 @@ export async function getAdminAccess(action: AdminAction): Promise<Omit<AdminAcc
 }
 
 /**
+ * The viewer and the token of the session the server itself read from the request cookie, for
+ * services that check the session again inside their own transaction (photo uploads). The token
+ * never comes from the browser in any other way.
+ */
+export interface AdminSession {
+  viewer: Viewer;
+  sessionToken: string;
+}
+
+/** As `requireAdmin`, with the session's token. Throws `AdminAccessError` when access is refused. */
+export async function requireAdminSession(action: AdminAction): Promise<AdminSession> {
+  const { outcome, viewer, sessionToken } = await getAdminAccess(action);
+  if (outcome !== 'allow' || !viewer || !sessionToken) throw new AdminAccessError(outcome === 'allow' ? 'forbidden' : outcome);
+  return { viewer, sessionToken };
+}
+
+/**
  * The only way pages and server actions get a viewer. Call it first, before reading or changing
  * anything. Throws `AdminAccessError` with the outcome when access is refused.
  */

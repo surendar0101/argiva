@@ -47,8 +47,8 @@ export function SizesForm({
                 <input type="hidden" name={`size-${key}`} value="yes" />
                 {takesWeights ? <input type="hidden" name={`weight-${key}`} value={weight} /> : null}
                 <p>
-                  {name} has a saved price{takesWeights && weight ? ` and weighs ${weight} g` : ''}. Only the Owner or a Manager can remove
-                  it{takesWeights ? ' or change its weight' : ''}.
+                  {name} has a saved price{takesWeights && weight ? ` and weighs ${weight} g` : ''}. Only the Owner can remove it
+                  {takesWeights ? ' or change its weight' : ''}. Ask the Owner to make this change.
                 </p>
               </fieldset>
             );

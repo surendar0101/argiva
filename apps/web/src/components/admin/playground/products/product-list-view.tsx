@@ -15,6 +15,7 @@ import { practiceSummaries } from './views';
 const FILTERS: [ProductFilter | '', string][] = [
   ['', 'All'],
   ['draft', 'Draft'],
+  ['published', 'Published'],
   ['waiting_price', 'Waiting for a price'],
   ['low_stock', 'Low stock'],
   ['archived', 'Archived'],

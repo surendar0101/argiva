@@ -1,5 +1,5 @@
-/** Step 3, as both the real screen and the practice one show it. Nothing here reaches the server. */
-import { can, changeMode, mayEditDetails } from '@argiva/domain';
+/** Step 4, as both the real screen and the practice one show it. Nothing here reaches the server. */
+import { can, changeMode, mayClearPrice, mayEditDetails } from '@argiva/domain';
 import type { ChargeLine, PriceResult } from '@argiva/pricing';
 import type { ReactNode } from 'react';
 import { describeLine } from '../../../lib/change-view';
@@ -86,7 +86,7 @@ export function PriceStep({
   /** The ids of waiting requests that can no longer be approved. */
   stale: ReadonlySet<string>;
   actions: PriceActions;
-  /** "step 2", as a way back to it. */
+  /** "step 3", as a way back to it. */
   sizesLink: ReactNode;
   /** Where the Owner decides a waiting price; the argument is its words. */
   decideLink: (label: string) => ReactNode;
@@ -102,6 +102,8 @@ export function PriceStep({
   const { sizes, pieces } = targetsOf(product);
 
   const card = (target: Target) => {
+    // New charges would clear a calculator piece's saved price, which is the Owner's to do.
+    const chargesKept = target.price !== null && !mayClearPrice(role);
     const waiting = product.pendingPriceRequests.find((request) => request.targetId === target.id);
     const suggestion = suggestions[target.id];
     return (
@@ -120,13 +122,18 @@ export function PriceStep({
         {mayPrice && target.open ? (
           <PriceForm action={actions.savePrice} target={target} calculator={calculator} manager={manager} />
         ) : null}
-        {silver && !mayCharge && target.piece?.lineOverrides.length ? (
+        {silver && (!mayCharge || chargesKept) && target.piece?.lineOverrides.length ? (
           <>
             <p>Charges for {target.name}, which has its own:</p>
             <Charges lines={applyOverrides(applyOverrides(silver.lines, product.lineOverrides), target.piece.lineOverrides)} />
           </>
         ) : null}
-        {target.piece && target.open && mayCharge && silver ? (
+        {target.piece && target.open && mayCharge && silver && chargesKept ? (
+          <p className={styles.hint}>
+            This piece has a saved price, so only the Owner can change its charges. Ask the Owner to make this change.
+          </p>
+        ) : null}
+        {target.piece && target.open && mayCharge && silver && !chargesKept ? (
           <details>
             <summary className={own.summary}>Charges for {target.name} only</summary>
             <p className={styles.hint}>Saving a change here removes this piece’s price until a new one is set.</p>
@@ -169,7 +176,7 @@ export function PriceStep({
       {product.tracking === 'piece' && product.sizes.length ? (
         <>
           <h2>Pieces</h2>
-          {pieces.length ? <ul className={styles.people}>{pieces.map(card)}</ul> : <p>No pieces yet. Add them on step 2.</p>}
+          {pieces.length ? <ul className={styles.people}>{pieces.map(card)}</ul> : <p>No pieces yet. Add them on step 3.</p>}
         </>
       ) : null}
       {calculator && !mayCharge && silver ? (

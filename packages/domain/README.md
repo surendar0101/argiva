@@ -68,6 +68,7 @@ Pure rules for the stage 2 catalogue ([design](../../docs/superpowers/specs/2026
 | `sold` or `withdrawn` to `available` or `waiting_price` | Owner, Manager |
 
   Only pricing takes a piece from `waiting_price` to `available`. When putting a piece back, the caller picks `available` or `waiting_price` by whether the piece has a price.
+- **`mayClearPrice(role)`:** whether the role may make a change that clears or removes a saved price (a calculator piece's weight or charges, a calculator size's weight, removing a priced size). The Owner only.
 - **`mayEditDetails(role, state)`:** drafts: all three roles; published: Owner and Manager; archived: nobody.
 - **`structureLocked(state, pieceCount, sizesInUse)`:** the way of tracking and of pricing can change only on a draft with no pieces, whose sizes hold no stock and no price.
 - **`parseWeights(text)`:** weights in grams to hundredths of a gram. Entries are separated by new lines, semicolons or a comma followed by a space; `24,6` is refused, never read as two weights. Blank entries are ignored. Each must be above zero with at most 2 decimals, and there may be at most 100. On failure, `entry` is the first one refused; for too many, it is the 101st and `tooMany` is set. A weight over `MAX_WEIGHT_CENTIGRAMS` (100000 g) is refused with `tooHeavy` set.
@@ -81,6 +82,10 @@ The rules for saving sizes, pieces, prices and details, which the admin services
 - **Pieces:** `isPutBack`, `movedTo` (put back as available only with a price) and `stateAfterPieceChange`.
 - **Sizes and lists:** `takesSizeWeights`, `invalidTicks`, `holdsStock`, `pricedSizeTouched`, `isSizeInUse`, `planSizeValues` (used values are retired, not deleted) and `isWaitingForPrice`.
 - **Details:** `settleSilver` (keeps only what the way of pricing uses), `losesCharges`, `codeInitials`, `freeProductCode` and `copyName`.
+
+### 7. Publishing (`publishing.ts`)
+- **`missingForPublishing(product)`:** what is still needed, in order: `name`, `code`, `category`, `photo` (the product's own; a piece's does not count), `silver` (calculator: a silver category; piece rate: purity and finish), `description`, `care` and `priced_stock` (by count: a size with a saved price, quantity may be 0; by piece: an available piece).
+- **`lostForPublishing(before, after)`:** what a change would take from a published product, which is refused until it is unpublished. A lost price or stock is not counted.
 
 ## Scripts
 

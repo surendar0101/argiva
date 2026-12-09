@@ -30,7 +30,7 @@ export function ProductActionButtons({
   return (
     <>
       <p className={styles.hint}>
-        A copy is a new draft with the same details, sizes and charges, without prices, stock or pieces. Archiving hides the product and keeps
+        A copy is a new draft with the same details, sizes and charges, without prices, stock, pieces or photos. Archiving hides the product and keeps
         it; nothing is deleted.
       </p>
       <ActionButtons buttons={buttons} />

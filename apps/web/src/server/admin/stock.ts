@@ -1,9 +1,16 @@
 import { catalogPieces, catalogProductSizes, sizeValues, stockSettings } from '@argiva/db';
-import { can, holdsStock, invalidTicks, mayEditDetails, pricedSizeTouched, takesSizeWeights } from '@argiva/domain';
+import {
+  holdsStock,
+  invalidTicks,
+  mayClearPrice,
+  mayEditDetails,
+  pricedSizeTouched,
+  takesSizeWeights,
+} from '@argiva/domain';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { DEFAULT_LOW_STOCK_LIMIT, MAX_LOW_STOCK_LIMIT } from '../../lib/pricing-limits';
 import { limitSchema, parseSizes, quantitySchema, type TickedSizes } from '../../lib/product-schema';
-import { invalidLimitMessage, pricedSizeMessage, SIZE_WEIGHTS_NOT_TAKEN, sizeInUseMessage } from '../../lib/refusal-messages';
+import { invalidLimitMessage, SIZE_WEIGHTS_NOT_TAKEN, sizeInUseMessage } from '../../lib/refusal-messages';
 import type { Viewer } from '../auth/guard';
 import { recordAudit, type AuditTransaction } from './audit';
 import {
@@ -26,7 +33,7 @@ import { bumpProduct, NO_PRICE, removeSizes, supersedePriceRequests } from './pr
  * details change (see `mayEditDetails`); a quantity is a stock change, which every staff role may make
  * on a live product. Nothing here changes on an archived product. Only a calculator product counted by
  * size takes a weight per size; changing one unmakes that size's price, which was worked out from it.
- * So only those who may set prices can remove a priced size or change its weight.
+ * So only the Owner can remove a priced size or change its weight.
  */
 
 export interface SaveSizesInput {
@@ -79,12 +86,12 @@ async function checkRemovable(tx: AuditTransaction, removed: SizeRow[], labels: 
 }
 
 /** Every priced size stays ticked, with the weight it has. */
-function checkPricesKept(existing: SizeRow[], ticked: Ticked, labels: Map<string | null, string>): void {
+function checkPricesKept(existing: SizeRow[], ticked: Ticked): void {
   const touched = pricedSizeTouched(
     existing.map((size) => ({ ...size, priced: size.priceInput !== null })),
     ticked.map((size) => ({ sizeValueId: size.sizeValueId, weightCentigrams: size.weightCentigrams ?? null })),
   );
-  if (touched) stop('price_protected', pricedSizeMessage(labels.get(touched.sizeValueId)));
+  if (touched) stop('price_protected');
 }
 
 /** The final amounts of the prices these sizes have, for the audit row. */
@@ -157,7 +164,7 @@ export async function saveSizes(
 
     const removed = existing.filter((size) => !ticked.some((next) => next.sizeValueId === size.sizeValueId));
     await checkRemovable(tx, removed, labels);
-    if (!can(actor.role, 'products.price')) checkPricesKept(existing, ticked, labels);
+    if (!mayClearPrice(actor.role)) checkPricesKept(existing, ticked);
     await removeSizes(tx, removed.map((size) => size.id), actor.id);
     const cleared: SizeRow[] = [];
     for (const next of ticked) {

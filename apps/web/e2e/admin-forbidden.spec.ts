@@ -13,99 +13,10 @@ import {
   sizeLists,
   users,
 } from '@argiva/db';
-import type { Locator, Page } from '@playwright/test';
 import { eq } from 'drizzle-orm';
-import {
-  expect,
-  openForm,
-  SENT_FOR_APPROVAL,
-  sendNewCategory,
-  signIn,
-  submitSignIn,
-  test,
-} from './admin-fixtures';
+import { expect, openForm, SENT_FOR_APPROVAL, sendNewCategory, signIn, test } from './admin-fixtures';
+import { captureAction, expectRefused, passwordOnly, send, signedIn } from './admin-requests';
 import { addOwnPerson, type TestDatabase, type TestPerson } from './test-people';
-
-interface CapturedAction {
-  url: string;
-  headers: Record<string, string>;
-  body: Buffer;
-}
-
-/** The server action request that pressing `button` sends. It is stopped before it leaves. */
-async function captureAction(page: Page, button: Locator): Promise<CapturedAction> {
-  await expect(button).toBeEnabled();
-  let captured: CapturedAction | undefined;
-  await page.route('**/admin**', async (route) => {
-    const request = route.request();
-    const headers = await request.allHeaders();
-    if (request.method() !== 'POST' || !headers['next-action']) return route.continue();
-    // The sender brings their own cookies and address.
-    const kept = Object.entries(headers).filter(
-      ([name]) => !name.startsWith(':') && !['cookie', 'content-length', 'host', 'x-forwarded-for'].includes(name),
-    );
-    captured = { url: request.url(), headers: Object.fromEntries(kept), body: request.postDataBuffer()! };
-    return route.abort();
-  });
-  await button.click();
-  await expect.poll(() => captured?.body.length ?? 0).toBeGreaterThan(0);
-  // The page may still be fetching other things (links read in advance), each held by the handler
-  // above until its headers are read. Wait for those: plain `unroute` lets them go at once, and the
-  // handler's own `continue` then fails the test with "Route is already handled".
-  await page.unrouteAll({ behavior: 'wait' });
-  return captured!;
-}
-
-/** Sends the caught request with this browser's cookies. */
-async function send(as: Page, action: CapturedAction) {
-  const response = await as.request.post(action.url, {
-    headers: { ...action.headers, origin: new URL(action.url).origin },
-    data: action.body,
-    maxRedirects: 0,
-  });
-  return { status: response.status(), redirect: response.headers()['x-action-redirect'], text: await response.text() };
-}
-
-interface Senders {
-  /** Signed in fully, but their role may not do this. */
-  wrongRoles: { who: string; page: Page }[];
-  /** A person whose role may do this, signed in with the password only. */
-  withoutCode: Page;
-  /** Nobody signed in. */
-  stranger: Page;
-}
-
-async function expectRefused(action: CapturedAction, senders: Senders, unchanged: () => Promise<void>) {
-  for (const { who, page } of senders.wrongRoles) {
-    const answer = await send(page, action);
-    expect(answer.status, who).toBe(200);
-    expect(answer.text, who).toContain('Your role does not allow this.');
-    await unchanged();
-  }
-  const half = await send(senders.withoutCode, action);
-  await unchanged();
-  expect(half.redirect, 'without the code step').toMatch(/^\/admin\/code(;|$)/);
-  const none = await send(senders.stranger, action);
-  expect(none.redirect, 'signed out').toMatch(/^\/admin\/sign-in(;|$)/);
-  await unchanged();
-}
-
-async function signedIn(openBrowser: () => Promise<Page>, person: TestPerson) {
-  const page = await openBrowser();
-  await signIn(page, person);
-  return page;
-}
-
-/**
- * The same Owner in a second browser that has not entered a code. Where the screens send them is
- * left to the sign-in tests; here only the answer to the request counts.
- */
-async function passwordOnly(openBrowser: () => Promise<Page>, person: TestPerson) {
-  const page = await openBrowser();
-  await submitSignIn(page, person.email, person.password);
-  await expect(page).not.toHaveURL(/sign-in/);
-  return page;
-}
 
 const people = async (db: TestDatabase) => ({
   owner: await addOwnPerson(db, 'owner'),

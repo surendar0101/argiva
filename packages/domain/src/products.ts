@@ -78,6 +78,15 @@ export function mayMovePiece(role: string, from: PieceState, to: PieceState): bo
   return PIECE_MOVES.get(`${from}>${to}`)?.has(role) ?? false;
 }
 
+/**
+ * Whether this role may make a change that clears or removes a saved price: a calculator piece's
+ * weight or charges, a calculator size's weight, or removing a priced size. The Owner alone; anyone
+ * else is told to ask. A price only waiting for approval is not a saved one.
+ */
+export function mayClearPrice(role: string): boolean {
+  return role === 'owner';
+}
+
 // An archived product has no entry: it is restored before it is edited.
 const DETAIL_EDITORS: ReadonlyMap<ProductState, ReadonlySet<string>> = new Map<
   ProductState,

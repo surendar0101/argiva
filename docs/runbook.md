@@ -249,19 +249,19 @@ Where each value comes from:
 | `APP_VERSION` | Which build is running. Shown in health checks. | Optional. Defaults to `dev`. | `dev` | Set to the git commit SHA by the deploy workflow |
 | `LOG_LEVEL` | How much the app logs. | Optional. One of `debug`, `info`, `warn`, `error`. Defaults to `info`. | `info` | Not set (uses the default) |
 | `DATABASE_URL` | Postgres connection string. | Required. Must start with `postgres://` or `postgresql://`. | `postgres://argiva:argiva_local_only@localhost:5432/argiva` | Secret Manager secret named in `DATABASE_URL_SECRET` |
-| `STORAGE_DRIVER` | Where uploaded files go. | Required. `local` or `r2`. | `local` | Fixed to `local` by the deploy workflow for now (see note) |
-| `STORAGE_LOCAL_DIR` | Folder for uploads when `STORAGE_DRIVER=local`. | Required when `local`. | `./.data/uploads` | Fixed to `/tmp/uploads` by the deploy workflow |
-| `R2_ACCOUNT_ID` | Cloudflare R2 account. | Required when `STORAGE_DRIVER=r2`. | — | Not used yet |
-| `R2_BUCKET` | Cloudflare R2 bucket name. | Required when `r2`. | — | Not used yet |
-| `R2_ACCESS_KEY_ID` | Cloudflare R2 access key ID. | Required when `r2`. Secret. | — | Not used yet |
-| `R2_SECRET_ACCESS_KEY` | Cloudflare R2 secret key. | Required when `r2`. Secret. | — | Not used yet |
+| `STORAGE_DRIVER` | Where uploaded files go. | Required. `local` or `r2`. | `local` | `r2` when all four R2 GitHub variables are set (see note), otherwise `local` with uploading off |
+| `STORAGE_LOCAL_DIR` | Folder for uploads when `STORAGE_DRIVER=local`. | Required when `local`. | `./.data/uploads` | `/tmp/uploads` while `local`; online, uploading is off in that case |
+| `R2_ACCOUNT_ID` | Cloudflare R2 account. | Required when `STORAGE_DRIVER=r2`. | — | Set from the GitHub variables when uploading is on (setup guide section 9) |
+| `R2_BUCKET` | Cloudflare R2 bucket name. | Required when `r2`. | — | Set from the GitHub variables when uploading is on (setup guide section 9) |
+| `R2_ACCESS_KEY_ID` | Cloudflare R2 access key ID. | Required when `r2`. Secret. | — | Set from the GitHub variables when uploading is on (setup guide section 9) |
+| `R2_SECRET_ACCESS_KEY` | Cloudflare R2 secret key. | Required when `r2`. Secret. | — | Set from the GitHub variables when uploading is on (setup guide section 9) |
 | `DEFAULT_THEME_ID` | Site theme until the admin "Appearance" setting exists. | Optional. `quiet-luxury`, `warm-craft` or `modern-bold`. Defaults to the design-token default. | `quiet-luxury` | Not set (uses the default) |
 | `AUTH_SECRET` | Signs sign-in cookies and encrypts authenticator keys and backup codes. [Changing it](#changing-the-sign-in-secret) has consequences. | Required by the website (migrate, seed and the Owner command run without it). At least 32 characters. A value starting `local-only` is refused unless `APP_ENV=local`. Secret. | See `.env.example` (local only) | Secret Manager secret named in `AUTH_SECRET_NAME` |
 | `GOOGLE_CLIENT_ID` | Google sign-in. | Optional. Set both Google values or neither. | — | GitHub environment variable `GOOGLE_CLIENT_ID` |
 | `GOOGLE_CLIENT_SECRET` | Google sign-in. | As above. Secret. | — | Secret Manager secret named in `GOOGLE_CLIENT_SECRET_NAME` |
 | `TRUSTED_PROXY_RANGES` | Address ranges of a proxy in front of the site, skipped when finding the visitor's address for sign-in limits. | Optional. Comma-separated `address/number` ranges, no trailing comma. Needed if Cloudflare is put in front ([setup guide 6.5](setup.md#65-address-ranges-of-a-proxy-in-front-optional-later)). | — | GitHub environment variable `TRUSTED_PROXY_RANGES` |
 
-Note on storage: in the cloud, `STORAGE_DRIVER=local` with `/tmp/uploads` is temporary. Cloud Run's disk is wiped whenever an instance stops. Nothing uploads files yet. A later phase switches the cloud to Cloudflare R2 before any upload feature ships.
+Note on storage: photos are the only uploads. Online, the app keeps them only in Cloudflare R2: with the four R2 GitHub variables set, the deploy sets `STORAGE_DRIVER=r2` and the runtime reads the two keys from Secret Manager. Without them the deploy keeps `local` with `/tmp/uploads` (wiped whenever an instance stops) and **photo uploading is switched off**, so no file is written there. On a developer's computer `local` writes to `STORAGE_LOCAL_DIR`. See [Photos and publishing](#photos-and-publishing).
 
 Build-time only (not read by the app): `NPM_CONFIG_REGISTRY`, a Docker build argument (see section 1).
 
@@ -316,7 +316,7 @@ flowchart LR
 
 Every deploy first checks its settings (the "Check deployment settings" step), before anything is built or changed: `APP_ENV` must be `staging` or `production`, `APP_BASE_URL` must be a full `https://` address, `INSTAGRAM_URL` must be a full address if set, `AUTH_SECRET_NAME` must be set, the two Google variables must be set together or not at all, `TRUSTED_PROXY_RANGES` must be well formed, and the plain settings must not contain `|`. It then sets:
 
-- the variables `APP_ENV`, `APP_BASE_URL`, `INSTAGRAM_URL`, `APP_VERSION` (= the commit SHA), `STORAGE_DRIVER=local` and `STORAGE_LOCAL_DIR=/tmp/uploads`, plus `GOOGLE_CLIENT_ID` and `TRUSTED_PROXY_RANGES` when set;
+- the variables `APP_ENV`, `APP_BASE_URL`, `INSTAGRAM_URL`, `APP_VERSION` (= the commit SHA), `STORAGE_DRIVER` (`r2` with `R2_ACCOUNT_ID` and `R2_BUCKET` when all four R2 variables are set, otherwise `local` and `STORAGE_LOCAL_DIR=/tmp/uploads`), plus `GOOGLE_CLIENT_ID` and `TRUSTED_PROXY_RANGES` when set;
 - the secrets `DATABASE_URL` and `AUTH_SECRET`, plus `GOOGLE_CLIENT_SECRET` when Google is configured (latest versions). These lists replace what the service had, so removing a GitHub variable removes the setting at the next deploy;
 - 1 CPU, 512 MiB memory, 0 minimum instances (scales to zero), at most `CLOUD_RUN_MAX_INSTANCES` instances, up to 80 requests per instance at once, port 8080.
 
@@ -387,6 +387,10 @@ Another option: on the GitHub Actions tab, re-run the "Deploy production" run of
 **Database changes aren't rolled back by any of this.** So every migration must keep the previous app version working: add new tables or columns first, and remove or rename old ones only in a later release, once no version that uses them can be rolled back to. Neon's point-in-time restore is the fallback for damaged data.
 
 **Migration `0004` (products, stock and prices) only adds tables**, with their keys and indexes. It changes no existing table or row, so the earlier app still starts and the shop is unaffected. Leave the new tables in place when you roll back; the earlier app ignores them.
+
+**Migration `0005` (photos and publishing) adds two tables and changes two existing ones.** It adds the empty columns `published_at` and `published_by` to `catalog_products`, and a unique rule on `catalog_pieces (id, product_id)` (which includes the primary key, so no row can break it). Adding these takes a **brief exclusive lock** on those two tables while the deploy migrates: a product or piece change in that moment waits a moment. The earlier app ignores the new tables and columns, so rolling back needs no database change; leave them in place. Photos already uploaded stay in storage and in the tables, and reappear when you roll forward. While rolled back, nobody can see or add photos and products stay drafts for the old app.
+
+**Rate-limit rows read differently after a rollback.** From stage 2b, the limiter stores the **end** of each window where the earlier app stored the time of the last request. Rolled back, the earlier app counts a window as starting at that later time, so **current windows are roughly doubled** (for example a 10-minute window lasts about 20 minutes). Nothing is lost; people who hit a limit just wait longer. They return to normal by themselves once the old windows pass.
 
 ### Rolling back after prices have been requested
 
@@ -566,7 +570,10 @@ The admin is at `<APP_BASE_URL>/admin`. Why it works this way: [ADR 0017](adr/00
 - There is no maximum session length while someone stays active.
 - **Sign out** ends that browser's sign-in only.
 - The admin needs JavaScript.
-- Playground practice is kept in that browser and is **not** removed by signing out. This includes copied categories with their charges, and real products copied with **Try in playground**, with their real saved prices and charges (hidden charges too). On a shared device, press both resets: **Reset to the samples** (Prices tab) and **Reset practice products** (Products tab).
+- Playground practice is kept in that browser only, and **all of it is removed at sign-out**: made-up practice, copied categories with their charges, and real products copied with **Try in playground** with their real saved prices and charges (hidden charges too). The playground's "you have tried it" ticks stay.
+- A session that ends by itself (30 minutes idle, deactivation, a password or authenticator reset) removes nothing at that moment: the practice goes **when the sign-in screen is next opened on that device**, which anyone signing in there passes through. If someone else could read the browser's stored data before then, open the admin on that device, or clear the site's data in the browser.
+- A playground tab left open while another tab signs out shows that practice was cleared and asks for a reload; it keeps nothing again, even for a change made before the browser told it.
+- Practice photos are shown from the device while the page is open. They are never uploaded and not stored: only their places and descriptions are kept until sign-out, so after leaving the page a practice photo shows as "not kept". Practice publishing changes nothing outside practice.
 
 ### Adding staff
 
@@ -749,7 +756,7 @@ Add the previous value back as a new version. Authenticators that were not reset
 
 ## 11. Products, stock and prices
 
-For day-to-day work in the admin. Nothing is set up in advance, and **shoppers see none of it until stage 4**. Photos and publishing are not built yet (stage 2b), so every product stays a draft. Why it works this way: [ADR 0018](adr/0018-product-and-stock-model.md). The Help page and the Products tab of the playground explain and rehearse the same rules.
+For day-to-day work in the admin. Nothing is set up in advance, and **shoppers see none of it until stage 4**. Photos and publishing are in [the photos section below](#photos-and-publishing). Why it works this way: [ADR 0018](adr/0018-product-and-stock-model.md). The Help page and the Products tab of the playground explain and rehearse the same rules.
 
 ### Who can do what
 
@@ -759,22 +766,24 @@ For day-to-day work in the admin. Nothing is set up in advance, and **shoppers s
 | Add pieces, change stock numbers, mark sold, withdraw | Yes | Yes | Yes |
 | Put a sold or withdrawn piece back | Yes | Yes | No |
 | Set a product price | Applies at once | Waits for the Owner | No |
-| Change charges for a product or piece | Yes | Yes | No |
-| Change the weight of a size or piece that has a price, or remove a priced size | Yes | Yes | No |
+| Change charges for a product, or for a piece that has no price | Yes | Yes | No |
+| Change that clears or removes a saved price (calculator weight, one piece's charges, removing a priced size) | Yes | No | No |
+| Change the weight of a piece-rate piece that has a price (the price stays) | Yes | Yes | No |
 | Archive and restore products | Yes | Yes | No |
 | Size, occasion and style lists, overall low-stock limit | Yes | Yes | No |
 
-Once publishing exists, a Catalog Editor will not change the details of a published product, but will still restock it.
+A Catalog Editor does not change the details or photos of a published product, but still restocks it. Only the Owner and Managers publish and unpublish.
 
 ### Entering a product
 
 1. Once: on **Lists**, make the size lists, occasions and styles you use. A product can also have "one size" and needs no list.
 2. A calculator product needs a silver category first, under **Categories**.
-3. **Products → Add a product**, then four steps, each of which you can open again later:
+3. **Products → Add a product**, then five steps, each of which you can open again later:
    1. **Details:** including how you keep count (**by piece** or **by count**) and how the price is set (**piece rate** or **calculator**).
-   2. **Sizes and pieces:** tick the sizes. By count, enter the number in stock. By piece, add pieces: type their weights (one per line, or separated by a comma and a space; a dot for decimals; up to 100 at once), or for piece rate just say how many.
-   3. **Price:** per size, or per piece. The calculator suggests; save the suggestion or type your own, before GST.
-   4. **Check:** what is entered and what is still missing before publishing.
+   2. **Photos:** up to 5 pictures of the product (see [Photos and publishing](#photos-and-publishing)).
+   3. **Sizes and pieces:** tick the sizes. By count, enter the number in stock. By piece, add pieces: type their weights (one per line, or separated by a comma and a space; a dot for decimals; up to 100 at once), or for piece rate just say how many.
+   4. **Price:** per size, or per piece. The calculator suggests; save the suggestion or type your own, before GST.
+   5. **Check and publish:** what is entered and what is still missing; Owner and Managers publish here.
 
 - The way of counting and of pricing can change only while the product is a draft with no pieces, stock or prices.
 - **Copy this product** makes a new draft with the same details, silver, sizes and charges, without prices, stock or pieces. Use it for another silver type or finish. It is refused while the product's silver category or shop category is deactivated.
@@ -795,10 +804,10 @@ Once publishing exists, a Catalog Editor will not change the details of a publis
 - Approval is refused if the weight, rate, charges, rounding, GST or the price itself changed meanwhile. The request stays listed until the Owner rejects it; the Manager then sends it again.
 - **A saved price never changes by itself.** A new silver rate, charge, rounding or GST setting leaves saved prices alone. A silver category that has been deactivated still prices the products that already use it.
 - **Changing the weight of a calculator piece or size clears its price** (and changing one piece's charges clears that piece's). A cleared piece that was on sale waits again until priced.
-- **A piece's own charges come first.** A new silver category, or removing or leaving out a product charge, is refused while a piece that is for sale or waiting for a price changes that charge. On step 3, **Price**, set it back to "Keep as usual" for the pieces named and save (this clears their prices), then make the change.
-- **"... changes a charge that is no longer there"** (for example after a charge is removed from a silver category): open the product's step 3, **Price**. For the product, choose **Save charges** under "Charges for this product"; for one piece, open "Charges for CODE only" and choose **Save charges for CODE**. Saving drops the change to the missing charge. Do the product first.
+- **Only the Owner can clear or remove a saved price.** A Manager or Catalog Editor sees that item read-only, or is refused with "This has a saved price, so only the Owner can change it. Ask the Owner to make this change." The Owner then opens the product and makes the change. This covers the weight of a priced calculator piece or size, a priced piece's own charges, and removing a priced size. A price only waiting for approval does not count, and a Manager still sends new prices for approval.
+- **A piece's own charges come first.** A new silver category, or removing or leaving out a product charge, is refused while a piece that is for sale or waiting for a price changes that charge. On step 4, **Price**, set it back to "Keep as usual" for the pieces named and save (this clears their prices, so for a priced piece only the Owner can), then make the change.
+- **"... changes a charge that is no longer there"** (for example after a charge is removed from a silver category): open the product's step 4, **Price**. For the product, choose **Save charges** under "Charges for this product"; for one piece, open "Charges for CODE only" and choose **Save charges for CODE**. Saving drops the change to the missing charge. Do the product first. For a piece with a saved price, only the Owner can save its charges.
 - A Catalog Editor can never change or remove a saved price, or change charges. On a priced draft they can still change the silver category (when no charge changes would be lost) or the "per pair" setting; the saved amounts stay as they are, so check them.
-- A Manager's new price needs approval, but as built **a Manager can still clear a price at once**, by reweighing a calculator item, changing a piece's charges or removing a priced size. Whether that should need approval is an open owner question.
 
 ### Low stock
 
@@ -806,3 +815,38 @@ Once publishing exists, a Catalog Editor will not change the details of a publis
 - The limit is 1 until changed on **Lists** (all products) or in a product's details (that product).
 - **A draft with no stock yet can appear here too**, as well as under Drafts or Waiting for a price.
 - Home shows the first five drafts, products waiting for a price (Owner and Manager) and low products. **Products** has the same filters and a search.
+
+### Photos and publishing
+
+Photos are kept in Cloudflare R2 online (a local folder on a developer's computer). One-time set-up, with the costs, is in [setup guide section 9](setup.md#9-photo-storage-cloudflare-r2-optional). Why it works this way: [ADR 0019](adr/0019-photo-storage-and-publishing.md). Shoppers see none of it until stage 4.
+
+**Adding photos.** On a product, step 2 **Photos**: up to 5 for the product and up to 5 for each piece. JPEG, PNG or WebP, up to 10 MB each. The first photo is the main one. Reorder, describe (for screen readers; filled from the product name) and replace or remove. The server rewrites every picture: location and other hidden data are removed, and only smaller WebP copies are kept, never the original. A person may start at most 30 uploads in 10 minutes.
+
+**Publishing.** The Owner and Managers use **Publish** on step 5, **Check and publish**. The button appears only when nothing is missing: name, code, shop category, at least one photo of the product itself (a piece's photo does not count), silver, description, care instructions, and a priced size with stock (by count; 0 is fine) or an available piece (by piece). While a product is published its details and photos cannot lose those items: the screen says which and "Unpublish it first". Replacing the last photo is fine. Archiving unpublishes a product, and restoring gives a draft. A published product that sells out stays published. **Shoppers cannot see published products until stage 4.**
+
+**Practice.** The practice area covers photos, the checklist, publish and unpublish. Practice pictures are shown from that device only, never uploaded and not stored, so after you leave the page they read "Photo not kept". Practice data is removed from the device at sign-out; a session that ends by itself clears it when the sign-in page next opens on that device.
+
+**Not yet proven.** A real upload to R2 has not been tried by the agent. After creating the account ([setup guide section 9](setup.md#9-photo-storage-cloudflare-r2-optional)), the owner confirms on staging: add a photo to a draft from a phone, see it appear, publish, unpublish. If it fails, use the table below and the logs.
+
+#### When photos do not work
+
+| What you see | Likely cause and what to do |
+| --- | --- |
+| The photo step says uploading is off | None of the four R2 variables are set on that environment (or the site is not run locally with a storage folder). Set up section 9 and redeploy. |
+| "Photo uploads need all four variables or none" at deploy | Only some of the four R2 GitHub variables are set; the deploy stops and names the missing ones. Set all four or none. |
+| Upload fails straight away in the browser, nothing in the logs | The bucket's cross-origin (CORS) rule does not list the exact site address, `PUT` or `content-type`. Fix it in the bucket settings. Remember to edit it when the site address changes. |
+| Upload says it could not be saved or checked | The file was not found, or its size did not match what was announced (for example a wrong bucket name, a key without write access, or an upload cut off). Check the logs for "an upload could not be read" or "storage not reached". |
+| A saved photo is a grey box or missing, though it was there | Delivery answers 404 for **any** read problem. **R2 down, a wrong bucket name or wrong keys all look like a missing file.** Look in the logs for "a stored photo could not be read", check Cloudflare's status page, and check `R2_BUCKET`, `R2_ACCOUNT_ID` and the two secrets. Photos are not lost while R2 is down; they return when it is back. |
+| "Busy" or "too many" | Too many pictures are being processed at once (more than 3 waiting), or someone started more than 30 uploads in 10 minutes. Wait a few minutes. |
+| The site restarts during uploads | Memory. Processing the largest allowed picture needs about 370 MB; the deployed service uses 1 GiB. If you lower it, uploads can crash the site. |
+| A photo removed or changed still shows for someone | The browser may keep a photo for **up to 1 hour**, even after sign-out; photos on a shared device may stay that long. The names change on each upload, so the new picture appears at once; only a removed photo's old copy lingers. |
+
+**Files left behind in storage.** Nothing deletes these by itself except where noted. They do no harm and are never shown.
+
+- `pending/…`: an upload that was never attached (the person left, a `PUT` arrived late, or removing the file after saving failed). The bucket's 1-day rule on `pending/` removes them online. Locally, the files of expired upload rows are removed automatically the next time anyone starts an upload; only files with no row (a late `PUT`, or a failed removal) need deleting by hand.
+- `photos/<product>/<photo>/…` with no row in `catalog_photos` (a failed save, or a photo whose row was removed): safe to delete once you have checked no row has that `key_prefix`. Nothing does this automatically.
+- `.tmp-<uuid>` files (hidden, in the local folder only, a developer's computer): left by an interrupted local upload. Delete them.
+
+**Cleaning up expired upload rows.** Rows in `catalog_photo_uploads` older than their `expires_at` are removed 20 at a time whenever anyone starts another upload. A large number can be left if nobody uploads for a long time; they are harmless.
+
+**Audit.** Photos and publishing are in the audit log as `photo.added`, `photo.replaced`, `photo.reordered`, `photo.removed`, `photo.alt_changed`, `product.published` and `product.unpublished`.

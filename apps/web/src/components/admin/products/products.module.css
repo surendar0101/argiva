@@ -1,4 +1,4 @@
-/* The four product steps: two by two on a phone, in a row where there is room. */
+/* The product steps: two to a row on a phone, in one row where there is room. */
 .steps {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -34,6 +34,41 @@
 
 @media (min-width: 40rem) {
   .steps {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
+}
+
+/* A stored size of a photo, shown no wider than the card. */
+.photo {
+  display: block;
+  max-width: min(100%, 16rem);
+  height: auto;
+}
+
+.picker {
+  width: 100%;
+  min-height: var(--argiva-size-tap-min);
+  font: inherit;
+}
+
+.picker::file-selector-button {
+  min-height: var(--argiva-size-tap-min);
+  margin-right: var(--argiva-space-3);
+  padding-inline: var(--argiva-space-4);
+  border: 1px solid var(--argiva-color-border-strong);
+  background: var(--argiva-color-surface-muted);
+  color: var(--argiva-color-text-primary);
+  font: inherit;
+}
+
+.picker[aria-disabled='true'] {
+  opacity: 0.5;
+}
+
+/* The main photo beside a product in the list. */
+.thumbnail {
+  width: 4rem;
+  height: 4rem;
+  object-fit: cover;
+  border: 1px solid var(--argiva-color-border-default);
 }

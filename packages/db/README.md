@@ -64,11 +64,22 @@ The database refuses: a price with only some of its first four columns; a quanti
 
 `change_requests.target_type` also allows `size_price` and `piece_price`: a Manager's price waiting for the Owner. `base_version` is then the `price_version` the request was made from. The stage 1 app cannot list these ([rolling back](../../docs/runbook.md#rolling-back-after-prices-have-been-requested)). Why the model is this way: [ADR 0018](../../docs/adr/0018-product-and-stock-model.md).
 
+### Photos and publishing
+
+- `catalog_products.published_at`, `published_by`: when and by whom; empty on a product never published. `state` still says whether it is published now.
+- `catalog_photos`: a product's own photos (`piece_id` empty) or one piece's, in `position` order from 0. `key_prefix` (unique) is `photos/<productId>/<uuid>`; `width` and `height` are those of the largest stored size, and the smaller widths follow from `width`. `alt` describes the picture.
+- `catalog_photo_uploads`: uploads started and not finished: the `pending/` key (unique), declared type and size, who, and `expires_at`. `replaces_photo_id` names the photo the file is to replace.
+
+The database refuses: a photo or upload for another product's piece; an upload replacing another product's photo; a position below zero; a width, height or upload size that is not above zero. Removing a photo also removes the uploads waiting to replace it.
+
+It does not check: the limit of 5, that positions are different or without gaps, that a replacing upload has the same `piece_id` as the photo, or the length of `alt`. Check these before saving.
+
 ## Migrations for the admin
 
 - `0002_melodic_selene.sql`: sign-in columns on `users`, the sign-in tables and the pricing administration tables.
 - `0003_tired_silhouette.sql`: `users.guide_dismissed_at`.
 - `0004_dry_meggan.sql`: the product, stock and price tables. It creates new tables (with their keys and indexes) and changes no existing table.
+- `0005_vengeful_victor_mancha.sql`: the two photo tables; empty `published_at` and `published_by` columns on `catalog_products`; and a unique rule on `catalog_pieces (id, product_id)` for the photos' keys (it includes the primary key, so no row can break it). drizzle-kit wrote that rule after the keys that need it, which PostgreSQL refuses, so the statement was moved up by hand. Check the order if you regenerate this file.
 
 All only add things, so the previous app version keeps working. A local database that applied an earlier version of `0002` during development must be [reset](../../docs/runbook.md#storefront-schema-and-content-readiness).
 

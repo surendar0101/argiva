@@ -2,6 +2,8 @@ import { defaultThemeId, isThemeId, type ThemeId } from '@argiva/design-tokens';
 import { isIP } from 'node:net';
 import { z } from 'zod';
 
+export const R2_ACCOUNT_ID_PATTERN = /^[0-9a-f]{32}$/;
+export const R2_BUCKET_PATTERN = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
 const R2_KEYS = ['R2_ACCOUNT_ID', 'R2_BUCKET', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'] as const;
 const optionalText = z.string().min(1).optional();
 
@@ -54,6 +56,13 @@ export const envSchema = z
     if (env.STORAGE_DRIVER === 'r2') {
       for (const key of R2_KEYS) {
         if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'required when STORAGE_DRIVER=r2' });
+      }
+      // Both go into the storage address, so a wrong one is refused at start-up, not on the photo screens.
+      if (env.R2_ACCOUNT_ID && !R2_ACCOUNT_ID_PATTERN.test(env.R2_ACCOUNT_ID)) {
+        ctx.addIssue({ code: 'custom', path: ['R2_ACCOUNT_ID'], message: 'must be the 32-character account id from Cloudflare (letters a-f and digits)' });
+      }
+      if (env.R2_BUCKET && !R2_BUCKET_PATTERN.test(env.R2_BUCKET)) {
+        ctx.addIssue({ code: 'custom', path: ['R2_BUCKET'], message: 'must be 3 to 63 lowercase letters, digits or hyphens, not starting or ending with a hyphen' });
       }
     }
     if (env.APP_ENV !== 'local' && env.AUTH_SECRET?.startsWith(LOCAL_ONLY_SECRET_PREFIX)) {

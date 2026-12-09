@@ -4,7 +4,13 @@ import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { config, proxy } from './proxy';
 
-const settings = vi.hoisted(() => ({ baseUrl: 'http://localhost:3000' }));
+const settings = vi.hoisted(
+  (): { baseUrl: string; appEnv: string; storage: { driver: string; localDir?: string; accountId?: string; bucket?: string } } => ({
+    baseUrl: 'http://localhost:3000',
+    appEnv: 'production',
+    storage: { driver: 'local', localDir: './.data' },
+  }),
+);
 vi.mock('@argiva/config', () => ({ getConfig: () => settings }));
 
 const VALUE = 'tokentokentoken.c2lnbmF0dXJl%2Bx%2F%3D';
@@ -13,6 +19,36 @@ const run = (cookie: string | undefined, method = 'GET', path = '/admin') =>
 
 beforeEach(() => {
   settings.baseUrl = 'http://localhost:3000';
+  settings.storage = { driver: 'local', localDir: './.data' };
+});
+
+const policyOf = (path = '/admin', method = 'GET') =>
+  proxy(new NextRequest(`${settings.baseUrl}${path}`, { method })).headers.get('content-security-policy');
+
+describe('the admin content security policy', () => {
+  it('lets scripts connect to this site only when photos are kept here', () => {
+    expect(policyOf()).toMatch(/connect-src 'self'$/);
+    expect(policyOf()).not.toContain('r2.cloudflarestorage.com');
+  });
+
+  it('adds the photo storage, and only that, when photos go to R2', () => {
+    settings.storage = { driver: 'r2', accountId: 'a'.repeat(32), bucket: 'argiva-photos' };
+    expect(policyOf()).toMatch(new RegExp(`connect-src 'self' https://${'a'.repeat(32)}\\.r2\\.cloudflarestorage\\.com$`));
+    // Posts (server actions) and every admin path get it too.
+    expect(policyOf('/admin/products', 'POST')).toContain('r2.cloudflarestorage.com');
+  });
+
+  it('allows the dev server\'s hot reload only on a developer\'s computer', () => {
+    expect(policyOf()).not.toContain('ws:');
+    settings.appEnv = 'local';
+    expect(policyOf()).toMatch(/connect-src 'self' ws: wss:$/);
+    settings.appEnv = 'production';
+  });
+
+  it('keeps the other rules', () => {
+    expect(policyOf()).toContain("frame-ancestors 'none'");
+    expect(policyOf()).toContain("form-action 'self'");
+  });
 });
 
 describe('proxy', () => {
@@ -50,13 +86,17 @@ describe('proxy', () => {
     expect(run(`better-auth.session_token=${VALUE}`, 'POST')).toEqual([]);
   });
 
-  it.each(['/admin', '/admin/staff', '/admin/sign-in'])('runs for %s', (url) => {
+  it.each(['/admin', '/admin/staff', '/admin/sign-in', '/admin/photo-filesx', '/admin/products/photo-files'])('runs for %s', (url) => {
     expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
   });
 
-  it.each(['/', '/cart', '/administrator', '/api/auth/ok'])('does not run for %s', (url) => {
-    expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
-  });
+  // Photos check the session themselves, and uploads must not be held in memory by the proxy.
+  it.each(['/', '/cart', '/administrator', '/api/auth/ok', '/admin/photo-files/pending/x', '/admin/photo-files'])(
+    'does not run for %s',
+    (url) => {
+      expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
+    },
+  );
 
   it('does not run for links fetched in advance', () => {
     expect(unstable_doesMiddlewareMatch({ config, url: '/admin', headers: { 'next-router-prefetch': '1' } })).toBe(false);

@@ -1,4 +1,5 @@
-// A Catalog Editor can never change or remove a saved price, directly or indirectly.
+// Only the Owner makes a change that clears or removes a saved price, and a Catalog Editor never
+// changes one, directly or indirectly.
 // Runs against the throwaway Postgres (pnpm test:integration).
 import { catalogPieces, silverCategories, silverRateHistory } from '@argiva/db';
 import type { ChargeOverride } from '@argiva/pricing';
@@ -6,7 +7,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { catalogFixtures, db, designLine, ok, priceColumns } from '../../../test/catalog-fixtures';
 import { movePiece, updatePiece } from './pieces';
-import { suggestPrice, suggestPrices } from './prices';
+import { savePrice, suggestPrice, suggestPrices } from './prices';
 import { createProduct, updateProduct } from './products';
 import { saveSizes } from './stock';
 
@@ -98,47 +99,119 @@ describe('charges are the Owner’s and Managers’', () => {
   });
 });
 
-describe('weights and sizes with a saved price', () => {
-  it.each(['calculator', 'piece_rate'] as const)('refuses an editor the weight of a priced %s piece', async (method) => {
-    const { product, size } = await f.withSize(method === 'calculator' ? f.calculator() : f.draft());
+const ASK_THE_OWNER = 'This has a saved price, so only the Owner can change it. Ask the Owner to make this change.';
+const refusedForPrice = { ok: false, reason: 'price_protected', message: ASK_THE_OWNER };
+const notOwners = () => [f.manager, f.editor];
+
+/** A priced calculator piece on sale. */
+async function pricedPiece(over: Parameters<typeof f.addPiece>[2] = {}) {
+  const { product, size } = await f.withSize(f.calculator());
+  return { product, size, piece: await f.addPiece(product.id, size.id, { ...priced(), ...over }) };
+}
+
+/** A calculator product counted by size, whose size 12 has a price. */
+async function pricedSize() {
+  const made = await f.make(f.calculator({ tracking: 'count', sizeListId: f.listId }));
+  const row = await f.addSize(made.id, { sizeValueId: f.size12, weightCentigrams: 100, ...priced() });
+  const save = (viewer: typeof f.editor, sizes: { sizeValueId: string; weightCentigrams?: number }[]) =>
+    saveSizes(viewer, { productId: made.id, expectedVersion: 1, sizes });
+  return { row, save };
+}
+
+describe('only the Owner clears or removes a saved price', () => {
+  it.each([
+    ['weight', { weightCentigrams: 200 }],
+    ['charges', { lineOverrides: change }],
+  ])('refuses a Manager and an editor the %s of a priced calculator piece', async (_name, over) => {
+    const { piece } = await pricedPiece();
+    for (const viewer of notOwners()) {
+      expect(await updatePiece(viewer, { pieceId: piece.id, expectedVersion: 1, ...over })).toEqual(refusedForPrice);
+    }
+    expect(await f.piece(piece.id)).toMatchObject({
+      weightCentigrams: 100,
+      lineOverrides: [],
+      state: 'available',
+      priceFinalPaise: 82400,
+      priceVersion: 1,
+      version: 1,
+    });
+    ok(await updatePiece(f.owner, { pieceId: piece.id, expectedVersion: 1, ...over }));
+    expect(await f.piece(piece.id)).toMatchObject({ priceFinalPaise: null, priceVersion: 2, state: 'waiting_price' });
+  });
+
+  it.each(['sold', 'withdrawn'] as const)('protects the price a %s calculator piece keeps', async (state) => {
+    const { piece } = await pricedPiece({ state });
+    expect(await updatePiece(f.manager, { pieceId: piece.id, expectedVersion: 1, weightCentigrams: 200 })).toEqual(refusedForPrice);
+    expect(await f.piece(piece.id)).toMatchObject({ weightCentigrams: 100, priceFinalPaise: 82400 });
+  });
+
+  it('refuses a Manager and an editor the weight, or removal, of a priced size', async () => {
+    const { row, save } = await pricedSize();
+    for (const viewer of notOwners()) {
+      for (const sizes of [[{ sizeValueId: f.size12, weightCentigrams: 200 }], [{ sizeValueId: f.size12 }], [{ sizeValueId: f.size14 }]]) {
+        expect(await save(viewer, sizes)).toEqual(refusedForPrice);
+      }
+    }
+    expect(await f.size(row.id)).toMatchObject({ weightCentigrams: 100, priceFinalPaise: 82400, priceVersion: 1 });
+  });
+
+  it('lets the Owner reweigh a priced size, which clears its price', async () => {
+    const { row, save } = await pricedSize();
+    ok(await save(f.owner, [{ sizeValueId: f.size12, weightCentigrams: 200 }]));
+    expect(await f.size(row.id)).toMatchObject({ weightCentigrams: 200, priceFinalPaise: null, priceVersion: 2 });
+  });
+
+  it.each(['manager', 'editor'] as const)('lets a %s keep a priced size as it is and tick another', async (who) => {
+    const { row, save } = await pricedSize();
+    ok(await save(f[who], [{ sizeValueId: f.size12, weightCentigrams: 100 }, { sizeValueId: f.size14 }]));
+    expect(await f.size(row.id)).toMatchObject({ priceFinalPaise: 82400 });
+  });
+
+  it('refuses a Manager and an editor removing a priced size of a piece-rate product', async () => {
+    const made = await f.make(f.draft({ tracking: 'count' }));
+    const row = await f.addSize(made.id, priced());
+    for (const viewer of notOwners()) {
+      expect(await saveSizes(viewer, { productId: made.id, expectedVersion: 1, sizes: [] })).toEqual(refusedForPrice);
+    }
+    expect(await f.size(row.id)).toBeDefined();
+    ok(await saveSizes(f.owner, { productId: made.id, expectedVersion: 1, sizes: [] }));
+  });
+
+  it('keeps the price of a piece-rate piece that is reweighed: a Manager may, an editor may not', async () => {
+    const { product, size } = await f.withSize(f.draft());
     const piece = await f.addPiece(product.id, size.id, priced());
     expect(await updatePiece(f.editor, { pieceId: piece.id, expectedVersion: 1, weightCentigrams: 200 })).toMatchObject({
       reason: 'price_protected',
       message: expect.stringMatching(/saved price.*Owner or a Manager/) as string,
     });
-    expect(await f.piece(piece.id)).toMatchObject({ weightCentigrams: 100, priceFinalPaise: 82400 });
     ok(await updatePiece(f.manager, { pieceId: piece.id, expectedVersion: 1, weightCentigrams: 200 }));
+    expect(await f.piece(piece.id)).toMatchObject({ weightCentigrams: 200, priceFinalPaise: 82400, priceVersion: 1 });
   });
+});
 
-  it('lets an editor weigh a piece that has no price', async () => {
+describe('where no price is saved, each role does what it did', () => {
+  it.each(['owner', 'manager', 'editor'] as const)('lets a %s weigh an unpriced piece, with a price waiting', async (who) => {
     const { product, size } = await f.withSize(f.calculator());
     const piece = await f.addPiece(product.id, size.id, { state: 'waiting_price' });
-    ok(await updatePiece(f.editor, { pieceId: piece.id, expectedVersion: 1, weightCentigrams: 200 }));
+    ok(await savePrice(f.manager, { target: { type: 'piece', id: piece.id }, expectedVersion: 1 }));
+    ok(await updatePiece(f[who], { pieceId: piece.id, expectedVersion: 1, weightCentigrams: 200 }));
+    expect((await f.product(product.id)).state).toBe('draft');
+    expect(await f.piece(piece.id)).toMatchObject({ weightCentigrams: 200, priceFinalPaise: null });
   });
 
-  it('refuses an editor the weight, or removal, of a priced size', async () => {
+  it.each(['owner', 'manager', 'editor'] as const)('lets a %s reweigh and remove an unpriced size', async (who) => {
     const made = await f.make(f.calculator({ tracking: 'count', sizeListId: f.listId }));
-    const row = await f.addSize(made.id, { sizeValueId: f.size12, weightCentigrams: 100, ...priced() });
-    const save = (viewer: typeof f.editor, sizes: { sizeValueId: string; weightCentigrams?: number }[]) =>
-      saveSizes(viewer, { productId: made.id, expectedVersion: 1, sizes });
-    for (const sizes of [[{ sizeValueId: f.size12, weightCentigrams: 200 }], [{ sizeValueId: f.size12 }]]) {
-      expect(await save(f.editor, sizes)).toMatchObject({ reason: 'price_protected', message: expect.stringMatching(/Size 12/) as string });
-    }
-    expect(await save(f.editor, [{ sizeValueId: f.size14 }])).toMatchObject({ reason: 'price_protected' });
-    expect(await f.size(row.id)).toMatchObject({ weightCentigrams: 100, priceFinalPaise: 82400, priceVersion: 1 });
-    // Keeping it as it is, and ticking another, is allowed.
-    ok(await save(f.editor, [{ sizeValueId: f.size12, weightCentigrams: 100 }, { sizeValueId: f.size14 }]));
-    expect(await f.size(row.id)).toMatchObject({ priceFinalPaise: 82400 });
+    await f.addSize(made.id, { sizeValueId: f.size12, weightCentigrams: 100 });
+    const save = (expectedVersion: number, sizes: { sizeValueId: string; weightCentigrams: number }[]) =>
+      saveSizes(f[who], { productId: made.id, expectedVersion, sizes });
+    const first = ok(await save(1, [{ sizeValueId: f.size12, weightCentigrams: 200 }]));
+    ok(await save(first.version, []));
   });
 
-  it('refuses an editor removing a priced size of a piece-rate product', async () => {
-    const made = await f.make(f.draft({ tracking: 'count' }));
-    const row = await f.addSize(made.id, priced());
-    expect(await saveSizes(f.editor, { productId: made.id, expectedVersion: 1, sizes: [] })).toMatchObject({
-      reason: 'price_protected',
-    });
-    expect(await f.size(row.id)).toBeDefined();
-    ok(await saveSizes(f.manager, { productId: made.id, expectedVersion: 1, sizes: [] }));
+  it('lets a Manager change the charges of an unpriced piece', async () => {
+    const { product, size } = await f.withSize(f.calculator());
+    const piece = await f.addPiece(product.id, size.id, { state: 'waiting_price' });
+    ok(await updatePiece(f.manager, { pieceId: piece.id, expectedVersion: 1, lineOverrides: change }));
   });
 });
 

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { PRODUCT_STEPS, type ProductStep } from '../../../lib/product-steps';
 import { STATE_LABELS } from '../../../lib/product-labels';
 import type { ProductView } from '../../../server/admin/product-reads';
 import type { Viewer } from '../../../server/auth/guard';
@@ -8,15 +9,6 @@ import { AdminShell } from '../admin-shell';
 import styles from '../admin.module.css';
 import { ProductActionButtons } from './product-action-buttons';
 import own from './products.module.css';
-
-const STEPS = [
-  ['details', '1 Details', ''],
-  ['sizes', '2 Sizes and pieces', '/sizes'],
-  ['price', '3 Price', '/price'],
-  ['check', '4 Check', '/check'],
-] as const;
-
-export type Step = (typeof STEPS)[number][0];
 
 /** Copy, and archive or restore, as far as this role may. */
 export function ProductActions({ product, role }: { product: ProductView; role: string }) {
@@ -31,8 +23,8 @@ export function ProductActions({ product, role }: { product: ProductView; role: 
   );
 }
 
-/** One step of a product: its code and state, the four steps, then the step itself. */
-export function ProductShell({ viewer, product, step, children }: { viewer: Viewer; product: ProductView; step: Step; children: ReactNode }) {
+/** One step of a product: its code and state, the steps, then the step itself. */
+export function ProductShell({ viewer, product, step, children }: { viewer: Viewer; product: ProductView; step: ProductStep; children: ReactNode }) {
   return (
     <AdminShell viewer={viewer} current="products" title={product.name}>
       <p className={styles.links}>
@@ -44,7 +36,7 @@ export function ProductShell({ viewer, product, step, children }: { viewer: View
       </ul>
       <nav aria-label="Product steps">
         <ol className={own.steps}>
-          {STEPS.map(([id, label, path]) => (
+          {PRODUCT_STEPS.map(([id, label, path]) => (
             <li key={id}>
               <Link href={`/admin/products/${product.id}${path}`} aria-current={id === step ? 'step' : undefined}>
                 {label}

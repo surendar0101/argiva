@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminAccessError } from '../auth/guard';
-import { leaveSignIn, openAdminAction, openAdminPage, pathFor, requireStep } from './open-admin';
+import { leaveSignIn, openAdminAction, openAdminPage, openAdminSessionAction, pathFor, requireStep } from './open-admin';
 
-const guard = vi.hoisted(() => ({ requireAdmin: vi.fn(), getAdminAccess: vi.fn() }));
+const guard = vi.hoisted(() => ({ requireAdmin: vi.fn(), requireAdminSession: vi.fn(), getAdminAccess: vi.fn() }));
 vi.mock('../auth/guard', async (original) => ({ ...(await original<typeof import('../auth/guard')>()), ...guard }));
 vi.mock('next/navigation', () => ({
   redirect: (path: string) => {
@@ -76,6 +76,23 @@ describe('openAdminAction', () => {
   ] as const)('sends a %s visitor to %s and gives no viewer', async (outcome, path) => {
     guard.requireAdmin.mockRejectedValue(new AdminAccessError(outcome));
     await expect(openAdminAction('staff.manage')).rejects.toThrow(`REDIRECT ${path}`);
+  });
+});
+
+describe('openAdminSessionAction', () => {
+  it('hands on exactly the session the guard gives', async () => {
+    const session = { viewer, sessionToken: 'server-token' };
+    guard.requireAdminSession.mockResolvedValue(session);
+    const gate = await openAdminSessionAction('products.edit');
+    expect(guard.requireAdminSession).toHaveBeenCalledWith('products.edit');
+    expect(gate.allowed && gate.session).toBe(session);
+  });
+
+  it('refuses a forbidden role and sends others to their step', async () => {
+    guard.requireAdminSession.mockRejectedValueOnce(new AdminAccessError('forbidden'));
+    await expect(openAdminSessionAction('products.edit')).resolves.toEqual({ allowed: false, message: 'Your role does not allow this.' });
+    guard.requireAdminSession.mockRejectedValueOnce(new AdminAccessError('enter_code'));
+    await expect(openAdminSessionAction('products.edit')).rejects.toThrow('REDIRECT /admin/code');
   });
 });
 

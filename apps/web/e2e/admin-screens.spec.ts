@@ -51,6 +51,7 @@ const SCREENS = [
   'products',
   'products/[id]',
   'products/[id]/check',
+  'products/[id]/photos',
   'products/[id]/price',
   'products/[id]/sizes',
   'products/new',
@@ -158,9 +159,10 @@ test("the Owner's screens", async ({ page, db, openBrowser }) => {
   };
   await page.getByText(/can and cannot do$/).click();
   await press('Practice kada');
-  await press('2 Sizes and pieces');
-  await press('3 Price');
-  await press('4 Check');
+  await press('2 Photos');
+  await press('3 Sizes and pieces');
+  await press('4 Price');
+  await press('5 Check and publish');
   await press('Lists');
   await press('Silver and settings');
   await page.getByText('Add a practice silver category').click();
@@ -210,7 +212,7 @@ test('the product and list screens', async ({ page, db }) => {
   await visit(page, '/admin/lists', 'Lists');
   await visit(page, '/admin/products', 'Products');
   await visit(page, '/admin/products/new', 'Add a product');
-  for (const step of ['', '/sizes', '/price', '/check']) {
+  for (const step of ['', '/photos', '/sizes', '/price', '/check']) {
     await visit(page, `/admin/products/${product!.id}${step}`, product!.name);
   }
   // The parts that start folded away.

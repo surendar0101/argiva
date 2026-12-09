@@ -30,8 +30,9 @@ describe('Try in playground', () => {
     expect(window.localStorage.getItem(PRODUCTS_KEY)).toBeNull();
     await press();
     expect(screen.getByRole('status')).toHaveTextContent(
-      /Copied “Practice kada”.*real saved prices and charges.*kept on this device.*Nothing real was changed/,
+      /Copied “Practice kada”.*real saved prices and charges.*kept on this device until sign-out.*Nothing real was changed/,
     );
+    expect(screen.getByText(/^Makes a copy/)).toHaveTextContent('stays on this device until you sign out');
     expect(screen.getByRole('link', { name: 'Open practice products' })).toHaveAttribute('href', '/admin/playground?tab=products');
     expect(loadProducts(window.localStorage).state.products).toHaveLength(state.products.length + 1);
   });

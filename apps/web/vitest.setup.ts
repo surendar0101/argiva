@@ -1,4 +1,9 @@
 import '@testing-library/jest-dom/vitest';
+import { afterEach } from 'vitest';
+import { forgetBaseline } from './src/components/admin/playground/use-cleared';
+
+// Each test is a new page, as far as practice clearing is concerned.
+afterEach(forgetBaseline);
 
 // Set up test environment variables
 process.env.APP_ENV = 'local';

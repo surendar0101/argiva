@@ -1,9 +1,9 @@
-/** The playground works wholly in the browser and keeps its practice on the device. */
-import { catalogProducts, catalogProductSizes, categories, silverCategories } from '@argiva/db';
-import type { Request } from '@playwright/test';
+/** The playground works wholly in the browser and keeps its practice on the device until sign-out. */
+import { catalogProducts, catalogProductSizes, categories, sessions, silverCategories } from '@argiva/db';
+import type { Page, Request } from '@playwright/test';
 import { eq } from 'drizzle-orm';
-import { expect, heading, signIn, test } from './admin-fixtures';
-import { addOwnPerson } from './test-people';
+import { enterCode, expect, forgetCodeTries, heading, signIn, test } from './admin-fixtures';
+import { addOwnPerson, codeFor } from './test-people';
 
 test('practising sends nothing to the server and survives a reload', async ({ page, db }) => {
   const owner = await addOwnPerson(db, 'owner');
@@ -97,12 +97,12 @@ test('a real product is copied into practice and practised on, changing and send
   await page.waitForLoadState('networkidle');
   loaded = requests.length;
   await page.getByRole('button', { name: `Copied ring ${tag}` }).click();
-  await page.getByRole('button', { name: '2 Sizes and pieces' }).click();
+  await page.getByRole('button', { name: '3 Sizes and pieces' }).click();
   await page.getByLabel('Quantity of One size').fill('0');
   await page.getByRole('button', { name: 'Save quantity of One size' }).click();
   await expect(page.getByText('Quantity saved.')).toBeVisible();
   await page.getByRole('radio', { name: 'Manager' }).check();
-  await page.getByRole('button', { name: '3 Price' }).click();
+  await page.getByRole('button', { name: '4 Price' }).click();
   await page.getByLabel('Price of One size in rupees, before GST').fill('450');
   await page.getByRole('button', { name: 'Send price for One size for approval' }).click();
   await expect(page.getByText(/^Sent for approval/)).toBeVisible();
@@ -116,4 +116,87 @@ test('a real product is copied into practice and practised on, changing and send
 
   const [size] = await db.select().from(catalogProductSizes).where(eq(catalogProductSizes.productId, product!.id));
   expect(size).toMatchObject({ quantity: 4, priceFinalPaise: null });
+});
+
+const PRACTICE_KEYS = ['argiva.practice.v1', 'argiva.practice.products.v1'];
+const keptPractice = (page: Page) => page.evaluate((keys) => keys.map((key) => localStorage.getItem(key) !== null), PRACTICE_KEYS);
+
+/** Changes something on both tabs of the playground, so both kinds of practice are on the device. */
+async function practise(page: Page) {
+  await page.goto('/admin/playground', { waitUntil: 'networkidle' });
+  const sample = page.getByRole('region', { name: 'Practice 92.5', exact: true });
+  await sample.getByLabel('Silver rate per gram (rupees)').fill('110');
+  await page.getByRole('tab', { name: 'Products' }).click();
+  await page.getByRole('button', { name: 'Lists', exact: true }).click();
+  await page.getByLabel('Overall low-stock limit').fill('3');
+  await page.getByRole('button', { name: 'Save limit' }).click();
+  await expect.poll(() => keptPractice(page)).toEqual([true, true]);
+}
+
+test('signing out clears the practice on the device, also in a tab left open', async ({ page, db }) => {
+  const owner = await addOwnPerson(db, 'owner');
+  await signIn(page, owner);
+  await practise(page);
+  const left = await page.context().newPage();
+  await left.goto('/admin/playground', { waitUntil: 'networkidle' });
+  await expect(left.getByRole('button', { name: 'Reset to the samples' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(heading(page, 'Sign in')).toBeVisible();
+  expect(await keptPractice(page)).toEqual([false, false]);
+  const tried = await page.evaluate(
+    (id) => [localStorage.getItem(`argiva.practice.tried.${id}`), localStorage.getItem(`argiva.practice.products.tried.${id}`)],
+    owner.id,
+  );
+  expect(tried).toEqual(['yes', 'yes']);
+
+  await expect(left.getByRole('alert').filter({ hasText: 'Practice on this device was cleared' })).toBeVisible();
+  await expect(left.getByRole('tab')).toHaveCount(0);
+  expect(await keptPractice(left)).toEqual([false, false]);
+  await left.getByRole('button', { name: 'Reload this page' }).click();
+  await expect(heading(left, 'Sign in')).toBeVisible();
+});
+
+test('signing out and back in in the same tab leaves practice working', async ({ page, db }) => {
+  const owner = await addOwnPerson(db, 'owner');
+  await signIn(page, owner);
+  // Moves between pages by their links only, so the page's scripts live on through the sign-out.
+  await page.getByRole('link', { name: 'Playground', exact: true }).first().click();
+  const sample = page.getByRole('region', { name: 'Practice 92.5', exact: true });
+  await sample.getByLabel('Silver rate per gram (rupees)').fill('110');
+  await expect.poll(() => keptPractice(page)).toEqual([true, false]);
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(heading(page, 'Sign in')).toBeVisible();
+  expect(await keptPractice(page)).toEqual([false, false]);
+  await forgetCodeTries(db, owner.id);
+  // Signs in on the screen sign-out led to. (The sign-in form itself loads the next page afresh, so
+  // the soft-navigation case is covered by the unit test in clear-practice.test.tsx.)
+  await page.getByLabel('Email', { exact: true }).fill(owner.email);
+  await page.getByLabel('Password', { exact: true }).fill(owner.password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/code$/);
+  await enterCode(page, await codeFor(owner.secret!));
+  await expect(heading(page, 'Home')).toBeVisible();
+  await page.getByRole('link', { name: 'Playground', exact: true }).first().click();
+  await expect(page.getByRole('region', { name: 'Practice 92.5', exact: true }).getByLabel('Silver rate per gram (rupees)')).toHaveValue('100');
+  await page.getByRole('region', { name: 'Practice 92.5', exact: true }).getByLabel('Silver rate per gram (rupees)').fill('120');
+  await expect(page.getByText(/was cleared/)).toHaveCount(0);
+  await expect.poll(() => keptPractice(page)).toEqual([true, false]);
+});
+
+test('practice is cleared when a session ended by itself and the sign-in page is reached', async ({ page, db }) => {
+  const owner = await addOwnPerson(db, 'owner');
+  await signIn(page, owner);
+  await practise(page);
+  // A signed-in person who opens the sign-in address is moved on, and keeps their practice.
+  await page.goto('/admin/sign-in');
+  await expect(heading(page, 'Home')).toBeVisible();
+  expect(await keptPractice(page)).toEqual([true, true]);
+
+  // The same end as running out, deactivation or a reset: the session is gone on the server.
+  await db.delete(sessions).where(eq(sessions.userId, owner.id));
+  await page.goto('/admin/playground');
+  await expect(heading(page, 'Sign in')).toBeVisible();
+  await expect.poll(() => keptPractice(page)).toEqual([false, false]);
 });

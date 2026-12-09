@@ -19,12 +19,19 @@ Short index of decisions. Details, options and consequences are in [docs/adr/](a
 | [0013](adr/0013-domain-core-architecture.md) | Domain Core | Decoupled `@argiva/domain` pure business logic and `@argiva/db` Drizzle schema with `prepare: false` for Neon pooling |
 | [0014](adr/0014-storefront-architecture.md) | Storefront | Proposed: server-rendered catalog and SEO with small client interactions; database-backed draft policies |
 | [0015](adr/0015-migrations-and-browser-tests.md) | Deploy and testing | Deploys migrate and load reference data first; Playwright browser and accessibility tests |
-| [0016](adr/0016-pricing-module-and-approval.md) | Pricing and approval | Owner-configured piece rate or calculator prices in `@argiva/pricing`; silver categories; a Manager asks and the Owner approves; browser-only playground |
+| [0016](adr/0016-pricing-module-and-approval.md) | Pricing and approval | Owner-configured piece rate or calculator prices in `@argiva/pricing`; silver categories; a Manager asks and the Owner approves; browser-only playground, cleared from the device at sign-out |
 | [0017](adr/0017-admin-sign-in.md) | Admin sign-in | Invited people only (password or Google) with an authenticator code for Owner and Manager; one server guard; 30-minute idle sign-out; add-only audit log |
-| [0018](adr/0018-product-and-stock-model.md) | Products and stock | One silver type and finish per product; by piece or by count; saved prices never move by themselves; a Catalog Editor never changes a saved price; new tables beside the old ones |
+| [0018](adr/0018-product-and-stock-model.md) | Products and stock | One silver type and finish per product; by piece or by count; saved prices never move by themselves; a Catalog Editor never changes a saved price; only the Owner clears or removes one; new tables beside the old ones |
+| [0019](adr/0019-photo-storage-and-publishing.md) | Photos and publishing | Browser uploads straight to Cloudflare R2 (local folder on a developer's computer); the server checks size, rewrites every picture and strips location data; photos shown to signed-in staff only; Owner and Manager publish; a published product cannot lose what publishing needs; practice photos stay on the device |
 
 ## Tooling notes
 - TypeScript pinned to 6.0.x because Next.js and typescript-eslint need the TypeScript JavaScript API, which 7.0 lacks; revisit when both support 7.
 
+## Owner decisions on record (stage 2)
+- Only the Owner clears or removes a saved price; a Manager is told to ask the Owner (8 December 2026). A Manager may still reweigh a priced piece-rate piece, because its price stays.
+- Practice data on a device is cleared at sign-out (8 December 2026). A session that ends by itself clears it when the sign-in page next opens on that device.
+- Stage 2b plan accepted ("go ahead with 2b"), with the design's choices: up to 5 photos per product and per piece, JPEG, PNG or WebP up to 10 MB, location data removed, photos private to signed-in staff until stage 4, Owner and Manager publish and unpublish, practice photos never leave the device ([ADR 0019](adr/0019-photo-storage-and-publishing.md)).
+- Not yet confirmed by the owner: a real photo upload to R2 on staging, after the Cloudflare account is created.
+
 ## Open owner items
-Whether a Manager may clear a saved price without approval, by reweighing or removing a priced item (ADR 0018); Legal name, address and grievance officer contact; flat shipping fee; shipping aggregator; GST rate and number confirmation, and whether rounding after GST may lower a price (ADR 0016); how long to keep the audit log and how to restrict direct Cloud Run access behind a proxy (ADR 0017); Razorpay account status; support email/phone and WhatsApp number; trademark search.
+Legal name, address and grievance officer contact; flat shipping fee; shipping aggregator; GST rate and number confirmation, and whether rounding after GST may lower a price (ADR 0016); how long to keep the audit log and how to restrict direct Cloud Run access behind a proxy (ADR 0017); Razorpay account status; support email/phone and WhatsApp number; trademark search.

@@ -341,3 +341,129 @@ test('the deploy blanks the sign-in settings the database step cannot satisfy', 
   assert.equal(env.GOOGLE_CLIENT_ID, '');
   assert.equal(env.TRUSTED_PROXY_RANGES, '');
 });
+
+// Photo uploads (stage 2b): four optional GitHub variables, all or none.
+const R2_ALL = {
+  R2_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
+  R2_BUCKET: 'argiva-photos',
+  R2_ACCESS_KEY_SECRET_NAME: 'r2-key-id',
+  R2_SECRET_KEY_SECRET_NAME: 'r2-key-secret',
+};
+const R2_NAMES = Object.keys(R2_ALL);
+
+test('deploy reads the four photo storage variables from GitHub variables', () => {
+  const text = read('deploy.yml');
+  for (const name of R2_NAMES) {
+    assert.ok(text.includes(`      ${name}: \${{ vars.${name} }}\n`), `${name} is not read from the variables`);
+  }
+});
+
+test('the settings check accepts all four photo storage variables, and none', () => {
+  for (const settings of [R2_ALL, {}]) {
+    const result = checkSettings(settings);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+  }
+});
+
+for (const missing of R2_NAMES) {
+  test(`the settings check stops the deploy when only ${missing} is missing`, () => {
+    const result = checkSettings({ ...R2_ALL, [missing]: '' });
+    assert.notEqual(result.status, 0);
+    const output = result.stdout + result.stderr;
+    assert.match(output, /::error::/);
+    assert.ok(output.includes(missing), `the message does not name ${missing}`);
+    for (const other of R2_NAMES.filter((name) => name !== missing)) {
+      assert.ok(!new RegExp(`missing[^\\n]*${other}`).test(output), `${other} is wrongly named as missing`);
+    }
+  });
+}
+
+test('the settings check names every missing photo variable when only one is set', () => {
+  const result = checkSettings({ R2_BUCKET: 'argiva-photos' });
+  assert.notEqual(result.status, 0);
+  const output = result.stdout + result.stderr;
+  for (const name of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_SECRET_NAME', 'R2_SECRET_KEY_SECRET_NAME']) {
+    assert.ok(output.includes(name), `${name} is not named`);
+  }
+});
+
+test('the release with all four photo variables uses R2 and takes both keys from Secret Manager', () => {
+  const { value } = releaseArguments(R2_ALL);
+  assert.deepEqual(gcloudList(value('--set-secrets')), {
+    DATABASE_URL: 'db-url:latest',
+    AUTH_SECRET: 'auth-secret:latest',
+    R2_ACCESS_KEY_ID: 'r2-key-id:latest',
+    R2_SECRET_ACCESS_KEY: 'r2-key-secret:latest',
+  });
+  const plain = Object.fromEntries(Object.entries(PLAIN_ENV).filter(([name]) => name !== 'STORAGE_LOCAL_DIR'));
+  assert.deepEqual(gcloudList(value('--set-env-vars')), {
+    ...plain,
+    STORAGE_DRIVER: 'r2',
+    R2_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
+    R2_BUCKET: 'argiva-photos',
+  });
+});
+
+test('the release with none of them keeps uploading off, as before', () => {
+  const { value } = releaseArguments({});
+  const env = gcloudList(value('--set-env-vars'));
+  assert.equal(env.STORAGE_DRIVER, 'local');
+  assert.ok(!Object.keys(env).some((name) => name.startsWith('R2_')));
+  assert.ok(!Object.keys(gcloudList(value('--set-secrets'))).some((name) => name.startsWith('R2_')));
+});
+
+test('the release gives the site 1Gi of memory', () => {
+  const { value } = releaseArguments({});
+  assert.equal(value('--memory'), '1Gi');
+});
+
+/** Why a workflow text may hold a pasted key, or null. Names and ${{ }} / $VAR references are fine. */
+function secretProblem(text) {
+  const assigned = /R2_(?:ACCESS_KEY_ID|SECRET_ACCESS_KEY)\s*[:=]\s*(?!\$|\s*$)\S/.exec(text);
+  if (assigned) return `a value is assigned to ${assigned[0]}`;
+  const longToken = text.match(/\b[A-Za-z0-9+/_-]{40,}\b/g)?.find((token) => !/^[A-Za-z_-]+$/.test(token) && /\d/.test(token));
+  if (longToken) return 'a key-like token of 40 or more characters';
+  return null;
+}
+
+test('no secret value is in the deploy workflow: only names, from variables', () => {
+  const text = read('deploy.yml');
+  assert.equal(secretProblem(text), null);
+  assert.doesNotMatch(text, /secrets\./);
+  assert.equal(text.match(/secrets versions access/g).length, 1);
+});
+
+test('the secret scan can fail: it catches a pasted key', () => {
+  assert.match(secretProblem('R2_SECRET_ACCESS_KEY=abc123'), /assigned/);
+  assert.match(secretProblem('  R2_ACCESS_KEY_ID: "0123456789abcdef"'), /assigned/);
+  assert.match(secretProblem('x: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08'), /key-like/);
+  assert.equal(secretProblem('R2_ACCESS_KEY_ID=$R2_ACCESS_KEY_SECRET_NAME:latest'), null);
+});
+
+test('CI proves sharp loads and works inside the Linux image, in the job that builds it', () => {
+  const lines = read('ci.yml').split('\n');
+  const jobAt = (pattern) => lines.findIndex((line) => pattern.test(line));
+  const container = jobAt(/^ {2}container:/);
+  const nextJob = lines.findIndex((line, at) => at > container && /^ {2}[a-z0-9-]+:\s*$/.test(line));
+  const job = lines.slice(container, nextJob === -1 ? undefined : nextJob).join('\n');
+  const step = stepScript('ci.yml', 'Check sharp works in the image');
+  assert.ok(job.includes('Check sharp works in the image'), 'the step is not in the container job');
+  assertInOrder(job, ['up -d --build', 'Check sharp works in the image', 'smoke.mjs']);
+  assert.match(step, /^\s*docker compose exec -T web node -e '/m, 'it must run node inside the web image');
+  assert.ok(step.includes('require("node:module")') && step.includes('("sharp")'), 'it must load sharp');
+  assert.match(step, /\.resize\(/);
+  assert.match(step, /process\.exit\(1\)/);
+  assert.match(step, /could not be found or loaded in the image/);
+  assert.match(step, /process\.arch/);
+});
+
+for (const [what, settings, message] of [
+  ['an account id that is not 32 hex characters', { R2_ACCOUNT_ID: 'acct123' }, /R2_ACCOUNT_ID must be/],
+  ['a bucket name with capitals', { R2_BUCKET: 'Argiva_Photos' }, /R2_BUCKET must be/],
+]) {
+  test(`the settings check stops the deploy with ${what}`, () => {
+    const result = checkSettings({ ...R2_ALL, ...settings });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stdout + result.stderr, message);
+  });
+}

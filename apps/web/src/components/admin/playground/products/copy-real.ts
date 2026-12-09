@@ -126,7 +126,8 @@ export function copyRealProduct(
     next.products.push({
       ...parsed.details,
       id,
-      state: view.state,
+      // Real photos are never copied, and a published product needs one, so it comes in as a draft.
+      state: view.state === 'published' ? 'draft' : view.state,
       nextPieceNumber,
       createdAt: now,
       updatedAt: now,
@@ -139,6 +140,7 @@ export function copyRealProduct(
         priceVersion: 0,
       })),
       pieces,
+      photos: [],
     });
     return { id };
   });

@@ -15,8 +15,10 @@ import {
   freeProductCode,
   isSizeInUse,
   losesCharges,
+  lostForPublishing,
   mayEditDetails,
   structureLocked,
+  type PublishView,
 } from '@argiva/domain';
 import { and, eq, ilike, isNotNull, ne, sql } from 'drizzle-orm';
 import { MAX_NAME_LENGTH } from '../../lib/pricing-limits';
@@ -25,6 +27,7 @@ import {
   CHARGES_LOCKED_BY_CHANGES,
   COPY_CATEGORY_DEACTIVATED,
   COPY_SILVER_DEACTIVATED,
+  neededWhilePublishedMessage,
   orphanedPieceChargesMessage,
 } from '../../lib/refusal-messages';
 import type { Viewer } from '../auth/guard';
@@ -52,7 +55,8 @@ import { bumpProduct, removeSizes, supersedePriceRequests } from './product-writ
  * A calculator product takes purity and finish from its silver category and stores none of its own;
  * a piece-rate product stores them and has no silver category or charge changes. References retired
  * after they were chosen are kept; only a newly chosen one must be in use. Products are archived,
- * never deleted, and an archived one is restored (as a draft) before it is edited.
+ * never deleted, and an archived one is restored (as a draft) before it is edited. Publishing is in
+ * publishing.ts; a published product cannot be saved without what publishing needs.
  *
  * Charges are the Owner's and Managers' (those who may set prices): what anyone else sends is ignored
  * and the stored ones are kept, and a change of method or silver category that would drop or orphan
@@ -122,6 +126,9 @@ async function checkPieceChargesKept(tx: AuditTransaction, productId: string, cu
 
 type Saved = PricingResult<{ id: string; version: number }>;
 
+/** The details alone: a save of them cannot take away photos, prices or stock publishing counts. */
+const detailsView = (details: ProductDetails): PublishView => ({ ...details, photos: [], sizes: [], pieces: [] });
+
 /** Creates a draft product. */
 export async function createProduct(viewer: Viewer, input: ProductDraft, deps: PricingDeps = defaultDeps()): Promise<Saved> {
   if (!mayAttempt(viewer, 'products.edit')) return refuse('forbidden');
@@ -179,6 +186,10 @@ export async function updateProduct(
     }
     const details = await checkReferences(tx, wanted, current);
     if (canonical(current) === canonical(details)) stop('nothing_changed');
+    if (row.state === 'published') {
+      const lost = lostForPublishing(detailsView(current), detailsView(details));
+      if (lost.length) stop('needed_while_published', neededWhilePublishedMessage(lost));
+    }
     await checkPieceChargesKept(tx, id, current, details);
     await checkCodeFree(tx, details.code, id);
     let removedSizes = 0;
@@ -322,7 +333,7 @@ async function setArchived(viewer: Viewer, target: ProductTarget, archive: boole
     if ((row.state === 'archived') === archive) stop('nothing_changed');
     // No price can be set on an archived product, so none is left waiting.
     if (archive) await supersedeProductPrices(tx, id, actor.id);
-    const version = await bumpProduct(tx, row, { state: archive ? 'archived' : 'draft' });
+    const version = await bumpProduct(tx, row, { state: archive ? 'archived' : 'draft', publishedAt: null, publishedBy: null });
     await recordAudit(tx, {
       userId: actor.id,
       action: archive ? 'product.archived' : 'product.restored',

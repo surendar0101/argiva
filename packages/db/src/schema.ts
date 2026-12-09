@@ -497,6 +497,8 @@ export const catalogProducts = pgTable(
     version: integer('version').default(1).notNull(),
     createdAt: timestampTz('created_at').defaultNow().notNull(),
     updatedAt: timestampTz('updated_at').defaultNow().notNull(),
+    publishedAt: timestampTz('published_at'),
+    publishedBy: uuid('published_by').references(() => users.id),
   },
   (table) => [
     check(
@@ -586,6 +588,85 @@ export const catalogPieces = pgTable(
     index('catalog_pieces_product_id_idx').on(table.productId),
     index('catalog_pieces_size_id_idx').on(table.sizeId),
     priceComplete('catalog_pieces_price_complete', table),
+    // The target of the photos' keys on piece and product together.
+    unique('catalog_pieces_id_product_unique').on(table.id, table.productId),
+  ],
+);
+
+export const catalogPhotos = pgTable(
+  'catalog_photos',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    productId: uuid('product_id')
+      .references(() => catalogProducts.id)
+      .notNull(),
+    /** Empty for the product's own photos. */
+    pieceId: uuid('piece_id'),
+    /** Order among the product's own photos, or one piece's, starting at 0. */
+    position: integer('position').notNull(),
+    /** `photos/<productId>/<uuid>`; each size is stored at `<keyPrefix>/<width>.webp`. */
+    keyPrefix: text('key_prefix').notNull().unique(),
+    /** Of the largest stored size; the smaller widths follow from `width`. */
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    alt: text('alt').notNull(),
+    createdBy: uuid('created_by')
+      .references(() => users.id)
+      .notNull(),
+    createdAt: timestampTz('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    // On both columns, so a photo cannot be of another product's piece. Not checked without a piece.
+    foreignKey({
+      name: 'catalog_photos_piece_product_fk',
+      columns: [table.pieceId, table.productId],
+      foreignColumns: [catalogPieces.id, catalogPieces.productId],
+    }),
+    // The target of the uploads' key on replaced photo and product together.
+    unique('catalog_photos_id_product_unique').on(table.id, table.productId),
+    // Positions are not unique, so photos can be reordered one row at a time.
+    index('catalog_photos_product_piece_position_idx').on(table.productId, table.pieceId, table.position),
+    check('catalog_photos_position_not_negative', sql`${table.position} >= 0`),
+    check('catalog_photos_size_positive', sql`${table.width} > 0 and ${table.height} > 0`),
+  ],
+);
+
+/** An upload that was started and not yet finished. It counts towards the limit until it expires. */
+export const catalogPhotoUploads = pgTable(
+  'catalog_photo_uploads',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    productId: uuid('product_id')
+      .references(() => catalogProducts.id)
+      .notNull(),
+    pieceId: uuid('piece_id'),
+    /** Where the browser puts the original: `pending/<uuid>`. */
+    key: text('key').notNull().unique(),
+    contentType: text('content_type').notNull(),
+    bytes: integer('bytes').notNull(),
+    createdBy: uuid('created_by')
+      .references(() => users.id)
+      .notNull(),
+    expiresAt: timestampTz('expires_at').notNull(),
+    /** Set when the new file is to take an existing photo's place. */
+    replacesPhotoId: uuid('replaces_photo_id'),
+  },
+  (table) => [
+    foreignKey({
+      name: 'catalog_photo_uploads_piece_product_fk',
+      columns: [table.pieceId, table.productId],
+      foreignColumns: [catalogPieces.id, catalogPieces.productId],
+    }),
+    // Removing a photo drops its waiting replacement. Emptying the column instead would turn the
+    // replacement into an extra photo.
+    foreignKey({
+      name: 'catalog_photo_uploads_replaces_product_fk',
+      columns: [table.replacesPhotoId, table.productId],
+      foreignColumns: [catalogPhotos.id, catalogPhotos.productId],
+    }).onDelete('cascade'),
+    index('catalog_photo_uploads_product_piece_idx').on(table.productId, table.pieceId),
+    index('catalog_photo_uploads_expires_at_idx').on(table.expiresAt),
+    check('catalog_photo_uploads_bytes_positive', sql`${table.bytes} > 0`),
   ],
 );
 
@@ -671,3 +752,7 @@ export type NewCatalogProductSize = typeof catalogProductSizes.$inferInsert;
 export type CatalogPiece = typeof catalogPieces.$inferSelect;
 export type NewCatalogPiece = typeof catalogPieces.$inferInsert;
 export type StockSettings = typeof stockSettings.$inferSelect;
+export type CatalogPhoto = typeof catalogPhotos.$inferSelect;
+export type NewCatalogPhoto = typeof catalogPhotos.$inferInsert;
+export type CatalogPhotoUpload = typeof catalogPhotoUploads.$inferSelect;
+export type NewCatalogPhotoUpload = typeof catalogPhotoUploads.$inferInsert;

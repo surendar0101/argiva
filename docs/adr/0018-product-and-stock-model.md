@@ -7,7 +7,7 @@
 
 ## Context
 
-The owner needs to enter the real catalogue with correct prices and stock before the shop switches to it (stage 4). Some things are tracked one by one, each with its own weight; others are alike and only counted. The full design is the [stage 2 design](../superpowers/specs/2026-12-08-stage2-products-stock-design.md). This record covers part 2a, which is built.
+The owner needs to enter the real catalogue with correct prices and stock before the shop switches to it (stage 4). Some things are tracked one by one, each with its own weight; others are alike and only counted. The full design is the [stage 2 design](../superpowers/specs/2026-12-08-stage2-products-stock-design.md). This record covers part 2a, which is built. Photos and publishing (part 2b) are in [ADR 0019](0019-photo-storage-and-publishing.md).
 
 ## Options considered
 
@@ -35,7 +35,8 @@ For a silver type and finish that differ between versions of a design:
 - A later change to a silver rate, a charge, rounding or GST changes **no saved price**.
 - The Owner's price applies at once. A Manager's is a request the Owner approves; approval is refused if the price, or what it was worked out from, has changed. Restocking and selling do not cancel a waiting price (sizes and pieces have a separate price version).
 - Changing the weight of a calculator piece or size clears its price and any price waiting for it, because the price was worked out from that weight. So does changing one piece's charges.
-- **A Catalog Editor never changes or removes a saved price**, directly or indirectly, and cannot change charges. They cannot change the weight of a piece or size that has a saved price (calculator or piece rate), and cannot remove a priced size.
+- **Only the Owner clears or removes a saved price** (owner decision, 8 December 2026): that change, or removing a priced size, is refused to a Manager and a Catalog Editor, who are told to ask the Owner. It is refused, not turned into a request. A price only waiting for approval is not a saved price, so it does not close an item. Where nothing is saved, each role does what it otherwise may.
+- **A Catalog Editor never changes or removes a saved price**, directly or indirectly, and cannot change charges. They cannot change the weight of a piece or size that has a saved price (calculator or piece rate), and cannot remove a priced size. A Manager may reweigh a priced **piece-rate** piece, because its price stays.
 
 ### Pieces and size prices
 
@@ -51,14 +52,14 @@ For a silver type and finish that differ between versions of a design:
 
 ## Consequences and accepted trade-offs
 
-- **Open owner question:** a Manager's new price waits for approval, but a Manager can still **clear** a saved price at once, by reweighing a calculator piece or size, changing a piece's charges, or removing a priced size.
+- A Manager cannot correct the weight or charges of a priced calculator item, or drop a priced size, without the Owner. This includes resetting a priced piece's own charge before a silver category or product charge can change, or before a new price can be worked out for it.
 - On a priced draft, a Catalog Editor can still change the silver category (only if no charge changes would be lost) or the "per pair" setting. Saved amounts do not change.
 - A silver category that has been deactivated still prices the products that already use it. It cannot be newly chosen, and a product using one (or a deactivated shop category) cannot be copied.
 - A silver category or product charge change that would take away a charge which a piece for sale or waiting for a price changes itself is refused, so that piece can still be priced. A charge removed from the silver category itself is not blocked: pricing then says which charges to save again.
 - A draft with no stock, or only pieces waiting for a price, can appear under low stock.
 - A price request that can no longer be approved stays listed until the Owner rejects it.
 - A calculator price is not capped at the largest amount allowed for a typed price; checkout must check.
-- "Try in playground" copies a real product, with its real prices and charges, into that browser. Signing out does not remove it.
+- "Try in playground" copies a real product, with its real prices and charges, into that browser. It is removed, with all other practice, at sign-out or when the sign-in page is next reached on that device ([0016](0016-pricing-module-and-approval.md)).
 - Photos and publishing are part 2b; shoppers see nothing until stage 4. The permission rules for published products are already enforced and tested with test data.
 - Two sets of product tables exist until stage 4. Migration `0004` only adds tables.
 - The older app cannot list price requests ([runbook](../runbook.md#rolling-back-after-prices-have-been-requested)).

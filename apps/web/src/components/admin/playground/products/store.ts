@@ -3,12 +3,12 @@
  * touched. Nothing here talks to the server. If what is stored cannot be read the samples are shown
  * and the person is told.
  */
-import type { PracticeStorage } from '../practice-store';
+import { PRODUCTS_KEY, type PracticeStorage } from '../clear-practice';
 import { sampleProducts } from './samples';
 import { MAX_STORED_LENGTH, readStored } from './stored';
 import type { PracticeProducts } from './types';
 
-export const PRODUCTS_KEY = 'argiva.practice.products.v1';
+export { PRODUCTS_KEY };
 
 const UNREADABLE = 'The practice products saved on this device could not be read, so the samples are shown.';
 const NO_STORAGE =

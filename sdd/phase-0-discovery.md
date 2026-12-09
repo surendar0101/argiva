@@ -133,3 +133,13 @@ V = view, E = create/edit, P = publish/approve, D = delete/deactivate, X = expor
 - Pricing: ADR 0016 replaces the fixed or silver-rate modes and formula of ADR 0007 (the order price snapshot stands), and the maker-checker price approval of ADR 0008 and of 0.6 above: the Owner's changes apply at once, a Manager's changes wait for the Owner, a Catalog Editor only looks. Source: [agreed requirements](../docs/superpowers/specs/2026-11-27-admin-pricing-overview.md).
 - Sign-in: ADR 0017 records admin sign-in as built (invited people only, password or optional Google, authenticator code for Owner and Manager, 30-minute idle sign-out, add-only audit log). The new-device email alert in 0.6 is not built (no email service yet); the audit screen comes in stage 3.
 - Open for the owner: whether rounding after GST may take a final price below the price before tax; GST rate and number confirmation; audit log retention; restricting direct Cloud Run access if a proxy goes in front.
+
+## 2026-12-09: domain bought
+
+argivasilvers.com bought at Hostinger. Read-only checks only; nothing changed. Cloud Run in Mumbai has no direct domain mapping, and Firebase Hosting would break admin sign-in. Awaiting the owner's choice of route (see `awaitingOwner` in state.json). The registrar differs from ADR 0001 (GoDaddy or BigRock); update the ADR with the route decision.
+
+Owner chose route A (Cloudflare in front with a forwarding Worker). Registrar is Hostinger, domain only.
+
+2026-12-09: nameservers moved to Cloudflare (archer, zelda); verified live. Apex and www still point at the Hostinger parking address until the forwarding Worker is built.
+
+2026-12-09: owner approved the Cloudflare forwarding design; plan written at docs/superpowers/plans/2026-12-09-domain-cloudflare-forwarding.md (6 tasks: config setting, app gate, Worker, deploy plumbing, docs, staging cut-over).

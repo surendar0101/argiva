@@ -36,6 +36,17 @@ export interface PracticePiece {
   priceVersion: number;
 }
 
+/**
+ * A practice photo. Only its place and description are kept: the picture itself is shown from the
+ * device while the page is open (see photo-urls.ts) and is never uploaded or stored.
+ */
+export interface PracticePhoto {
+  id: string;
+  /** Null for a photo of the product itself. */
+  pieceId: string | null;
+  alt: string;
+}
+
 export interface PracticeProduct extends ProductDetails {
   id: string;
   state: ProductState;
@@ -45,6 +56,8 @@ export interface PracticeProduct extends ProductDetails {
   updatedAt: string;
   sizes: PracticeSize[];
   pieces: PracticePiece[];
+  /** In order within the product, and within each piece. */
+  photos: PracticePhoto[];
 }
 
 /** A price the practice Manager has asked for, waiting for the practice Owner. */

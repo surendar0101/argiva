@@ -2,8 +2,8 @@
 
 /**
  * The practice area: prices here, products under `products/`. Everything happens in the browser;
- * nothing is sent to the server, and practice is kept only on this device. The real categories that
- * can be copied in arrive with the page.
+ * nothing is sent to the server, and practice is kept only on this device, until sign-out. The real
+ * categories that can be copied in arrive with the page.
  */
 import type { AdminRole } from '@argiva/domain';
 import type { ChargeLine } from '@argiva/pricing';
@@ -13,6 +13,7 @@ import { options, ROUNDING_MODE_LABELS, ROUNDING_STEPS } from '../../../lib/pric
 import { formatRupees, percentText } from '../../../lib/rupees';
 import { CheckboxField, Field, SelectField } from '../admin-form';
 import styles from '../admin.module.css';
+import { reloadPage } from '../navigate';
 import { useHydrated } from '../use-hydrated';
 import { CategoryCard } from './category-card';
 import { explainChange, finalOf } from './explain-change';
@@ -37,6 +38,7 @@ import {
 } from './practice-store';
 import { ProductsPractice } from './products/products-practice';
 import { PublishList } from './publish-list';
+import { useCleared } from './use-cleared';
 
 export type RealCategories =
   | { ok: true; categories: { id: string; name: string; ratePaisePerGram: number; lines: ChargeLine[]; active: boolean }[] }
@@ -70,6 +72,7 @@ export function Playground({
   // A tab stays once opened, so what is on it survives looking at the other.
   const [opened, setOpened] = useState<ReadonlySet<PlaygroundTab>>(new Set([initial]));
   const buttons = useRef<Partial<Record<PlaygroundTab, HTMLButtonElement | null>>>({});
+  const { cleared } = useCleared();
 
   const show = (next: PlaygroundTab) => {
     setTab(next);
@@ -83,11 +86,28 @@ export function Playground({
     buttons.current[other]?.focus();
   };
 
+  // The boards are taken away, with all they hold, so nothing of it is kept on the device again.
+  if (cleared) {
+    return (
+      <div className={styles.form}>
+        <p className={styles.warning} role="alert">
+          Practice on this device was cleared, because someone signed out or the sign-in page was opened in another tab.
+          Reload this page to carry on.
+        </p>
+        <div className={playground.start}>
+          <Button variant="outline" onClick={reloadPage}>
+            Reload this page
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={playground.playground}>
       <div className={playground.banner} role="note" aria-label="Practice">
         <strong>PRACTICE</strong>
-        <span>Nothing here changes your shop or your real settings. It is kept only on this device.</span>
+        <span>Nothing here changes your shop or your real settings. It is kept only on this device, until sign-out.</span>
       </div>
       <div className={playground.tabs} role="tablist" aria-label="What to practise">
         {TABS.map(([id, label]) => (
@@ -168,6 +188,7 @@ function Board({ userId, real }: { userId: string; real: RealCategories }) {
   const publishedMessage = useRef<HTMLParagraphElement>(null);
   const resetMessage = useRef<HTMLParagraphElement>(null);
   const [publishCount, setPublishCount] = useState(0);
+  const { check } = useCleared();
 
   useEffect(() => {
     if (publishCount) publishedMessage.current?.focus();
@@ -180,6 +201,8 @@ function Board({ userId, real }: { userId: string; real: RealCategories }) {
   const change = useCallback(
     (next: PracticeData) => {
       if (JSON.stringify(next) === JSON.stringify(current.current)) return;
+      // Cleared in another tab: nothing may be kept on the device again, even before this page is told.
+      if (check()) return;
       current.current = next;
       setData(next);
       // Ticks were chosen for the prices as they were.
@@ -189,7 +212,7 @@ function Board({ userId, real }: { userId: string; real: RealCategories }) {
       setWarning(savePractice(storage, next));
       markTried(storage, userId);
     },
-    [storage, userId],
+    [storage, userId, check],
   );
 
   const onValidity = useCallback((name: string, valid: boolean) => {
