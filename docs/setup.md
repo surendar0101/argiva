@@ -600,7 +600,7 @@ Do this **after** a deploy has succeeded for that environment, because the deplo
 
 ### 8.1 Prepare your computer
 
-In Terminal, go to the project folder, with the same code that was deployed, and run:
+In Terminal, go to the **project folder** (the one that holds `package.json`; not `apps/edge`, where section 10 leaves you), with the same code that was deployed, and run:
 
 ```sh
 npx --loglevel=error pnpm@12.16.1 install --frozen-lockfile
@@ -695,7 +695,7 @@ In **R2 Object Storage → Manage API tokens → Create API token**, create an *
 
 Browsers upload straight to R2 with a signed address, so the bucket must allow it. Bucket → **Settings → CORS policy → Add**, with:
 
-- Allowed origins: the exact site address only, for example `https://staging.example.com`, with no trailing `/`, no `*`.
+- Allowed origins: the exact site address only, for example `https://staging.example.com`, with no trailing `/`, no `*`. It must start with **`https://`**: a rule written with `http://` looks almost right but the browser's address is `https://`, so every upload is refused and the screen says "The photo did not upload completely". Check it with `npx wrangler r2 bucket cors list <bucket>` from `apps/edge` after `wrangler login`.
 - Allowed methods: `PUT`.
 - Allowed headers: `content-type`.
 
