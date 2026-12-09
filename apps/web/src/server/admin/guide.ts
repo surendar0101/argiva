@@ -3,9 +3,9 @@
  * it. A person can only read and change their own; nothing about who they are comes from a form.
  * Whether someone has tried the playground is not here: the playground sends nothing to the server.
  */
-import { catalogProducts, changeRequests, pricingSettings, silverCategories, users } from '@argiva/db';
+import { catalogPhotos, catalogProducts, changeRequests, pricingSettings, silverCategories, users } from '@argiva/db';
 import { can, changeMode, type AdminRole } from '@argiva/domain';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { Viewer } from '../auth/guard';
 import { defaultDeps, inTransaction, mayAttempt, refuse, requireActor, type PricingDeps, type PricingResult } from './pricing-shared';
 import { ADMIN_ROLES } from './staff';
@@ -20,6 +20,10 @@ export interface GuideData {
   roundingDone: boolean | null;
   /** Null when the role has no such step. Done once the shop has any product. */
   productDone: boolean | null;
+  /** Null when the role has no such step. Done once any product has a photo. */
+  photoDone: boolean | null;
+  /** Null when the role has no such step. Done once any product has been published. */
+  publishDone: boolean | null;
 }
 
 export async function readGuide(viewer: Viewer, deps: PricingDeps = defaultDeps()): Promise<PricingResult<{ guide: GuideData }>> {
@@ -47,9 +51,23 @@ export async function readGuide(viewer: Viewer, deps: PricingDeps = defaultDeps(
     const productDone = can(actor.role, 'products.edit')
       ? (await tx.select({ id: catalogProducts.id }).from(catalogProducts).limit(1)).length > 0
       : null;
+    const photoDone = can(actor.role, 'products.edit')
+      ? (await tx.select({ id: catalogPhotos.id }).from(catalogPhotos).limit(1)).length > 0
+      : null;
+    const publishDone = can(actor.role, 'products.manage')
+      ? (await tx.select({ id: catalogProducts.id }).from(catalogProducts).where(isNotNull(catalogProducts.publishedAt)).limit(1)).length > 0
+      : null;
     return {
       ok: true,
-      guide: { role: actor.role as AdminRole, dismissed: Boolean(me?.dismissedAt), categoryDone, roundingDone, productDone },
+      guide: {
+        role: actor.role as AdminRole,
+        dismissed: Boolean(me?.dismissedAt),
+        categoryDone,
+        roundingDone,
+        productDone,
+        photoDone,
+        publishDone,
+      },
     };
   });
 }

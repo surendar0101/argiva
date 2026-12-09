@@ -20,13 +20,16 @@ export function ReloadOffer() {
   );
 }
 
-/** What a save did, announced and brought into view. The message area is always there, so it is heard. */
-export function SaveStatus({ state, pending }: { state: PricingFormState; pending: boolean }) {
+/**
+ * What a save did, announced and brought into view. The message area is always there, so it is heard.
+ * `takeFocus` false announces it and leaves focus where it is.
+ */
+export function SaveStatus({ state, pending, takeFocus = true }: { state: PricingFormState; pending: boolean; takeFocus?: boolean }) {
   const message = useRef<HTMLParagraphElement>(null);
   const saved = !pending && state.status === 'saved' ? state.message : '';
   useEffect(() => {
-    if (saved) message.current?.focus();
-  }, [saved, state]);
+    if (saved && takeFocus) message.current?.focus();
+  }, [saved, state, takeFocus]);
   return (
     <p ref={message} className={saved ? styles.success : styles.quiet} role="status" tabIndex={-1}>
       {saved}

@@ -24,10 +24,12 @@ import { recordAudit, type AuditAction, type AuditTransaction } from './audit';
  * Locking, in this order in every pricing change:
  * 1. the acting person's `users` row (`for share`), so a role change or deactivation in progress
  *    finishes first, and cannot start until this change is done;
- * 2. one transaction-level advisory lock for all pricing, list and product changes. They therefore run one after
+ * 2. for the photo upload actions only, the person's `sessions` row (`for share`), so a sign-out or
+ *    session expiry in progress finishes first (`requireLiveSession`);
+ * 3. one transaction-level advisory lock for all pricing, list, product and photo changes. They therefore run one after
  *    another, which keeps names unique (ignoring capital letters), keeps one pending request per
  *    item and applies a request once. There are only a few staff, so waiting is not noticeable.
- * Nothing holding the pricing lock waits for a `users` row it has not locked already, and the staff
+ * Nothing holding the pricing lock waits for a `users` or session row it has not locked already, and the staff
  * changes never take the pricing lock, so the two cannot deadlock.
  * Updates also check the version in the statement itself, and the database's unique indexes are
  * still handled, in case something writes without the lock.

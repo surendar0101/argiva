@@ -1,6 +1,8 @@
 // Runs against the throwaway Postgres prepared by test/integration-database.ts (pnpm test:integration).
 import {
   auditLogs,
+  catalogPhotos,
+  catalogPhotoUploads,
   catalogPieces,
   catalogProductOccasions,
   catalogProducts,
@@ -125,6 +127,8 @@ async function emptyCatalog() {
   await db.delete(changeRequests).where(inArray(changeRequests.targetType, ['size_price', 'piece_price']));
   await db.delete(catalogProductOccasions);
   await db.delete(catalogProductStyles);
+  await db.delete(catalogPhotoUploads);
+  await db.delete(catalogPhotos);
   await db.delete(catalogPieces);
   await db.delete(catalogProductSizes);
   await db.delete(catalogProducts);

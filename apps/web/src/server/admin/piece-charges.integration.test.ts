@@ -47,7 +47,7 @@ async function kada(
 }
 
 const orphans = (codes: string) =>
-  `Some pieces change a charge that this would take away: ${codes}. First open step 3, Price, set that charge back to “Keep as usual” for each of these pieces and save, then make this change.`;
+  `Some pieces change a charge that this would take away: ${codes}. First open step 4, Price, set that charge back to “Keep as usual” for each of these pieces and save, then make this change. If a piece has a saved price, ask the Owner to do this.`;
 
 describe('changes that would orphan a piece’s own charges', () => {
   it('are refused to every role that could make them, naming the pieces', async () => {
@@ -109,9 +109,9 @@ describe('changes that would orphan a piece’s own charges', () => {
 
 describe('a charge change naming a charge that is gone', () => {
   const productWords =
-    'This product changes a charge that is no longer in its silver category. Open step 3, Price, and under “Charges for this product” choose “Save charges”. Then work out the price again.';
+    'This product changes a charge that is no longer in its silver category. Open step 4, Price, and under “Charges for this product” choose “Save charges”. Then work out the price again.';
   const pieceWords = (code: string) =>
-    `Piece ${code} changes a charge that is no longer there. Open step 3, Price, open “Charges for ${code} only” and choose “Save charges for ${code}”. Then work out the price again.`;
+    `Piece ${code} changes a charge that is no longer there. Open step 4, Price, open “Charges for ${code} only” and choose “Save charges for ${code}”. Then work out the price again. If the piece has a saved price, ask the Owner to do this.`;
 
   it('says in plain words what to do for a product, and saving its charges works', async () => {
     const id = await silver();

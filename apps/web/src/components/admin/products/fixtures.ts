@@ -66,6 +66,7 @@ export const product: ProductView = {
   lineOverrides: [],
   shownFields: { weight: false, perPair: false, breakdownLineIds: [] },
   composition: { purity: '80', purityVerified: true, finish: 'oxidised' },
+  photos: [],
   sizes: [{ id: 'z12', sizeValueId: 'v12', label: '12', quantity: 0, weightCentigrams: null, price: null, version: 1, priceVersion: 1 }],
   pieces: [
     { id: 'x1', sizeId: 'z12', code: 'K-1-1', weightCentigrams: 1000, state: 'waiting_price', lineOverrides: [], price: null, version: 1, priceVersion: 1 },

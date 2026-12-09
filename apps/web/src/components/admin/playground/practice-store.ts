@@ -13,6 +13,7 @@ import {
   type RoundingRule,
 } from '@argiva/pricing';
 import { z } from 'zod';
+import { PRACTICE_KEY, type PracticeStorage } from './clear-practice';
 import {
   HAS_LETTER_OR_NUMBER,
   MAX_AMOUNT_PAISE,
@@ -25,9 +26,9 @@ import {
 } from '../../../lib/pricing-limits';
 import type { CategoryRef, ChangeInputs, ExplainedRow } from './explain-change';
 
+export { deviceStorage, PRACTICE_KEY, type PracticeStorage } from './clear-practice';
 export { explainChange } from './explain-change';
 
-export const PRACTICE_KEY = 'argiva.practice.v1';
 const triedKey = (userId: string) => `argiva.practice.tried.${userId}`;
 const triedProductsKey = (userId: string) => `argiva.practice.products.tried.${userId}`;
 
@@ -287,17 +288,6 @@ export function copyCategory(
 export function removeCategory(data: PracticeData, categoryId: string): PracticeData {
   if (data.items.some((one) => one.method === 'calculator' && one.categoryId === categoryId)) return data;
   return { ...data, categories: data.categories.filter((c) => c.id !== categoryId) };
-}
-
-export type PracticeStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
-
-/** The browser's storage, or null where even asking for it is refused. */
-export function deviceStorage(): PracticeStorage {
-  try {
-    return window.localStorage ?? null;
-  } catch {
-    return null;
-  }
 }
 
 export interface Loaded {

@@ -1,7 +1,7 @@
 import { can, changeMode } from '@argiva/domain';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { sizeName, TRACKING_LABELS } from '../../../lib/product-labels';
+import { sizeName, STATE_LABELS, TRACKING_LABELS } from '../../../lib/product-labels';
 import type { ProductFilter, ProductSummary } from '../../../server/admin/product-reads';
 import styles from '../admin.module.css';
 
@@ -26,7 +26,7 @@ function ProductList({
   empty: string;
   hint: string;
   /** The product step where this is dealt with. */
-  step?: '' | '/price' | '/sizes';
+  step?: '' | '/price' | '/sizes' | '/check';
   detail?: (product: ProductSummary) => ReactNode;
 }) {
   const id = `home-${filter}`;
@@ -47,6 +47,7 @@ function ProductList({
                 <ul className={styles.facts}>
                   <li>{product.code}</li>
                   <li>{TRACKING_LABELS[product.tracking]}</li>
+                  {product.state === 'published' && filter !== 'published' ? <li>{STATE_LABELS.published}</li> : null}
                 </ul>
                 {detail?.(product)}
               </li>
@@ -79,7 +80,7 @@ export function lowDetail(product: ProductSummary) {
   );
 }
 
-/** Drafts, items waiting for a price and low stock, each only for a role that can do something about it. */
+/** Drafts, items waiting for a price, low stock and published products, each only for a role that can do something about it. */
 export function HomeProducts({ role, products }: { role: string; products: ProductSummary[] }) {
   return (
     <>
@@ -118,6 +119,17 @@ export function HomeProducts({ role, products }: { role: string; products: Produ
           hint="Open one to update its stock."
           step="/sizes"
           detail={lowDetail}
+        />
+      ) : null}
+      {can(role, 'products.manage') ? (
+        <ProductList
+          title="Published"
+          filter="published"
+          all="published"
+          products={products.filter((product) => product.state === 'published')}
+          empty="Nothing is published."
+          hint="Marked as ready for the shop. Shoppers will not see them until stage 4."
+          step="/check"
         />
       ) : null}
     </>

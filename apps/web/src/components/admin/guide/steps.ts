@@ -1,9 +1,10 @@
 /** The getting-started steps, limited to what each role may do. */
 import { can, changeMode, type AdminAction } from '@argiva/domain';
+import { MAX_PHOTOS } from '../../../lib/photo-files';
 import type { GuideData } from '../../../server/admin/guide';
 
 export interface GuideStep {
-  id: 'category' | 'rounding' | 'playground' | 'practice-products' | 'first-product';
+  id: 'category' | 'rounding' | 'playground' | 'practice-products' | 'first-product' | 'photos' | 'publish';
   title: string;
   text: string;
   href: string;
@@ -12,7 +13,7 @@ export interface GuideStep {
   done: boolean | 'device' | 'device-products';
 }
 
-export function guideSteps({ role, categoryDone, roundingDone, productDone }: GuideData): GuideStep[] {
+export function guideSteps({ role, categoryDone, roundingDone, productDone, photoDone, publishDone }: GuideData): GuideStep[] {
   const asks = changeMode(role) === 'request';
   const pricing = !can(role, 'products.price')
     ? 'The Owner or a Manager sets the price.'
@@ -53,7 +54,7 @@ export function guideSteps({ role, categoryDone, roundingDone, productDone }: Gu
       id: 'practice-products',
       needs: 'products.view',
       title: 'Try products in the playground',
-      text: 'Enter and stock made-up products before doing it for real. This is ticked on this device once you change something there.',
+      text: 'Enter, stock, add photos to and publish made-up products before doing it for real. Photos you add there stay on your device. This is ticked on this device once you change something there.',
       href: '/admin/playground?tab=products',
       linkLabel: 'Practise with products',
       done: 'device-products',
@@ -66,6 +67,26 @@ export function guideSteps({ role, categoryDone, roundingDone, productDone }: Gu
       href: '/admin/products/new',
       linkLabel: 'Add a product',
       done: productDone === true,
+    },
+    {
+      id: 'photos',
+      needs: 'products.edit',
+      title: 'Add photos to a product',
+      text: can(role, 'products.manage')
+        ? `On step 2 of a product, add up to ${MAX_PHOTOS} photos and describe each. The first is the main one. Photos are kept for staff only.`
+        : `On step 2 of a draft product, add up to ${MAX_PHOTOS} photos and describe each. The first is the main one. Photos are kept for staff only, and once the product is published only the Owner or a Manager can change them.`,
+      href: '/admin/products',
+      linkLabel: 'Open products',
+      done: photoDone === true,
+    },
+    {
+      id: 'publish',
+      needs: 'products.manage',
+      title: 'Publish a product',
+      text: 'On step 5, once nothing is missing, press Publish. It stays hidden from shoppers until stage 4, when the shop switches to these products.',
+      href: '/admin/products',
+      linkLabel: 'Open products',
+      done: publishDone === true,
     },
   ];
   return steps.filter((step) => can(role, step.needs));

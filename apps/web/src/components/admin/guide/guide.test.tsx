@@ -13,43 +13,62 @@ const data = (role: GuideData['role'], over: Partial<GuideData> = {}): GuideData
   categoryDone: role === 'catalog_editor' ? null : false,
   roundingDone: role === 'owner' ? false : null,
   productDone: false,
+  photoDone: false,
+  publishDone: role === 'catalog_editor' ? null : false,
   ...over,
 });
 
 describe('the steps for each role', () => {
   it.each([
-    ['owner', ['Create a silver category', 'Set rounding', 'Try the playground', 'Try products in the playground', 'Add your first product']],
-    ['manager', ['Ask for a silver category', 'Try the playground', 'Try products in the playground', 'Add your first product']],
-    ['catalog_editor', ['Try the playground', 'Try products in the playground', 'Add your first product']],
+    [
+      'owner',
+      ['Create a silver category', 'Set rounding', 'Try the playground', 'Try products in the playground', 'Add your first product', 'Add photos to a product', 'Publish a product'],
+    ],
+    [
+      'manager',
+      ['Ask for a silver category', 'Try the playground', 'Try products in the playground', 'Add your first product', 'Add photos to a product', 'Publish a product'],
+    ],
+    ['catalog_editor', ['Try the playground', 'Try products in the playground', 'Add your first product', 'Add photos to a product']],
   ] as const)('%s sees only what the role allows', (role, titles) => {
     expect(guideSteps(data(role)).map((step) => step.title)).toEqual(titles);
   });
 
   it('links each step to a screen the role can open', () => {
-    const products = ['/admin/playground?tab=products', '/admin/products/new'];
+    const products = ['/admin/playground?tab=products', '/admin/products/new', '/admin/products', '/admin/products'];
     expect(guideSteps(data('owner')).map((step) => step.href)).toEqual(['/admin/categories/new', '/admin/settings', '/admin/playground', ...products]);
     expect(guideSteps(data('manager')).map((step) => step.href)).toEqual(['/admin/categories/new', '/admin/playground', ...products]);
   });
 
   it('takes ticks from the data, leaving the playground to the device', () => {
-    expect(guideSteps(data('owner', { categoryDone: true, productDone: true })).map((step) => step.done)).toEqual([
+    expect(guideSteps(data('owner', { categoryDone: true, productDone: true, photoDone: true })).map((step) => step.done)).toEqual([
       true,
       false,
       'device',
       'device-products',
       true,
+      true,
+      false,
     ]);
   });
 
   it('tells each role only what it can do with a product', () => {
-    const text = (role: GuideData['role']) => guideSteps(data(role)).at(-1)!.text;
+    const text = (role: GuideData['role']) => guideSteps(data(role)).find((step) => step.id === 'first-product')!.text;
     expect(text('owner')).toMatch(/set its price/);
     expect(text('manager')).toMatch(/price.*Owner/);
     expect(text('catalog_editor')).toMatch(/Owner or a Manager sets the price/);
   });
 
   it('never gives a role a step it may not do, whatever the data says', () => {
-    expect(guideSteps({ role: 'catalog_editor', dismissed: false, categoryDone: true, roundingDone: true, productDone: true })).toHaveLength(3);
+    const steps = guideSteps({ role: 'catalog_editor', dismissed: false, categoryDone: true, roundingDone: true, productDone: true, photoDone: true, publishDone: true });
+    expect(steps).toHaveLength(4);
+    expect(steps.map((step) => step.id)).not.toContain('publish');
+  });
+
+  it('tells editors photos are for drafts and Owner and Managers that they publish', () => {
+    const text = (role: GuideData['role'], id: string) => guideSteps(data(role)).find((step) => step.id === id)!.text;
+    expect(text('catalog_editor', 'photos')).toMatch(/draft.*only the Owner or a Manager can change them/);
+    expect(text('manager', 'photos')).toMatch(/staff only/);
+    expect(text('owner', 'publish')).toMatch(/nothing is missing.*until stage 4/);
   });
 });
 
@@ -67,7 +86,7 @@ describe('the guide on Home', () => {
   it('says in words which steps are done', () => {
     render(panel());
     expect(screen.getByRole('heading', { level: 2, name: 'Getting started' })).toBeInTheDocument();
-    expect(screen.getByText('1 of 5 steps done.')).toBeInTheDocument();
+    expect(screen.getByText('1 of 7 steps done.')).toBeInTheDocument();
     expect(items()[0]).toHaveTextContent(/Done.*Create a silver category/);
     expect(items()[1]).toHaveTextContent(/To do.*Set rounding/);
     expect(items()[2]).toHaveTextContent(/To do.*Try the playground.*this device/);
@@ -81,7 +100,7 @@ describe('the guide on Home', () => {
     markTried(window.localStorage, 'me');
     render(panel());
     expect(items()[2]).toHaveTextContent('Done');
-    expect(screen.getByText('2 of 5 steps done.')).toBeInTheDocument();
+    expect(screen.getByText('2 of 7 steps done.')).toBeInTheDocument();
   });
 
   it('ticks trying products separately from trying prices', () => {
@@ -94,7 +113,7 @@ describe('the guide on Home', () => {
   it('says when all are done', () => {
     markTried(window.localStorage, 'me');
     markTriedProducts(window.localStorage, 'me');
-    render(panel({ steps: guideSteps(data('catalog_editor', { productDone: true })) }));
+    render(panel({ steps: guideSteps(data('catalog_editor', { productDone: true, photoDone: true })) }));
     expect(screen.getByText('All steps are done.')).toBeInTheDocument();
   });
 

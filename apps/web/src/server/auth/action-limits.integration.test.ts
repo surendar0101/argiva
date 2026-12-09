@@ -2,7 +2,7 @@
 import { closeDb, getDb, rateLimits, sessions, users } from '@argiva/db';
 import { eq, like, sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
-import { ACTION_LIMITS, allowAction } from './action-limits';
+import { ACTION_LIMITS, allowAction, allowActionFor } from './action-limits';
 
 const db = getDb();
 let counter = 0;
@@ -22,11 +22,28 @@ async function person(sessionCount = 1) {
 }
 
 describe('allowAction', () => {
-  it('keeps every window within the library’s clean-up of 60 seconds, or counts would be lost', () => {
-    for (const limit of Object.values(ACTION_LIMITS)) expect(limit.windowSeconds).toBeLessThanOrEqual(60);
+  it('stores when the window ends, so the library’s clean-up of rows a minute old never drops a running one', async () => {
+    const { id, tokens } = await person();
+    expect(await allowAction('upload', tokens[0]!)).toBe(true);
+    const [row] = await db
+      .select({ ahead: sql<number>`${rateLimits.lastRequest} - (extract(epoch from clock_timestamp()) * 1000)::bigint` })
+      .from(rateLimits)
+      .where(eq(rateLimits.key, `admin-action:upload:${id}`));
+    expect(Number(row!.ahead)).toBeGreaterThan(ACTION_LIMITS.upload.windowSeconds * 1000 - 5_000);
   });
 
-  it.each(['code', 'enrol', 'password'] as const)('%s: allows the limit and then refuses', async (kind) => {
+  it('allows 30 photo uploads per person in 10 minutes', () => {
+    expect(ACTION_LIMITS.upload).toEqual({ max: 30, windowSeconds: 600 });
+  });
+
+  it('counts by person id as well as by session', async () => {
+    const { id, tokens } = await person();
+    for (let i = 0; i < ACTION_LIMITS.upload.max; i++) expect(await allowActionFor('upload', id)).toBe(true);
+    expect(await allowActionFor('upload', id)).toBe(false);
+    expect(await allowAction('upload', tokens[0]!)).toBe(false);
+  });
+
+  it.each(['code', 'enrol', 'password', 'upload'] as const)('%s: allows the limit and then refuses', async (kind) => {
     const { tokens } = await person();
     for (let i = 0; i < ACTION_LIMITS[kind].max; i++) expect(await allowAction(kind, tokens[0]!)).toBe(true);
     expect(await allowAction(kind, tokens[0]!)).toBe(false);

@@ -2,7 +2,7 @@
 
 /**
  * The practice area for products. It follows the real screens and rules, keeps everything on this
- * device and sends nothing to the server.
+ * device until sign-out and sends nothing to the server.
  */
 import { can, type AdminRole } from '@argiva/domain';
 import { Button } from '@argiva/ui';
@@ -15,8 +15,10 @@ import { ListsPanel } from '../../products/lists-panel';
 import { useHydrated } from '../../use-hydrated';
 import own from '../playground.module.css';
 import { practiceAnswers } from './practice-answers';
+import { PhotoUrls } from './photo-urls';
 import { ProductListView } from './product-list-view';
-import { NewProduct, ProductScreen, type Step } from './product-screens';
+import type { ProductStep } from '../../../../lib/product-steps';
+import { NewProduct, ProductScreen } from './product-screens';
 import { RolePanel } from './role-panel';
 import type { TryAs } from './types';
 import { usePractice } from './use-practice';
@@ -25,7 +27,7 @@ import { practiceChoices, practiceRequests, practiceView } from './views';
 
 type View =
   | { at: 'list' | 'new' | 'lists' | 'values' | 'approvals' }
-  | { at: 'product'; id: string; step: Step };
+  | { at: 'product'; id: string; step: ProductStep };
 
 const TITLES = {
   list: 'Practice products',
@@ -47,12 +49,19 @@ function Board({ userId, role }: { userId: string; role: AdminRole }) {
   const [view, setView] = useState<View>({ at: 'list' });
   const [added, setAdded] = useState('');
   const [resets, setResets] = useState(0);
+  // Where this page's practice photos are shown from. Given up when the page is left.
+  const [urls] = useState(() => new PhotoUrls());
   const heading = useRef<HTMLHeadingElement>(null);
   const resetMessage = useRef<HTMLParagraphElement>(null);
   /** Goes up when the person moves to another screen, so its heading is given focus. */
   const [moves, setMoves] = useState(0);
   const where = view.at === 'product' ? `${view.id} ${view.step}` : view.at;
 
+  useEffect(() => () => urls.clear(), [urls]);
+  // A photo that is gone from practice (removed, replaced, or practice was reset) loses its picture.
+  useEffect(() => {
+    urls.keepOnly(new Set(state.products.flatMap((one) => one.photos.map((photo) => photo.id))));
+  }, [state, urls]);
   useEffect(() => {
     if (moves) heading.current?.focus();
   }, [moves]);
@@ -70,8 +79,9 @@ function Board({ userId, role }: { userId: string; role: AdminRole }) {
     apply,
     openProduct: (id, step) => go({ at: 'product', id, step }),
     added: setAdded,
+    urls,
   });
-  const product = view.at === 'product' ? practiceView(state, view.id) : null;
+  const product = view.at === 'product' ? practiceView(state, view.id, urls) : null;
   const shown: View = view.at === 'product' && !product ? { at: 'list' } : view;
   const waiting = practiceRequests(state);
 
@@ -87,8 +97,8 @@ function Board({ userId, role }: { userId: string; role: AdminRole }) {
   return (
     <div className={styles.form}>
       <p>
-        Everything about products can be tried here by the same rules as the real screens. It is kept only on this device, and nothing is sent
-        to the shop. Photos and publishing come later.
+        Everything about products can be tried here by the same rules as the real screens. It is kept only on this device and cleared at
+        sign-out, and nothing is sent to the shop. Photos you add here are shown from your device, are never uploaded and are gone when you leave the page.
       </p>
       <p>To practise on one of your real products, open its Price step and press Try in playground.</p>
       {warning ? (

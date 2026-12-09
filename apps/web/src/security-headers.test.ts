@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { securityHeaders } from './security-headers';
+import { contentSecurityPolicy, headerRules, otherSecurityHeaders, securityHeaders, uploadOrigin } from './security-headers';
 
 const get = (key: string) => securityHeaders.find((h) => h.key === key)?.value;
 
@@ -14,5 +14,27 @@ describe('securityHeaders', () => {
   it('enforces HTTPS and denies powerful features', () => {
     expect(get('Strict-Transport-Security')).toMatch(/^max-age=\d{8,}; includeSubDomains$/);
     expect(get('Permissions-Policy')).toBe('camera=(), microphone=(), geolocation=()');
+  });
+
+  it('connects to this site only, by default', () => {
+    expect(get('Content-Security-Policy')).toMatch(/connect-src 'self'$/);
+  });
+
+  it('adds only the photo storage when told, and has an address only for R2', () => {
+    const origin = uploadOrigin({ driver: 'r2', accountId: 'b'.repeat(32), bucket: 'x-bucket', accessKeyId: 'k', secretAccessKey: 's' });
+    expect(origin).toBe(`https://${'b'.repeat(32)}.r2.cloudflarestorage.com`);
+    expect(contentSecurityPolicy([origin!])).toContain(`connect-src 'self' ${origin}`);
+    expect(uploadOrigin({ driver: 'local', localDir: './x' })).toBeNull();
+  });
+
+  it('leaves the admin policy to the proxy, which adds the storage address at run time', () => {
+    const [everywhere, admin, photos] = headerRules();
+    expect(everywhere!.headers).toEqual(securityHeaders);
+    expect(admin!.headers).toBe(otherSecurityHeaders);
+    expect(admin!.headers.some((h) => h.key === 'Content-Security-Policy')).toBe(false);
+    expect(photos!.headers.map((h) => h.key)).toEqual(['Content-Security-Policy']);
+    // Only while developing, the hot-reload sockets are allowed.
+    expect(headerRules(true)[2]!.headers[0]!.value).toMatch(/connect-src 'self' ws: wss:$/);
+    expect(photos!.headers[0]!.value).not.toContain('ws:');
   });
 });

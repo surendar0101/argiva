@@ -45,7 +45,7 @@ Items marked **(placement proposed)** were agreed earlier but had no step. Move 
 |---|---|---|---|---|
 | 1 | **Release stabilisation and Stage 1** | Stage 1 is built: pricing module, sign-in and roles, silver categories and charges, approvals, practice area, first guide ([plan](../superpowers/plans/2026-11-27-stage1-pricing-signin.md)). Left: commit, merge, deploy | CI is green, staging runs the new version, the first Owner can sign in | Commit and push; [setup guide](../setup.md) cloud steps, including the sign-in secret; remove `config.env` from the public repository |
 | 2a | **Stage 2a, products, stock and prices** | **Built, awaiting release** ([plan](../superpowers/plans/2026-12-08-stage2a-products-stock-prices.md)): products, sizes, pieces, stock, price approval, size, occasion and style lists, shipping weight, dimensions, return eligibility, low stock, practice and guide steps | The owner can enter a real product with its prices and stock from a phone, on staging | Commit and push; no new setup ([ADR 0018](../adr/0018-product-and-stock-model.md) has one open question) |
-| 2b | **Stage 2b, photos and publishing** (next) | Photos, the publish checklist, publish and unpublish, practice for both | The owner can add a real product with photos from a phone and publish it | Cloudflare R2 account |
+| 2b | **Stage 2b, photos and publishing** | **Built, awaiting the owner's commit** ([plan](../superpowers/plans/2026-12-08-stage2b-photos-publishing.md), [ADR 0019](../adr/0019-photo-storage-and-publishing.md)): up to 5 photos per product and piece, uploaded straight to storage, location data removed, the publish checklist, publish and unpublish, practice for both. **Not proven by the agent:** a real R2 upload | The owner can add a real product with photos from a phone and publish it, on staging | Commit and push; create the Cloudflare R2 account ([setup guide section 9](../setup.md#9-photo-storage-cloudflare-r2-optional)) and confirm one real upload on staging |
 | 3 | **Stage 3, price changes** | Rate-change review and publish, bulk changes, offers, history screen | A rate change shows old and new prices and changes nothing until published | Accountant's confirmation of GST |
 | 4 | **Stage 4, shop update** | Choosing a piece, price display, all filters, homepage sections, cart notices, old pricing code removed. Size guide **(placement proposed)** | The shop sells from the new product data; speed targets met on mobile (LCP < 2.5 s, INP < 200 ms, CLS < 0.1) | Product details, photos, size guide content |
 | 5 | **Phase 5, checkout and payments** | Customer sign-in, India-only addresses, shipping charge, Razorpay behind `PaymentProvider`, webhooks, stock reservation in the database, order price snapshot using the new pricing module, order emails. International selling, built but switched off **(placement proposed)** | A test-mode payment works end to end; repeated webhooks are handled safely; a later price change never alters an order | Domain and email service; Razorpay test keys; shipping fee and carrier |
@@ -65,7 +65,7 @@ These take time outside the code, so don't wait for the step that needs them.
 
 | Item | Needed by | Why early |
 |---|---|---|
-| Cloudflare R2 account | Step 2b | Photo upload depends on it |
+| Cloudflare R2 account | Step 2b | Photo upload depends on it; the owner confirms a real upload on staging |
 | Domain and email service | Step 5 | Order emails and email sign-up depend on it |
 | GST registration and accountant's advice | Steps 3 and 5 | GST stays off until registered |
 | Razorpay account | Step 5 (test), step 8 (live) | Live approval needs published policy, refund, shipping and contact pages |
@@ -77,7 +77,7 @@ These take time outside the code, so don't wait for the step that needs them.
 
 | Requirement | Step |
 |---|---|
-| Product fields and stock by piece or count ([ADR 0018](../adr/0018-product-and-stock-model.md)) | 2a (built); photos and publishing 2b |
+| Product fields and stock by piece or count ([ADR 0018](../adr/0018-product-and-stock-model.md)) | 2a and 2b (built) |
 | Silver composition labels | Done (Phase 3) |
 | Pricing without a built-in formula ([ADR 0016](../adr/0016-pricing-module-and-approval.md)) | 1, 3, 4 |
 | Filters that hide when there is no data | 4 |

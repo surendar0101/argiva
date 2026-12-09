@@ -105,6 +105,7 @@ export function sampleProducts(): PracticeProducts {
         soldAsPair: true,
         sizes: [ringSize(20, 5, 5), ringSize(21, 6, 1)],
         pieces: [],
+        photos: [],
       },
       {
         ...NO_DETAILS,
@@ -139,6 +140,7 @@ export function sampleProducts(): PracticeProducts {
           },
           { ...piece, id: id(32), code: 'PK-1-2', weightCentigrams: 2550, state: 'waiting_price', price: null, priceVersion: 0 },
         ],
+        photos: [],
       },
     ],
     requests: [],

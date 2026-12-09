@@ -39,7 +39,9 @@ test('the Owner makes a size list, then a piece-rate product kept by piece, with
   await page.getByLabel('Size list').selectOption({ label: `Toe ${tag}` });
   await page.getByRole('button', { name: 'Save and continue' }).click();
 
-  await expect(page).toHaveURL(/\/admin\/products\/[0-9a-f-]+\/sizes$/);
+  await expect(page).toHaveURL(/\/admin\/products\/[0-9a-f-]+\/photos$/);
+  await page.getByRole('link', { name: 'Next: sizes and pieces' }).click();
+  await expect(page).toHaveURL(/\/sizes$/);
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Size 6').check();
   await page.getByRole('button', { name: 'Save sizes' }).click();
@@ -51,18 +53,18 @@ test('the Owner makes a size list, then a piece-rate product kept by piece, with
   await expect(page.getByText(/^Added 2 pieces:/)).toBeVisible();
   await expect(page.getByLabel('Weights in grams')).toHaveValue('');
 
-  await page.getByRole('link', { name: '3 Price' }).click();
+  await page.getByRole('link', { name: '4 Price' }).click();
   await expect(page.getByRole('button', { name: 'Save price for Size 6' })).toBeEnabled();
   await page.getByLabel('Price of Size 6 in rupees, before GST').fill('450');
   await page.getByRole('button', { name: 'Save price for Size 6' }).click();
   await expect(page.getByText('Saved. The change applies now.')).toBeVisible();
 
-  await page.getByRole('link', { name: '2 Sizes and pieces' }).click();
+  await page.getByRole('link', { name: '3 Sizes and pieces' }).click();
   await page.getByRole('button', { name: `Mark TR-${tag.toUpperCase()}-1 sold` }).click();
   await expect(page.getByText('Saved. The piece is now: sold.')).toBeVisible();
   await expect(page.getByRole('button', { name: `Put TR-${tag.toUpperCase()}-1 back` })).toBeVisible();
 
-  await page.getByRole('link', { name: '4 Check' }).click();
+  await page.getByRole('link', { name: '5 Check and publish' }).click();
   await expect(page.getByText(/Shoppers will not see it until stage 4/)).toBeVisible();
   await page.getByRole('button', { name: 'Copy this product' }).click();
   await expect(heading(page, `Toe ring ${tag} (copy)`)).toBeVisible();
@@ -105,7 +107,9 @@ async function addOneSizeProduct(
   }
   await page.getByRole('button', { name: 'Save and continue' }).click();
 
-  await expect(page).toHaveURL(/\/admin\/products\/[0-9a-f-]+\/sizes$/);
+  await expect(page).toHaveURL(/\/admin\/products\/[0-9a-f-]+\/photos$/);
+  await page.getByRole('link', { name: 'Next: sizes and pieces' }).click();
+  await expect(page).toHaveURL(/\/sizes$/);
   await page.waitForLoadState('networkidle');
   // The only size is ticked already.
   await expect(page.getByRole('checkbox', { name: 'One size' })).toBeChecked();
@@ -120,7 +124,7 @@ async function setQuantity(page: Page, quantity: string) {
   await expect(page.getByText('Quantity saved.')).toBeVisible();
 }
 
-async function openStep(page: Page, step: '3 Price' | '4 Check') {
+async function openStep(page: Page, step: '4 Price' | '5 Check and publish') {
   await page.getByRole('link', { name: step }).click();
   await expect(page.getByRole('link', { name: step })).toHaveAttribute('aria-current', 'step');
   await page.waitForLoadState('networkidle');
@@ -134,7 +138,7 @@ async function suggestionFor(page: Page, target: string): Promise<number> {
 }
 
 async function expectChecked(page: Page) {
-  await openStep(page, '4 Check');
+  await openStep(page, '5 Check and publish');
   await expect(page.getByText(/Shoppers will not see it until stage 4/)).toBeVisible();
 }
 
@@ -157,7 +161,7 @@ test('the Owner enters a piece-rate product kept by count', async ({ page, db })
   await addOneSizeProduct(page, { name: `Rate count ${tag}`, code, tracking: 'count', silver: null });
   await setQuantity(page, '7');
 
-  await openStep(page, '3 Price');
+  await openStep(page, '4 Price');
   await page.getByLabel('Price of One size in rupees, before GST').fill('450');
   await page.getByRole('button', { name: 'Save price for One size' }).click();
   await expect(page.getByText(APPLIED)).toBeVisible();
@@ -179,7 +183,7 @@ test('the Owner enters a calculator product kept by count and takes the suggeste
   await addOneSizeProduct(page, { name: `Calculated count ${tag}`, code, tracking: 'count', silver, sizeWeight: '10' });
   await setQuantity(page, '3');
 
-  await openStep(page, '3 Price');
+  await openStep(page, '4 Price');
   const suggested = await suggestionFor(page, 'One size');
   expect(suggested).toBeGreaterThan(0);
   // The box is left empty, which takes the suggestion.
@@ -207,7 +211,7 @@ test('the Owner enters a calculator product kept by piece and prices each piece'
   await page.getByRole('button', { name: 'Add pieces' }).click();
   await expect(page.getByText(/^Added 2 pieces:/)).toBeVisible();
 
-  await openStep(page, '3 Price');
+  await openStep(page, '4 Price');
   const suggested: number[] = [];
   for (const piece of [`${code}-1`, `${code}-2`]) {
     suggested.push(await suggestionFor(page, piece));

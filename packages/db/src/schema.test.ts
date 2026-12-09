@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import {
   accounts,
   auditLogs,
+  catalogPhotos,
+  catalogPhotoUploads,
   catalogPieces,
   catalogProductOccasions,
   catalogProducts,
@@ -341,6 +343,13 @@ function checks(table: PgTable): string[] {
   return getTableConfig(table).checks.map((check) => `${check.name}: ${new PgDialect().sqlToQuery(check.value).sql}`);
 }
 
+/** `name (columns)` for each unique constraint. */
+function uniqueConstraints(table: PgTable): string[] {
+  return getTableConfig(table).uniqueConstraints.map(
+    (unique) => `${unique.name} (${unique.columns.map((column) => column.name).join(',')})`,
+  );
+}
+
 const priceColumns = {
   priceBeforeGstPaise: 'price_before_gst_paise bigint',
   priceFinalPaise: 'price_final_paise bigint',
@@ -414,6 +423,8 @@ describe('Catalog and stock tables', () => {
       version,
       createdAt,
       updatedAt,
+      publishedAt: `published_at ${timestamptz}`,
+      publishedBy: 'published_by uuid',
     });
     expect(catalogProducts.state.enumValues).toEqual(['draft', 'published', 'archived']);
     expect(catalogProducts.tracking.enumValues).toEqual(['piece', 'count']);
@@ -424,6 +435,7 @@ describe('Catalog and stock tables', () => {
       'category_id -> categories.id no action',
       'silver_category_id -> silver_categories.id no action',
       'size_list_id -> size_lists.id no action',
+      'published_by -> users.id no action',
     ]);
     expect(checks(catalogProducts)).toEqual([
       `catalog_products_calculator_silver: "catalog_products"."method" <> 'calculator' or "catalog_products"."silver_category_id" is not null`,
@@ -485,6 +497,62 @@ describe('Catalog and stock tables', () => {
     ]);
     expect(indexedColumns(catalogPieces)).toEqual(['product_id', 'size_id']);
     expect(checks(catalogPieces)).toEqual([priceCheck('catalog_pieces')]);
+    // The target of the photos' keys on piece and product together.
+    expect(uniqueConstraints(catalogPieces)).toEqual(['catalog_pieces_id_product_unique (id,product_id)']);
+  });
+
+  it('defines catalogPhotos, ordered, with files of their own', () => {
+    expect(getTableConfig(catalogPhotos).name).toBe('catalog_photos');
+    expect(describeColumns(catalogPhotos)).toEqual({
+      id,
+      productId: 'product_id uuid not null',
+      pieceId: 'piece_id uuid',
+      position: 'position integer not null',
+      keyPrefix: 'key_prefix text not null unique',
+      width: 'width integer not null',
+      height: 'height integer not null',
+      alt: 'alt text not null',
+      createdBy: 'created_by uuid not null',
+      createdAt,
+    });
+    expect(foreignKeys(catalogPhotos)).toEqual([
+      'product_id -> catalog_products.id no action',
+      'created_by -> users.id no action',
+      'piece_id,product_id -> catalog_pieces.id,product_id no action',
+    ]);
+    expect(uniqueConstraints(catalogPhotos)).toEqual(['catalog_photos_id_product_unique (id,product_id)']);
+    expect(indexedColumns(catalogPhotos)).toEqual(['product_id,piece_id,position']);
+    expect(uniqueIndexes(catalogPhotos)).toEqual([]);
+    expect(checks(catalogPhotos)).toEqual([
+      'catalog_photos_position_not_negative: "catalog_photos"."position" >= 0',
+      'catalog_photos_size_positive: "catalog_photos"."width" > 0 and "catalog_photos"."height" > 0',
+    ]);
+  });
+
+  it('defines catalogPhotoUploads, which expire and may name the photo they replace', () => {
+    expect(getTableConfig(catalogPhotoUploads).name).toBe('catalog_photo_uploads');
+    expect(describeColumns(catalogPhotoUploads)).toEqual({
+      id,
+      productId: 'product_id uuid not null',
+      pieceId: 'piece_id uuid',
+      key: 'key text not null unique',
+      contentType: 'content_type text not null',
+      bytes: 'bytes integer not null',
+      createdBy: 'created_by uuid not null',
+      expiresAt: `expires_at ${timestamptz} not null`,
+      replacesPhotoId: 'replaces_photo_id uuid',
+    });
+    expect(foreignKeys(catalogPhotoUploads)).toEqual([
+      'product_id -> catalog_products.id no action',
+      'created_by -> users.id no action',
+      'piece_id,product_id -> catalog_pieces.id,product_id no action',
+      // A removed photo takes its waiting replacement with it.
+      'replaces_photo_id,product_id -> catalog_photos.id,product_id cascade',
+    ]);
+    expect(indexedColumns(catalogPhotoUploads)).toEqual(['product_id,piece_id', 'expires_at']);
+    expect(checks(catalogPhotoUploads)).toEqual([
+      'catalog_photo_uploads_bytes_positive: "catalog_photo_uploads"."bytes" > 0',
+    ]);
   });
 
   it('links each product to an occasion or style once', () => {
@@ -566,5 +634,32 @@ describe('Migrations', () => {
       (statement) => /^(?:ALTER TABLE|CREATE (?:UNIQUE )?INDEX "\w+" ON) "(\w+)"/.exec(statement)?.[1] ?? [],
     );
     expect(changed.filter((table) => !created.includes(table))).toEqual([]);
+  });
+
+  it('adds the photo tables and publishing columns, changing nothing that exists', () => {
+    const photos = files.find((file) => file.startsWith('0005_'));
+    expect(photos).toBeDefined();
+    const sql = statements(photos!);
+    const created = sql.flatMap((statement) => /^CREATE TABLE "(\w+)"/.exec(statement)?.[1] ?? []);
+    expect(created.sort()).toEqual(['catalog_photo_uploads', 'catalog_photos']);
+
+    // What touches a table that was already there, in full. The pieces' new unique rule includes
+    // their primary key, so no existing or later row can break it.
+    const onExisting = sql.filter((statement) => {
+      const table = /^(?:ALTER TABLE|CREATE (?:UNIQUE )?INDEX "\w+" ON) "(\w+)"/.exec(statement)?.[1];
+      return table !== undefined && !created.includes(table);
+    });
+    expect(onExisting.sort()).toEqual([
+      'ALTER TABLE "catalog_pieces" ADD CONSTRAINT "catalog_pieces_id_product_unique" UNIQUE("id","product_id");',
+      'ALTER TABLE "catalog_products" ADD COLUMN "published_at" timestamp with time zone;',
+      'ALTER TABLE "catalog_products" ADD COLUMN "published_by" uuid;',
+      'ALTER TABLE "catalog_products" ADD CONSTRAINT "catalog_products_published_by_users_id_fk" FOREIGN KEY ("published_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;',
+    ]);
+    expect(notAdditive(photos!).filter((statement) => !onExisting.includes(statement))).toEqual([]);
+
+    // A key can only point at columns that are already unique.
+    const unique = sql.findIndex((statement) => statement.includes('"catalog_pieces_id_product_unique"'));
+    const firstUse = sql.findIndex((statement) => statement.includes('REFERENCES "public"."catalog_pieces"'));
+    expect(unique).toBeLessThan(firstUse);
   });
 });

@@ -1,7 +1,7 @@
 {
   "$comment": "Single source of truth for resuming ARGIVA work in any agentic editor. Update after every decision or completed task.",
   "project": "ARGIVA Silvers e-commerce platform",
-  "updated": "2026-12-08",
+  "updated": "2026-12-09",
   "sources": {
     "prompt": ".github/prompts/scaffold-argiva.prompt.md",
     "brandContent": "docs/brand-content.md",
@@ -20,16 +20,17 @@
     "During builds, save progress after every step (state.json, stage log, ledger, RESUME.md) so work can resume if credits run out (owner, 2026-12-08)."
   ],
   "currentPhase": "stage-2-products-stock",
-  "currentStep": "2026-12-08: code map updated (uncommitted). Watching the staging deploy of 2a.",
+  "currentStep": "2026-12-09: stage 2b built (Tasks 1-12, clean copy pass), awaiting owner commit. Domain plan approved; execution waits for a clean base.",
   "awaitingOwner": [
-    "Decide: may a Manager clear a saved price at once without approval? (today: yes)",
+    "Commit and push stage 2b (about 72 changed files, owner runs git) BEFORE the domain work starts, so the domain changes (proxy.ts is touched by both) are a separate, clean change. Recommended: yes, now. Handover: sdd/stage-2b-handover.md.",
+    "Review the domain plan: docs/superpowers/plans/2026-12-09-domain-cloudflare-forwarding.md (confirm it captures what you want; execution is subagent-driven by standing choice).",
+    "Security fix (pre-existing): add neon.env and config.env to .dockerignore so local Docker builds stop copying them into the build layer. Recommended: yes, now.",
     "Owner will test staging and the admin later (create first Owner: docs/setup.md section 8).",
-    "DOMAIN NOT BOUGHT YET (owner, 2026-12-08). Production APP_BASE_URL stays 'https://' until then; no production release tag before. When the owner says the domain is bought, walk them through the domain, Cloudflare DNS, Zoho Mail, SPF/DKIM/DMARC, APP_BASE_URL (staging and production), Google redirect address and Resend steps (ADR 0001, docs/setup.md). Do not raise it earlier except where a step needs it (Phase 5 needs domain and email).",
     "Optional (does not block): trim sdd/state.json (about 55 KB, read every session) by moving finished history into the sdd logs. Recommended: yes.",
     "Decide (does not block yet): with GST on and ₹10 or ₹50 rounding, the final can fall below your price before tax (₹121 + GST can become ₹100). Recommended: after GST always round to the nearest rupee or only upward.",
-    "Decide (does not block): copied practice categories AND products (real prices, charges hidden from customers) stay in that browser after sign-out. Recommended: clear all copied data at sign-out.",
     "Decide (does not block): should a signed-in session also end after a maximum time (for example 12 hours), even when active? Today it ends only after 30 minutes idle. Recommended: yes, 12 hours.",
-    "Optional: move any roadmap items marked 'placement proposed' (docs/plans/README.md)."
+    "Optional: move any roadmap items marked 'placement proposed' (docs/plans/README.md).",
+    "Before real photo uploads on staging: create the Cloudflare R2 account (steps come with 2b Task 10)."
   ],
   "phase1": {
     "plan": "docs/plans/2026-10-31-phase-1-design-system.md",
@@ -178,80 +179,13 @@
     ]
   },
   "nextActions": [
-    "[done] Phase 2 complete: CI green on GitHub, staging deployed from main, owner setup actions verified",
-    "[done] Phase 3 implementation plan written: docs/plans/2026-11-02-phase-3-domain-core.md",
-    "[done] Execute Phase 3 Task 1: Create packages/db with Drizzle Schema and Migrations",
-    "[done] Execute Phase 3 Task 2: Create packages/domain for pure domain logic and pricing engine",
-    "[done] Execute Phase 3 Task 3: Seed data and integration tests",
-    "[done] Execute Phase 3 Task 4: Documentation backfill and phase completion",
-    "[done] Storefront design specification drafted and approved: docs/superpowers/specs/2026-11-12-storefront-design.md",
-    "[done] Write Phase 4 implementation plan in docs/plans/2026-11-12-phase-4-storefront.md",
-    "[done] Phase 4 Task 1: Cart Context, Local Storage Store & Site Shell",
-    "[done] Phase 4 Task 2: Homepage with Heritage & Collection Rails",
-    "[done] Phase 4 Task 3: active-category homepage/footer links, catalog routes, and filtering; tests and browser inspection complete",
-    "[done] Phase 4 Task 4: product detail query, responsive page, variant selection, composition and stock states, sticky CTA, and cart placeholder",
-    "[done] Phase 4 Task 5: dedicated cart page and product search",
-    "[done] Task 5 regression tests written for cart state, search query/results/empty states, and matching published catalog entries",
-    "[done] Task 5 implementation: dedicated cart page, published/active catalog search, search results page, and header search link",
-    "[done] Task 5 verification: full web tests 60/60, changed-file Problems diagnostics clear, diff check clean; typecheck still shows only pre-existing TS2532 cart-context.test.tsx errors",
-    "[done] Phase 4 Task 6: Our Story, FAQ, Contact and draft policy pages",
-    "[done] Task 6 regression tests, policy schema/migration/seed/query, pages and footer links",
-    "[done] Task 6 verification: web 67/67, UI 44/44, DB 10/10; targeted lint clean; story/FAQ/contact browser checks complete. Policy DB route remains unverified until the generated migration and seed are applied to the intended local database.",
-    "[done] Phase 4 Task 7: SEO, dynamic sitemap, structured data and robots",
-    "[done] Task 7 verification: plan SEO command 10/10, full web suite 81/81, changed-file lint/problems/diff checks clean; web typecheck has only the known three cart-context test errors",
-    "[done] Adjust seed-runner subprocess test timeout; @argiva/db passes 12/12 tests",
-    "[done] Full workspace tests pass: web 90/90, UI 44/44, DB 12/12, domain 27/27, config 11/11, and root scripts 11/11",
-    "[done] Full workspace typecheck passes 7/7; lint passes ESLint/no-hex/hardcoded checks; git diff --check is clean",
-    "[done] robots.txt now renders dynamically; SEO tests pass 13/13 and the root production build passes without deployment environment variables",
-    "[done] Final root checks: tests (web 90/90, UI 44/44, DB 12/12, domain 27/27, config 11/11, root 11/11), typecheck 7/7, lint and build pass",
-    "[done] Owner approved a neutral local homepage hero placeholder until approved ARGIVA photography is available; third-party imagery remains prohibited",
-    "[done] Owner chose to remove unverified seed products/rates and use confirmation placeholders for unconfirmed legal/seller claims",
-    "[done] Drafted docs/superpowers/specs/2026-11-24-phase-4-review-followup-design.md with the approved approach",
-    "[done] Independent builder check found no important unanswered questions",
-    "[done] Owner approved the Phase 4 review follow-up design",
-    "[done] Created focused seed/policy, catalog, cart, and storefront/documentation implementation plans",
-    "[done] Owner-requested install of obra/superpowers: 15 skills copied to .claude/skills with skills-lock.json (commit 22f0b46)",
-    "[done] Owner ran 'npx skills add anthropics/skills': 20 skills (commit e4bb5d9) in .agents/skills, symlinked from .claude/skills, recorded in skills-lock.json; root lint now 84 errors from skill folders",
-    "[done] 2026-11-25 audit: checks run, app screenshotted, root causes found, report written",
-    "[done] Install Understand-Anything via claude CLI",
-    "[done] Verify Understand-Anything install; build its dependencies and core package (corepack pnpm)",
-    "[done] Backup, failing CSS-variable check, then fix the variable names (CSS only)",
-    "[done] 2026-11-26 resume: /understand scan, import map and batching (243 files, 29 batches)",
-    "[done] /understand lean: 7 agent runs; 364 nodes, 786 edges, 8 layers, 14-step tour; validation 0 issues",
-    "[done] 2026-11-26: excluded .claude/**, .agents/** and .ua/** from ESLint; lint passes",
-    "[done] 2026-11-26: search 500 fixed (use client on PurityBadge, boundary test); verified in a built server",
-    "[done] 2026-11-26: .ua/.trash-*/ ignored; secret scan clean; checks pass (web 90, UI 45, db 12, domain 27, config 11, scripts 15; typecheck, lint, build)",
-    "[done] 2026-11-26: confirmed checkpoint commit and baseline checks; re-checked open audit faults in source",
-    "[done] 2026-11-26: stabilisation design written and self-checked (no subagent)",
-    "[done] 2026-11-26: stabilisation plan written and self-reviewed",
-    "[done] Stabilisation Task 1 (reference-only seed, 'Details coming soon.')",
-    "[done] Stabilisation Task 2 (hero placeholder, checkout boundary)",
-    "[done] Stabilisation Task 3 (unavailable prices)",
-    "[done] Stabilisation Task 4 (cart validation, modal drawer)",
-    "[done] Stabilisation Task 5 (migrations, deploy, CI, smoke)",
-    "[done] Stabilisation Task 6 (browser tests: 94 pass; confirmed they fail on two re-introduced bugs)",
-    "[done] Stabilisation Task 7 documentation and verification (tests 216 + 21 script, 94 browser, image smoke on empty database)",
-    "[done] Final review: 1 critical (seed failed on fresh checkout) and 1 important (wrong price message) fixed; 4 minors deferred",
-    "[done] Started the app locally on port 3100 with a temporary database",
-    "[done] 2026-11-26: targeted .ua/ map update for 3eb98dd (49 changed files re-read by 2 agents; layers and tour kept and patched)",
-    "[done] 2026-11-26: owner committed and pushed the map update (6bbe903); state refreshed",
-    "[done] 2026-11-27: brainstorm complete; requirements overview and stage 1 design written and self-checked",
-    "[done] 2026-11-27: stage 1 plan written and self-reviewed",
-    "[done] 2026-11-27: Stage 1 executed through Task 13 (see stage1)",
-    "[done] 2026-11-27: Next.js and eslint-config-next upgraded to 16.4.6 and verified",
-    "[done] 2026-11-28: Task 13, final review, fix round and handover",
-    "[done] Deploy settings check in first deploy step, tests first",
-    "[done] Rewrite docs/plans/README.md as one ordered roadmap",
-    "[done] Update docs, verify, hand over for the owner's commit",
-    "[todo] After release: design Stage 2 (products and stock)",
-    "[done] Owner committed and pushed stage 1 (46f11ef)",
-    "[done] .ua/ map updated: 447 files, 917 nodes, 2464 edges, 10 layers, 16-step tour, validation 0 issues",
-    "[done] Owner cloud setup; PR #3 merged, CI and staging deploy passed",
-    "[done] Stage 2 design approved",
-    "[done] Write the 2a plan, self-review, owner review and execution choice",
-    "[done] 2a Tasks 1-11, final review, fix wave, handover",
-    "[todo] After owner commit: update .ua/ map",
-    "[todo] Stage 2b plan (photos, publishing, guide); needs Cloudflare R2 account"
+    "Owner commits stage 2b (branch stage-2b-photos) and merges after CI",
+    "Then: update code map (.ua/) and delete .superpowers/sdd/2026-12-08-stage2b-photos-publishing/",
+    "Owner: create Cloudflare R2 (setup.md section 9) and confirm a real upload on staging",
+    "Owner: domain route to Cloud Run; remove tracked config.env",
+    "[done] Domain design approved; plan written and self-reviewed: docs/superpowers/plans/2026-12-09-domain-cloudflare-forwarding.md",
+    "[todo] Owner reviews the domain plan; then execute Tasks 1-5 (subagent-driven, after or alongside 2b Task 8), then the staging cut-over (Task 6)",
+    "[todo] Email setup (Zoho, Resend, SPF/DKIM/DMARC) as its own plan after staging works"
   ],
   "phases": [
     {
@@ -296,7 +230,7 @@
     },
     {
       "id": "stage-2-products-stock",
-      "status": "2a-awaiting-owner"
+      "status": "built-2b-awaiting-commit"
     }
   ],
   "todos": [
@@ -766,12 +700,17 @@
     "nextUpgrade": "2026-11-27: owner approved upgrading Next.js 16.4.3 to 16.4.6",
     "startStepsFix": "2026-11-28: owner asked about the docs; a clean-copy walk showed db:seed and the owner command fail on a fresh checkout. Added the shared-package build step to README (both options), runbook and db README; corrected steps verified. No product code changed. Offered a separate getting-started page.",
     "2026-11-29": "Owner approved the pre-release deploy settings check and the roadmap rewrite; commit stage 1 first (owner runs git).",
-    "domainStatus": "2026-12-08: owner has not bought the domain; will tell the agent when it is bought, then wants step-by-step guidance. Staging uses the Cloud Run address meanwhile. 2026-12-08: owner asked which registrar to use. Suggested Porkbun for both .com and .in (Cloudflare Registrar's list has no .in), DNS on Cloudflare; GoDaddy/BigRock remain fine if INR/UPI billing matters. Owner has not chosen or bought yet. Owner (2026-12-08): business goes India-wide first, global later or alongside. Advice given: Porkbun for .com and .in, Hostinger India if USD auto-pay is a problem; keep DNS on Cloudflare; keep .com primary. Awaiting owner's choice.",
+    "domainStatus": "2026-12-08: owner has not bought the domain; will tell the agent when it is bought, then wants step-by-step guidance. Staging uses the Cloud Run address meanwhile. 2026-12-08: owner asked which registrar to use. Suggested Porkbun for both .com and .in (Cloudflare Registrar's list has no .in), DNS on Cloudflare; GoDaddy/BigRock remain fine if INR/UPI billing matters. Owner has not chosen or bought yet. Owner (2026-12-08): business goes India-wide first, global later or alongside. Advice given: Porkbun for .com and .in, Hostinger India if USD auto-pay is a problem; keep DNS on Cloudflare; keep .com primary. Awaiting owner's choice. 2026-12-09: owner bought argivasilvers.com at Hostinger and connected the Hostinger connector. Read-only check: active, expires 2029-12-08, auto-renew, nameservers still Hostinger parking, no hosting plan (none needed), .in not seen in the account. Cloud Run domain mapping is not offered in asia-south1 (Google docs); Firebase Hosting forwards only the __session cookie, so admin sign-in would fail. Production never deployed; production secrets exist. Nothing changed in Hostinger, DNS or cloud. 2026-12-09 later: owner added the domain to Cloudflare (Free, 2FA on) and set the Hostinger nameservers to archer.ns.cloudflare.com and zelda.ns.cloudflare.com. Verified by the Hostinger connector and dig: live. Cloudflare copied the old records: apex and www now proxied to the Hostinger parking address 2.57.91.91; null MX, SPF '-all' and DMARC reject unchanged. No site served from Cloud Run yet.",
     "stage2SilverType": "2026-12-08: owner chose A: one product = one silver type and finish; another type is a separate product made with Copy product. Revises ADR 0006 (purity and finish per variant) for the new product model.",
     "stage2PiecePublishing": "2026-12-08: owner chose A: a piece-rate piece copying an approved size price goes on sale at once; a calculator piece waits for the Owner. Role proposals not corrected: Owner and Manager publish; Editors change drafts only but may add pieces and update stock on live products; Manager prices wait for the Owner.",
     "stage2Approach": "2026-12-08: owner chose new product tables beside the old ones (A), built in two releases: 2a products, stock, prices; 2b photos, publishing, guide.",
     "stage2DesignApproved": "2026-12-08: owner approved the stage 2 design and its calls, adding: every newly introduced feature must be tryable in the playground.",
-    "defaultExecution": "2026-12-08: owner chose subagent-driven for 2a and as the default for every plan. 2a plan accepted with its three decisions."
+    "defaultExecution": "2026-12-08: owner chose subagent-driven for 2a and as the default for every plan. 2a plan accepted with its three decisions.",
+    "managerClearingPrice": "2026-12-08: owner chose A: only the Owner may make a change that clears or removes a saved price; a Manager is stopped and told to ask the Owner.",
+    "practiceCopiesSignOut": "2026-12-08: owner: clear practice copies at sign-out; no need to store them.",
+    "dockerignoreEnvFiles": "2026-12-09: owner approved adding neon.env and config.env to .dockerignore; done.",
+    "domainRoute": "2026-12-09: owner chose route A: Cloudflare free in front (DNS, proxy) with a small forwarding Worker to Cloud Run asia-south1. Domain only at Hostinger, no hosting plan. Design to cover: forwarded host for sign-in and server-action origin checks, visitor IP for rate limits (TRUSTED_PROXY_RANGES), blocking direct run.app access, staging.argivasilvers.com first.",
+    "domainDesignApproved": "2026-12-09: owner approved the Cloudflare forwarding design ('okay')."
   },
   "openItems": [
     "Legal name, address, grievance officer contact, flat shipping fee amount",
@@ -783,11 +722,7 @@
     "Remove config.env from the public repository (audit risk, not part of stabilisation)"
   ],
   "resume": {
-    "note": "Stage 2a done; see the handover.",
-    "readFirst": [
-      "sdd/stage-2a-handover.md",
-      "sdd/stage-2-products-stock.md"
-    ]
+    "note": "Stage 2b is built. Next: domain plan docs/superpowers/plans/2026-12-09-domain-cloudflare-forwarding.md (Tasks 1-5), then the staging cut-over."
   },
   "stage1": {
     "plan": "docs/superpowers/plans/2026-11-27-stage1-pricing-signin.md",
@@ -887,7 +822,7 @@
   },
   "stage2": {
     "spec": "docs/superpowers/specs/2026-12-08-stage2-products-stock-design.md",
-    "status": "2a-merged",
+    "status": "2b-built-awaiting-commit",
     "parts": [
       "2a products, stock, prices",
       "2b photos, publishing, guide"
@@ -908,16 +843,27 @@
       10,
       11
     ],
-    "inProgress": null,
     "remaining": [
-      "Staging check",
-      "Owner: commit .ua/ and sdd/",
-      "Plan and build 2b: photos, publishing, guide"
+      "Owner: review sdd/stage-2b-handover.md, commit and push stage 2b, then update the .ua/ map",
+      "Owner: create the Cloudflare R2 account before real photo uploads on staging"
     ],
-    "ownerQuestions": [
-      "Should a Manager be able to clear a saved price at once (by reweighing or removing a priced item), when their new price needs Owner approval?"
-    ],
+    "ownerQuestions": [],
     "lastVerification": "2026-12-08 final: typecheck, lint, unit web 1044/domain 167/pricing 83/config 80/db 69/ui 47, scripts 102, integration 654; browser 161 (last fix agent)",
-    "handover": "sdd/stage-2a-handover.md"
+    "handover": "sdd/stage-2a-handover.md",
+    "plan2b": "docs/superpowers/plans/2026-12-08-stage2b-photos-publishing.md",
+    "tasks2bDone": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ]
   }
 }

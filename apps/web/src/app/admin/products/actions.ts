@@ -58,7 +58,7 @@ export async function saveDetailsAction(data: FormData): Promise<PricingFormStat
       const created = await createProduct(viewer, draft);
       if (!created.ok) return refusedAt(created, DETAILS_FIELDS);
       redraw();
-      redirect(`/admin/products/${created.id}/sizes`);
+      redirect(`/admin/products/${created.id}/photos`);
       return { status: 'saved', message: 'Saved as a draft.' };
     }
     const current = await getProduct(viewer, id);

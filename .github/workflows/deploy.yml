@@ -30,6 +30,12 @@ jobs:
       GOOGLE_CLIENT_SECRET_NAME: ${{ vars.GOOGLE_CLIENT_SECRET_NAME }}
       # Optional comma-separated CIDR ranges of proxies in front of the site (such as Cloudflare's).
       TRUSTED_PROXY_RANGES: ${{ vars.TRUSTED_PROXY_RANGES }}
+      # Photo uploads are optional: set all four or none. The two secret variables hold names of
+      # Secret Manager secrets, never the keys themselves.
+      R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+      R2_BUCKET: ${{ vars.R2_BUCKET }}
+      R2_ACCESS_KEY_SECRET_NAME: ${{ vars.R2_ACCESS_KEY_SECRET_NAME }}
+      R2_SECRET_KEY_SECRET_NAME: ${{ vars.R2_SECRET_KEY_SECRET_NAME }}
     steps:
       # First, so a missing or half-set value stops the deploy before anything is built or changed.
       - name: Check deployment settings
@@ -37,6 +43,18 @@ jobs:
           fail() { echo "::error::$1"; exit 1; }
           [ -n "$AUTH_SECRET_NAME" ] || fail "AUTH_SECRET_NAME is not set. Add this variable with the name of the Secret Manager secret that holds the sign-in secret. The site cannot start without it."
           [ "${GOOGLE_CLIENT_ID:+set}" = "${GOOGLE_CLIENT_SECRET_NAME:+set}" ] || fail "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET_NAME must be set together, or both left unset."
+          # Photo uploads: all four or none, and say which are missing.
+          r2_set=0; r2_missing=""
+          for name in R2_ACCOUNT_ID R2_BUCKET R2_ACCESS_KEY_SECRET_NAME R2_SECRET_KEY_SECRET_NAME; do
+            if [ -n "${!name}" ]; then r2_set=$((r2_set + 1)); else r2_missing="$r2_missing $name"; fi
+          done
+          if [ "$r2_set" -ne 0 ] && [ "$r2_set" -ne 4 ]; then
+            fail "Photo uploads need all four variables or none. Missing:$r2_missing. Add them in this GitHub environment, or remove the ones that are set."
+          fi
+          if [ -n "$R2_ACCOUNT_ID" ]; then
+            [[ "$R2_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]] || fail "R2_ACCOUNT_ID must be the 32-character account id from Cloudflare (letters a-f and digits)."
+            [[ "$R2_BUCKET" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] || fail "R2_BUCKET must be 3 to 63 lowercase letters, digits or hyphens, not starting or ending with a hyphen."
+          fi
           # The app refuses a bad range at start-up, after the database has been migrated, so check it
           # here by the same rule (packages/config isCidr). Uses the Node.js that comes with the
           # runner image; setup-node has not run yet. Without node this step fails.
@@ -74,8 +92,8 @@ jobs:
             process.exit(problems.length === 0 ? 0 : 1);
           ' || fail "Correct the settings named above in this GitHub environment, then run the deploy again."
           # The release step separates its settings with this character.
-          for value in "$APP_ENV" "$APP_BASE_URL" "$INSTAGRAM_URL" "$GOOGLE_CLIENT_ID"; do
-            [[ "$value" != *"|"* ]] || fail "APP_ENV, APP_BASE_URL, INSTAGRAM_URL and GOOGLE_CLIENT_ID must not contain |"
+          for value in "$APP_ENV" "$APP_BASE_URL" "$INSTAGRAM_URL" "$GOOGLE_CLIENT_ID" "$R2_ACCOUNT_ID" "$R2_BUCKET"; do
+            [[ "$value" != *"|"* ]] || fail "APP_ENV, APP_BASE_URL, INSTAGRAM_URL, GOOGLE_CLIENT_ID, R2_ACCOUNT_ID and R2_BUCKET must not contain |"
           done
       - uses: actions/checkout@v4
         with:
@@ -119,12 +137,19 @@ jobs:
           pnpm --filter @argiva/db db:migrate
           pnpm --filter @argiva/db db:seed
       - name: Deploy to Cloud Run
-        # STORAGE_DRIVER=local is temporary: nothing stores files until Phase 3/4, which switches to R2.
+        # Photos go to R2 only when all four R2 variables are set (the check step enforces that);
+        # otherwise STORAGE_DRIVER=local, which leaves uploading off on a deployed site.
         # Both lists replace what the service had, so a value that is removed here is removed there.
         run: |
           # "^|^" tells gcloud to split on | instead of commas, which TRUSTED_PROXY_RANGES contains.
-          settings="^|^APP_ENV=$APP_ENV|APP_BASE_URL=$APP_BASE_URL|INSTAGRAM_URL=$INSTAGRAM_URL|APP_VERSION=$SHA|STORAGE_DRIVER=local|STORAGE_LOCAL_DIR=/tmp/uploads"
+          settings="^|^APP_ENV=$APP_ENV|APP_BASE_URL=$APP_BASE_URL|INSTAGRAM_URL=$INSTAGRAM_URL|APP_VERSION=$SHA"
           secrets="DATABASE_URL=$DATABASE_URL_SECRET:latest,AUTH_SECRET=$AUTH_SECRET_NAME:latest"
+          if [ -n "$R2_ACCOUNT_ID" ]; then
+            settings="$settings|STORAGE_DRIVER=r2|R2_ACCOUNT_ID=$R2_ACCOUNT_ID|R2_BUCKET=$R2_BUCKET"
+            secrets="$secrets,R2_ACCESS_KEY_ID=$R2_ACCESS_KEY_SECRET_NAME:latest,R2_SECRET_ACCESS_KEY=$R2_SECRET_KEY_SECRET_NAME:latest"
+          else
+            settings="$settings|STORAGE_DRIVER=local|STORAGE_LOCAL_DIR=/tmp/uploads"
+          fi
           if [ -n "$GOOGLE_CLIENT_ID" ]; then
             settings="$settings|GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID"
             secrets="$secrets,GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET_NAME:latest"
@@ -134,7 +159,7 @@ jobs:
           fi
           gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" \
             --service-account "$RUNTIME_SA" --allow-unauthenticated --port 8080 \
-            --cpu 1 --memory 512Mi --min-instances 0 --max-instances "$MAX_INSTANCES" --concurrency 80 \
+            --cpu 1 --memory 1Gi --min-instances 0 --max-instances "$MAX_INSTANCES" --concurrency 80 \
             --set-env-vars "$settings" \
             --set-secrets "$secrets"
       - name: Smoke test

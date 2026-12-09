@@ -36,3 +36,30 @@ Earlier entries from 8 December are in [stage-1-pricing-signin.md](stage-1-prici
 - Owner confirmed Neon is Postgres 18 and committed 2a (af60a98); CI running. At the owner's request restarted the local dev server and applied migration 0004 and the reference seed to the local database.
 - 2a merged (PR #4). Watching CI and staging deploy; code map update started (lean, 143 files).
 - Code map updated to 96e6cd8: 546 files, 1294 nodes, 3916 edges, 17-step tour, validation 0 issues. Uncommitted.
+- CI on main and staging deploy passed; staging reports f6b75e9, ready 200, /admin redirects to sign-in. Screens not tried by anyone on staging.
+- Owner committed the code map and notes; will try staging later. Decided: Manager price clearing requires approval; practice copies are cleared at sign-out. Asked how the approval should work.
+- Owner chose A for Manager price clearing (only the Owner; Manager is told to ask). Writing the 2b plan.
+- 2b plan written (12 tasks) and self-reviewed; design amended with the two owner decisions. Awaiting review.
+- Owner said go ahead with 2b (plan accepted). Building on stage-2b-photos; Task 1 started.
+- 2b Task 1 (only the Owner clears a price) done, review approved. Task 2 started.
+- 2b Task 2 (practice cleared at sign-out) done, review approved. Task 3 started.
+- 2b Task 3 (storage) done, review approved. Task 4 started.
+- 2b Task 4 (image processing) built, in review. Found: .dockerignore does not exclude neon.env or config.env; asked the owner.
+- 2b Task 4 (image processing) done, review approved. Task 5 started.
+- 2b Task 5 (photo tables) done, review approved. Task 6 started.
+- 2b Task 6 (photo services) built: integration 743. In review.
+- 2b Task 6 review: two important gaps (revoked session during processing; unbounded read). Fix round 1 started.
+- 2b Task 6 (photo services) done after one fix round. Task 7 (publishing) started.
+- 2026-12-09: Task 7 had been cut off by the usage limit; checked its partial work and resumed it.
+- 2b Task 7 (publishing) built: integration 779. In review.
+- 2b Task 7 (publishing) done, review approved. Task 8 (screens) started.
+- 2b Task 8 (screens) built: integration 781, browser 167. In review.
+- 2b Task 8 review: a failed upload held a photo place with a misleading message. Fix round 1 started.
+- 2b Task 8 (photo and publish screens) done after one fix round. Task 9 started.
+- 2026-12-09: owner approved; neon.env and config.env added to .dockerignore.
+- Task 12a docs done; final whole-change review (opus) running.
+- Final review: 0 Critical, 1 Important (upload-only connect-src), 12 Minor; one fix wave running.
+- Final fix wave done; verifying; then clean copy and handover.
+- Fix wave verified (approve). Waiting for lint fix in scripts/workflows.test.mjs, then clean copy.
+- Lint fixed; clean-copy verification running.
+- 2b complete: clean copy PASS (unit 1786, scripts 117, integration 786, browser 185, Docker smoke 8/8, sharp in image arm64). Handover: sdd/stage-2b-handover.md. Awaiting owner commit.

@@ -37,6 +37,7 @@ For practice:
 - **Silver categories** hold a rate, purity, finish and charge lines. Categories and charge templates are deactivated, not deleted. Rate history is kept.
 - **Approval:** the Owner's changes apply at once; a Manager's become requests with old and new values; only the Owner approves or rejects, with an optional note. A newer request replaces an older one for the same item. A Manager saving an item unchanged withdraws only their own waiting request, never another person's, which would vanish without its author knowing. A request whose item has changed since is refused. A Catalog Editor can only look. Rounding and GST are Owner only.
 - In a comparison, an item left unticked keeps its saved price. A price typed over a calculated one is flagged and starts unticked. Piece rate prices start ticked.
+- Practice stays in the browser only until sign-out (decided 8 December 2026, stage 2b): all of it is removed on signing out and whenever the sign-in page is reached.
 - The shop keeps using the older code until stage 4.
 
 ## Consequences and accepted trade-offs
@@ -49,3 +50,4 @@ For practice:
 - The same name rule and "one waiting request per item" are enforced by the service (one lock for all pricing changes); the database backs only part of this.
 - The database does not check the contents of stored charge lines; the service does.
 - Two pricing engines exist until stage 4.
+- Practice is lost at every sign-out, made-up practice included. After a session ends by itself, it stays on the device until the sign-in page is next opened there: the browser cannot be reached before that.

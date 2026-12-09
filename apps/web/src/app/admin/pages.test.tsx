@@ -98,6 +98,15 @@ describe('the sign-in page', () => {
     expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeInTheDocument();
   });
 
+  it('clears the practice left on this device, and keeps the "tried" notes', async () => {
+    const keys = ['argiva.practice.v1', 'argiva.practice.products.v1'];
+    for (const key of [...keys, 'argiva.practice.tried.u1']) window.localStorage.setItem(key, 'yes');
+    await signInPage();
+    expect(keys.map((key) => window.localStorage.getItem(key))).toEqual([null, null]);
+    expect(window.localStorage.getItem('argiva.practice.tried.u1')).toBe('yes');
+    window.localStorage.clear();
+  });
+
   it('shows one plain message for a refused Google sign-in', async () => {
     await signInPage({ problem: 'google' });
     expect(screen.getByRole('alert')).toHaveTextContent('Google sign-in did not work. Sign in with your email and password, or ask the Owner for help.');
@@ -179,7 +188,7 @@ describe('pricing pages', () => {
     });
     m.readGuide.mockResolvedValue({
       ok: true,
-      guide: { role: 'owner', dismissed: false, categoryDone: true, roundingDone: false, productDone: false },
+      guide: { role: 'owner', dismissed: false, categoryDone: true, roundingDone: false, productDone: false, photoDone: false, publishDone: false },
     });
   });
 
@@ -393,7 +402,7 @@ describe('home, playground and help', () => {
   beforeEach(() => {
     m.listCategories.mockResolvedValue({ ok: true, categories: [category] });
     m.listPendingRequests.mockResolvedValue({ ok: true, requests: [] });
-    m.readGuide.mockResolvedValue({ ok: true, guide: { role: 'owner', dismissed: false, categoryDone: true, roundingDone: false, productDone: false } });
+    m.readGuide.mockResolvedValue({ ok: true, guide: { role: 'owner', dismissed: false, categoryDone: true, roundingDone: false, productDone: false, photoDone: false, publishDone: false } });
   });
 
   it('home shows the checklist for the viewer, then approvals waiting', async () => {
@@ -406,8 +415,9 @@ describe('home, playground and help', () => {
       'Drafts',
       'Waiting for a price',
       'Low stock',
+      'Published',
     ]);
-    expect(screen.getByText('1 of 5 steps done.')).toBeInTheDocument();
+    expect(screen.getByText('1 of 7 steps done.')).toBeInTheDocument();
   });
 
   it('home says when the guide cannot be loaded, and still shows the rest', async () => {
@@ -475,6 +485,25 @@ describe('home, playground and help', () => {
     expect(page).toHaveTextContent('practice does not ask for or check a GST number');
     expect(screen.getByRole('button', { name: 'Show the getting-started guide again' })).toBeInTheDocument();
     expect(m.listCategories).not.toHaveBeenCalled();
+  });
+
+  it('help explains photos and publishing as the code works, including what shoppers see', async () => {
+    as('owner');
+    render(await HelpPage());
+    const page = screen.getByRole('main');
+    expect(screen.getByRole('heading', { name: 'Photos and publishing' })).toBeInTheDocument();
+    for (const words of [
+      'up to 5 photos',
+      'kept for staff only',
+      'shoppers see nothing until stage 4',
+      'Only the Owner and Managers can publish',
+      'Once it is published, only the Owner and Managers can change its details or photos',
+      'an Editor can still restock',
+      'is refused and names the item. Unpublish it first',
+      'never uploaded and are gone when you leave the page',
+    ]) {
+      expect(page.textContent.replace(/\s+/g, ' ')).toContain(words);
+    }
   });
 });
 
@@ -566,12 +595,28 @@ describe('products on home', () => {
     expect(links('Low stock').map(([name]) => name)).toEqual(['Counted ring', 'Pieced kada']);
   });
 
+  it.each(['owner', 'manager'] as const)('shows a %s which products are published, and that shoppers see none', async (role) => {
+    await home(role);
+    expect(links('Published')).toEqual([
+      ['Counted ring', '/admin/products/c/check'],
+      ['Pieced kada', '/admin/products/k/check'],
+    ]);
+    expect(screen.getByRole('region', { name: 'Published' })).toHaveTextContent(/Shoppers will not see them until stage 4/);
+  });
+
+  it('does not show a Catalog Editor the list of published products, but says which low ones are', async () => {
+    await home('catalog_editor');
+    expect(screen.queryByRole('region', { name: 'Published' })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Low stock' })).getAllByText('Published')).toHaveLength(2);
+  });
+
   it('says when each list is empty', async () => {
     await home('owner', []);
     for (const [name, words] of [
       ['Drafts', 'No drafts.'],
       ['Waiting for a price', 'Nothing is waiting for a price.'],
       ['Low stock', 'Nothing is low on stock.'],
+      ['Published', 'Nothing is published.'],
     ] as const) {
       expect(section(name).getByText(words)).toBeInTheDocument();
     }
@@ -624,6 +669,8 @@ describe('help about products', () => {
     'Shoppers do not see any of these products yet. That comes in stage 4.',
     'A Catalog Editor can never change a saved price or charges.',
     'Changing the weight of a calculator piece or size clears its price.',
+    'Only the Owner can make a change that clears or removes a saved price. A Manager or Catalog Editor is told to ask the Owner.',
+    'A price that is only waiting for approval is not a saved price.',
     'A later change to a silver rate, a charge, rounding or GST changes no saved price yet.',
   ])('says: %s', async (words) => {
     expect(await read()).toHaveTextContent(words);

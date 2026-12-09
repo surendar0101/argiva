@@ -2,6 +2,7 @@
  * Checks practice data completely before it is used, so that nothing stored on the device, changed or
  * half written, can break a screen. Product details are read with the real draft's own rules.
  */
+import { missingForPublishing } from '@argiva/domain';
 import { z } from 'zod';
 import {
   MAX_AMOUNT_PAISE,
@@ -14,6 +15,7 @@ import {
   MAX_SIZE_VALUES,
   MAX_WEIGHT_CENTIGRAMS,
 } from '../../../../lib/pricing-limits';
+import { isPhotoAlt, MAX_PHOTOS } from '../../../../lib/photo-files';
 import { FINISH_LABELS, PURITY_LABELS, ROUNDING_STEPS } from '../../../../lib/pricing-labels';
 import { overridesSchema, parseDraft } from '../../../../lib/product-schema';
 import { label, linesSchema, nameSchema } from '../../../../lib/value-schemas';
@@ -93,6 +95,9 @@ const piece = z.strictObject({
   priceVersion: count,
 });
 
+/** No picture is ever stored: only where the photo is and what it is described as. */
+const photo = z.strictObject({ id, pieceId: id.nullable(), alt: z.string().refine(isPhotoAlt) });
+
 /** What a product holds besides its details. */
 const productRecord = z.object({
   id,
@@ -102,6 +107,7 @@ const productRecord = z.object({
   updatedAt: when,
   sizes: z.array(size).max(MAX_SIZE_VALUES),
   pieces: z.array(piece).max(MAX_PRACTICE_PIECES),
+  photos: z.array(photo).max(MAX_PHOTOS * (MAX_PRACTICE_PIECES + 1)).default([]),
 });
 
 const product = z.unknown().transform((value, context): PracticeProduct => {
@@ -130,6 +136,21 @@ const request = z.strictObject({
 const unique = (values: readonly (string | null)[]) => new Set(values).size === values.length;
 const ids = (list: readonly { id: string }[]) => list.map((item) => item.id);
 
+/** Photos belong to the product or one of its pieces, at most MAX_PHOTOS each, and a published product keeps what it needs. */
+function photosFit(one: PracticeProduct): boolean {
+  const pieceIds = new Set(ids(one.pieces));
+  const places = new Map<string | null, number>();
+  for (const item of one.photos) {
+    if (item.pieceId !== null && (one.tracking !== 'piece' || !pieceIds.has(item.pieceId))) return false;
+    places.set(item.pieceId, (places.get(item.pieceId) ?? 0) + 1);
+  }
+  if ([...places.values()].some((count) => count > MAX_PHOTOS)) return false;
+  return one.state !== 'published' || publishable(one);
+}
+
+/** A published product may have lost its price or stock, but not anything else it needed. */
+const publishable = (one: PracticeProduct): boolean => missingForPublishing(one).every((item) => item === 'priced_stock');
+
 /** Everything a record points at must be there. */
 function holdsTogether(data: PracticeProducts): boolean {
   const known = {
@@ -143,6 +164,7 @@ function holdsTogether(data: PracticeProducts): boolean {
   const pieces = data.products.flatMap((one) => one.pieces);
   if (pieces.length > MAX_PRACTICE_PIECES || !unique(pieces.map((one) => one.code)) || !unique(ids(pieces))) return false;
   if (!unique(data.products.flatMap((one) => ids(one.sizes)))) return false;
+  if (!unique(data.products.flatMap((one) => ids(one.photos)))) return false;
   const productsFit = data.products.every((one) => {
     const list = data.sizeLists.find((item) => item.id === one.sizeListId);
     if (one.sizeListId && !list) return false;
@@ -155,7 +177,8 @@ function holdsTogether(data: PracticeProducts): boolean {
       one.styleIds.every((item) => known.styles.has(item)) &&
       unique(one.sizes.map((item) => item.sizeValueId)) &&
       one.sizes.every((item) => values.has(item.sizeValueId)) &&
-      one.pieces.every((item) => sizes.has(item.sizeId))
+      one.pieces.every((item) => sizes.has(item.sizeId)) &&
+      photosFit(one)
     );
   });
   return (
@@ -196,5 +219,9 @@ export function readStored(value: unknown): PracticeProducts | null {
   if (!parsed.success) return null;
   // Checked above; the cast only settles how optional fields are typed.
   const data = parsed.data as PracticeProducts;
+  // Saved before photos could be practised (a copied real product, say): not publishable now, so a draft.
+  for (const one of data.products) {
+    if (one.state === 'published' && !publishable(one)) one.state = 'draft';
+  }
   return holdsTogether(data) ? data : null;
 }

@@ -4,6 +4,7 @@ import styles from '../../../components/admin/admin.module.css';
 import { ShowGuide } from '../../../components/admin/guide/show-guide';
 import { explainChange, finalOf } from '../../../components/admin/playground/explain-change';
 import { Refused } from '../../../components/admin/refused';
+import { MAX_PHOTO_BYTES, MAX_PHOTOS } from '../../../lib/photo-files';
 import { PIECE_STATE_LABELS } from '../../../lib/product-labels';
 import { formatPercent, formatRupees, weightText } from '../../../lib/rupees';
 import { openAdminPage } from '../../../server/admin/open-admin';
@@ -35,9 +36,14 @@ export default async function HelpPage() {
           That comes in stage 4.
         </p>
         <p>
+          Each product can have up to {MAX_PHOTOS} photos of its own, and up to {MAX_PHOTOS} for each piece, added on step 2. They are kept for staff
+          only; shoppers see nothing until stage 4. Only the Owner and Managers can publish a product (step 5), once nothing is
+          missing, and unpublish it again.
+        </p>
+        <p>
           To practise first, open <Link href="/admin/playground?tab=products">the Products tab of the playground</Link>. It
-          follows the same rules, keeps everything on this device and changes nothing real. One difference: practice does not
-          ask for or check a GST number, while the real Settings screen needs one before GST can be switched on.
+          follows the same rules and changes nothing real. What you practise stays on this device only and is cleared when you
+          sign out. Photos you add in practice are shown from your device only: they are never uploaded and are gone when you leave the page. One difference: practice does not ask for or check a GST number, while the real Settings screen needs one before GST can be switched on.
         </p>
 
         <h2>By piece and by count</h2>
@@ -76,6 +82,32 @@ export default async function HelpPage() {
             </dd>
           </div>
         </dl>
+
+        <h2>Photos and publishing</h2>
+        <ul className={styles.charges}>
+          <li>
+            A product has up to {MAX_PHOTOS} photos, and each piece up to {MAX_PHOTOS} more. The first photo is the main one. Each photo has a
+            description that is read aloud to people who cannot see it. JPEG, PNG or WebP, up to {MAX_PHOTO_BYTES / (1024 * 1024)} MB each.
+          </li>
+          <li>
+            Photos you upload are kept for staff only. Nothing is shown to shoppers until stage 4, when the shop switches to
+            these products.
+          </li>
+          <li>
+            A Catalog Editor can add and change photos while a product is a draft. Once it is published, only the Owner and
+            Managers can change its details or photos; an Editor can still restock.
+          </li>
+          <li>
+            The Owner and Managers publish a product when nothing is missing from the checklist on step 5: a name, a code, a
+            category, a product photo, the silver details, a description, care instructions, and a priced size or an available
+            piece.
+          </li>
+          <li>
+            A published product must keep those items. A change that would take one away, such as removing its last product
+            photo, is refused and names the item. Unpublish it first. Losing a price or stock is allowed.
+          </li>
+          <li>Archiving a product unpublishes it, and restoring it brings it back as a draft.</li>
+        </ul>
 
         <h2>Restocking: what waits for the Owner and what does not</h2>
         <p>
@@ -123,6 +155,12 @@ export default async function HelpPage() {
             Changing the weight of a calculator piece or size clears its price. The price was worked out from that weight, so
             a new one is needed. Changing the charges of one piece clears that piece’s price too.
           </li>
+          <li>
+            Only the Owner can make a change that clears or removes a saved price. A Manager or Catalog Editor is told to
+            ask the Owner. That covers the weight of a calculator piece or size, one piece’s charges and removing a priced
+            size.
+          </li>
+          <li>A price that is only waiting for approval is not a saved price.</li>
           <li>A Catalog Editor can never change a saved price or charges.</li>
           <li>
             If what a Manager’s price was worked out from changes before the Owner approves it, it cannot be approved and has
@@ -210,7 +248,7 @@ export default async function HelpPage() {
             <dt>Owner</dt>
             <dd>
               Changes categories, charges, settings and prices at once, approves or rejects Managers’ requests, and manages
-              staff. Does everything with products, stock and lists.
+              staff. Does everything with products, stock and lists, and publishes products.
             </dd>
           </div>
           <div>
@@ -218,15 +256,14 @@ export default async function HelpPage() {
             <dd>
               Sends prices, and changes to categories and charge templates, to the Owner. What is sent takes effect only
               when the Owner approves it. A newer request for the same item replaces the earlier one. Edits products
-              (including a product’s own charges), stock and lists, and archives and restores products, without approval.
-              Some of those edits clear a saved price at once, without approval: changing the weight of a calculator piece
-              or size, changing one piece’s charges, or removing a priced size.
+              (including a product’s own charges), stock and lists, publishes, unpublishes, archives and restores products, without approval.
+              Cannot make a change that clears or removes a saved price: asks the Owner to make it.
             </dd>
           </div>
           <div>
             <dt>Catalog Editor</dt>
             <dd>
-              Creates and edits draft products, but not the details of a published one. Adds pieces, changes numbers in
+              Creates and edits draft products and their photos, but not the details or photos of a published one. Adds pieces, changes numbers in
               stock and marks pieces sold, on live products too; the Owner or a Manager undoes a sale. Cannot set or send
               prices, change charges, archive, or manage lists. Looks at categories and uses the playground and this page.
             </dd>

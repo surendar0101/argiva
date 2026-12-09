@@ -2,12 +2,16 @@
  * What the admin says when it refuses a change. The services and the practice area both use these,
  * so practice refuses in the same words.
  */
+import type { PublishItem } from '@argiva/domain';
 import type { z } from 'zod';
+import { MAX_PHOTO_BYTES, MAX_PHOTO_PIXELS, MAX_PHOTOS, UPLOAD_MINUTES } from './photo-files';
+
+const MB = 1024 * 1024;
 
 export const MESSAGES = {
   forbidden: 'You do not have permission to do this.',
   charges_locked: 'Only the Owner or a Manager can change charges.',
-  price_protected: 'This has a saved price, so only the Owner or a Manager can change it.',
+  price_protected: 'This has a saved price, so only the Owner can change it. Ask the Owner to make this change.',
   invalid_details: 'Some details are missing. Reload the page and try again.',
   invalid_name: 'Enter a name of up to 80 characters, with at least one letter or number.',
   duplicate_name: 'This name is already used. Choose a different name.',
@@ -42,6 +46,8 @@ export const MESSAGES = {
     'The way of tracking and of pricing can change only while the product is a draft with no pieces, stock or prices.',
   sizes_in_use: 'The size list cannot change while a size has pieces, stock or a price.',
   archived: 'This product is archived. Restore it before changing it.',
+  not_ready: 'This product is not ready to publish.',
+  needed_while_published: 'A published product must keep what publishing needs. Unpublish it first, then make this change.',
   invalid_sizes: "Choose sizes from this product's size list, each once. A product without a size list has one size.",
   size_in_use: 'A size with pieces or stock cannot be removed.',
   invalid_item_weight: 'Enter a weight above 0 and at most 100000 g, with up to 2 decimals.',
@@ -55,12 +61,27 @@ export const MESSAGES = {
   wrong_target: 'A calculator product tracked by piece is priced piece by piece, not by size.',
   already_decided: 'This request has already been approved or rejected.',
   superseded: 'This request was replaced or withdrawn by a newer change. Reload the page to see what is waiting now.',
+  signed_out: 'Your sign-in is no longer complete, so nothing was saved. Reload the page, sign in as it asks, and try again.',
+  photos_off:
+    'Photo uploads are switched off because photo storage is not set up on this site. Ask the Owner to finish the photo storage setup.',
+  photo_type: 'Choose a JPEG, PNG or WebP photo. Other kinds of file, such as HEIC or PDF, cannot be used.',
+  photo_too_large: `Choose a photo of up to ${MAX_PHOTO_BYTES / MB} MB.`,
+  photo_too_many_pixels: `This photo is too large in pixels. Choose one of at most ${MAX_PHOTO_PIXELS / 1_000_000} megapixels.`,
+  photo_unreadable: 'This photo could not be read and may be damaged. Choose another.',
+  too_many_photos: `A product, and each piece, can have up to ${MAX_PHOTOS} photos. Remove one before adding another. A photo whose upload did not finish also holds a place, for up to ${UPLOAD_MINUTES} minutes.`,
+  upload_failed: 'The photo did not upload completely. Please choose it again.',
+  upload_expired: 'This upload took too long and has run out. Please choose the photo again.',
+  too_many_requests: 'Too many photos were sent in a short time. Wait a few minutes and try again.',
+  invalid_alt: 'Enter a description of 1 to 200 characters of ordinary text.',
   busy: 'Someone else changed this at the same moment. Please try again.',
   unavailable: 'Something went wrong and nothing was saved. Please try again.',
 } as const;
 
 /** Said with `nothing_changed` when the request still waiting for the item is someone else's. */
 export const OTHERS_REQUEST_WAITING = `${MESSAGES.nothing_changed} Another request for this is still waiting for the Owner.`;
+
+/** Said with `busy` when other photos are being processed. */
+export const PHOTOS_BUSY = 'Other photos are being processed right now. Please try again in a moment.';
 
 /** When approving a price request that no longer matches. */
 export const STALE_PRICE_MESSAGE =
@@ -74,29 +95,54 @@ const MAX_NAMED_PIECES = 3;
 export const orphanedPieceChargesMessage = (codes: readonly string[]) => {
   const named = codes.slice(0, MAX_NAMED_PIECES).join(', ');
   const more = codes.length > MAX_NAMED_PIECES ? ` and ${codes.length - MAX_NAMED_PIECES} more` : '';
-  return `Some pieces change a charge that this would take away: ${named}${more}. First open step 3, Price, set that charge back to “Keep as usual” for each of these pieces and save, then make this change.`;
+  return `Some pieces change a charge that this would take away: ${named}${more}. First open step 4, Price, set that charge back to “Keep as usual” for each of these pieces and save, then make this change. If a piece has a saved price, ask the Owner to do this.`;
 };
 
 /** Why no price can be worked out, and the way out, when a charge change names a charge that is gone. */
 export const MISSING_PRODUCT_CHARGE =
-  'This product changes a charge that is no longer in its silver category. Open step 3, Price, and under “Charges for this product” choose “Save charges”. Then work out the price again.';
+  'This product changes a charge that is no longer in its silver category. Open step 4, Price, and under “Charges for this product” choose “Save charges”. Then work out the price again.';
 export const missingPieceChargeMessage = (code: string) =>
-  `Piece ${code} changes a charge that is no longer there. Open step 3, Price, open “Charges for ${code} only” and choose “Save charges for ${code}”. Then work out the price again.`;
+  `Piece ${code} changes a charge that is no longer there. Open step 4, Price, open “Charges for ${code} only” and choose “Save charges for ${code}”. Then work out the price again. If the piece has a saved price, ask the Owner to do this.`;
 
 export const COPY_SILVER_DEACTIVATED =
   'This product’s silver category is deactivated, so it cannot be copied. Activate it on Categories, or add a new product with an active one.';
 export const COPY_CATEGORY_DEACTIVATED =
   'This product’s shop category is deactivated, so it cannot be copied. Add a new product in an active category.';
 
+export const PUBLISH_SILVER_DEACTIVATED =
+  'This product’s silver category is deactivated, so it cannot be published. Activate it on Categories, or choose an active one in step 1, Details.';
+export const PUBLISH_CATEGORY_DEACTIVATED =
+  'This product’s shop category is deactivated, so it cannot be published. Choose an active category in step 1, Details.';
+
+/** What publishing requires, as said in a sentence. */
+const PUBLISH_ITEM_NAMES: Record<PublishItem, string> = {
+  name: 'a name',
+  code: 'a product code',
+  category: 'a shop category',
+  photo: 'at least one product photo',
+  silver: 'the silver composition',
+  description: 'a description',
+  care: 'care instructions',
+  priced_stock: 'at least one size with an approved price (by count) or at least one available piece (by piece)',
+};
+
+export const notReadyMessage = (missing: readonly PublishItem[]) =>
+  `This product cannot be published yet. It still needs: ${missing.map((item) => PUBLISH_ITEM_NAMES[item]).join('; ')}.`;
+
+/** When a change would take these from a published product. */
+export const neededWhilePublishedMessage = (lost: readonly PublishItem[]) => {
+  const named = lost.map((item) => PUBLISH_ITEM_NAMES[item].replace(/^a /, 'its ')).join(' and ');
+  return `A published product must keep ${named}. Unpublish it first, then make this change.`;
+};
+
 /** `label` is the size's, or null or missing for the one size. */
 const named = (label: string | null | undefined) => (label ? `Size ${label}` : 'The one size');
 export const sizeInUseMessage = (label: string | null | undefined) =>
   `${named(label)} has pieces or stock, so it cannot be removed.`;
-export const pricedSizeMessage = (label: string | null | undefined) =>
-  `${named(label)} has a saved price, so only the Owner or a Manager can remove it or change its weight.`;
 
 export const SIZE_WEIGHTS_NOT_TAKEN = 'Only a calculator product counted by size takes a weight per size.';
 export const WEIGHT_EACH_PIECE = 'Enter the weight of each piece: the price of a calculator piece is worked out from it.';
+/** A piece-rate piece keeps its price when reweighed, so this one is open to a Manager. */
 export const PRICED_PIECE_WEIGHT = 'This piece has a saved price, so only the Owner or a Manager can change its weight.';
 export const NO_PIECE_CHARGES = 'A piece-rate piece has no charges to change.';
 export const invalidLimitMessage = (max: number) => `Enter a low-stock limit that is a whole number from 0 to ${max}.`;

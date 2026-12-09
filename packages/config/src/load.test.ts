@@ -83,6 +83,24 @@ describe('loadConfig', () => {
     ]);
   });
 
+  it('checks the R2 account id and bucket name, which go into the storage address', () => {
+    const r2 = {
+      ...valid,
+      STORAGE_DRIVER: 'r2',
+      R2_ACCOUNT_ID: 'a'.repeat(32),
+      R2_BUCKET: 'argiva-photos',
+      R2_ACCESS_KEY_ID: 'key',
+      R2_SECRET_ACCESS_KEY: 'secret-value',
+    };
+    expect(loadConfig(r2).storage).toMatchObject({ driver: 'r2', bucket: 'argiva-photos' });
+    expect(problemsOf({ ...r2, R2_ACCOUNT_ID: 'A'.repeat(32) })).toEqual([expect.stringMatching(/^R2_ACCOUNT_ID: must be the 32-character/)]);
+    expect(problemsOf({ ...r2, R2_ACCOUNT_ID: 'abc' })).toHaveLength(1);
+    for (const bucket of ['Argiva-Photos', 'ab', '-abc', 'abc-', 'a_b_c', 'x'.repeat(64), 'a.b.c']) {
+      expect(problemsOf({ ...r2, R2_BUCKET: bucket }), bucket).toEqual([expect.stringMatching(/^R2_BUCKET: must be 3 to 63/)]);
+    }
+    expect(loadConfig({ ...r2, R2_BUCKET: 'x'.repeat(63) }).storage).toMatchObject({ driver: 'r2' });
+  });
+
   it('rejects an unknown theme id', () => {
     expect(problemsOf({ ...valid, DEFAULT_THEME_ID: 'neon-pink' })).toEqual([
       'DEFAULT_THEME_ID: must be a registered theme id',

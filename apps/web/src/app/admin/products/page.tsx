@@ -3,6 +3,7 @@ import { Button } from '@argiva/ui';
 import Link from 'next/link';
 import { AdminShell } from '../../../components/admin/admin-shell';
 import styles from '../../../components/admin/admin.module.css';
+import { ProductThumbnail } from '../../../components/admin/products/thumbnail';
 import { Unavailable } from '../../../components/admin/pricing/unavailable';
 import { Refused } from '../../../components/admin/refused';
 import { STATE_LABELS, TRACKING_LABELS } from '../../../lib/product-labels';
@@ -14,6 +15,7 @@ export const metadata = { title: 'Products' };
 const FILTERS: [ProductFilter | undefined, string][] = [
   [undefined, 'All'],
   ['draft', 'Draft'],
+  ['published', 'Published'],
   ['waiting_price', 'Waiting for a price'],
   ['low_stock', 'Low stock'],
   ['archived', 'Archived'],
@@ -35,7 +37,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
 
   return (
     <AdminShell viewer={page.viewer} current="products" title="Products">
-      <p>Everything you sell. A new product is a draft; shoppers do not see products from here yet.</p>
+      <p>Everything you sell. A new product is a draft. Shoppers do not see products from here yet, published or not.</p>
       {can(page.viewer.role, 'products.edit') ? (
         <p className={styles.links}>
           <Link href="/admin/products/new">Add a product</Link>
@@ -70,6 +72,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         <ul className={styles.people}>
           {result.products.map((product) => (
             <li key={product.id} className={styles.card} aria-labelledby={`product-${product.id}`}>
+              <ProductThumbnail photo={product.photo} />
               <h2 id={`product-${product.id}`} className={styles.cardTitle}>
                 <Link className={styles.cardLink} href={`/admin/products/${product.id}`}>
                   {product.name}

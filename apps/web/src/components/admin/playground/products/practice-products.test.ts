@@ -43,6 +43,7 @@ import {
   type PracticeProducts,
 } from './practice-products';
 
+const PHOTO_ID = '11111111-1111-4111-8111-111111111111';
 const ROLES: AdminRole[] = ['owner', 'manager', 'catalog_editor'];
 const refused = (message: string) => ({ ok: false, message });
 
@@ -91,7 +92,18 @@ const pricePiece = (state: PracticeProducts, id: string, typedPricePaise?: numbe
   savePrice(state, role, { target: { type: 'piece', id }, typedPricePaise });
 const inState = (state: PracticeProducts, id: string, productState: ProductState): PracticeProducts => ({
   ...state,
-  products: state.products.map((product) => (product.id === id ? { ...product, state: productState } : product)),
+  products: state.products.map((product) =>
+    product.id === id
+      ? {
+          ...product,
+          state: productState,
+          // A published product has what publishing needs.
+          ...(productState === 'published'
+            ? { careInstructions: 'Wipe dry.', photos: [{ id: PHOTO_ID, pieceId: null, alt: product.name }] }
+            : {}),
+        }
+      : product,
+  ),
 });
 const inPieceState = (state: PracticeProducts, pieceId: string, pieceState: PieceState): PracticeProducts => ({
   ...state,
@@ -320,25 +332,34 @@ describe('who can do what', () => {
     }
   });
 
-  it('an editor never changes or removes a saved price', () => {
+  const ASK = 'This has a saved price, so only the Owner can change it. Ask the Owner to make this change.';
+
+  it.each(['manager', 'catalog_editor'] as const)('a %s never clears or removes a saved price', (role) => {
     const counted = made('count', 'calculator');
     const priced = done(priceSize(counted.state, counted.sizeId));
     const sizes = (weightCentigrams: number) => ({ productId: counted.id, sizes: [{ sizeValueId: null, weightCentigrams }] });
-    const message = 'The one size has a saved price, so only the Owner or a Manager can remove it or change its weight.';
-    expect(saveSizes(priced, 'catalog_editor', sizes(1100))).toEqual(refused(message));
-    expect(saveSizes(priced, 'catalog_editor', { productId: counted.id, sizes: [] })).toEqual(refused(message));
-    expect(saveSizes(counted.state, 'catalog_editor', sizes(1100)).ok).toBe(true);
-    expect(priceSize(priced, counted.sizeId, 1, 'catalog_editor')).toEqual(refused(MESSAGES.forbidden));
+    expect(saveSizes(priced, role, sizes(1100))).toEqual(refused(ASK));
+    expect(saveSizes(priced, role, { productId: counted.id, sizes: [] })).toEqual(refused(ASK));
+    expect(saveSizes(counted.state, role, sizes(1100)).ok).toBe(true);
+    expect(saveSizes(priced, 'owner', sizes(1100)).ok).toBe(true);
 
     const state = sampleProducts();
     const [withPrice, without] = kada(state).pieces;
-    expect(updatePiece(state, 'catalog_editor', { pieceId: withPrice!.id, weightCentigrams: 2500 })).toEqual(
-      refused('This piece has a saved price, so only the Owner or a Manager can change its weight.'),
-    );
-    expect(updatePiece(state, 'catalog_editor', { pieceId: without!.id, weightCentigrams: 2600 }).ok).toBe(true);
-    expect(
-      updatePiece(state, 'catalog_editor', { pieceId: without!.id, lineOverrides: [{ kind: 'remove', id: 'design' }] }),
-    ).toEqual(refused(MESSAGES.charges_locked));
+    const noDesign = [{ kind: 'remove' as const, id: 'design' }];
+    for (const input of [{ weightCentigrams: 2500 }, { lineOverrides: noDesign }]) {
+      expect(updatePiece(state, role, { pieceId: withPrice!.id, ...input })).toEqual(refused(ASK));
+      expect(updatePiece(state, 'owner', { pieceId: withPrice!.id, ...input }).ok).toBe(true);
+    }
+    expect(updatePiece(state, role, { pieceId: without!.id, weightCentigrams: 2600 }).ok).toBe(true);
+  });
+
+  it('an editor cannot set a price, or change the charges of an unpriced piece, as a Manager can', () => {
+    const counted = made('count', 'calculator');
+    expect(priceSize(counted.state, counted.sizeId, 1, 'catalog_editor')).toEqual(refused(MESSAGES.forbidden));
+    const state = sampleProducts();
+    const input = { pieceId: kada(state).pieces[1]!.id, lineOverrides: [{ kind: 'remove' as const, id: 'design' }] };
+    expect(updatePiece(state, 'catalog_editor', input)).toEqual(refused(MESSAGES.charges_locked));
+    expect(updatePiece(state, 'manager', input).ok).toBe(true);
   });
 
   it('an editor cannot change charges, and what they send is ignored', () => {
@@ -552,7 +573,7 @@ describe('prices waiting for the Owner', () => {
   it('a new weight clears a calculator piece price and it waits again', () => {
     const start = sampleProducts();
     const piece = kada(start).pieces[0]!;
-    const changed = done(updatePiece(start, 'manager', { pieceId: piece.id, weightCentigrams: 2500 }));
+    const changed = done(updatePiece(start, 'owner', { pieceId: piece.id, weightCentigrams: 2500 }));
     expect(kada(changed).pieces[0]).toMatchObject({ state: 'waiting_price', price: null, weightCentigrams: 2500 });
     expect(updatePiece(start, 'owner', { pieceId: piece.id, weightCentigrams: null }).ok).toBe(false);
     expect(updatePiece(start, 'owner', { pieceId: piece.id, weightCentigrams: 2410 })).toEqual(refused(MESSAGES.nothing_changed));
@@ -711,7 +732,8 @@ describe('copying a real product into practice', () => {
     const copied = copyRealProduct(state, 'catalog_editor', product, choices);
     if (!copied.ok) throw new Error(copied.message);
     const copy = byId(copied.state, copied.id!);
-    expect(copy).toMatchObject({ name: 'Real kada', state: 'published' });
+    // Real photos are never copied, and a published product needs one, so it comes in as a draft.
+    expect(copy).toMatchObject({ name: 'Real kada', state: 'draft', photos: [] });
     expect(copy.id).not.toBe(product.id);
     expect(copy.code).not.toBe(kada(state).code);
     expect(copy.pieces.map((piece) => piece.price?.finalPaise)).toEqual(product.pieces.map((piece) => piece.price?.finalPaise));
@@ -721,9 +743,7 @@ describe('copying a real product into practice', () => {
     const storage = memory();
     saveProducts(storage, copied.state);
     expect(loadProducts(storage).warning).toBeNull();
-    // An editor may sell a piece of a published product but not edit its details.
     expect(movePiece(copied.state, 'catalog_editor', { pieceId: copy.pieces[0]!.id, to: 'sold' }).ok).toBe(true);
-    expect(saveProduct(copied.state, 'catalog_editor', { ...copy, id: copy.id })).toEqual(refused(MESSAGES.forbidden));
   });
 
   it('keeps a hidden shop category hidden', () => {

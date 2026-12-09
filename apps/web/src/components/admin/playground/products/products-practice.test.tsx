@@ -51,13 +51,14 @@ describe('trying a role', () => {
     expect(can()).toHaveTextContent(/Change the silver rate.*Owner/);
     await tryAs('Catalog Editor');
     expect(can()).toHaveTextContent(/Cannot: Set prices and charges.*Owner and Managers/);
+    expect(can()).toHaveTextContent('Cannot: Make a change that clears or removes a saved price. Only the Owner. Ask the Owner to make the change.');
     expect(can()).toHaveTextContent(/Cannot: Put a sold or withdrawn piece back/);
   });
 
   it('changes what is offered', async () => {
     open();
     await openProduct('Practice kada');
-    await step('3 Price');
+    await step('4 Price');
     expect(screen.getByRole('button', { name: 'Save price for PK-1-2' })).toBeInTheDocument();
     await tryAs('Manager');
     expect(screen.getByRole('button', { name: 'Send price for PK-1-2 for approval' })).toBeInTheDocument();
@@ -84,7 +85,7 @@ describe('what practice says', () => {
     await tryAs('Manager');
     expect(waiting()).toHaveAccessibleName('Approvals (0)');
     await openProduct('Practice kada');
-    await step('3 Price');
+    await step('4 Price');
     await press('Send price for PK-1-2 for approval');
     await said(/Sent for approval/);
     expect(waiting()).toHaveAccessibleName('Approvals (1)');
@@ -141,19 +142,19 @@ describe('every practice action is on screen', () => {
     await userEvent.type(screen.getByLabelText('Weights in grams'), '2.5, 3');
     await press('Add pieces');
     await said('Added 2 pieces: ANK-1-1, ANK-1-2.');
-    await step('3 Price');
+    await step('4 Price');
     await type('Price of One size in rupees, before GST', '450');
     await press('Save price for One size');
     await said('Saved. The change applies now.');
     expect(product('Practice anklet').pieces.map((piece) => piece.state)).toEqual(['available', 'available']);
-    await step('4 Check');
+    await step('5 Check and publish');
     expect(screen.getByRole('heading', { name: 'Still missing before publishing' })).toBeInTheDocument();
   });
 
   it('marks a piece sold and puts it back, as far as the role may; changes a weight', async () => {
     open();
     await openProduct('Practice kada');
-    await step('2 Sizes and pieces');
+    await step('3 Sizes and pieces');
     await tryAs('Catalog Editor');
     await press('Mark PK-1-1 sold');
     await said('Saved. The piece is now: sold.');
@@ -163,6 +164,10 @@ describe('every practice action is on screen', () => {
     await said('Saved. The piece is now: available.');
     await press('Withdraw PK-1-2');
     await said('Saved. The piece is now: withdrawn.');
+    // A new weight would clear its saved price, which only the Owner may do.
+    expect(screen.queryByText('Change the weight of PK-1-1')).not.toBeInTheDocument();
+    expect(screen.getByText(/saved price, so only the Owner can change its weight\. Ask the Owner/)).toBeInTheDocument();
+    await tryAs('Owner');
     await userEvent.click(screen.getByText('Change the weight of PK-1-1'));
     await type('Weight of PK-1-1 (grams)', '25');
     await press('Save weight of PK-1-1');
@@ -173,7 +178,7 @@ describe('every practice action is on screen', () => {
   it('changes a stock count and warns when it is low', async () => {
     open();
     await openProduct('Practice toe ring');
-    await step('2 Sizes and pieces');
+    await step('3 Sizes and pieces');
     await type('Quantity of Size 12', '0');
     await press('Save quantity of Size 12');
     await said('Quantity saved.');
@@ -188,7 +193,7 @@ describe('every practice action is on screen', () => {
     await type('Description', 'Changed in practice.');
     await press('Save details');
     await said('Details saved.');
-    await step('3 Price');
+    await step('4 Price');
     await userEvent.selectOptions(screen.getAllByLabelText('For this product')[0]!, 'remove');
     await press('Save charges');
     await said('Charges saved. Saved prices do not change by themselves.');
@@ -203,10 +208,10 @@ describe('every practice action is on screen', () => {
   it('copies, archives and restores', async () => {
     open();
     await openProduct('Practice kada');
-    await step('4 Check');
+    await step('5 Check and publish');
     await press('Copy this product');
     expect(await screen.findByRole('heading', { level: 2, name: 'Practice kada (copy)' })).toBeInTheDocument();
-    await step('4 Check');
+    await step('5 Check and publish');
     await press('Archive');
     await said('Archived. It can be restored at any time.');
     expect(screen.getByText(/This product is archived/)).toBeInTheDocument();
@@ -219,7 +224,7 @@ describe('every practice action is on screen', () => {
     open();
     await tryAs('Manager');
     await openProduct('Practice kada');
-    await step('3 Price');
+    await step('4 Price');
     await press('Send price for PK-1-2 for approval');
     await said(/Sent for approval/);
     await section('Approvals');
@@ -235,7 +240,7 @@ describe('every practice action is on screen', () => {
     open();
     await tryAs('Manager');
     await openProduct('Practice kada');
-    await step('3 Price');
+    await step('4 Price');
     await press('Send price for PK-1-2 for approval');
     await said(/Sent for approval/);
     await tryAs('Owner');
@@ -250,7 +255,7 @@ describe('every practice action is on screen', () => {
     await said(MESSAGES.nothing_changed);
     await section('Products');
     await openProduct('Practice kada');
-    await step('3 Price');
+    await step('4 Price');
     expect(screen.getByText(/is out of date/)).toBeInTheDocument();
     await press('Reject it in Approvals');
     await press(/^Reject/);
@@ -290,7 +295,7 @@ describe('every practice action is on screen', () => {
   it('reset restores the samples', async () => {
     open();
     await openProduct('Practice kada');
-    await step('4 Check');
+    await step('5 Check and publish');
     await press('Archive');
     await said('Archived. It can be restored at any time.');
     await press('Reset practice products');
@@ -356,5 +361,173 @@ describe('what the practice screens are built from', () => {
     const files = reached(join(__dirname, entry));
     expect(files.length).toBeGreaterThan(10);
     expect(files.filter((file) => file.startsWith('server/') || file.startsWith('app/'))).toEqual([]);
+  });
+});
+
+describe('practice photos and publishing', () => {
+  const made: string[] = [];
+  const freed: string[] = [];
+  beforeEach(() => {
+    made.length = 0;
+    freed.length = 0;
+    let count = 0;
+    URL.createObjectURL = vi.fn(() => {
+      count += 1;
+      made.push(`blob:practice-${count}`);
+      return made.at(-1)!;
+    });
+    URL.revokeObjectURL = vi.fn((url: string) => void freed.push(url));
+  });
+  afterEach(() => {
+    // @ts-expect-error removed again, as jsdom has neither
+    delete URL.createObjectURL;
+    // @ts-expect-error removed again, as jsdom has neither
+    delete URL.revokeObjectURL;
+  });
+
+  const file = (name: string, type = 'image/jpeg', size = 10) => {
+    const one = new File(['x'], name, { type });
+    Object.defineProperty(one, 'size', { value: size });
+    return one;
+  };
+  const toPhotos = async (name = 'Practice kada') => {
+    await openProduct(name);
+    await step('2 Photos');
+  };
+  // The chooser's own filter is the browser's; the page checks again, so the wrong kinds are sent on purpose.
+  const add = (...files: File[]) => userEvent.setup({ applyAccept: false }).upload(screen.getByLabelText('Add photos'), files);
+  const ownPhotos = () => within(screen.getByRole('region', { name: 'Product photos' }));
+
+  it('says photos are shown from the device, never uploaded and not kept', async () => {
+    open();
+    await toPhotos();
+    expect(screen.getByText(/shown from this device only.*never uploaded.*not kept/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Hidden data/)).not.toBeInTheDocument();
+    expect(screen.getByText(/shown from your device, are never uploaded and are gone when you leave the page/)).toBeInTheDocument();
+  });
+
+  it('adds photos from the device, describes, moves, replaces and removes them', async () => {
+    open();
+    await toPhotos();
+    await add(file('one.jpg'), file('two.png', 'image/png'));
+    await said('Added 2 of 2 photos.');
+    expect(made).toHaveLength(2);
+    expect(ownPhotos().getAllByRole('img').map((img) => img.getAttribute('src'))).toEqual(made);
+    expect(product('Practice kada').photos).toHaveLength(2);
+    // Nothing of the pictures is stored.
+    expect(window.localStorage.getItem(PRODUCTS_KEY)).not.toMatch(/blob:/);
+
+    await userEvent.clear(screen.getByLabelText('Description of photo 1'));
+    await userEvent.type(screen.getByLabelText('Description of photo 1'), 'Front view');
+    await press('Save description of photo 1');
+    await said('Description saved.');
+    expect(product('Practice kada').photos[0]!.alt).toBe('Front view');
+
+    await press('Move photo 1 down');
+    await said(/Order saved/);
+    expect(product('Practice kada').photos.map((photo) => photo.alt)).toEqual(['Practice kada', 'Front view']);
+
+    await userEvent.upload(screen.getByLabelText('Replace photo 2'), file('three.webp', 'image/webp'));
+    await said('Replaced photo 2.');
+    expect(freed).toHaveLength(1);
+
+    await press('Remove photo 1');
+    await press('Yes, remove photo 1');
+    await said('Photo removed.');
+    expect(product('Practice kada').photos).toHaveLength(1);
+    expect(freed).toHaveLength(2);
+  });
+
+  it('checks the type and size as the real screen does, and the limit of five', async () => {
+    open();
+    await toPhotos();
+    await add(file('x.heic', 'image/heic'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(MESSAGES.photo_type);
+    await add(file('big.jpg', 'image/jpeg', 10 * 1024 * 1024 + 1));
+    expect(await screen.findByRole('alert')).toHaveTextContent(MESSAGES.photo_too_large);
+    expect(made).toHaveLength(0);
+    await add(...[1, 2, 3, 4, 5].map((n) => file(`${n}.jpg`)));
+    await said('Added 5 of 5 photos.');
+    expect(screen.queryByLabelText('Add photos')).not.toBeInTheDocument();
+    expect(screen.getByText(/There are 5 photos, the most allowed/)).toBeInTheDocument();
+  });
+
+  it('gives up every picture when the page is left', async () => {
+    const view = open();
+    await toPhotos();
+    await add(file('one.jpg'));
+    await said('Added 1 of 1 photo.');
+    view.unmount();
+    expect(freed).toEqual(made);
+  });
+
+  it('shows stored photos as not kept after the page was left and opened again', async () => {
+    const first = open();
+    await toPhotos();
+    await add(file('one.jpg'));
+    await said('Added 1 of 1 photo.');
+    first.unmount();
+    open();
+    await toPhotos();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.getByText(/Photo not kept/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Description of photo 1')).toBeInTheDocument();
+  });
+
+  it('lets only the Owner and Managers publish, with the checklist, and unpublish', async () => {
+    open();
+    await openProduct('Practice kada');
+    await step('5 Check and publish');
+    expect(screen.getByText(/Add at least one product photo/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
+    await step('2 Photos');
+    await add(file('one.jpg'));
+    await said('Added 1 of 1 photo.');
+    await step('1 Details');
+    await type('Care instructions', 'Wipe dry.');
+    await press('Save details');
+    await said('Details saved.');
+    await step('5 Check and publish');
+    await tryAs('Catalog Editor');
+    expect(screen.getByText('Only the Owner or a Manager can publish or unpublish.')).toBeInTheDocument();
+    await tryAs('Manager');
+    await press('Publish');
+    await said(/Published\. In practice nothing changes in the shop/);
+    expect(product('Practice kada').state).toBe('published');
+
+    // An editor cannot change photos of a published product, but can restock.
+    await tryAs('Catalog Editor');
+    await step('2 Photos');
+    expect(screen.getByText('This product is published. Only the Owner and Managers can change its photos.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Add photos')).not.toBeInTheDocument();
+
+    // The last product photo cannot go while published.
+    await tryAs('Owner');
+    await press('Remove photo 1');
+    await press('Yes, remove photo 1');
+    await said(/A published product must keep at least one product photo\. Unpublish it first/);
+    await step('5 Check and publish');
+    await press('Unpublish');
+    await said('Unpublished. It is a draft again.');
+    expect(product('Practice kada').state).toBe('draft');
+  });
+
+  it('shows the published state in the list and its filter', async () => {
+    open();
+    await openProduct('Practice kada');
+    await step('2 Photos');
+    await add(file('one.jpg'));
+    await said('Added 1 of 1 photo.');
+    await step('1 Details');
+    await type('Care instructions', 'Wipe dry.');
+    await press('Save details');
+    await said('Details saved.');
+    await step('5 Check and publish');
+    await press('Publish');
+    await said(/^Published\./);
+    await press('Back to practice products');
+    await choose('Show', 'published');
+    expect(screen.getByRole('button', { name: 'Practice kada' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Practice toe ring' })).not.toBeInTheDocument();
   });
 });

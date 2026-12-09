@@ -1,5 +1,5 @@
-/** Step 2, as both the real screen and the practice one show it. Nothing here reaches the server. */
-import { can, mayEditDetails } from '@argiva/domain';
+/** Step 3, as both the real screen and the practice one show it. Nothing here reaches the server. */
+import { can, mayClearPrice, mayEditDetails } from '@argiva/domain';
 import type { ReactNode } from 'react';
 import { PIECE_STATE_LABELS, sizeName } from '../../../lib/product-labels';
 import { weightText } from '../../../lib/rupees';
@@ -53,8 +53,11 @@ export function SizesStep({
   const archived = product.state === 'archived';
   const editable = mayEditDetails(role, product.state);
   const stock = !archived && can(role, 'stock.edit');
-  // Without the right to set prices, whatever has a saved price keeps its weight and stays.
-  const keepPriced = !can(role, 'products.price');
+  // For anyone but the Owner, whatever has a saved price keeps its weight and stays.
+  const keepPriced = !mayClearPrice(role);
+  // A piece-rate piece keeps its price when reweighed, so those who may set prices may do that.
+  const clearsPiecePrice = product.method === 'calculator';
+  const weightLocked = keepPriced && (clearsPiecePrice || !can(role, 'products.price'));
   const list = lists.ok ? (lists.sizeLists.find((one) => one.id === product.sizeListId) ?? null) : null;
   const sizeLabel = new Map(product.sizes.map((size) => [size.id, sizeName(size.label)]));
 
@@ -106,8 +109,12 @@ export function SizesStep({
                     <li>{priceText(piece.price)}</li>
                   </ul>
                   {stock ? <PieceMoves action={actions.movePiece} piece={piece} role={role} /> : null}
-                  {editable && keepPriced && piece.price ? (
-                    <p className={styles.hint}>This piece has a saved price. Only the Owner or a Manager can change the weight.</p>
+                  {editable && weightLocked && piece.price ? (
+                    <p className={styles.hint}>
+                      {clearsPiecePrice
+                        ? 'This piece has a saved price, so only the Owner can change its weight. Ask the Owner to make this change.'
+                        : 'This piece has a saved price. Only the Owner or a Manager can change the weight.'}
+                    </p>
                   ) : editable ? (
                     <details>
                       <summary className={own.summary}>Change the weight of {piece.code}</summary>

@@ -296,7 +296,7 @@ describe('changing a piece', () => {
   ])('clears the price of a calculator piece when its %s changes', async (_, change) => {
     const { product, piece } = await onePiece({ ...priceColumns, pricedBy: f.owner.id, pricedAt: new Date() });
     const requestId = await f.pendingRequest('piece_price', piece.id);
-    expect(ok(await updatePiece(f.manager, { pieceId: piece.id, expectedVersion: 1, ...change }))).toMatchObject({
+    expect(ok(await updatePiece(f.owner, { pieceId: piece.id, expectedVersion: 1, ...change }))).toMatchObject({
       version: 2,
       state: 'waiting_price',
     });

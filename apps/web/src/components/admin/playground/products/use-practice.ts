@@ -3,8 +3,11 @@
 /** Practice products held in memory and kept on this device. Nothing here talks to the server. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deviceStorage, markTriedProducts } from '../practice-store';
+import { useCleared } from '../use-cleared';
 import { loadProducts, PRODUCTS_KEY, resetProducts, saveProducts } from './store';
 import type { Outcome, PracticeProducts } from './types';
+
+const CLEARED = 'You have been signed out, or the sign-in page was opened, since this page loaded. Reload this page before carrying on.';
 
 export type Apply = (action: (state: PracticeProducts) => Outcome) => Outcome;
 
@@ -14,6 +17,7 @@ export function usePractice(userId: string) {
   const [state, setState] = useState(loaded.state);
   const [warning, setWarning] = useState(loaded.warning);
   const current = useRef(loaded.state);
+  const { check } = useCleared();
 
   const take = useCallback((next: PracticeProducts, problem: string | null) => {
     current.current = next;
@@ -35,6 +39,8 @@ export function usePractice(userId: string) {
   /** Runs an action on the data as it is now, and keeps the result unless it was refused. */
   const apply: Apply = useCallback(
     (action) => {
+      // Cleared in another tab: nothing may be kept on the device again, even before this page is told.
+      if (check()) return { ok: false, message: CLEARED };
       const outcome = action(current.current);
       if (outcome.ok) {
         take(outcome.state, saveProducts(storage, outcome.state));
@@ -42,13 +48,14 @@ export function usePractice(userId: string) {
       }
       return outcome;
     },
-    [storage, take, userId],
+    [storage, take, userId, check],
   );
 
   const reset = useCallback(() => {
+    if (check()) return;
     const fresh = resetProducts(storage);
     take(fresh.state, fresh.warning);
-  }, [storage, take]);
+  }, [storage, take, check]);
 
   return { state, warning, apply, reset };
 }

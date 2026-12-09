@@ -20,8 +20,12 @@ import {
 } from '../../../../lib/product-form';
 import { PIECE_STATE_LABELS } from '../../../../lib/product-labels';
 import { MESSAGES } from '../../../../lib/refusal-messages';
+import { quickRefusal, type UploadProblem, type UploadStage, type UploadTarget } from '../../products/photos-flow';
 import type { CodeState, DecisionState, PricingFormState } from '../../form-state';
 import { archive, copyProduct, saveList, saveProduct, suggestCode } from './catalog-actions';
+import { addPhoto, removePhoto, reorderPhotos, replacePhoto, setPhotoAlt } from './photo-actions';
+import type { PhotoUrls } from './photo-urls';
+import { setPublished } from './publish-actions';
 import { decideRequest, savePrice, saveSettings, saveSilver } from './price-actions';
 import { addPieces, movePiece, saveSizes, setLowStockLimit, setQuantity, updatePiece } from './stock-actions';
 import type { Outcome, PracticeProducts, TryAs } from './types';
@@ -51,9 +55,11 @@ export interface PracticeWork {
   openProduct: (id: string, step: 'details' | 'sizes') => void;
   /** A silver category was added. */
   added: (message: string) => void;
+  /** Where this page's practice photos are shown from. */
+  urls: PhotoUrls;
 }
 
-export function practiceAnswers({ tryAs, apply, openProduct, added }: PracticeWork) {
+export function practiceAnswers({ tryAs, apply, openProduct, added, urls }: PracticeWork) {
   /** Runs one action and says how it went. */
   const run = (action: (state: PracticeProducts) => Outcome, message: string | ((done: Done) => string)): PricingFormState => {
     const outcome = apply(action);
@@ -72,7 +78,55 @@ export function practiceAnswers({ tryAs, apply, openProduct, added }: PracticeWo
       ),
     );
 
+  const publishing = (publish: boolean) =>
+    later((data: FormData) =>
+      run(
+        (state) => setPublished(state, tryAs, { productId: text(data, 'id'), publish }),
+        publish
+          ? 'Published. In practice nothing changes in the shop: shoppers see these products only from stage 4, and not practice ones.'
+          : 'Unpublished. It is a draft again.',
+      ),
+    );
+
+  /** Practice photos: chosen on this device, shown from it, never sent anywhere. */
+  const photos = {
+    upload: (file: File, target: UploadTarget, onStage: (stage: UploadStage) => void): Promise<UploadProblem | null> => {
+      const refusal = quickRefusal(file);
+      if (refusal) return Promise.resolve({ message: refusal });
+      onStage('preparing');
+      const outcome = apply((state) =>
+        target.replacesPhotoId === null
+          ? addPhoto(state, tryAs, { productId: target.productId, pieceId: target.pieceId })
+          : replacePhoto(state, tryAs, { photoId: target.replacesPhotoId }),
+      );
+      if (!outcome.ok) return Promise.resolve({ message: outcome.message });
+      urls.hold(outcome.id!, file);
+      return Promise.resolve(null);
+    },
+
+    reorder: later((data: FormData) =>
+      run(
+        (state) =>
+          reorderPhotos(state, tryAs, {
+            productId: text(data, 'productId'),
+            pieceId: text(data, 'pieceId') || null,
+            photoIds: text(data, 'photoIds').split(','),
+          }),
+        'Order saved.',
+      ),
+    ),
+
+    remove: later((data: FormData) => run((state) => removePhoto(state, tryAs, { photoId: text(data, 'photoId') }), 'Photo removed.')),
+
+    saveAlt: later((data: FormData) =>
+      run((state) => setPhotoAlt(state, tryAs, { photoId: text(data, 'photoId'), alt: text(data, 'alt') }), 'Description saved.'),
+    ),
+  };
+
   return {
+    photos,
+    publishProduct: publishing(true),
+    unpublishProduct: publishing(false),
     saveDetails: later((data: FormData) => 
       read(readDetailsForm(data), ({ id, ...draft }) => {
         let made: string | undefined;

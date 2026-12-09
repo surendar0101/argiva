@@ -8,6 +8,7 @@ import {
   holdsStock,
   invalidTicks,
   isPutBack,
+  mayClearPrice,
   mayEditDetails,
   mayMovePiece,
   movedTo,
@@ -33,7 +34,6 @@ import {
   invalidLimitMessage,
   NO_PIECE_CHARGES,
   PRICED_PIECE_WEIGHT,
-  pricedSizeMessage,
   refusalFor,
   SIZE_WEIGHTS_NOT_TAKEN,
   sizeInUseMessage,
@@ -81,12 +81,12 @@ export function saveSizes(
     const removed = existing.filter((size) => !ticked.some((one) => one.sizeValueId === size.sizeValueId));
     const used = holdsStock(removed, new Set(product.pieces.map((piece) => piece.sizeId)));
     if (used) stop('size_in_use', sizeInUseMessage(labelOf(used.sizeValueId)));
-    if (!can(tryAs, 'products.price')) {
+    if (!mayClearPrice(tryAs)) {
       const touched = pricedSizeTouched(
         existing.map((size) => ({ ...size, priced: size.price !== null })),
         ticked,
       );
-      if (touched) stop('price_protected', pricedSizeMessage(labelOf(touched.sizeValueId)));
+      if (touched) stop('price_protected');
     }
     dropRequests(next, removed.map((size) => size.id));
     product.sizes = ticked.map((one) => {
@@ -215,6 +215,7 @@ export function updatePiece(
     const nextOverrides = overrides ?? piece.lineOverrides;
     const chargesChanged = canonical(nextOverrides) !== canonical(piece.lineOverrides);
     if (nextWeight === piece.weightCentigrams && !chargesChanged) stop('nothing_changed');
+    if (calculator && piece.price && !mayClearPrice(tryAs)) stop('price_protected');
     if (!can(tryAs, 'products.price')) {
       if (chargesChanged) stop('charges_locked');
       if (piece.price) stop('price_protected', PRICED_PIECE_WEIGHT);

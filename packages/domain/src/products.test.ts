@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   hasLowStock,
   isLowStock,
+  mayClearPrice,
   mayEditDetails,
   mayMovePiece,
   newPiece,
@@ -260,5 +261,12 @@ describe('hasLowStock', () => {
   it('never applies to an archived product', () => {
     expect(hasLowStock({ ...byCount, state: 'archived', quantities: [0] })).toBe(false);
     expect(hasLowStock({ ...byPiece, state: 'archived', pieceStates: ['sold'] })).toBe(false);
+  });
+});
+
+describe('clearing or removing a saved price', () => {
+  it('is for the Owner alone', () => {
+    expect(ROLES.filter(mayClearPrice)).toEqual(['owner']);
+    expect(UNKNOWN_ROLES.filter(mayClearPrice)).toEqual([]);
   });
 });

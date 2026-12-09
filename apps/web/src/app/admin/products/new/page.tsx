@@ -21,7 +21,7 @@ export default async function NewProductPage() {
         <Link href="/admin/products">Back to products</Link>
       </p>
       <p>
-        Step 1 of 4: the details. Saving keeps it as a draft; then come sizes and pieces, price and a final check. You can leave and come back
+        Step 1 of 5: the details. Saving keeps it as a draft; then come photos, sizes and pieces, price and a final check. You can leave and come back
         at any time.
       </p>
       {!result.ok ? (

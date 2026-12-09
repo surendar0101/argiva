@@ -3,6 +3,7 @@ import {
   can,
   canonical,
   isPutBack,
+  mayClearPrice,
   mayEditDetails,
   mayMovePiece,
   movedTo,
@@ -42,8 +43,9 @@ import { bumpProduct, NO_PRICE, supersedePriceRequests } from './product-writes'
  * The pieces of a product tracked by piece: adding them, moving them between states and changing one.
  * Adding and moving are stock changes, which every staff role may make on a live product (undoing
  * sold or withdrawn is for owner and manager). Changing a piece's weight or charges is a details
- * change; charges, and the weight of a piece with a saved price, are for those who may set prices. Nothing here changes on an archived product. Pieces are never deleted, so their codes are
- * never used again.
+ * change; charges, and the weight of a piece with a saved price, are for those who may set prices, and
+ * a change that would clear a calculator piece's saved price is the Owner's alone. Nothing here changes
+ * on an archived product. Pieces are never deleted, so their codes are never used again.
  */
 
 export interface AddPiecesInput {
@@ -251,7 +253,8 @@ async function checkPieceCharges(tx: AuditTransaction, product: Row, overrides: 
 
 /**
  * Changes a piece's weight or charges. For a calculator piece that unmakes its price: the saved price
- * and any price waiting for approval are set aside, and an available piece waits again.
+ * and any price waiting for approval are set aside, and an available piece waits again. So only the
+ * Owner changes one that has a saved price.
  */
 export async function updatePiece(viewer: Viewer, input: UpdatePieceInput, deps: PricingDeps = defaultDeps()): Promise<Changed> {
   if (!mayAttempt(viewer, 'products.edit')) return refuse('forbidden');
@@ -275,17 +278,16 @@ export async function updatePiece(viewer: Viewer, input: UpdatePieceInput, deps:
     const nextOverrides = overrides ?? piece.lineOverrides;
     const chargesChanged = canonical(nextOverrides) !== canonical(piece.lineOverrides);
     if (nextWeight === piece.weightCentigrams && !chargesChanged) stop('nothing_changed');
+    const priceCleared = calculator && piece.priceInput !== null;
+    if (priceCleared && !mayClearPrice(actor.role)) stop('price_protected');
     if (!can(actor.role, 'products.price')) {
       if (chargesChanged) stop('charges_locked');
-      if (piece.priceInput !== null) {
-        stop('price_protected', PRICED_PIECE_WEIGHT);
-      }
+      if (piece.priceInput !== null) stop('price_protected', PRICED_PIECE_WEIGHT);
     }
     if (chargesChanged) {
       if (!calculator && nextOverrides.length) stop('invalid_lines', NO_PIECE_CHARGES);
       await checkPieceCharges(tx, product, nextOverrides);
     }
-    const priceCleared = calculator && piece.priceInput !== null;
     const state = stateAfterPieceChange(product.method, piece.state);
     if (calculator) await supersedePriceRequests(tx, 'piece_price', [piece.id], actor.id);
     const version = await writePiece(tx, piece, {

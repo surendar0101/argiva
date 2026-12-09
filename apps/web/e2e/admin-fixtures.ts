@@ -5,6 +5,7 @@
  * - tests that change anything about a person use their own, so the per-person limits and locks
  *   are never shared either.
  */
+import AxeBuilder from '@axe-core/playwright';
 import { rateLimits } from '@argiva/db';
 import { expect, test as base, type Page } from '@playwright/test';
 import { eq } from 'drizzle-orm';
@@ -96,3 +97,11 @@ export async function sendNewCategory(page: Page, name: string, rate = '100') {
 }
 
 export const SENT_FOR_APPROVAL = /^Sent for approval\./;
+
+/** The screen now shown passes the accessibility checks and does not scroll sideways. */
+export async function accessible(page: Page) {
+  await page.waitForLoadState('networkidle');
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(violations.map((violation) => ({ rule: violation.id, elements: violation.nodes.map((node) => node.target.join(' ')) }))).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+}

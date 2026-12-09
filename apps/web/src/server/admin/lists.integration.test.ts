@@ -1,6 +1,8 @@
 // Runs against the throwaway Postgres prepared by test/integration-database.ts (pnpm test:integration).
 import {
   auditLogs,
+  catalogPhotos,
+  catalogPhotoUploads,
   catalogProducts,
   catalogProductSizes,
   categories,
@@ -52,6 +54,8 @@ beforeAll(async () => {
 
 // The other files share this database and empty some of the tables these rows point at.
 afterAll(async () => {
+  await db.delete(catalogPhotoUploads);
+  await db.delete(catalogPhotos);
   await db.delete(catalogProductSizes);
   await db.delete(catalogProducts);
   await db.delete(sizeValues);

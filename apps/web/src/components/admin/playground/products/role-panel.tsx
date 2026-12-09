@@ -1,5 +1,5 @@
 /** The "Try as" switch, and what the chosen role can and cannot do, with the reason. */
-import { can, changeMode, type AdminRole } from '@argiva/domain';
+import { can, changeMode, mayClearPrice, type AdminRole } from '@argiva/domain';
 import styles from '../../admin.module.css';
 import own from '../playground.module.css';
 
@@ -32,8 +32,15 @@ function abilities(role: AdminRole): { can: boolean; what: string; why: string }
         mode === 'apply'
           ? 'A price you save is used at once.'
           : mode === 'request'
-            ? 'A price you send waits until the Owner approves it. Charge changes apply at once.'
+            ? 'A price you send waits until the Owner approves it. Charge changes apply at once, unless they would clear a saved price.'
             : 'The Owner and Managers set prices. A saved price or charge cannot be changed by this role.',
+    },
+    {
+      can: mayClearPrice(role),
+      what: 'Make a change that clears or removes a saved price',
+      why: mayClearPrice(role)
+        ? 'A calculator weight or a piece’s charges, or removing a priced size.'
+        : 'Only the Owner. Ask the Owner to make the change.',
     },
     {
       can: can(role, 'pricing.approve'),

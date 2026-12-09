@@ -1,12 +1,21 @@
 import type { AdminAction } from '@argiva/domain';
 import { redirect } from 'next/navigation';
-import { AdminAccessError, getAdminAccess, requireAdmin, type AccessOutcome, type Viewer } from '../auth/guard';
+import {
+  AdminAccessError,
+  getAdminAccess,
+  requireAdmin,
+  requireAdminSession,
+  type AccessOutcome,
+  type AdminSession,
+  type Viewer,
+} from '../auth/guard';
 
 /**
  * How admin pages and server actions use the access guard. Everything is decided on the server,
  * from the database, on every request:
  * - a page behind sign-in starts with `openAdminPage(action)`;
- * - a server action behind sign-in starts with `openAdminAction(action)`;
+ * - a server action behind sign-in starts with `openAdminAction(action)`, or with
+ *   `openAdminSessionAction(action)` where the service checks the session again (photo uploads);
  * - the change-password, set-up and code steps start with `requireStep(step)`;
  * - the sign-in page starts with `leaveSignIn()`.
  */
@@ -58,10 +67,25 @@ export async function openAdminAction(action: AdminAction): Promise<AdminActionG
   try {
     return { allowed: true, viewer: await requireAdmin(action) };
   } catch (error) {
-    if (!(error instanceof AdminAccessError)) throw error;
-    if (error.outcome !== 'forbidden') redirect(pathFor(error.outcome));
-    return { allowed: false, message: FORBIDDEN_MESSAGE };
+    return refusedAction(error);
   }
+}
+
+export type AdminSessionGate = { allowed: true; session: AdminSession } | { allowed: false; message: string };
+
+/** As `openAdminAction`, with the session exactly as `requireAdminSession` gives it. */
+export async function openAdminSessionAction(action: AdminAction): Promise<AdminSessionGate> {
+  try {
+    return { allowed: true, session: await requireAdminSession(action) };
+  } catch (error) {
+    return refusedAction(error);
+  }
+}
+
+function refusedAction(error: unknown): { allowed: false; message: string } {
+  if (!(error instanceof AdminAccessError)) throw error;
+  if (error.outcome !== 'forbidden') redirect(pathFor(error.outcome));
+  return { allowed: false, message: FORBIDDEN_MESSAGE };
 }
 
 export type SignInStep = 'change_password' | 'enrol_code' | 'enter_code';

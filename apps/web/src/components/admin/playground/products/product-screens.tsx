@@ -1,6 +1,6 @@
 'use client';
 
-/** A practice product's four steps, built from the real screens' own parts. */
+/** A practice product's steps, built from the real screens' own parts. */
 import { can, mayEditDetails } from '@argiva/domain';
 import type { PriceResult } from '@argiva/pricing';
 import { Button } from '@argiva/ui';
@@ -8,25 +8,19 @@ import styles from '../../admin.module.css';
 import { CheckSummary } from '../../products/check-summary';
 import { DetailsForm } from '../../products/details-form';
 import { DetailsSummary } from '../../products/details-summary';
+import { PhotosStep } from '../../products/photos-step';
 import { PriceStep, targetsOf } from '../../products/price-step';
 import { ProductActionButtons } from '../../products/product-action-buttons';
+import { PublishButtons } from '../../products/publish-buttons';
 import productStyles from '../../products/products.module.css';
 import { SizesStep } from '../../products/sizes-step';
 import { STATE_LABELS } from '../../../../lib/product-labels';
+import { PRODUCT_STEPS, type ProductStep } from '../../../../lib/product-steps';
 import type { ProductView } from '../../../../server/admin/product-reads';
 import type { PracticeAnswers } from './practice-answers';
 import { suggestPrice } from './price-actions';
 import type { PracticeProducts, TryAs } from './types';
 import { practiceChoices, practiceRequests } from './views';
-
-export const STEPS = [
-  ['details', '1 Details'],
-  ['sizes', '2 Sizes and pieces'],
-  ['price', '3 Price'],
-  ['check', '4 Check'],
-] as const;
-
-export type Step = (typeof STEPS)[number][0];
 
 export function NewProduct({ state, answers }: { state: PracticeProducts; answers: PracticeAnswers }) {
   return <DetailsForm action={answers.saveDetails} suggest={answers.suggestCode(state)} choices={practiceChoices(state)} />;
@@ -58,9 +52,9 @@ export function ProductScreen({
   state: PracticeProducts;
   tryAs: TryAs;
   product: ProductView;
-  step: Step;
+  step: ProductStep;
   answers: PracticeAnswers;
-  onStep: (step: Step) => void;
+  onStep: (step: ProductStep) => void;
   onBack: () => void;
   onApprovals: () => void;
 }) {
@@ -92,7 +86,7 @@ export function ProductScreen({
       </ul>
       <nav aria-label="Product steps">
         <ol className={productStyles.steps}>
-          {STEPS.map(([id, label]) => (
+          {PRODUCT_STEPS.map(([id, label]) => (
             <li key={id}>
               <Button variant={id === step ? 'primary' : 'outline'} aria-current={id === step ? 'step' : undefined} onClick={() => onStep(id)}>
                 {label}
@@ -125,6 +119,18 @@ export function ProductScreen({
           </>
         )
       ) : null}
+      {step === 'photos' ? (
+        <>
+          <PhotosStep
+            practice
+            product={product}
+            editable={can(tryAs, 'products.edit') && mayEditDetails(tryAs, product.state)}
+            uploadsOn
+            actions={answers.photos}
+            next={<div className={styles.actions}>{link('Next: sizes and pieces', () => onStep('sizes'))}</div>}
+          />
+        </>
+      ) : null}
       {step === 'sizes' ? (
         <SizesStep
           product={product}
@@ -142,7 +148,7 @@ export function ProductScreen({
           suggestions={suggestionsFor(state, tryAs, product)}
           stale={new Set(practiceRequests(state).filter((one) => one.stale).map((one) => one.id))}
           actions={answers}
-          sizesLink={link('step 2', () => onStep('sizes'))}
+          sizesLink={link('step 3', () => onStep('sizes'))}
           decideLink={(label) => link(`${label} in Approvals`, onApprovals)}
           next={<div className={styles.actions}>{link('Next: check', () => onStep('check'))}</div>}
         />
@@ -150,6 +156,14 @@ export function ProductScreen({
       {step === 'check' ? (
         <>
           <CheckSummary product={product} />
+          {product.state === 'archived' ? null : (
+            <PublishButtons
+              product={product}
+              role={tryAs}
+              publish={answers.publishProduct}
+              unpublish={answers.unpublishProduct}
+            />
+          )}
           <h2>Copy or archive</h2>
           {actions}
         </>

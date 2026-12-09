@@ -10,6 +10,7 @@ import {
   freeProductCode,
   isSizeInUse,
   losesCharges,
+  lostForPublishing,
   mayEditDetails,
   planSizeValues,
   structureLocked,
@@ -30,6 +31,7 @@ import {
   CHARGES_LOCKED_BY_CHANGES,
   COPY_CATEGORY_DEACTIVATED,
   COPY_SILVER_DEACTIVATED,
+  neededWhilePublishedMessage,
   orphanedPieceChargesMessage,
   refusalFor,
 } from '../../../../lib/refusal-messages';
@@ -151,6 +153,14 @@ function update(state: PracticeProducts, tryAs: TryAs, id: string, parsed: Produ
   }
   const details = checked(state, wanted, current);
   if (canonical(current) === canonical(details)) stop('nothing_changed');
+  if (product.state === 'published') {
+    // The details alone: saving them cannot take away photos, prices or stock.
+    const lost = lostForPublishing(
+      { ...current, photos: [], sizes: [], pieces: [] },
+      { ...details, photos: [], sizes: [], pieces: [] },
+    );
+    if (lost.length) stop('needed_while_published', neededWhilePublishedMessage(lost));
+  }
   checkPieceChargesKept(state, product, current, details);
   checkCodeFree(state, details.code, id);
   // Size rows belong to one size list (or to "one size"), so changing the list removes them.
@@ -170,7 +180,7 @@ function update(state: PracticeProducts, tryAs: TryAs, id: string, parsed: Produ
 
 const blank = (details: ProductDetails, id: string): PracticeProduct => {
   const now = new Date().toISOString();
-  return { ...details, id, state: 'draft', nextPieceNumber: 1, createdAt: now, updatedAt: now, sizes: [], pieces: [] };
+  return { ...details, id, state: 'draft', nextPieceNumber: 1, createdAt: now, updatedAt: now, sizes: [], pieces: [], photos: [] };
 };
 
 /** Creates (no `id`) a draft, or replaces a product's details. Anything left out is cleared. */

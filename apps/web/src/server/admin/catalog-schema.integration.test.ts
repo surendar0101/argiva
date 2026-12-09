@@ -1,5 +1,7 @@
 // Runs against the throwaway Postgres prepared by test/integration-database.ts (pnpm test:integration).
 import {
+  catalogPhotos,
+  catalogPhotoUploads,
   catalogPieces,
   catalogProductOccasions,
   catalogProducts,
@@ -12,8 +14,9 @@ import {
   sizeLists,
   sizeValues,
   stockSettings,
+  users,
 } from '@argiva/db';
-import { eq } from 'drizzle-orm';
+import { and, asc, count, eq, gt, isNull, lte } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 /** What the database itself refuses, whatever the application code does. */
@@ -39,6 +42,7 @@ async function refusedBy(statement: PromiseLike<unknown>): Promise<string> {
 
 let categoryId: string;
 let silverCategoryId: string;
+let userId: string;
 
 beforeAll(async () => {
   const [category] = await db.insert(categories).values({ name: 'Catalog test', slug: unique('catalog-test') }).returning();
@@ -48,11 +52,18 @@ beforeAll(async () => {
     .values({ name: unique('Silver'), ratePaisePerGram: 10000, purity: '92.5', finish: 'plain', lines: [] })
     .returning();
   silverCategoryId = silver!.id;
+  const [user] = await db
+    .insert(users)
+    .values({ name: 'Catalog test', email: `${unique('catalog')}@example.test`, role: 'owner' })
+    .returning();
+  userId = user!.id;
 });
 
 // The other files share this database and empty some of the tables these rows point at.
 afterAll(async () => {
   await db.delete(catalogProductOccasions);
+  await db.delete(catalogPhotoUploads);
+  await db.delete(catalogPhotos);
   await db.delete(catalogPieces);
   await db.delete(catalogProductSizes);
   await db.delete(catalogProducts);
@@ -62,6 +73,7 @@ afterAll(async () => {
   await db.delete(stockSettings);
   await db.delete(silverCategories).where(eq(silverCategories.id, silverCategoryId));
   await db.delete(categories).where(eq(categories.id, categoryId));
+  await db.delete(users).where(eq(users.id, userId));
   await closeDb();
 });
 
@@ -216,6 +228,143 @@ describe('sizes and pieces', () => {
     expect(await refusedBy(db.insert(catalogProductOccasions).values(row))).toBe(
       'catalog_product_occasions_product_id_occasion_id_pk',
     );
+  });
+});
+
+const photo = (productId: string, over: Partial<typeof catalogPhotos.$inferInsert> = {}) => ({
+  productId,
+  position: 0,
+  keyPrefix: unique(`photos/${productId}`),
+  width: 1200,
+  height: 900,
+  alt: 'Toe ring',
+  createdBy: userId,
+  ...over,
+});
+
+const upload = (productId: string, over: Partial<typeof catalogPhotoUploads.$inferInsert> = {}) => ({
+  productId,
+  key: unique('pending/'),
+  contentType: 'image/jpeg',
+  bytes: 1000,
+  createdBy: userId,
+  expiresAt: new Date(Date.now() + 600_000),
+  ...over,
+});
+
+async function addPhoto(productId: string, over: Partial<typeof catalogPhotos.$inferInsert> = {}) {
+  const [row] = await db.insert(catalogPhotos).values(photo(productId, over)).returning();
+  return row!;
+}
+
+async function addPiece(productId: string) {
+  const { id: sizeId } = await addSize(productId);
+  const [piece] = await db
+    .insert(catalogPieces)
+    .values({ productId, sizeId, code: unique('PIECE'), state: 'waiting_price' })
+    .returning();
+  return piece!;
+}
+
+describe('photos and publishing', () => {
+  it('starts a product unpublished and records who published it', async () => {
+    const product = await addProduct();
+    expect([product.publishedAt, product.publishedBy]).toEqual([null, null]);
+    const missing = db
+      .update(catalogProducts)
+      .set({ publishedBy: '00000000-0000-4000-8000-000000000000' })
+      .where(eq(catalogProducts.id, product.id));
+    expect(await refusedBy(missing)).toBe('catalog_products_published_by_users_id_fk');
+  });
+
+  it.each([
+    ['photo', catalogPhotos, photo, 'catalog_photos_piece_product_fk'],
+    ['upload', catalogPhotoUploads, upload, 'catalog_photo_uploads_piece_product_fk'],
+  ] as const)("refuses a %s on another product's piece", async (_, table, values, key) => {
+    const mine = await addProduct({ tracking: 'piece' });
+    const other = await addProduct({ tracking: 'piece' });
+    const piece = await addPiece(mine.id);
+    const otherPiece = await addPiece(other.id);
+    expect(await refusedBy(db.insert(table).values(values(mine.id, { pieceId: otherPiece.id })))).toBe(key);
+    expect(await refusedBy(db.insert(table).values(values(mine.id, { pieceId: piece.id })))).toBe('accepted');
+    expect(await refusedBy(db.insert(table).values(values(mine.id, { pieceId: null })))).toBe('accepted');
+  });
+
+  it('refuses a file place or upload key used twice', async () => {
+    const { id: productId } = await addProduct();
+    const first = await addPhoto(productId);
+    expect(await refusedBy(db.insert(catalogPhotos).values(photo(productId, { keyPrefix: first.keyPrefix })))).toBe(
+      'catalog_photos_key_prefix_unique',
+    );
+    const waiting = upload(productId);
+    await db.insert(catalogPhotoUploads).values(waiting);
+    expect(await refusedBy(db.insert(catalogPhotoUploads).values(waiting))).toBe('catalog_photo_uploads_key_unique');
+  });
+
+  it('refuses impossible positions and sizes', async () => {
+    const { id: productId } = await addProduct();
+    expect(await refusedBy(db.insert(catalogPhotos).values(photo(productId, { position: -1 })))).toBe(
+      'catalog_photos_position_not_negative',
+    );
+    for (const side of ['width', 'height'] as const) {
+      expect(await refusedBy(db.insert(catalogPhotos).values(photo(productId, { [side]: 0 })))).toBe(
+        'catalog_photos_size_positive',
+      );
+    }
+    expect(await refusedBy(db.insert(catalogPhotoUploads).values(upload(productId, { bytes: 0 })))).toBe(
+      'catalog_photo_uploads_bytes_positive',
+    );
+  });
+
+  it('lets a waiting upload replace only a photo of the same product, and drops it with that photo', async () => {
+    const { id: productId } = await addProduct();
+    const { id: otherId } = await addProduct();
+    const mine = await addPhoto(productId);
+    const theirs = await addPhoto(otherId);
+    expect(
+      await refusedBy(db.insert(catalogPhotoUploads).values(upload(productId, { replacesPhotoId: theirs.id }))),
+    ).toBe('catalog_photo_uploads_replaces_product_fk');
+    const [waiting] = await db
+      .insert(catalogPhotoUploads)
+      .values(upload(productId, { replacesPhotoId: mine.id }))
+      .returning();
+    // Replacing in place keeps the row, so the waiting upload stays.
+    await db.update(catalogPhotos).set({ keyPrefix: unique('photos/new') }).where(eq(catalogPhotos.id, mine.id));
+    const found = () => db.select().from(catalogPhotoUploads).where(eq(catalogPhotoUploads.id, waiting!.id));
+    expect(await found()).toHaveLength(1);
+    await db.delete(catalogPhotos).where(eq(catalogPhotos.id, mine.id));
+    expect(await found()).toEqual([]);
+  });
+
+  it("counts and orders a product's own photos apart from a piece's, and finds expired uploads", async () => {
+    const { id: productId } = await addProduct({ tracking: 'piece' });
+    const piece = await addPiece(productId);
+    const second = await addPhoto(productId, { position: 1 });
+    const first = await addPhoto(productId, { position: 0 });
+    await addPhoto(productId, { pieceId: piece.id });
+    const now = new Date();
+    const expired = upload(productId, { expiresAt: new Date(now.getTime() - 1000) });
+    await db.insert(catalogPhotoUploads).values([expired, upload(productId), upload(productId, { pieceId: piece.id })]);
+
+    const own = and(eq(catalogPhotos.productId, productId), isNull(catalogPhotos.pieceId));
+    const ordered = await db.select().from(catalogPhotos).where(own).orderBy(asc(catalogPhotos.position));
+    expect(ordered.map((row) => row.id)).toEqual([first.id, second.id]);
+    const [pending] = await db
+      .select({ total: count() })
+      .from(catalogPhotoUploads)
+      .where(
+        and(
+          eq(catalogPhotoUploads.productId, productId),
+          isNull(catalogPhotoUploads.pieceId),
+          gt(catalogPhotoUploads.expiresAt, now),
+        ),
+      );
+    expect(pending!.total).toBe(1);
+    const old = await db
+      .select({ key: catalogPhotoUploads.key })
+      .from(catalogPhotoUploads)
+      .where(and(eq(catalogPhotoUploads.productId, productId), lte(catalogPhotoUploads.expiresAt, now)));
+    expect(old).toEqual([{ key: expired.key }]);
   });
 });
 

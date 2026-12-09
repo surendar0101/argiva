@@ -9,3 +9,5 @@
 .data
 sdd
 docs
+neon.env
+config.env

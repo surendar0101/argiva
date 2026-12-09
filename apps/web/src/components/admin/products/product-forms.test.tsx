@@ -231,7 +231,7 @@ describe('charges on the price step', () => {
         suggestions={{}}
         stale={new Set()}
         actions={{ savePrice: action(), saveCharges: action(), savePieceCharges: action() }}
-        sizesLink="step 2"
+        sizesLink="step 3"
         decideLink={(label) => label}
         next={null}
       />,
