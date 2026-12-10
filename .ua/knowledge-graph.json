@@ -22196,7 +22196,7 @@
       "type": "file",
       "name": "index.ts",
       "filePath": "apps/edge/src/index.ts",
-      "summary": "Cloudflare Worker entry that wires fetch events to forwardRequest.",
+      "summary": "Cloudflare Worker entry that wires fetch events to handleRequest.",
       "tags": [
         "entry-point",
         "edge",
@@ -22329,7 +22329,7 @@
       "type": "config",
       "name": "wrangler.jsonc",
       "filePath": "apps/edge/wrangler.jsonc",
-      "summary": "Wrangler configuration defining the staging and production Workers, their custom domains and origin Cloud Run URLs.",
+      "summary": "Wrangler configuration for the staging and production Workers: custom domains, origin addresses, and SITE_MODE (staging open, production closed).",
       "tags": [
         "configuration",
         "cloudflare",
@@ -23329,6 +23329,91 @@
         "persistence",
         "guide",
         "playground"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:apps/edge/src/coming-soon.ts",
+      "type": "file",
+      "name": "coming-soon.ts",
+      "filePath": "apps/edge/src/coming-soon.ts",
+      "summary": "Serves the coming-soon page while the shop is closed; only SITE_MODE set to exactly \"open\" forwards visitors to the shop.",
+      "tags": [
+        "edge",
+        "cloudflare-worker",
+        "coming-soon",
+        "security",
+        "tested"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:apps/edge/src/coming-soon.ts:handleRequest",
+      "type": "function",
+      "name": "handleRequest",
+      "filePath": "apps/edge/src/coming-soon.ts",
+      "summary": "Chooses between forwarding to the shop and the coming-soon page, staying closed unless told to open.",
+      "tags": [
+        "edge",
+        "routing"
+      ],
+      "complexity": "simple",
+      "lineRange": [
+        84,
+        88
+      ]
+    },
+    {
+      "id": "file:apps/edge/src/coming-soon.test.ts",
+      "type": "file",
+      "name": "coming-soon.test.ts",
+      "filePath": "apps/edge/src/coming-soon.test.ts",
+      "summary": "Tests that the shop stays closed unless SITE_MODE is exactly open, and checks the coming-soon page, headers and redirects.",
+      "tags": [
+        "test",
+        "unit-test",
+        "edge"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:scripts/edge-config.test.mjs",
+      "type": "file",
+      "name": "edge-config.test.mjs",
+      "filePath": "scripts/edge-config.test.mjs",
+      "summary": "Checks the Worker settings: staging open, production closed while its shop address is a placeholder.",
+      "tags": [
+        "test",
+        "node-test",
+        "edge",
+        "configuration"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "pipeline:.github/workflows/site-check.yml",
+      "type": "pipeline",
+      "name": "site-check.yml",
+      "filePath": ".github/workflows/site-check.yml",
+      "summary": "Daily GitHub Actions check that the website answers and the domain still publishes its mail records.",
+      "tags": [
+        "ci-cd",
+        "github-actions",
+        "monitoring"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/superpowers/specs/2026-12-10-production-readiness-design.md",
+      "type": "document",
+      "name": "2026-12-10-production-readiness-design.md",
+      "filePath": "docs/superpowers/specs/2026-12-10-production-readiness-design.md",
+      "summary": "Design for preparing production at no cost with the shop closed behind a coming-soon page.",
+      "tags": [
+        "documentation",
+        "design-spec",
+        "edge",
+        "cost"
       ],
       "complexity": "simple"
     }
@@ -40921,14 +41006,6 @@
       "recoveredFromImportMap": true
     },
     {
-      "source": "file:apps/edge/src/index.ts",
-      "target": "file:apps/edge/src/forward.ts",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7,
-      "recoveredFromImportMap": true
-    },
-    {
       "source": "file:apps/ui-preview/src/App.tsx",
       "target": "file:apps/ui-preview/src/App.module.css",
       "type": "imports",
@@ -52055,6 +52132,76 @@
       "direction": "forward",
       "weight": 0.7,
       "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:apps/edge/src/coming-soon.ts",
+      "target": "function:apps/edge/src/coming-soon.ts:handleRequest",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:apps/edge/src/coming-soon.ts",
+      "target": "function:apps/edge/src/coming-soon.ts:handleRequest",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:apps/edge/src/coming-soon.ts",
+      "target": "file:apps/edge/src/forward.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/edge/src/coming-soon.test.ts",
+      "target": "file:apps/edge/src/coming-soon.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/edge/src/coming-soon.ts",
+      "target": "file:apps/edge/src/coming-soon.test.ts",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:apps/edge/src/index.ts",
+      "target": "file:apps/edge/src/coming-soon.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "config:apps/edge/wrangler.jsonc",
+      "target": "file:apps/edge/src/coming-soon.ts",
+      "type": "configures",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:scripts/edge-config.test.mjs",
+      "target": "config:apps/edge/wrangler.jsonc",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/specs/2026-12-10-production-readiness-design.md",
+      "target": "file:apps/edge/src/coming-soon.ts",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "pipeline:.github/workflows/site-check.yml",
+      "target": "file:apps/edge/src/coming-soon.ts",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
     }
   ],
   "layers": [
@@ -52256,7 +52403,9 @@
         "document:apps/edge/README.md",
         "config:apps/edge/package.json",
         "config:apps/edge/tsconfig.json",
-        "config:apps/edge/wrangler.jsonc"
+        "config:apps/edge/wrangler.jsonc",
+        "file:apps/edge/src/coming-soon.ts",
+        "file:apps/edge/src/coming-soon.test.ts"
       ]
     },
     {
@@ -52698,7 +52847,8 @@
         "file:packages/config/src/schema.ts",
         "file:scripts/smoke.mjs",
         "file:scripts/smoke.test.mjs",
-        "file:scripts/workflows.test.mjs"
+        "file:scripts/workflows.test.mjs",
+        "file:scripts/edge-config.test.mjs"
       ]
     },
     {
@@ -52717,7 +52867,8 @@
         "service:docker-compose.yml:web",
         "service:.dockerignore",
         "pipeline:.github/workflows/ci.yml",
-        "pipeline:.github/workflows/deploy.yml"
+        "pipeline:.github/workflows/deploy.yml",
+        "pipeline:.github/workflows/site-check.yml"
       ]
     },
     {
@@ -52784,7 +52935,8 @@
         "document:packages/config/README.md",
         "document:packages/db/README.md",
         "document:packages/domain/README.md",
-        "document:docs/adr/README.md"
+        "document:docs/adr/README.md",
+        "document:docs/superpowers/specs/2026-12-10-production-readiness-design.md"
       ]
     }
   ],

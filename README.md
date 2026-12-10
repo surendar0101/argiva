@@ -11,7 +11,7 @@ The current build includes the storefront (home and collection pages, product de
 | Path | What it is |
 | --- | --- |
 | `apps/web` | The Next.js 16 website: the shop (collections, products, cart, search, brand and policy pages, SEO), the admin at `/admin`, `/api/health` and `/api/ready` |
-| `apps/edge` | A small Cloudflare Worker that forwards the domain to the website on Cloud Run and adds a shared secret (setup: [section 10](docs/setup.md#10-domain-and-cloudflare); not yet tried against a real Cloudflare account) |
+| `apps/edge` | A small Cloudflare Worker that forwards the domain to the website on Cloud Run and adds a shared secret (setup: [section 10](docs/setup.md#10-domain-and-cloudflare); until the shop opens, the main domain shows a coming-soon page) |
 | `apps/ui-preview` | A preview page for the design system's components and themes |
 | `packages/ui` | Shared React components, themes and fonts |
 | `packages/design-tokens` | Colours, type and spacing for each theme |

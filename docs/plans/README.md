@@ -35,7 +35,8 @@ The stages bring part of Phase 6 (admin) forward and finish most of what Phase 4
 | Phase 2, foundations | App, tooling, CI, staging setup | [Plan](2026-10-31-phase-2-foundations.md) |
 | Phase 3, domain core | Database, composition labels, first pricing code. Gaps are picked up in Stages 1 to 4 and Phase 5 | [Plan](2026-11-02-phase-3-domain-core.md) |
 | Phase 4, storefront | Shop pages, cart, search, draft policies, SEO. Gaps are picked up in Stages 2 and 4 | [Plan](2026-11-12-phase-4-storefront.md) |
-| Domain route (Cloudflare) | A Cloudflare Worker forwards the domain to Cloud Run; the site refuses requests that skip it (built; not yet tried against a real Cloudflare account, and the owner's setup in [setup guide section 10](../setup.md#10-domain-and-cloudflare) is still to do) | [Plan](../superpowers/plans/2026-12-09-domain-cloudflare-forwarding.md), [ADR 0020](../adr/0020-cloudflare-worker-in-front-of-cloud-run.md) |
+| Domain route (Cloudflare) | A Cloudflare Worker forwards the domain to Cloud Run; the site refuses requests that skip it (live on staging; the main domain shows a coming-soon page until the shop opens) | [Plan](../superpowers/plans/2026-12-09-domain-cloudflare-forwarding.md), [ADR 0020](../adr/0020-cloudflare-worker-in-front-of-cloud-run.md) |
+| Email and production readiness, shop closed | Zoho mailbox (free), coming-soon page at argivasilvers.com, GitHub security settings, daily site check, costs kept to free limits. Left for just before opening: the production release and backups | [Design](../superpowers/specs/2026-12-10-production-readiness-design.md) |
 | Stabilisation | Faults from the audit fixed, database updates on deploy, browser tests. Committed, not yet released | [Plan](../superpowers/plans/2026-11-26-stabilisation.md) |
 
 ## Left to do, in order

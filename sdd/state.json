@@ -21,9 +21,9 @@
     "Free tiers only for the whole system; nothing paid unless the business booms (owner, 2026-12-10). Domain renewal and per-sale payment fees are the only known exceptions."
   ],
   "currentPhase": "stage-2-products-stock",
-  "currentStep": "2026-12-10: production readiness built and tested, uncommitted (coming-soon page, daily check, config.env untracked, docs). Owner: commit and merge, then the owner steps in docs/setup.md 10.6, 12 and 13.",
+  "currentStep": "2026-12-10: production readiness (shop closed) DONE and verified. Next: Stage 3, price changes (owner to say go).",
   "awaitingOwner": [
-    "Owner: (1) commit on a new branch, PR, merge after CI; (2) docs/setup.md 10.6: Cloudflare records and deploy the production Worker; (3) section 12: secrets clean-up, budget alert, free-trial check; (4) section 13: GitHub security. The agent guides each step.",
+    "Owner: commit the closing notes and code map (branch production-readiness-notes), then say go for Stage 3.",
     "Owner will test staging and the admin later (create first Owner: docs/setup.md section 8).",
     "Optional (does not block): trim sdd/state.json (about 55 KB, read every session) by moving finished history into the sdd logs. Recommended: yes.",
     "Decide (does not block yet): with GST on and ₹10 or ₹50 rounding, the final can fall below your price before tax (₹121 + GST can become ₹100). Recommended: after GST always round to the nearest rupee or only upward.",
@@ -184,10 +184,11 @@
     "[done] Domain design approved; plan written and self-reviewed: docs/superpowers/plans/2026-12-09-domain-cloudflare-forwarding.md",
     "[todo] Owner reviews the domain plan; then execute Tasks 1-5 (subagent-driven, after or alongside 2b Task 8), then the staging cut-over (Task 6)",
     "[done] 2026-12-10: email setup (Zoho free, docs, test passed)",
-    "[in progress] Production readiness: built; waiting for owner's merge and steps. Then: update .ua/ code map, next shop stage (Stage 3)",
+    "[done] 2026-12-10: production readiness, shop closed",
     "[todo] Before checkout (Phase 5): set up Resend (free tier) for order emails",
     "[todo] Before the shop opens: combine each environment's secrets into one, production release, backups, data-charge review",
-    "[todo] By 2027-01-24: with the owner, check Google Billing Reports with promotional credits unticked; real cost should be about zero before the credit ends on 2027-01-31"
+    "[todo] By 2027-01-24: with the owner, check Google Billing Reports with promotional credits unticked; real cost should be about zero before the credit ends on 2027-01-31",
+    "[todo] Stage 3, price changes: start with brainstorming, then plan"
   ],
   "phases": [
     {
