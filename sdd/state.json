@@ -1,7 +1,7 @@
 {
   "$comment": "Single source of truth for resuming ARGIVA work in any agentic editor. Update after every decision or completed task.",
   "project": "ARGIVA Silvers e-commerce platform",
-  "updated": "2026-12-09",
+  "updated": "2026-12-10",
   "sources": {
     "prompt": ".github/prompts/scaffold-argiva.prompt.md",
     "brandContent": "docs/brand-content.md",
@@ -17,13 +17,13 @@
     "Docs every phase: the last task of each phase plan updates README.md, docs/setup.md (owner accounts/services), docs/runbook.md (operations), a README per new app/package, ADRs and the docs/README.md index; the phase isn't done without it.",
     "With every code change, update the docs and the Understand-Anything graph in .ua/ (owner, 2026-11-26).",
     "Every new admin feature can be tried in the practice playground, in the same release (owner, 2026-12-08).",
-    "During builds, save progress after every step (state.json, stage log, ledger, RESUME.md) so work can resume if credits run out (owner, 2026-12-08)."
+    "During builds, save progress after every step (state.json, stage log, ledger, RESUME.md) so work can resume if credits run out (owner, 2026-12-08).",
+    "Free tiers only for the whole system; nothing paid unless the business booms (owner, 2026-12-10). Domain renewal and per-sale payment fees are the only known exceptions."
   ],
   "currentPhase": "stage-2-products-stock",
-  "currentStep": "2026-12-10: code map updated (uncommitted). Staging verified. Next: owner commits; then decide email setup vs production.",
+  "currentStep": "2026-12-10: production readiness built and tested, uncommitted (coming-soon page, daily check, config.env untracked, docs). Owner: commit and merge, then the owner steps in docs/setup.md 10.6, 12 and 13.",
   "awaitingOwner": [
-    "Owner: commit the map update (.ua/ and sdd notes) on a new branch update-code-map, PR, merge. Also: your docs-fix commit is on LOCAL main (not pushed); the branch switch carries it.",
-    "Security fix (pre-existing): add neon.env and config.env to .dockerignore so local Docker builds stop copying them into the build layer. Recommended: yes, now.",
+    "Owner: (1) commit on a new branch, PR, merge after CI; (2) docs/setup.md 10.6: Cloudflare records and deploy the production Worker; (3) section 12: secrets clean-up, budget alert, free-trial check; (4) section 13: GitHub security. The agent guides each step.",
     "Owner will test staging and the admin later (create first Owner: docs/setup.md section 8).",
     "Optional (does not block): trim sdd/state.json (about 55 KB, read every session) by moving finished history into the sdd logs. Recommended: yes.",
     "Decide (does not block yet): with GST on and ₹10 or ₹50 rounding, the final can fall below your price before tax (₹121 + GST can become ₹100). Recommended: after GST always round to the nearest rupee or only upward.",
@@ -183,8 +183,10 @@
     "Owner: domain route to Cloud Run; remove tracked config.env",
     "[done] Domain design approved; plan written and self-reviewed: docs/superpowers/plans/2026-12-09-domain-cloudflare-forwarding.md",
     "[todo] Owner reviews the domain plan; then execute Tasks 1-5 (subagent-driven, after or alongside 2b Task 8), then the staging cut-over (Task 6)",
-    "[todo] Email setup (Zoho, Resend, SPF/DKIM/DMARC) as its own plan after staging works",
-    "[done] 2026-12-10: .ua/ map updated to f823481: 616 files, 1482 nodes, 3903 edges, 11 layers (new edge layer), 21-step tour, validation no issues. Uncommitted: owner to commit .ua/ and notes."
+    "[done] 2026-12-10: email setup (Zoho free, docs, test passed)",
+    "[in progress] Production readiness: built; waiting for owner's merge and steps. Then: update .ua/ code map, next shop stage (Stage 3)",
+    "[todo] Before checkout (Phase 5): set up Resend (free tier) for order emails",
+    "[todo] Before the shop opens: combine each environment's secrets into one, production release, backups, data-charge review"
   ],
   "phases": [
     {
@@ -710,7 +712,21 @@
     "dockerignoreEnvFiles": "2026-12-09: owner approved adding neon.env and config.env to .dockerignore; done.",
     "domainRoute": "2026-12-09: owner chose route A: Cloudflare free in front (DNS, proxy) with a small forwarding Worker to Cloud Run asia-south1. Domain only at Hostinger, no hosting plan. Design to cover: forwarded host for sign-in and server-action origin checks, visitor IP for rate limits (TRUSTED_PROXY_RANGES), blocking direct run.app access, staging.argivasilvers.com first.",
     "domainDesignApproved": "2026-12-09: owner approved the Cloudflare forwarding design ('okay').",
-    "r2Staging": "2026-12-09/10: owner created the R2 bucket argiva-photos-staging, set the four R2 GitHub variables on staging and stored two secrets (runtime account can read, verified). CORS must be changed to https://staging.argivasilvers.com once the Worker serves it. First real upload not yet tried. 2026-12-10: R2 CORS origin fixed to https://staging.argivasilvers.com; first real upload works."
+    "r2Staging": "2026-12-09/10: owner created the R2 bucket argiva-photos-staging, set the four R2 GitHub variables on staging and stored two secrets (runtime account can read, verified). CORS must be changed to https://staging.argivasilvers.com once the Worker serves it. First real upload not yet tried. 2026-12-10: R2 CORS origin fixed to https://staging.argivasilvers.com; first real upload works.",
+    "emailForNow": {
+      "date": "2026-12-10",
+      "mailbox": "Zoho Mail, free tier only (reverses the same-day Gmail-only decision)",
+      "cost": "Owner does not want to go beyond free tiers unless the business scales up greatly",
+      "domainDns": "Zoho India records live at Cloudflare, checked 2026-12-10; DMARC stays p=reject"
+    },
+    "productionReadiness": {
+      "date": "2026-12-10",
+      "scope": "Prepare production but keep the shop closed; coming-soon page at argivasilvers.com; then return to building the shop",
+      "comingSoonPage": "A: served by the Cloudflare Worker; SITE_MODE setting, closed unless exactly 'open'",
+      "budget": "Free tiers only for the whole system; nothing paid unless the business booms (owner, 2026-12-10). Domain renewal and per-sale payment fees are the only known exceptions.",
+      "postponed": "Production Cloud Run release, production edge secret and backups wait until just before opening",
+      "beforeOpening": "Bundle each environment's secrets into one Secret Manager secret; review data charges and hosting"
+    }
   },
   "openItems": [
     "Legal name, address, grievance officer contact, flat shipping fee amount",

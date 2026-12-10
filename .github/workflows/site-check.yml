@@ -1,0 +1,27 @@
+name: Site check
+# Free daily check; a failed run makes GitHub email whoever last edited the schedule.
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DOMAIN: argivasilvers.com
+    steps:
+      - name: The website answers
+        run: |
+          set -euo pipefail
+          page="$(curl -fsS --retry 5 --retry-delay 30 --retry-all-errors -m 60 "https://$DOMAIN/")"
+          grep -q 'ARGIVA' <<< "$page"
+      - name: The domain can receive mail
+        if: always()
+        run: |
+          set -euo pipefail
+          mx="$(dig +short MX "$DOMAIN")"
+          txt="$(dig +short TXT "$DOMAIN")"
+          grep -q 'zoho\.in\.$' <<< "$mx"
+          grep -q 'include:zoho\.in' <<< "$txt"

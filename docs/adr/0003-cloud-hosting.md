@@ -30,3 +30,6 @@ The owner asked for hosting that is **free when idle**, pay-per-use, under ₹10
 - Google Cloud needs a payment card on file.
 - Portable by design: a Docker image, plain Postgres and the S3 API can move to AWS, Azure or Kubernetes without code changes.
 - Neon's nearest region may be outside India. The region is set in config, and the privacy policy discloses where data is stored.
+
+## Update, 2026-12-10
+The owner wants the whole system on free tiers until the business grows a lot. So the production release and the weekly backups wait until just before the shop opens (the production database is empty until then), and uptime is checked by a GitHub Action instead of Google's alerting.

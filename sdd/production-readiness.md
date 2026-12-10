@@ -1,0 +1,34 @@
+# Production readiness log
+
+## 2026-12-10, first check (read-only)
+
+- Staging works at staging.argivasilvers.com; the last CI and deploy runs passed; photo storage and the edge secret are configured there.
+- argivasilvers.com still shows Hostinger's parked page. `apps/edge/wrangler.jsonc` still has the placeholder production address.
+- GitHub `production` environment: `APP_BASE_URL` is only `https://` (a deploy would refuse it); no required reviewer, so a release tag would deploy with no approval; no edge secret, R2 or proxy variables.
+- `config.env` (billing account ID, service account names) is still tracked in the public repository.
+- GitHub secret scanning and Dependabot security updates are off.
+- Dependency audit (production): 1 moderate, in a development tool (esbuild via drizzle-kit).
+- No checkout, payment or order code; no error or uptime monitoring in the app; contact and legal details show as coming soon; policies are drafts.
+- Roadmap rule: no launch before Stage 4 and Phase 8.
+
+## 2026-12-10, scope chosen
+
+- Owner chose 1: prepare production, keep the shop closed, show a coming-soon page, then go back to building the shop.
+
+## 2026-12-10, approach A chosen, design written
+
+- Owner chose A (Cloudflare Worker serves the page). Design: docs/superpowers/specs/2026-12-10-production-readiness-design.md, awaiting approval.
+- The old open item about adding neon.env and config.env to .dockerignore is already done; removed from awaitingOwner.
+
+## 2026-12-10, strict ₹0 budget
+
+- Owner: the entire system stays on free tiers unless the business booms; asked the agent to decide.
+- Found: 9 active Secret Manager versions (6 free). No Google data-transfer free amount from Mumbai. Google's alerting is becoming chargeable.
+- Decided: postpone the production release and backups until just before opening; use GitHub Actions for the alert; clean up secrets; lower the budget alert to ₹50. Design revised; building now.
+- To check with the owner: whether the Google account is still on its free trial, because a trial that ends without an upgrade stops staging.
+
+## 2026-12-10, built
+
+- Coming-soon page (apps/edge, SITE_MODE), daily Site check workflow, config.env untracked (local copy kept), docs: setup 10.6, 12, 13; runbook 9, 14; ADRs 0003, 0020.
+- Checked: Worker tests 44, script tests 135, lint, Worker deploy dry run; page at 320, 360 and 1280 px, no accessibility violations (axe).
+- Not proven: the live Worker at the real domain. The .ua/ code map is not updated yet. Site check will fail daily until the Worker is deployed.

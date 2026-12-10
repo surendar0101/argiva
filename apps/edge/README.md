@@ -18,6 +18,13 @@ against a real Cloudflare account or a real Cloud Run service**; the tests run a
 - A missing `EDGE_SHARED_SECRET`, `ORIGIN_URL` or `PUBLIC_HOST`, or an `ORIGIN_URL` that is not a URL,
   answers `500` with a plain text line naming the setting.
 
+## Coming-soon page
+
+`SITE_MODE` must be exactly `open` for a visitor to reach the shop (`src/coming-soon.ts`). Any other
+value, or none, shows the coming-soon page: `/` answers `200`, `/robots.txt` allows search engines,
+other paths redirect (`302`) to `/`, and the origin is never contacted, so `ORIGIN_URL` and
+`EDGE_SHARED_SECRET` are not needed. Production is `closed`; staging is `open`.
+
 ## Configuration
 
 - Domains and origins are in `wrangler.jsonc`, environments `staging` and `production`. Each is its
