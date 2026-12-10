@@ -1,6 +1,7 @@
 /** A waiting request set out for the approvals list, for Home and for practice. */
-import { categoryChanges, priceChanges, templateChanges } from '../../../lib/change-view';
+import { categoryChanges, offerChanges, priceChanges, templateChanges } from '../../../lib/change-view';
 import { formatWhen } from '../../../lib/when';
+import { priceText } from '../products/price-views';
 import type { PendingRequest } from '../../../server/admin/change-requests';
 import type { ApprovalView } from './approval-list';
 
@@ -19,6 +20,19 @@ export function approvalView(request: PendingRequest): ApprovalView {
       return { ...common, isNew: request.targetId === null, rows: categoryChanges(request.before, request.after) };
     case 'charge_template':
       return { ...common, isNew: request.targetId === null, rows: templateChanges(request.before, request.after) };
+    case 'product_offer':
+    case 'size_offer':
+    case 'piece_offer':
+      return {
+        ...common,
+        target: request.target,
+        productCode: request.product.code,
+        removes: request.removes,
+        ...(request.normal ? { normalText: priceText(request.normal) } : {}),
+        isNew: request.before === null,
+        unreadable: request.after === null && !request.removes,
+        rows: request.after === null && !request.removes ? [] : offerChanges(request.before, request.after),
+      };
     default:
       return {
         ...common,

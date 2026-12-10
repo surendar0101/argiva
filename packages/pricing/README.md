@@ -166,25 +166,16 @@ The customer pays exactly the chosen price. No rounding is applied at this step:
 
 ### 8. GST on
 
-GST is the chosen price × the GST rate, rounded half up to a paisa. Price plus GST is then rounded by the same rounding rule. The GST rate here (3%) is an example; the real one is a setting.
+GST is the chosen price × the GST rate, rounded half up to a paisa. Price plus GST is then rounded to the nearest whole rupee (₹1, nearest), whatever the shop's rounding rule is. The rounding rule shapes suggested prices (and percentage price changes), not the amount after GST. The GST rate here (3%) is an example; the real one is a setting.
 
-| Chosen | GST | Price plus GST | Rule | Final | Round-off |
-| --- | --- | --- | --- | --- | --- |
-| `319200` | `9576` | `328776` | ₹1 nearest | `328800` | `24` |
-| `50100` | `1503` | `51603` | ₹1 nearest | `51600` | `-3` |
-| `50` | `2` (from 1.5) | `52` | ₹1 nearest | `100` | `48` |
+| Chosen | GST | Price plus GST | Final | Round-off |
+| --- | --- | --- | --- | --- |
+| `319200` | `9576` | `328776` | `328800` | `24` |
+| `50100` | `1503` | `51603` | `51600` | `-3` |
+| `50` | `2` (from 1.5) | `52` | `100` | `48` |
+| `12100` (₹121) | `363` | `12463` | `12500` | `37` |
 
-### Warning: large rounding steps with GST
-
-With GST on, a ₹10 or ₹50 step can move the final amount a long way.
-
-| Chosen | GST | Price plus GST | Rule | Final | What happened |
-| --- | --- | --- | --- | --- | --- |
-| `10100` (₹101) | `303` | `10403` | ₹10 nearest | `10000` | Below the price **before** GST |
-| `12100` (₹121) | `363` | `12463` | ₹50 nearest | `10000` | Below the price **before** GST by ₹21 |
-| `1000` (₹10) | `30` | `1030` | ₹50 nearest | `5000` | Five times the price |
-
-In `nearest` mode the final can be below price plus GST by up to half a step (₹5 or ₹25), and so below the price before GST. `up` mode never goes below price plus GST, but can add almost a whole step. `gstPaise` is always worked out on the chosen price, whatever the final amount is. This is how the rule is currently defined; check it suits the business before choosing a large step.
+With GST on, the final is always a whole rupee and always `chosenPaise + gstPaise + roundOffPaise`. With a ₹50 step, a suggestion of ₹121 becomes ₹100 before GST and ₹103 after 3% GST, never a jump of tens of rupees after GST.
 
 ## Comparing before and after
 

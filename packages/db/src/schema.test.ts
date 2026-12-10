@@ -322,6 +322,9 @@ describe('Pricing administration tables', () => {
       'charge_template',
       'size_price',
       'piece_price',
+      'product_offer',
+      'size_offer',
+      'piece_offer',
     ]);
     expect(foreignKeys(changeRequests)).toEqual([
       'requested_by -> users.id no action',
@@ -661,5 +664,17 @@ describe('Migrations', () => {
     const unique = sql.findIndex((statement) => statement.includes('"catalog_pieces_id_product_unique"'));
     const firstUse = sql.findIndex((statement) => statement.includes('REFERENCES "public"."catalog_pieces"'));
     expect(unique).toBeLessThan(firstUse);
+  });
+
+  it('adds the offers table and an audit index in a new migration that only adds', () => {
+    const offers = files.find((file) => file.startsWith('0006_'));
+    expect(offers).toBeDefined();
+    expect(notAdditive(offers!)).toEqual([]);
+    const sql = statements(offers!);
+    expect(sql.flatMap((statement) => /^CREATE TABLE "(\w+)"/.exec(statement)?.[1] ?? [])).toEqual(['catalog_offers']);
+    // The only thing that touches an existing table is the history screen's index.
+    const onExisting = sql.filter((statement) => /"audit_logs"/.test(statement));
+    expect(onExisting).toHaveLength(1);
+    expect(onExisting[0]).toMatch(/^CREATE INDEX "audit_logs_created_at_idx" ON "audit_logs" USING btree \("created_at" DESC NULLS LAST,"id" DESC NULLS LAST\);$/);
   });
 });

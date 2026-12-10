@@ -1,0 +1,258 @@
+/* The price tables. Phone first: each row is a card; from 48rem they are table rows. */
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--argiva-space-3);
+}
+
+.bar .grow {
+  flex: 1 1 12rem;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--argiva-space-3);
+}
+
+.table {
+  display: block;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.table caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.table thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.table tbody,
+.table tr,
+.table th,
+.table td {
+  display: block;
+}
+
+.table tr {
+  display: grid;
+  gap: var(--argiva-space-2);
+  margin-bottom: var(--argiva-space-3);
+  padding: var(--argiva-space-3);
+  border: 1px solid var(--argiva-color-border-default);
+  background: var(--argiva-color-surface-raised);
+}
+
+.table tr[data-ticked] {
+  border-left: 3px solid var(--argiva-color-action-bg);
+}
+
+.table th {
+  text-align: left;
+}
+
+.table td.cell {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: var(--argiva-space-2);
+  align-items: baseline;
+}
+
+/* Says what each amount is, until the larger screens have column headings for it. */
+.label {
+  color: var(--argiva-color-text-muted);
+  font-size: var(--argiva-font-size-sm);
+}
+
+/* The label of a box in a row: on larger screens the column heading is seen, and this is still heard. */
+.fieldLabel {
+  color: var(--argiva-color-text-muted);
+  font-size: var(--argiva-font-size-sm);
+}
+
+.amount {
+  display: block;
+}
+
+.small {
+  color: var(--argiva-color-text-muted);
+  font-size: var(--argiva-font-size-sm);
+}
+
+.tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--argiva-size-tap-min);
+  min-height: var(--argiva-size-tap-min);
+}
+
+.tick input,
+.choice input {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  accent-color: var(--argiva-color-action-bg);
+}
+
+.choices {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--argiva-space-3);
+  min-height: var(--argiva-size-tap-min);
+}
+
+.badge {
+  display: inline-block;
+  margin-right: var(--argiva-space-2);
+  padding-inline: var(--argiva-space-2);
+  border: 1px solid currentColor;
+  font-size: var(--argiva-font-size-sm);
+}
+
+.why {
+  color: var(--argiva-color-feedback-error);
+}
+
+.typed {
+  display: grid;
+  gap: var(--argiva-space-1);
+}
+
+.panel {
+  display: grid;
+  gap: var(--argiva-space-3);
+  padding: var(--argiva-space-4);
+  border: 2px solid var(--argiva-color-action-bg);
+  background: var(--argiva-color-surface-raised);
+}
+
+.panel p,
+.panel ul {
+  margin: 0;
+}
+
+.skipped {
+  display: grid;
+  gap: var(--argiva-space-2);
+  padding-left: var(--argiva-space-4);
+}
+
+.change {
+  display: grid;
+  gap: var(--argiva-space-3);
+  margin: 0;
+  padding: var(--argiva-space-4);
+  border: 1px solid var(--argiva-color-border-default);
+  background: var(--argiva-color-surface-raised);
+}
+
+.change legend {
+  padding-inline: var(--argiva-space-2);
+  font-weight: var(--argiva-font-weight-strong);
+}
+
+.change .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--argiva-space-3);
+}
+
+.change .row > * {
+  flex: 1 1 9rem;
+}
+
+@media (min-width: 48rem) {
+  .table {
+    display: table;
+    table-layout: auto;
+  }
+
+  .table caption {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .table thead {
+    position: static;
+    display: table-header-group;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .table tbody {
+    display: table-row-group;
+  }
+
+  .table tr {
+    display: table-row;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-top: 1px solid var(--argiva-color-border-default);
+    background: none;
+  }
+
+  .table tr[data-ticked] {
+    border-left: 0;
+  }
+
+  .table th,
+  .table td {
+    display: table-cell;
+    padding: var(--argiva-space-2);
+    vertical-align: top;
+  }
+
+  .table td.cell {
+    display: table-cell;
+  }
+
+  .table thead th {
+    white-space: nowrap;
+  }
+
+  .table td .amount {
+    white-space: nowrap;
+  }
+
+  .cell .label {
+    display: none;
+  }
+
+  .fieldLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

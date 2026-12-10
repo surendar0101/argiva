@@ -59,6 +59,14 @@ export const MESSAGES = {
   invalid_price: 'Enter a price of more than zero rupees that is not too large.',
   no_price: 'A price cannot be worked out for this yet.',
   wrong_target: 'A calculator product tracked by piece is priced piece by piece, not by size.',
+  invalid_offer_value:
+    'For a whole product, enter a percentage off from 0.01 to 99.99. For a size or a piece, enter an offer price of more than zero rupees that is not too large.',
+  invalid_offer_dates: 'Enter real dates for when the offer starts and ends, or leave them empty.',
+  offer_dates_order: 'The offer cannot end before it starts. Choose an end date on or after the start date.',
+  offer_ended: 'The end date has already passed, so this offer would never run. Choose today or a later date, or leave it empty.',
+  offer_not_lower: 'An offer must be lower than the normal price. Enter a lower price.',
+  offer_no_price: 'There is no saved price to compare an offer with yet. Set a price first.',
+  offer_closed: 'A sold or withdrawn piece cannot have an offer.',
   already_decided: 'This request has already been approved or rejected.',
   superseded: 'This request was replaced or withdrawn by a newer change. Reload the page to see what is waiting now.',
   signed_out: 'Your sign-in is no longer complete, so nothing was saved. Reload the page, sign in as it asks, and try again.',
@@ -80,12 +88,28 @@ export const MESSAGES = {
 /** Said with `nothing_changed` when the request still waiting for the item is someone else's. */
 export const OTHERS_REQUEST_WAITING = `${MESSAGES.nothing_changed} Another request for this is still waiting for the Owner.`;
 
+/** Said with `nothing_changed` when the Manager's own request, with these very amounts, is still waiting. */
+export const OWN_REQUEST_WAITING = `${MESSAGES.nothing_changed} Your request with this price is already waiting for the Owner.`;
+
 /** Said with `busy` when other photos are being processed. */
 export const PHOTOS_BUSY = 'Other photos are being processed right now. Please try again in a moment.';
 
 /** When approving a price request that no longer matches. */
 export const STALE_PRICE_MESSAGE =
   'The price, or what it was worked out from (weight, silver rate, charges, rounding or GST), has changed since the request, so nothing was approved. Reject the request and ask for the price again.';
+
+/** When approving an offer request that was made against an offer that has since changed. */
+export const STALE_OFFER_MESSAGE =
+  'The offer was changed after the request was made, so nothing was approved. Reject the request and ask for the offer again.';
+
+/** The offer is not lower than the price it must stay under. `normal` is that price, already written out. */
+export const notLowerMessage = (normal: string) => `An offer must be lower than the normal price of ${normal}. Enter a lower price.`;
+
+/** When a ticked piece was sold or withdrawn while a list of prices was open. */
+export const NO_LONGER_FOR_SALE = 'This piece is no longer for sale, so its price was not changed.';
+
+/** When a price in a list no longer matches what the person saw. */
+export const PRICE_CHANGED_MESSAGE = 'This price changed while you were looking. Review it again.';
 
 export const CHARGES_LOCKED_BY_CHANGES =
   'This product has charge changes, so only the Owner or a Manager can change its silver category or the way it is priced.';

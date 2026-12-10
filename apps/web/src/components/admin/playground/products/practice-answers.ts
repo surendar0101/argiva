@@ -3,12 +3,13 @@
  * the real readers, runs the practice action and answers as the real one does. Nothing is sent.
  */
 import { can, type PieceState } from '@argiva/domain';
-import { unreadAnswer, savedAnswer } from '../../../../lib/pricing-answer';
+import { decidedTogetherAnswer, publishedAnswer, savedAnswer, unreadAnswer } from '../../../../lib/pricing-answer';
 import { readCategoryForm, readSettingsForm, type Read } from '../../../../lib/pricing-form';
 import { keptOverrides } from '../../../../lib/product-charges';
 import {
   readDetailsForm,
   readLimitForm,
+  readOfferForm,
   readOverridesForm,
   readPieceWeightForm,
   readPiecesForm,
@@ -21,12 +22,14 @@ import {
 import { PIECE_STATE_LABELS } from '../../../../lib/product-labels';
 import { MESSAGES } from '../../../../lib/refusal-messages';
 import { quickRefusal, type UploadProblem, type UploadStage, type UploadTarget } from '../../products/photos-flow';
-import type { CodeState, DecisionState, PricingFormState } from '../../form-state';
+import type { BatchDecisionState, CodeState, DecisionState, PricingFormState, PublishState } from '../../form-state';
+import type { PublishRowInput } from '../../prices/types';
 import { archive, copyProduct, saveList, saveProduct, suggestCode } from './catalog-actions';
 import { addPhoto, removePhoto, reorderPhotos, replacePhoto, setPhotoAlt } from './photo-actions';
 import type { PhotoUrls } from './photo-urls';
 import { setPublished } from './publish-actions';
-import { decideRequest, savePrice, saveSettings, saveSilver } from './price-actions';
+import { saveOffer } from './offer-actions';
+import { decideRequest, decideRequests, publishPrices, savePrice, saveSettings, saveSilver } from './price-actions';
 import { addPieces, movePiece, saveSizes, setLowStockLimit, setQuantity, updatePiece } from './stock-actions';
 import type { Outcome, PracticeProducts, TryAs } from './types';
 import type { Apply } from './use-practice';
@@ -41,6 +44,15 @@ const text = (data: FormData, name: string): string => {
 };
 
 const refused = (message: string): PricingFormState => ({ status: 'error', message });
+
+/** What the form says once a price or an offer was saved, sent for approval or taken back. */
+function answerFor(outcome: Done, id: string): PricingFormState {
+  if (outcome.status === 'applied') return savedAnswer({ ok: true, status: 'applied', id, version: 0 });
+  const answer = savedAnswer({ ok: true, status: outcome.status!, requestId: '' });
+  return outcome.status === 'requested' && answer.status === 'saved'
+    ? { ...answer, message: `${answer.message} To approve it here, choose Owner under “Try as”.` }
+    : answer;
+}
 
 /** The forms expect an answer that arrives later, as a server's does. */
 const later =
@@ -199,13 +211,28 @@ export function practiceAnswers({ tryAs, apply, openProduct, added, urls }: Prac
     savePrice: later((data: FormData) => 
       read(readPriceForm(data), (input): PricingFormState => {
         const outcome = apply((state) => savePrice(state, tryAs, input));
-        if (!outcome.ok) return refused(outcome.message);
-        if (outcome.status === 'applied') return savedAnswer({ ok: true, status: 'applied', id: input.target.id, version: 0 });
-        const answer = savedAnswer({ ok: true, status: outcome.status!, requestId: '' });
-        return outcome.status === 'requested' && answer.status === 'saved'
-          ? { ...answer, message: `${answer.message} To approve it here, choose Owner under “Try as”.` }
-          : answer;
+        return outcome.ok ? answerFor(outcome, input.target.id) : refused(outcome.message);
       })),
+
+    saveOffer: later((data: FormData) =>
+      read(readOfferForm(data), (input): PricingFormState => {
+        const outcome = apply((state) => saveOffer(state, tryAs, input));
+        return outcome.ok ? answerFor(outcome, input.target.id) : refused(outcome.message);
+      })),
+
+    /** The Prices screens: what publishing says, each price left out named with its reason. */
+    publishPrices: later((rows: PublishRowInput[]): PublishState => {
+      const outcome = apply((state) => publishPrices(state, tryAs, rows));
+      return outcome.ok ? publishedAnswer(outcome.publish!) : { status: 'error', message: outcome.message };
+    }),
+
+    /** Several requests, prices and offers, decided at once by the Owner. */
+    decideMany: later((data: FormData): BatchDecisionState => {
+      const decision = text(data, 'decision') === 'approve' ? 'approve' : 'reject';
+      const requestIds = data.getAll('requestId').filter((id): id is string => typeof id === 'string');
+      const outcome = apply((state) => decideRequests(state, tryAs, { requestIds, decision }));
+      return outcome.ok ? decidedTogetherAnswer(decision, outcome.batch!) : { status: 'error', message: outcome.message };
+    }),
 
     copyProduct: later((data: FormData) => {
       let made: string | undefined;

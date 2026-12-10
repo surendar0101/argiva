@@ -32,7 +32,7 @@ For practice:
 - `@argiva/pricing` is a pure package: whole numbers only (paise, hundredths of a gram, basis points), nothing read from a database or settings, no rule of its own. Its [README](../../packages/pricing/README.md) states every rule with worked examples.
 - Two methods. **Piece rate:** the price is typed. **Calculator:** weight × the silver category's rate, then the owner's charge lines in order (fixed, per gram, or percent of the silver value or of everything above), then rounding; a typed price may replace the suggestion.
 - Rounding: a step of ₹1, ₹10 or ₹50, to the nearest (halves up) or upwards. Default: nearest ₹1.
-- Typed and calculated prices are before GST. GST is one setting applied last, followed by the same rounding. Off by default.
+- Typed and calculated prices are before GST. GST is one setting applied last, then the total is rounded to the nearest rupee ([0021](0021-price-changes-offers-and-history.md)). Off by default.
 - A missing rate, weight or price gives no price and a reason, never a guess.
 - **Silver categories** hold a rate, purity, finish and charge lines. Categories and charge templates are deactivated, not deleted. Rate history is kept.
 - **Approval:** the Owner's changes apply at once; a Manager's become requests with old and new values; only the Owner approves or rejects, with an optional note. A newer request replaces an older one for the same item. A Manager saving an item unchanged withdraws only their own waiting request, never another person's, which would vanish without its author knowing. A request whose item has changed since is refused. A Catalog Editor can only look. Rounding and GST are Owner only.
@@ -42,7 +42,7 @@ For practice:
 
 ## Consequences and accepted trade-offs
 
-- **Rounding after GST can lower a price. This is an open owner decision.** As built, with GST on, rounding to the nearest ₹10 or ₹50 can give a final amount below the price before tax: ₹121.00 plus 3% GST is ₹124.63, which to the nearest ₹50 becomes ₹100.00. A small price can also grow a lot (₹10 becomes ₹50). The "up" mode never goes below price plus GST. GST is recorded on the chosen price whatever the final amount is. TODO(owner): keep this, round up when GST is on, or round differently; confirm with an accountant before switching GST on.
+- Rounding after GST: **settled by [0021](0021-price-changes-offers-and-history.md)** (10 December 2026). As first built, a ₹10 or ₹50 step could give a final price below the price before tax; now the total after GST is rounded to the nearest rupee.
 - Limits chosen while building (not stated by the owner): GST rate 0% to 40%; percentage charges up to 1000%; at most 20 charges; names up to 80 characters, charge names 60. The GST number is required to switch GST on, but **its format is not checked**.
 - The 3% GST default for silver jewellery was checked only against secondary web sources. TODO(owner): confirm.
 - An Owner approves their own changes without a second person; the audit log records them.

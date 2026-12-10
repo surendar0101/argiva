@@ -5,6 +5,7 @@ import {
   expect,
   forgetCodeTries,
   heading,
+  menuLink,
   SENT_FOR_APPROVAL,
   sendNewCategory,
   signIn,
@@ -13,16 +14,16 @@ import {
 import { addOwnPerson, personByEmail, SEEDED_PEOPLE } from './test-people';
 
 const MENUS = [
-  { who: 'owner', menu: ['Home', 'Products', 'Lists', 'Categories', 'Playground', 'Settings', 'Staff', 'Help'], refused: [] },
+  { who: 'owner', menu: ['Home', 'Products', 'Prices', 'Lists', 'Categories', 'History', 'Playground', 'Settings', 'Staff', 'Help'], refused: [] },
   {
     who: 'manager',
-    menu: ['Home', 'Products', 'Lists', 'Categories', 'Playground', 'Help'],
+    menu: ['Home', 'Products', 'Prices', 'Lists', 'Categories', 'History', 'Playground', 'Help'],
     refused: ['/admin/settings', '/admin/staff'],
   },
   {
     who: 'editor',
     menu: ['Home', 'Products', 'Categories', 'Playground', 'Help'],
-    refused: ['/admin/settings', '/admin/staff', '/admin/lists', '/admin/categories/new', '/admin/categories/templates/new'],
+    refused: ['/admin/settings', '/admin/staff', '/admin/prices', '/admin/history', '/admin/lists', '/admin/categories/new', '/admin/categories/templates/new'],
   },
 ] as const;
 
@@ -32,6 +33,8 @@ for (const { who, menu, refused } of MENUS) {
     await forgetCodeTries(db, id);
     await signIn(page, { ...SEEDED_PEOPLE[who], id });
 
+    // On a phone the entries beyond the first three are under More.
+    await menuLink(page, 'Home');
     await expect(page.getByRole('navigation', { name: 'Admin menu' }).getByRole('link')).toHaveText([...menu]);
     for (const path of refused) {
       await page.goto(path);

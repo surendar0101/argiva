@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '../../../../lib/refusal-messages';
 import { Playground } from '../playground';
 import { hasTriedProducts } from '../practice-store';
+import { practiceRequests, saveOffer, savePrice, saveProducts, saveSilver, sampleProducts, type PracticeProducts } from './practice-products';
 import { PRODUCTS_KEY, loadProducts } from './store';
 import { ProductsPractice } from './products-practice';
 
@@ -231,7 +232,7 @@ describe('every practice action is on screen', () => {
     expect(screen.queryByRole('button', { name: /^Approve/ })).not.toBeInTheDocument();
     expect(screen.getByText('Waiting for the Owner.')).toBeInTheDocument();
     await tryAs('Owner');
-    await press(/^Approve/);
+    await press(/^Approve the change/);
     await said('Approved. The change applies now.');
     expect(product('Practice kada').pieces[1]!.state).toBe('available');
   });
@@ -258,7 +259,7 @@ describe('every practice action is on screen', () => {
     await step('4 Price');
     expect(screen.getByText(/is out of date/)).toBeInTheDocument();
     await press('Reject it in Approvals');
-    await press(/^Reject/);
+    await press(/^Reject the change/);
     await said('Rejected. Nothing changed.');
     expect(stored().requests).toEqual([]);
   });
@@ -308,11 +309,11 @@ describe('every practice action is on screen', () => {
 describe('inside the playground', () => {
   const real = { ok: true as const, categories: [] };
 
-  it('has Prices and Products tabs, with PRACTICE marked on every view', async () => {
+  it('has Price calculator and Products tabs, with PRACTICE marked on every view', async () => {
     render(<Playground userId="me" real={real} role="owner" />);
     const marked = () => expect(screen.getByRole('note', { name: 'Practice' })).toHaveTextContent('PRACTICE');
     const tab = (name: string) => screen.getByRole('tab', { name });
-    expect(tab('Prices')).toHaveAttribute('aria-selected', 'true');
+    expect(tab('Price calculator')).toHaveAttribute('aria-selected', 'true');
     marked();
     await userEvent.click(tab('Products'));
     expect(tab('Products')).toHaveAttribute('aria-selected', 'true');
@@ -324,8 +325,13 @@ describe('inside the playground', () => {
     await userEvent.keyboard('{Escape}');
     tab('Products').focus();
     await userEvent.keyboard('{ArrowLeft}');
-    expect(tab('Prices')).toHaveFocus();
-    expect(tab('Prices')).toHaveAttribute('aria-selected', 'true');
+    expect(tab('Price calculator')).toHaveFocus();
+    expect(tab('Price calculator')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('can open on the practice Prices screen', () => {
+    render(<Playground userId="me" real={real} role="owner" tab="products" view="prices" />);
+    expect(screen.getByRole('heading', { name: 'Practice prices' })).toBeInTheDocument();
   });
 
   it('can open on the Products tab', () => {
@@ -529,5 +535,239 @@ describe('practice photos and publishing', () => {
     await choose('Show', 'published');
     expect(screen.getByRole('button', { name: 'Practice kada' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Practice toe ring' })).not.toBeInTheDocument();
+  });
+});
+
+describe('practising prices', () => {
+  const seed = (state: PracticeProducts) => saveProducts(window.localStorage, state);
+  const rate = (state: PracticeProducts, ratePaisePerGram = 12000) => {
+    const outcome = saveSilver(state, 'owner', { ...state.silver[0]!, ratePaisePerGram });
+    if (!outcome.ok) throw new Error(outcome.message);
+    return outcome.state;
+  };
+  const kadaPiece = (state: PracticeProducts) => state.products.find((one) => one.name === 'Practice kada')!.pieces[0]!;
+  /** A Manager's price for the kada piece and one for each ring size, all waiting. */
+  const asked = () => {
+    const start = sampleProducts();
+    const ring = start.products.find((one) => one.name === 'Practice toe ring')!;
+    let state = start;
+    for (const [at, typed] of [60000, 70000].entries()) {
+      const outcome = savePrice(state, 'manager', { target: { type: 'size', id: ring.sizes[at]!.id }, typedPricePaise: typed });
+      if (!outcome.ok) throw new Error(outcome.message);
+      state = outcome.state;
+    }
+    return state;
+  };
+
+  it('says how to change the practice rate, and starts with every price up to date', async () => {
+    open();
+    await section('Prices');
+    expect(screen.getByRole('heading', { name: 'Practice prices' })).toBeInTheDocument();
+    expect(screen.getByText(/To change the practice silver rate, choose Silver and settings/)).toBeInTheDocument();
+    expect(screen.getByText('Every price is up to date.')).toBeInTheDocument();
+    expect(screen.getByText('Prices you publish here apply at once.')).toBeInTheDocument();
+    await tryAs('Manager');
+    expect(screen.getByText(/sent to the Owner for approval\. Nothing changes until the Owner approves them/)).toBeInTheDocument();
+    await tryAs('Catalog Editor');
+    expect(screen.getByText(/Only the Owner and Managers publish prices/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Publish/ })).not.toBeInTheDocument();
+  });
+
+  it('changes the rate, reviews the prices left out of date and publishes them', async () => {
+    open();
+    await section('Silver and settings');
+    await userEvent.click(screen.getByText('Change “Practice 92.5”'));
+    const silver = fold('Change “Practice 92.5”');
+    await userEvent.clear(silver.getByLabelText('Silver rate per gram (rupees)'));
+    await userEvent.type(silver.getByLabelText('Silver rate per gram (rupees)'), '120');
+    await userEvent.click(silver.getByRole('button', { name: 'Save category' }));
+    await said('Saved. Saved prices do not change by themselves.');
+    const before = kadaPiece(stored()).price!.finalPaise;
+
+    await section('Prices');
+    const row = within(screen.getByRole('row', { name: /Practice kada/ }));
+    expect(row.getByRole('checkbox', { name: /Practice kada, Piece PK-1-1/ })).toBeChecked();
+    expect(row.getByTestId('difference')).toHaveTextContent(/more/);
+    await press('Publish 1 ticked price');
+    expect(screen.getByRole('heading', { name: 'Check before publishing' })).toBeInTheDocument();
+    await press('Publish 1 price');
+    await said('Saved 1 price. They apply now.');
+    expect(kadaPiece(stored()).price!.finalPaise).toBeGreaterThan(before);
+    expect(screen.getByText('Every price is up to date.')).toBeInTheDocument();
+  });
+
+  it('lists a hand-set price unticked with the choice to keep it, and says what replacing it does', async () => {
+    const start = sampleProducts();
+    const typed = savePrice(start, 'owner', { target: { type: 'piece', id: kadaPiece(start).id }, typedPricePaise: 500000 });
+    if (!typed.ok) throw new Error(typed.message);
+    seed(rate(typed.state));
+    open();
+    await section('Prices');
+    const row = within(screen.getByRole('row', { name: /Practice kada/ }));
+    expect(row.getByText('Typed price')).toBeInTheDocument();
+    expect(row.getByRole('checkbox', { name: /Practice kada, Piece PK-1-1/ })).not.toBeChecked();
+    expect(row.getByRole('radio', { name: 'Keep my price' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Publish 0 ticked prices' })).toBeDisabled();
+    await userEvent.click(row.getByRole('checkbox', { name: /Practice kada/ }));
+    await userEvent.click(row.getByRole('radio', { name: 'Use calculated price' }));
+    await press('Publish 1 ticked price');
+    expect(screen.getByText(/1 typed price will be replaced by the calculated price/)).toBeInTheDocument();
+    await press('Publish 1 price');
+    await said('Saved 1 price. They apply now.');
+    expect(kadaPiece(stored()).price!.handSet).toBe(false);
+  });
+
+  it('changes many piece-rate prices together', async () => {
+    open();
+    await section('Prices');
+    await press('Change many');
+    await press('Tick all shown');
+    await type('Amount', '10');
+    await choose('In', 'percent');
+    const first = within(screen.getByRole('row', { name: /Size 12/ }));
+    expect(first.getByTestId('new')).toHaveTextContent('₹550');
+    await press('Publish 2 ticked prices');
+    await press('Publish 2 prices');
+    await said('Saved 2 prices. They apply now.');
+    expect(stored().products.find((one) => one.name === 'Practice toe ring')!.sizes.map((one) => one.price!.finalPaise)).toEqual([55000, 55000]);
+  });
+
+  it('sends a Manager’s prices to the Owner, who approves several at once', async () => {
+    open();
+    await tryAs('Manager');
+    await section('Prices');
+    await press('Change many');
+    await press('Tick all shown');
+    await type('Amount', '20');
+    await choose('In', 'percent');
+    await press('Publish 2 ticked prices');
+    await press('Send 2 prices for approval');
+    await said(/^Sent 2 prices for approval\. Nothing changes until the Owner approves them\./);
+    expect(stored().requests).toHaveLength(2);
+    await tryAs('Owner');
+    await section('Approvals');
+    await press('Tick all price requests');
+    await press('Approve ticked prices (2)');
+    await said('Approved 2 requests.');
+    expect(stored().requests).toEqual([]);
+    expect(stored().products.find((one) => one.name === 'Practice toe ring')!.sizes.map((one) => one.price!.finalPaise)).toEqual([60000, 60000]);
+  });
+
+  it('names what could not be approved, and decides the rest', async () => {
+    const start = asked();
+    const kadaAsk = savePrice(start, 'manager', { target: { type: 'piece', id: kadaPiece(start).id }, typedPricePaise: 450000 });
+    if (!kadaAsk.ok) throw new Error(kadaAsk.message);
+    // The rate then moves: the kada's request was worked out from the old one.
+    seed(rate(kadaAsk.state));
+    open();
+    await section('Approvals');
+    await press('Tick all price requests');
+    await press('Approve ticked prices (3)');
+    await said(/^Approved 2 requests\. 1 could not be approved and was left as it was\./);
+    expect(screen.getByText('Practice kada, Piece PK-1-1:')).toBeInTheDocument();
+    expect(screen.getByText(/has changed since the request, so nothing was approved/)).toBeInTheDocument();
+  });
+
+  it('sets and removes an offer on a size, with the same rules as the real screen', async () => {
+    open();
+    await openProduct('Practice toe ring');
+    await step('4 Price');
+    const card = () => within(screen.getByRole('listitem', { name: 'Size 12' }));
+    await userEvent.click(card().getByText(/Add an offer/));
+    await type('Offer price of Size 12 in rupees, before GST', '500');
+    await press('Save offer for Size 12');
+    await said(MESSAGES.offer_not_lower.replace('the normal price', 'the normal price of ₹500'));
+    await type('Offer price of Size 12 in rupees, before GST', '400');
+    await type('Offer on Size 12 ends on (optional)', '2020-01-01');
+    await press('Save offer for Size 12');
+    await said(MESSAGES.offer_ended);
+    await type('Offer on Size 12 ends on (optional)', '2099-12-31');
+    await press('Save offer for Size 12');
+    await said('Saved. The change applies now.');
+    expect(stored().offers).toMatchObject([{ type: 'size', version: 1, offer: { priceBeforeGstPaise: 40000, endsOn: '2099-12-31' } }]);
+    expect(card().getByText(/Customers will see/)).toHaveTextContent('₹400');
+    await userEvent.click(card().getByText(/Change the offer/));
+    await press('Remove the offer on Size 12');
+    // The save above and the removal each keep their own answer on screen.
+    await waitFor(() => expect(screen.getAllByText('Saved. The change applies now.')).toHaveLength(2));
+    expect(stored().offers).toMatchObject([{ version: 2, offer: null }]);
+    expect(card().queryByText(/Customers will see/)).not.toBeInTheDocument();
+  });
+
+  it('puts a percentage off a whole product', async () => {
+    open();
+    await openProduct('Practice toe ring');
+    await step('4 Price');
+    await userEvent.click(screen.getAllByText(/Add an offer/)[0]!);
+    await type(/Percentage off every size and piece of Practice toe ring/, '10');
+    await press('Save offer for Practice toe ring');
+    await said('Saved. The change applies now.');
+    expect(screen.getAllByText(/Customers will see/)[0]).toHaveTextContent('₹450');
+  });
+
+  it('sends a Manager’s offer to the Owner, who approves it from Approvals', async () => {
+    open();
+    await tryAs('Manager');
+    await openProduct('Practice toe ring');
+    await step('4 Price');
+    const card = within(screen.getByRole('listitem', { name: 'Size 12' }));
+    await userEvent.click(card.getByText(/Add an offer/));
+    await type('Offer price of Size 12 in rupees, before GST', '400');
+    await press('Send offer for Size 12 for approval');
+    await said(/^Sent for approval\./);
+    expect(card.getByText(/is waiting for the Owner/)).toBeInTheDocument();
+    expect(stored().offers).toEqual([]);
+    await tryAs('Owner');
+    await section('Approvals');
+    expect(screen.getByRole('heading', { name: 'New offer: Practice toe ring, Size 12' })).toBeInTheDocument();
+    await press(/^Approve/);
+    await said('Approved. The change applies now.');
+    expect(stored().offers).toMatchObject([{ offer: { priceBeforeGstPaise: 40000 } }]);
+    expect(practiceRequests(stored())).toEqual([]);
+  });
+
+  it('shows an offer on the Approvals count, and refuses a Catalog Editor', async () => {
+    const start = sampleProducts();
+    const ring = start.products.find((one) => one.name === 'Practice toe ring')!;
+    const outcome = saveOffer(start, 'manager', { target: { type: 'size', id: ring.sizes[0]!.id }, expectedVersion: 0, offer: { priceBeforeGstPaise: 40000, startsOn: null, endsOn: null } });
+    if (!outcome.ok) throw new Error(outcome.message);
+    seed(outcome.state);
+    open();
+    await tryAs('Catalog Editor');
+    await openProduct('Practice toe ring');
+    await step('4 Price');
+    expect(screen.queryByText(/Add an offer/)).not.toBeInTheDocument();
+    expect(screen.getByText(/is waiting for the Owner/)).toBeInTheDocument();
+  });
+
+  it('reads practice saved before offers existed, and carries on when its offers are damaged', async () => {
+    const old = JSON.parse(JSON.stringify(sampleProducts())) as Record<string, unknown>;
+    delete old.offers;
+    delete old.offerRequests;
+    window.localStorage.setItem(PRODUCTS_KEY, JSON.stringify(old));
+    open();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await openProduct('Practice toe ring');
+    await step('4 Price');
+    expect(screen.getAllByText(/Add an offer/).length).toBeGreaterThan(0);
+    cleanup();
+    window.localStorage.setItem(PRODUCTS_KEY, JSON.stringify({ ...old, offers: 'broken', offerRequests: [{ no: 1 }] }));
+    open();
+    await section('Prices');
+    expect(screen.getByText('Every price is up to date.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('is cleared with practice by Reset, and sends nothing to the server', async () => {
+    open();
+    await openProduct('Practice toe ring');
+    await step('4 Price');
+    await userEvent.click(within(screen.getByRole('listitem', { name: 'Size 12' })).getByText(/Add an offer/));
+    await type('Offer price of Size 12 in rupees, before GST', '400');
+    await press('Save offer for Size 12');
+    await said('Saved. The change applies now.');
+    await press('Reset practice products');
+    expect(window.localStorage.getItem(PRODUCTS_KEY)).toBeNull();
+    // The check that nothing was sent is in afterEach.
   });
 });

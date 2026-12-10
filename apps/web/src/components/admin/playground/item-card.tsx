@@ -15,7 +15,7 @@ export const priceText = (result: PriceResult) => (result.ok ? formatRupees(resu
 
 /**
  * What saving the typed price would change: it is new, or the same price now comes to another
- * amount, which only GST and rounding can cause.
+ * amount, which only a new GST rate can cause (the total after GST is always to the whole rupee).
  */
 function ownPriceNotice(row: PracticeRow, calculated: number | null): string {
   const { before, after } = row.inputs;
@@ -28,11 +28,7 @@ function ownPriceNotice(row: PracticeRow, calculated: number | null): string {
   if (!before.gst.enabled) return `${own} is saved without GST. Saving again makes it ${next}.`;
   const withGst = `${own} is saved as ${saved} with GST. Saving again`;
   if (!after.gst.enabled) return `${withGst} without GST makes it ${next}.`;
-  const changes = [
-    before.gst.rateBasisPoints !== after.gst.rateBasisPoints ? 'GST rate' : '',
-    before.rounding.stepPaise !== after.rounding.stepPaise || before.rounding.mode !== after.rounding.mode ? 'rounding' : '',
-  ].filter(Boolean);
-  return `${withGst}, with the new ${changes.join(' and ')}, makes it ${next}.`;
+  return `${withGst}, with the new GST rate, makes it ${next}.`;
 }
 
 const signed = (paise: number) => (paise < 0 ? `−${formatRupees(-paise)}` : `+${formatRupees(paise)}`);

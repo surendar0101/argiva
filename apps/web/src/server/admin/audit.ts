@@ -2,8 +2,10 @@ import { auditLogs, type getDb } from '@argiva/db';
 
 /**
  * The audit log (spec section 2): who did what to which record, add-only. This module only
- * inserts; nothing in the app updates or deletes audit rows. Owner and Manager read it in the
- * database for now (the screen comes in stage 3).
+ * inserts; nothing in the app updates or deletes audit rows. The History screen (history.ts) reads
+ * it, read only: an Owner sees everything, a Manager prices, products and stock. A new action needs
+ * a kind in lib/history-kinds.ts and a sentence in components/admin/history/describe.ts (both are
+ * complete lists, so the compiler says so).
  */
 
 type Database = ReturnType<typeof getDb>;
@@ -59,6 +61,9 @@ export type AuditAction =
   | 'photo.alt_changed'
   // Prices of sizes and pieces (prices.ts)
   | 'price.saved'
+  // Offers on products, sizes and pieces (offers.ts)
+  | 'offer.saved'
+  | 'offer.removed'
   // Changes a Manager asks for (pricing-shared.ts, change-requests.ts)
   | 'change_request.created'
   | 'change_request.superseded'

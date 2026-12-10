@@ -317,6 +317,36 @@ describe('piece rate items', () => {
     expect(priced(toeRing({ typedPricePaise: 2000, rounding })).finalPaise).toBe(2000);
   });
 
+  it('rounds the amount after GST to a whole rupee, whatever the rounding rule', () => {
+    const gst = { enabled: true, rateBasisPoints: 300 };
+    const rounding = { stepPaise: 5000, mode: 'nearest' } as const;
+    // ₹121 + 3% GST is ₹124.63, a whole rupee is ₹125, not the ₹50 step.
+    const result = priced(toeRing({ typedPricePaise: 12100, gst, rounding }));
+    expect(result).toMatchObject({ chosenPaise: 12100, gstPaise: 363, roundOffPaise: 37, finalPaise: 12500 });
+    for (const typed of [1, 49, 50, 12100, 50100, 99999]) {
+      const each = priced(toeRing({ typedPricePaise: typed, gst, rounding }));
+      if (!each.ok) throw new Error('expected a price');
+      expect(each.finalPaise % 100).toBe(0);
+      expect(each.finalPaise).toBe(each.chosenPaise + each.gstPaise + each.roundOffPaise);
+    }
+  });
+
+  it('suggests with the rounding rule and adds GST as whole rupees', () => {
+    const gst = { enabled: true, rateBasisPoints: 300 };
+    const silverOnly = (rounding: CalculatorInput['rounding'], on = gst) =>
+      priced(kada({ weightCentigrams: 100, ratePaisePerGram: 12100, lines: [], rounding, gst: on }));
+    // A suggestion of ₹121 with a ₹50 step is ₹100; 3% GST makes ₹103.
+    expect(silverOnly({ stepPaise: 5000, mode: 'nearest' })).toMatchObject({
+      suggestedPaise: 10000, chosenPaise: 10000, gstPaise: 300, roundOffPaise: 0, finalPaise: 10300,
+    });
+    // A ₹10 step rounded up makes ₹130.
+    expect(silverOnly({ stepPaise: 1000, mode: 'up' }, { ...gst, enabled: false }).finalPaise).toBe(13000);
+  });
+
+  it('keeps the typed price exactly, paise included, when GST is off', () => {
+    expect(priced(toeRing({ typedPricePaise: 12150 })).finalPaise).toBe(12150);
+  });
+
   it('rounds half a paisa of GST up and allows a negative round-off', () => {
     const gst = { enabled: true, rateBasisPoints: 300 };
     // 3% of 50 paise is 1.5 paise; 52 paise rounds up to one whole step.

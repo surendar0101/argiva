@@ -275,12 +275,11 @@ describe('the playground', () => {
       'Your own price ₹3,200 is saved as ₹3,296 with GST. Saving again, with the new GST rate, makes it ₹3,360.',
     );
     await gstRate('3');
+    // The rounding step never changes a typed price or the total after GST.
     await userEvent.selectOptions(settings().getByLabelText('Round prices to a step of'), '5000');
-    expect(notice()).toHaveTextContent(
-      'Your own price ₹3,200 is saved as ₹3,296 with GST. Saving again, with the new rounding, makes it ₹3,300.',
-    );
+    expect(screen.queryByTestId('own-price-notice')).not.toBeInTheDocument();
     await gstRate('5');
-    expect(notice()).toHaveTextContent('Saving again, with the new GST rate and rounding, makes it ₹3,350.');
+    expect(notice()).toHaveTextContent('Saving again, with the new GST rate, makes it ₹3,360.');
     await gstOn();
     expect(notice()).toHaveTextContent(
       'Your own price ₹3,200 is saved as ₹3,296 with GST. Saving again without GST makes it ₹3,200.',

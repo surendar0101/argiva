@@ -6,10 +6,12 @@ import { describeLine } from '../../../lib/change-view';
 import { applyOverrides } from '../../../lib/product-charges';
 import { PIECE_STATE_LABELS, sizeName } from '../../../lib/product-labels';
 import type { CategoryView } from '../../../server/admin/categories';
+import type { OfferView, ProductOffers } from '../../../server/admin/offers';
 import type { ProductPieceView, ProductView } from '../../../server/admin/product-reads';
 import styles from '../admin.module.css';
 import { Unavailable } from '../pricing/unavailable';
 import { ChargesForm } from './charges-form';
+import { OfferPrice, OfferSection } from './offer-views';
 import { PriceForm } from './price-form';
 import { priceText, Suggestion, WaitingPrice } from './price-views';
 import own from './products.module.css';
@@ -19,6 +21,8 @@ export interface PriceActions {
   savePrice: FormAction;
   saveCharges: FormAction;
   savePieceCharges: FormAction;
+  /** Left out where offers are not offered (practice, for now). */
+  saveOffer?: FormAction | undefined;
 }
 
 interface Target {
@@ -72,6 +76,7 @@ export function PriceStep({
   suggestions,
   stale,
   actions,
+  offers,
   sizesLink,
   decideLink,
   problems,
@@ -86,6 +91,8 @@ export function PriceStep({
   /** The ids of waiting requests that can no longer be approved. */
   stale: ReadonlySet<string>;
   actions: PriceActions;
+  /** The offers on the product and its sizes and pieces; left out when they could not be read. */
+  offers?: ProductOffers | undefined;
   /** "step 3", as a way back to it. */
   sizesLink: ReactNode;
   /** Where the Owner decides a waiting price; the argument is its words. */
@@ -100,6 +107,9 @@ export function PriceStep({
   // Charges are changed by those who may set prices; others read them.
   const mayCharge = mayEditDetails(role, product.state) && mayPrice;
   const { sizes, pieces } = targetsOf(product);
+  const none: OfferView = { version: 0, offer: null };
+  const saveOffer = mayPrice && product.state !== 'archived' ? actions.saveOffer : undefined;
+  const decideOffer = can(role, 'pricing.approve');
 
   const card = (target: Target) => {
     // New charges would clear a calculator piece's saved price, which is the Owner's to do.
@@ -121,6 +131,33 @@ export function PriceStep({
         ) : null}
         {mayPrice && target.open ? (
           <PriceForm action={actions.savePrice} target={target} calculator={calculator} manager={manager} />
+        ) : null}
+        {offers ? (
+          <>
+            <OfferPrice
+              normal={target.price}
+              today={offers.today}
+              offers={{
+                product: offers.product.offer,
+                size: (target.piece ? offers.sizes[target.piece.sizeId] : offers.sizes[target.id])?.offer ?? null,
+                piece: target.piece ? (offers.pieces[target.id]?.offer ?? null) : null,
+              }}
+            />
+            <OfferSection
+              type={target.type}
+              id={target.id}
+              name={target.name}
+              view={(target.type === 'piece' ? offers.pieces : offers.sizes)[target.id] ?? none}
+              normal={target.price}
+              today={offers.today}
+              waiting={offers.waiting[target.id]}
+              canDecide={decideOffer}
+              decideLink={decideLink}
+              action={target.open ? saveOffer : undefined}
+              manager={manager}
+              blocked={target.price ? undefined : 'Set a price before adding an offer.'}
+            />
+          </>
         ) : null}
         {silver && (!mayCharge || chargesKept) && target.piece?.lineOverrides.length ? (
           <>
@@ -161,6 +198,31 @@ export function PriceStep({
             : 'A price you save is used at once.'}
       </p>
       <p className={styles.hint}>A saved price stays as it is, even if the silver rate or a charge changes later.</p>
+      {offers ? (
+        <>
+          <p className={styles.hint}>
+            Shoppers do not see offers yet: the shop shows them from stage 4. Here you see the price in use and the offer price customers will see.
+            {mayPrice ? ` ${manager ? 'An offer you send goes to the Owner for approval.' : 'An offer you save is used at once.'}` : ''}
+          </p>
+          <h2>Offer for the whole product</h2>
+          <p>A percentage off every size and piece that has a price. A size or piece with an offer of its own uses that one instead.</p>
+          <OfferSection
+            type="product"
+            id={product.id}
+            name={product.name}
+            view={offers.product}
+            normal={null}
+            today={offers.today}
+            waiting={offers.waiting[product.id]}
+            canDecide={decideOffer}
+            decideLink={decideLink}
+            action={saveOffer}
+            manager={manager}
+            blocked={[...sizes, ...pieces].some((target) => target.price) ? undefined : 'Set a price on a size or piece before adding an offer.'}
+            always
+          />
+        </>
+      ) : null}
       {calculator && !silver ? <Unavailable message="The silver category could not be loaded." /> : null}
       {problems}
       {!product.sizes.length ? <p>Choose sizes first, on {sizesLink}.</p> : null}

@@ -18,15 +18,15 @@
     "With every code change, update the docs and the Understand-Anything graph in .ua/ (owner, 2026-11-26).",
     "Every new admin feature can be tried in the practice playground, in the same release (owner, 2026-12-08).",
     "During builds, save progress after every step (state.json, stage log, ledger, RESUME.md) so work can resume if credits run out (owner, 2026-12-08).",
-    "Free tiers only for the whole system; nothing paid unless the business booms (owner, 2026-12-10). Domain renewal and per-sale payment fees are the only known exceptions."
+    "Free tiers only for the whole system; nothing paid unless the business booms (owner, 2026-12-10). Domain renewal and per-sale payment fees are the only known exceptions.",
+    "Work faster without lowering quality: batch questions and owner steps, decide conventional things, don't wait for 'go' between agreed stages (owner, 2026-12-10)."
   ],
-  "currentPhase": "stage-2-products-stock",
-  "currentStep": "2026-12-10: production readiness (shop closed) DONE and verified. Next: Stage 3, price changes (owner to say go).",
+  "currentPhase": "stage-3-price-changes",
+  "currentStep": "2026-12-10: Stage 3 (price changes) BUILT, reviewed and tested; uncommitted on production-readiness-notes. Owner: branch, commit, PR, merge, then try it on staging. Next: Stage 4 (shop update) design.",
   "awaitingOwner": [
-    "Owner: commit the closing notes and code map (branch production-readiness-notes), then say go for Stage 3.",
+    "Owner: create branch stage-3-price-changes (carries the notes commit 4418069 too), commit, PR, merge after CI, try on staging. One browser test may fail by chance in CI (colour contrast): re-run it.",
     "Owner will test staging and the admin later (create first Owner: docs/setup.md section 8).",
     "Optional (does not block): trim sdd/state.json (about 55 KB, read every session) by moving finished history into the sdd logs. Recommended: yes.",
-    "Decide (does not block yet): with GST on and ₹10 or ₹50 rounding, the final can fall below your price before tax (₹121 + GST can become ₹100). Recommended: after GST always round to the nearest rupee or only upward.",
     "Decide (does not block): should a signed-in session also end after a maximum time (for example 12 hours), even when active? Today it ends only after 30 minutes idle. Recommended: yes, 12 hours.",
     "Optional: move any roadmap items marked 'placement proposed' (docs/plans/README.md)."
   ],
@@ -188,7 +188,9 @@
     "[todo] Before checkout (Phase 5): set up Resend (free tier) for order emails",
     "[todo] Before the shop opens: combine each environment's secrets into one, production release, backups, data-charge review",
     "[todo] By 2027-01-24: with the owner, check Google Billing Reports with promotional credits unticked; real cost should be about zero before the credit ends on 2027-01-31",
-    "[todo] Stage 3, price changes: start with brainstorming, then plan"
+    "[done] 2026-12-10: Stage 3 built (awaiting merge)",
+    "[todo] On staging: time publishing about 200 prices (review item M7)",
+    "[todo] Stage 4, shop update: design next"
   ],
   "phases": [
     {
@@ -733,6 +735,12 @@
       "date": "2026-12-10",
       "account": "Upgraded to full (cannot be undone); trial credit ends 2027-01-31",
       "consequence": "Staging keeps running after the trial; use above free limits is charged from 2027-02-01"
+    },
+    "stage3": {
+      "date": "2026-12-10",
+      "design": "approved",
+      "productOffers": "percentage off",
+      "gstRounding": "owner's rule rounds before GST; after GST nearest rupee only"
     }
   },
   "openItems": [
@@ -927,5 +935,19 @@
         "R2 upload works after correcting the CORS origin from http:// to https://; a file named .jpeg that was really AVIF was correctly refused (server checks content)"
       ]
     }
+  },
+  "stage3": {
+    "plan": "docs/superpowers/plans/2026-12-10-stage3-price-changes.md",
+    "log": "sdd/stage-3-price-changes.md",
+    "tasksDone": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "tasksTotal": 7
   }
 }

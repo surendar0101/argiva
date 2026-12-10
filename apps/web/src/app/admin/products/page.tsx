@@ -85,6 +85,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                 <li>{TRACKING_LABELS[product.tracking]}</li>
                 {product.waitingPrice ? <li>Waiting for a price</li> : null}
                 {product.lowStock ? <li>Low stock</li> : null}
+                {product.onOffer ? <li>On offer</li> : null}
               </ul>
             </li>
           ))}

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { decideRequestAction } from '../approvals/actions';
+import { decideRequestAction, decideRequestsAction } from '../approvals/actions';
 import { saveSettingsAction } from '../settings/actions';
 import { saveCategoryAction } from './actions';
 import { saveTemplateAction } from './templates/actions';
@@ -12,13 +12,14 @@ const m = vi.hoisted(() => ({
   saveSettings: vi.fn(),
   getPricingSettings: vi.fn(),
   decideRequest: vi.fn(),
+  decideRequests: vi.fn(),
   revalidatePath: vi.fn(),
 }));
 vi.mock('../../../server/admin/open-admin', () => ({ openAdminAction: m.openAdminAction }));
 vi.mock('../../../server/admin/categories', () => ({ saveCategory: m.saveCategory }));
 vi.mock('../../../server/admin/templates', () => ({ saveTemplate: m.saveTemplate }));
 vi.mock('../../../server/admin/settings', () => ({ saveSettings: m.saveSettings, getPricingSettings: m.getPricingSettings }));
-vi.mock('../../../server/admin/change-requests', () => ({ decideRequest: m.decideRequest }));
+vi.mock('../../../server/admin/change-requests', () => ({ decideRequest: m.decideRequest, decideRequests: m.decideRequests }));
 vi.mock('next/cache', () => ({ revalidatePath: m.revalidatePath }));
 
 const viewer = { id: 'owner-id', name: 'Asha', email: 'asha@example.test', role: 'owner' as const };
@@ -31,14 +32,20 @@ const category = (over: Record<string, string> = {}) =>
   form({ name: 'Hand-made', rate: '100', purity: '92.5', finish: 'plain', active: 'yes', ...over });
 const settings = () => form({ step: '100', mode: 'nearest', gstRate: '3', gstNumber: '', expectedVersion: '0' });
 const decision = (over: Record<string, string> = {}) => form({ requestId: 'r1', decision: 'approve', note: '', ...over });
+const decisions = (decisionValue = 'approve', ids = ['r1', 'r2'], note = '') => {
+  const data = form({ decision: decisionValue, note });
+  for (const id of ids) data.append('requestId', id);
+  return data;
+};
 
 const cases = [
   ['saveCategoryAction', () => saveCategoryAction(category()), 'pricing.edit'],
   ['saveTemplateAction', () => saveTemplateAction(form({ name: 'Usual', active: 'yes' })), 'pricing.edit'],
   ['saveSettingsAction', () => saveSettingsAction(settings()), 'settings.edit'],
   ['decideRequestAction', () => decideRequestAction(decision()), 'pricing.approve'],
+  ['decideRequestsAction', () => decideRequestsAction(decisions()), 'pricing.approve'],
 ] as const;
-const services = () => [m.saveCategory, m.saveTemplate, m.saveSettings, m.decideRequest, m.getPricingSettings];
+const services = () => [m.saveCategory, m.saveTemplate, m.saveSettings, m.decideRequest, m.decideRequests, m.getPricingSettings];
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -205,5 +212,26 @@ describe('deciding a request', () => {
   ])('explains %s as something to reject', async (reason, message) => {
     m.decideRequest.mockResolvedValue({ ok: false, reason, message: 'Service words.' });
     expect(await decideRequestAction(decision())).toMatchObject({ status: 'error', message: expect.stringMatching(message) as string });
+  });
+});
+
+describe('deciding several requests', () => {
+  it('sends every ticked request with the decision and the note, and reports the skipped ones', async () => {
+    m.decideRequests.mockResolvedValue({ ok: true, done: 1, skipped: [{ id: 'r2', name: 'Kada, One size', message: 'Plain words.' }] });
+    expect(await decideRequestsAction(decisions('reject', ['r1', 'r2'], 'a\r\nb'))).toEqual({
+      status: 'done',
+      done: 1,
+      skipped: [{ id: 'r2', name: 'Kada, One size', message: 'Plain words.' }],
+      message: 'Rejected 1 request. 1 could not be rejected and was left as it was.',
+    });
+    expect(m.decideRequests).toHaveBeenCalledWith(viewer, ['r1', 'r2'], 'reject', 'a\nb');
+    expect(m.revalidatePath).toHaveBeenCalledWith('/admin', 'layout');
+  });
+
+  it('refuses a long note without deciding, and shows a refusal with a reload where the screen is out of step', async () => {
+    expect(await decideRequestsAction(decisions('approve', ['r1'], 'x'.repeat(501)))).toMatchObject({ status: 'error' });
+    expect(m.decideRequests).not.toHaveBeenCalled();
+    m.decideRequests.mockResolvedValue({ ok: false, reason: 'invalid_details', message: 'Plain words.' });
+    expect(await decideRequestsAction(decisions())).toEqual({ status: 'error', message: 'Plain words.', reload: true });
   });
 });

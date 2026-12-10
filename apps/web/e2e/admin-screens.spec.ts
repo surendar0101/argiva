@@ -46,8 +46,10 @@ const SCREENS = [
   'code',
   'enrol',
   'help',
+  'history',
   'lists',
   'playground',
+  'prices',
   'products',
   'products/[id]',
   'products/[id]/check',
@@ -149,6 +151,8 @@ test("the Owner's screens", async ({ page, db, openBrowser }) => {
   await visit(page, '/admin/categories/templates', 'Charge templates');
   await visit(page, `/admin/categories/templates/${template!.id}`, template!.name);
   await visit(page, '/admin/categories/templates/new', 'Add a template');
+  await visit(page, '/admin/prices', 'Prices');
+  await visit(page, '/admin/prices?tab=many', 'Prices');
   await visit(page, '/admin/settings', 'Settings');
   await visit(page, '/admin/playground', 'Playground (practice)');
   // Every view of practice products.
@@ -171,6 +175,7 @@ test("the Owner's screens", async ({ page, db, openBrowser }) => {
   await press('Products');
   await press('New practice product');
   await visit(page, '/admin/help', 'Help');
+  await visit(page, '/admin/history', 'History');
   await openForm(page, '/admin/staff', 'Add person');
   await check(page, 'Staff');
   await visit(page, '/admin/no-such-page', 'Page not found');
@@ -231,6 +236,7 @@ test('what other roles see: a waiting request, read-only pages and a refusal', a
   await check(page, 'Home');
   await visit(page, `/admin/categories/${category!.id}`, category!.name);
   await visit(page, '/admin/staff', 'You cannot open this page');
+  await visit(page, '/admin/history', 'You cannot open this page');
 });
 
 test('product screens with a price waiting, and as a Catalog Editor sees a live product', async ({
@@ -278,6 +284,67 @@ test('product screens with a price waiting, and as a Catalog Editor sees a live 
   await reading.emulateMedia({ reducedMotion: 'reduce' });
   await signIn(reading, editor);
   for (const step of ['', '/sizes', '/price', '/check']) await visit(reading, `${path}${step}`, product!.name);
+});
+
+test('the price step with offer forms open, a saved offer, and as a Catalog Editor sees it', async ({ page, db, openBrowser }) => {
+  test.slow();
+  const owner = await addOwnPerson(db, 'owner');
+  const editor = await addOwnPerson(db, 'catalog_editor');
+  const tag = owner.id.slice(0, 8);
+  const [category] = await db.select().from(categories).limit(1);
+  const [product] = await db
+    .insert(catalogProducts)
+    .values({
+      name: `Offer ring ${tag}`,
+      code: `OR-${tag}`.toUpperCase(),
+      categoryId: category!.id,
+      tracking: 'count',
+      method: 'piece_rate',
+      purity: '92.5',
+      finish: 'plain',
+    })
+    .returning();
+  await db.insert(catalogProductSizes).values({
+    productId: product!.id,
+    quantity: 2,
+    priceBeforeGstPaise: 80000,
+    priceFinalPaise: 80000,
+    priceHandSet: false,
+    priceInput: {
+      method: 'piece_rate',
+      typedPricePaise: 80000,
+      rounding: { stepPaise: 100, mode: 'nearest' },
+      gst: { enabled: false, rateBasisPoints: 300 },
+    },
+  });
+  const path = `/admin/products/${product!.id}/price`;
+
+  await signIn(page, owner);
+  await visit(page, path, product!.name);
+  // The disclosures start closed; open the whole product's and the size's.
+  for (const summary of await page.locator('summary').filter({ hasText: 'Add an offer' }).all()) await summary.click();
+  await check(page, product!.name);
+
+  await page.getByLabel('Offer price of One size in rupees, before GST').fill('700');
+  await page.getByLabel('Offer on One size ends on (optional)').fill('2099-12-31');
+  await page.getByRole('button', { name: 'Save offer for One size' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved. The change applies now.' })).toBeVisible();
+  await expect(page.getByText('Runs until 31 December 2099')).toBeVisible();
+  await expect(page.getByText(/Customers will see/)).toContainText('₹700');
+  await check(page, product!.name);
+
+  await page.locator('summary').filter({ hasText: 'Change the offer' }).first().click();
+  await check(page, product!.name);
+
+  await visit(page, '/admin/products', 'Products');
+  await expect(page.getByRole('listitem').filter({ hasText: product!.name }).getByText('On offer')).toBeVisible();
+
+  const reading = await openBrowser();
+  await reading.emulateMedia({ reducedMotion: 'reduce' });
+  await signIn(reading, editor);
+  await visit(reading, path, product!.name);
+  await expect(reading.getByText('Add an offer')).toHaveCount(0);
+  await expect(reading.getByText('Runs until 31 December 2099')).toBeVisible();
 });
 
 test('admin pages are not in the sitemap, and search engines are told to stay out', async ({ page, request }) => {

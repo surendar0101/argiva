@@ -19,6 +19,7 @@ import { PhotoUrls } from './photo-urls';
 import { ProductListView } from './product-list-view';
 import type { ProductStep } from '../../../../lib/product-steps';
 import { NewProduct, ProductScreen } from './product-screens';
+import { PricesPractice } from './prices-practice';
 import { RolePanel } from './role-panel';
 import type { TryAs } from './types';
 import { usePractice } from './use-practice';
@@ -26,27 +27,28 @@ import { ValuesView } from './values-view';
 import { practiceChoices, practiceRequests, practiceView } from './views';
 
 type View =
-  | { at: 'list' | 'new' | 'lists' | 'values' | 'approvals' }
+  | { at: 'list' | 'new' | 'prices' | 'lists' | 'values' | 'approvals' }
   | { at: 'product'; id: string; step: ProductStep };
 
 const TITLES = {
   list: 'Practice products',
   new: 'New practice product',
+  prices: 'Practice prices',
   lists: 'Practice lists',
   values: 'Practice silver and settings',
   approvals: 'Practice approvals',
 } as const;
 
-export function ProductsPractice({ userId, role }: { userId: string; role: AdminRole }) {
+export function ProductsPractice({ userId, role, view }: { userId: string; role: AdminRole; view?: 'prices' | undefined }) {
   // The device is only read once the page is running, so the server's page and the first one match.
   const hydrated = useHydrated();
-  return hydrated ? <Board userId={userId} role={role} /> : <p>Getting your practice ready…</p>;
+  return hydrated ? <Board userId={userId} role={role} start={view} /> : <p>Getting your practice ready…</p>;
 }
 
-function Board({ userId, role }: { userId: string; role: AdminRole }) {
+function Board({ userId, role, start }: { userId: string; role: AdminRole; start: 'prices' | undefined }) {
   const { state, warning, apply, reset } = usePractice(userId);
   const [tryAs, setTryAs] = useState<TryAs>(role);
-  const [view, setView] = useState<View>({ at: 'list' });
+  const [view, setView] = useState<View>({ at: start === 'prices' ? 'prices' : 'list' });
   const [added, setAdded] = useState('');
   const [resets, setResets] = useState(0);
   // Where this page's practice photos are shown from. Given up when the page is left.
@@ -85,7 +87,7 @@ function Board({ userId, role }: { userId: string; role: AdminRole }) {
   const shown: View = view.at === 'product' && !product ? { at: 'list' } : view;
   const waiting = practiceRequests(state);
 
-  const nav = (at: 'list' | 'lists' | 'values' | 'approvals', label: string) => {
+  const nav = (at: 'list' | 'prices' | 'lists' | 'values' | 'approvals', label: string) => {
     const current = shown.at === at || (at === 'list' && (shown.at === 'new' || shown.at === 'product'));
     return (
       <Button variant={current ? 'primary' : 'outline'} aria-current={current ? 'true' : undefined} onClick={() => go({ at })}>
@@ -125,6 +127,7 @@ function Board({ userId, role }: { userId: string; role: AdminRole }) {
       </p>
       <nav aria-label="Practice products" className={styles.actions}>
         {nav('list', 'Products')}
+        {nav('prices', 'Prices')}
         {nav('lists', 'Lists')}
         {nav('values', 'Silver and settings')}
         {nav('approvals', can(tryAs, 'pricing.edit') ? `Approvals (${waiting.length})` : 'Approvals')}
@@ -162,6 +165,9 @@ function Board({ userId, role }: { userId: string; role: AdminRole }) {
             onApprovals={() => go({ at: 'approvals' })}
           />
         ) : null}
+        {shown.at === 'prices' ? (
+          <PricesPractice state={state} tryAs={tryAs} answers={answers} onSilver={() => go({ at: 'values' })} />
+        ) : null}
         {shown.at === 'lists' ? (
           can(tryAs, 'lists.manage') ? (
             <>
@@ -180,6 +186,7 @@ function Board({ userId, role }: { userId: string; role: AdminRole }) {
               requests={waiting.map(approvalView)}
               canDecide={can(tryAs, 'pricing.approve')}
               action={answers.decide}
+              batchAction={answers.decideMany}
               withoutNotes
             />
           ) : (

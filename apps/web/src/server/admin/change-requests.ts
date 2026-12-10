@@ -1,5 +1,5 @@
 import { catalogPieces, changeRequests, chargeTemplates, silverCategories, users, type ChangeTargetType } from '@argiva/db';
-import { givesSizePriceToPieces, type SavedPrice } from '@argiva/domain';
+import { givesSizePriceToPieces, type Offer, type OfferTargetType, type SavedPrice } from '@argiva/domain';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { MAX_NOTE_LENGTH, PLAIN_TEXT } from '../../lib/pricing-limits';
 import { STALE_PRICE_MESSAGE } from '../../lib/refusal-messages';
@@ -21,13 +21,14 @@ import {
   type PricingDeps,
   type PricingResult,
 } from './pricing-shared';
-import type { PriceTargetType } from './price-target';
+import { applyOffer, offerRequestState, offerTargetName, previousOffer, requestedOffer } from './offers';
+import { findTarget, type PriceTargetType } from './price-target';
 import { applyPrice, priceRequestState } from './prices';
 import { readSavedPrice, requestedPrice } from './saved-price';
 import { templateKind, type TemplateDraft } from './templates';
 
 /**
- * Changes a Manager has asked for: categories, charge templates, and size and piece prices. Only an
+ * Changes a Manager has asked for: categories, charge templates, size and piece prices, and offers. Only an
  * Owner approves or rejects them. Approving applies the change only if the item is still the version
  * the Manager started from, so nothing newer is ever overwritten. A price is also worked out again,
  * and approval is refused if what it was worked out from has changed.
@@ -49,6 +50,21 @@ type Requested =
       waitingPieces: number;
       product: { id: string; code: string };
       /** "Size 12", "One size" or "Piece KADA-3". */
+      target: string;
+    }
+  | {
+      targetType: 'product_offer' | 'size_offer' | 'piece_offer';
+      targetId: string;
+      /** The offer in use when the request was made; null if there was none. */
+      before: Offer | null;
+      /** The offer asked for; null when `removes` or when the stored request cannot be read. */
+      after: Offer | null;
+      /** The request is to take the offer away. */
+      removes: boolean;
+      /** The price in use of a size or piece, to compare the offer with; null for a whole product. */
+      normal: SavedPrice | null;
+      product: { id: string; code: string };
+      /** "Whole product", "Size 12", "One size" or "Piece KADA-3". */
       target: string;
     };
 
@@ -112,6 +128,11 @@ export async function listPendingRequests(
         if (listed) requests.push({ ...common, ...listed } as PendingRequest);
         continue;
       }
+      if ('offer' in handler) {
+        const listed = await offerListing(tx, request, handler.offer, nowOf(deps));
+        if (listed) requests.push({ ...common, ...listed } as PendingRequest);
+        continue;
+      }
       const { item: kind } = handler;
       const name = String(request.after.name);
       requests.push({
@@ -155,8 +176,29 @@ async function priceListing(tx: AuditTransaction, request: typeof changeRequests
   };
 }
 
+/** An offer request as listed, or null if its product, size or piece no longer exists. */
+async function offerListing(tx: AuditTransaction, request: typeof changeRequests.$inferSelect, type: OfferTargetType, at: Date) {
+  const state = await offerRequestState(tx, request, type, at);
+  if (!state) return null;
+  const { loaded, stale, readable } = state;
+  if (!readable) console.error('pricing admin: an offer request cannot be read', request.id);
+  return {
+    name: loaded.product.name,
+    product: { id: loaded.product.id, code: loaded.product.code },
+    target: loaded.label,
+    before: previousOffer(request.before),
+    after: readable ? state.offer : null,
+    removes: readable && requestedOffer(request.after) === null,
+    normal: loaded.price,
+    stale,
+    nameTaken: false,
+  };
+}
+
+const nowOf = (deps: PricingDeps) => (deps.now ?? (() => new Date()))();
+
 type AnyItemKind = ItemKind<Record<string, unknown> & { name: string }>;
-type RequestKind = { item: AnyItemKind } | { price: PriceTargetType };
+type RequestKind = { item: AnyItemKind } | { price: PriceTargetType } | { offer: OfferTargetType };
 
 // Every target type must say how it is listed and decided, so a new one cannot be left out unseen.
 const KINDS: Record<ChangeTargetType, RequestKind> = {
@@ -164,6 +206,9 @@ const KINDS: Record<ChangeTargetType, RequestKind> = {
   charge_template: { item: templateKind },
   size_price: { price: 'size' },
   piece_price: { price: 'piece' },
+  product_offer: { offer: 'product' },
+  size_offer: { offer: 'size' },
+  piece_offer: { offer: 'piece' },
 };
 
 /** Stored values in their usual field order; shown as stored if they no longer pass the checks. */
@@ -199,70 +244,154 @@ export async function decideRequest(
   return inTransaction<DecideResult>(deps, async (tx) => {
     const actor = await requireActor(tx, viewer, 'pricing.approve');
     await takePricingLock(tx);
-    const [request] = await tx.select().from(changeRequests).where(eq(changeRequests.id, requestId));
-    if (!request) stop('not_found');
-    const { targetType } = request;
-    if (request.status === 'superseded') stop('superseded');
-    if (request.status !== 'pending') stop('already_decided');
+    return decideOne(tx, actor.id, requestId, decision, checked.note, nowOf(deps));
+  });
+}
 
-    /** Marks the request decided; only one decision can ever succeed. */
-    const claim = async (status: 'approved' | 'rejected') => {
-      const claimed = await tx
-        .update(changeRequests)
-        .set({ status, decidedBy: actor.id, decidedAt: sql`now()`, note: checked.note })
-        .where(and(eq(changeRequests.id, request.id), eq(changeRequests.status, 'pending')))
-        .returning({ id: changeRequests.id });
-      if (claimed.length === 0) stop('already_decided');
-    };
-    const audit = (action: 'change_request.approved' | 'change_request.rejected', itemId: string | null) =>
-      recordAudit(tx, {
-        userId: actor.id,
-        action,
-        entityType: 'change_request',
-        entityId: request.id,
-        details: { targetType: request.targetType, itemId, requestedBy: request.requestedBy, note: checked.note },
-      });
+const MAX_BATCH = 200;
 
-    if (decision === 'reject') {
-      await claim('rejected');
-      await audit('change_request.rejected', request.targetId);
-      return { ok: true, status: 'rejected' };
+/** What a skipped request is called: the product and size or piece for a price or an offer, else its name. */
+async function requestName(tx: AuditTransaction, request: typeof changeRequests.$inferSelect): Promise<string> {
+  const handler = KINDS[request.targetType];
+  if ('price' in handler && request.targetId) {
+    const loaded = await findTarget(tx, { type: handler.price, id: request.targetId });
+    if (loaded) return `${loaded.product.name}, ${loaded.label}`;
+  }
+  if ('offer' in handler && request.targetId) {
+    const named = await offerTargetName(tx, handler.offer, request.targetId);
+    if (named) return `${named} (offer)`;
+  }
+  const { name } = request.after as { name?: unknown };
+  return typeof name === 'string' ? name : 'A request';
+}
+
+/**
+ * The Owner approves or rejects several requests (prices or any other kind) at once. Each is checked
+ * and decided on its own, in its own savepoint: one that is unknown, already decided or out of date is
+ * skipped with its message, and the rest go ahead. At most 200.
+ */
+export async function decideRequests(
+  viewer: Viewer,
+  requestIds: string[],
+  decision: Decision,
+  note?: string,
+  deps: PricingDeps = defaultDeps(),
+): Promise<PricingResult<{ done: number; skipped: { id: string; name: string; message: string }[] }>> {
+  type Decided = PricingResult<{ done: number; skipped: { id: string; name: string; message: string }[] }>;
+  if (!mayAttempt(viewer, 'pricing.approve')) return refuse('forbidden');
+  if (!Array.isArray(requestIds) || requestIds.length < 1 || requestIds.length > MAX_BATCH) return refuse('invalid_details');
+  if (decision !== 'approve' && decision !== 'reject') return refuse('invalid_decision');
+  const checked = checkNote(note);
+  if (!checked) return refuse('invalid_note');
+  const ids = [...new Set(requestIds.map(String))];
+
+  return inTransaction<Decided>(deps, async (tx) => {
+    const actor = await requireActor(tx, viewer, 'pricing.approve');
+    await takePricingLock(tx);
+    const skipped: { id: string; name: string; message: string }[] = [];
+    let done = 0;
+    for (const id of ids) {
+      const [request] = isId(id) ? await tx.select().from(changeRequests).where(eq(changeRequests.id, id)) : [];
+      const name = request ? await requestName(tx, request) : 'A request that no longer exists';
+      try {
+        // A refusal undoes only this request.
+        await tx.transaction((savepoint) => decideOne(savepoint, actor.id, id, decision, checked.note, nowOf(deps)));
+        done += 1;
+      } catch (error) {
+        if (!(error instanceof Refused)) throw error;
+        skipped.push({ id, name, message: error.refusal.message });
+      }
     }
+    return { ok: true, done, skipped };
+  });
+}
 
-    const handler = KINDS[targetType];
-    if ('price' in handler) {
-      const state = await priceRequestState(tx, request, handler.price);
-      if (!state) stop('not_found');
-      if (state.loaded.product.state === 'archived') stop('archived');
-      if (state.stale || !state.price) stop('stale', STALE_PRICE_MESSAGE);
-      await claim('approved');
-      const version = await applyPrice(tx, state.loaded, state.price, actor.id, {
-        requestId: request.id,
-        requestedBy: request.requestedBy,
-      });
-      await audit('change_request.approved', state.loaded.id);
-      return { ok: true, status: 'approved', targetType, targetId: state.loaded.id, version };
-    }
-    // The values are checked again before they are applied.
-    const kind = handler.item;
-    const parsed = kind.parse(request.after);
-    if (!parsed.ok) throw new Refused(parsed);
-    const current = request.targetId ? await kind.find(tx, request.targetId) : null;
-    if (request.targetId && !current) stop('not_found');
-    if (current && current.version !== request.baseVersion) stop('stale', STALE_REQUEST);
-    if (await kind.nameTaken(tx, parsed.values.name, current?.id ?? null)) stop('duplicate_name');
+/** Decides one request inside a transaction that holds the pricing lock. Refusals are thrown. */
+async function decideOne(
+  tx: AuditTransaction,
+  actorId: string,
+  requestId: string,
+  decision: Decision,
+  note: string | null,
+  at: Date,
+): Promise<Extract<DecideResult, { ok: true }>> {
+  if (!isId(requestId)) stop('not_found');
+  const [request] = await tx.select().from(changeRequests).where(eq(changeRequests.id, requestId));
+  if (!request) stop('not_found');
+  const { targetType } = request;
+  if (request.status === 'superseded') stop('superseded');
+  if (request.status !== 'pending') stop('already_decided');
+
+  /** Marks the request decided; only one decision can ever succeed. */
+  const claim = async (status: 'approved' | 'rejected') => {
+    const claimed = await tx
+      .update(changeRequests)
+      .set({ status, decidedBy: actorId, decidedAt: sql`now()`, note })
+      .where(and(eq(changeRequests.id, request.id), eq(changeRequests.status, 'pending')))
+      .returning({ id: changeRequests.id });
+    if (claimed.length === 0) stop('already_decided');
+  };
+  const audit = (action: 'change_request.approved' | 'change_request.rejected', itemId: string | null) =>
+    recordAudit(tx, {
+      userId: actorId,
+      action,
+      entityType: 'change_request',
+      entityId: request.id,
+      details: { targetType: request.targetType, itemId, requestedBy: request.requestedBy, note },
+    });
+
+  if (decision === 'reject') {
+    await claim('rejected');
+    await audit('change_request.rejected', request.targetId);
+    return { ok: true, status: 'rejected' };
+  }
+
+  const handler = KINDS[targetType];
+  if ('price' in handler) {
+    const state = await priceRequestState(tx, request, handler.price);
+    if (!state) stop('not_found');
+    if (state.loaded.product.state === 'archived') stop('archived');
+    if (state.stale || !state.price) stop('stale', STALE_PRICE_MESSAGE);
     await claim('approved');
-    const applied = await applyChange(tx, kind, current, parsed.values, actor.id, {
+    const version = await applyPrice(tx, state.loaded, state.price, actorId, {
       requestId: request.id,
       requestedBy: request.requestedBy,
-    }).catch((error: unknown) => {
-      // The item moved on between the check and the update.
-      if (error instanceof Refused && error.refusal.reason === 'stale') stop('stale', STALE_REQUEST);
-      throw error;
     });
-    await audit('change_request.approved', applied.id);
-    return { ok: true, status: 'approved', targetType, targetId: applied.id, version: applied.version };
+    await audit('change_request.approved', state.loaded.id);
+    return { ok: true, status: 'approved', targetType, targetId: state.loaded.id, version };
+  }
+  if ('offer' in handler) {
+    const state = await offerRequestState(tx, request, handler.offer, at);
+    if (!state) stop('not_found');
+    // Every rule is checked again as of now, not as of the day it was asked for.
+    if (state.refusal) stop(state.refusal.reason, state.refusal.message);
+    await claim('approved');
+    const version = await applyOffer(tx, state.loaded, state.current, state.offer, actorId, {
+      requestId: request.id,
+      requestedBy: request.requestedBy,
+    });
+    await audit('change_request.approved', state.loaded.id);
+    return { ok: true, status: 'approved', targetType, targetId: state.loaded.id, version };
+  }
+  // The values are checked again before they are applied.
+  const kind = handler.item;
+  const parsed = kind.parse(request.after);
+  if (!parsed.ok) throw new Refused(parsed);
+  const current = request.targetId ? await kind.find(tx, request.targetId) : null;
+  if (request.targetId && !current) stop('not_found');
+  if (current && current.version !== request.baseVersion) stop('stale', STALE_REQUEST);
+  if (await kind.nameTaken(tx, parsed.values.name, current?.id ?? null)) stop('duplicate_name');
+  await claim('approved');
+  const applied = await applyChange(tx, kind, current, parsed.values, actorId, {
+    requestId: request.id,
+    requestedBy: request.requestedBy,
+  }).catch((error: unknown) => {
+    // The item moved on between the check and the update.
+    if (error instanceof Refused && error.refusal.reason === 'stale') stop('stale', STALE_REQUEST);
+    throw error;
   });
+  await audit('change_request.approved', applied.id);
+  return { ok: true, status: 'approved', targetType, targetId: applied.id, version: applied.version };
 }
 
 const STALE_REQUEST =

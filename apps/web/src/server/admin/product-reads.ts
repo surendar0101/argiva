@@ -1,4 +1,5 @@
 import {
+  catalogOffers,
   catalogPhotos,
   catalogPieces,
   catalogProductOccasions,
@@ -15,9 +16,12 @@ import {
   type PurityGrade,
 } from '@argiva/db';
 import {
+  activeOffer,
   hasLowStock,
+  indiaDate,
   isLowStock,
   isWaitingForPrice,
+  offerFromColumns,
   type PieceState,
   type PricingMethod,
   type ProductState,
@@ -131,6 +135,8 @@ export interface ProductSummary {
   lowSizes: { label: string | null; quantity: number }[];
   /** The main photo of the product, if it has one. */
   photo: ShownPhoto | null;
+  /** A size or piece has an offer in effect today (see `activeOffer`); an ignored or waiting one does not count. */
+  onOffer: boolean;
 }
 
 
@@ -356,12 +362,24 @@ export async function listProducts(
           .where(inArray(catalogProductSizes.productId, ids))
           .orderBy(asc(sizeValues.position), asc(catalogProductSizes.id))
       : [];
-    const pieces = ids.length
+    const pieces = ids.length ? await tx.select().from(catalogPieces).where(inArray(catalogPieces.productId, ids)) : [];
+    const offers = ids.length
       ? await tx
-          .select({ productId: catalogPieces.productId, state: catalogPieces.state })
-          .from(catalogPieces)
-          .where(inArray(catalogPieces.productId, ids))
+          .select()
+          .from(catalogOffers)
+          .where(
+            or(
+              inArray(catalogOffers.productId, ids),
+              inArray(catalogOffers.sizeId, sizes.map(({ size }) => size.id)),
+              inArray(catalogOffers.pieceId, pieces.map((piece) => piece.id)),
+            ),
+          )
       : [];
+    const offerOf = (key: 'productId' | 'sizeId' | 'pieceId', id: string) => {
+      const row = offers.find((one) => one[key] === id);
+      return row ? offerFromColumns(row) : null;
+    };
+    const today = indiaDate(deps.now?.() ?? new Date());
     const mainPhotos = new Map<string, ShownPhoto>();
     if (ids.length) {
       const own = await tx
@@ -412,6 +430,20 @@ export async function listProducts(
                 .map(({ size, label }) => ({ label, quantity: size.quantity }))
             : [],
         photo: mainPhotos.get(product.id) ?? null,
+        // Pieces for sale if tracked by piece, otherwise the sizes.
+        onOffer: (byPiece
+          ? ownPieces.filter((piece) => piece.state === 'waiting_price' || piece.state === 'available')
+          : ownSizes.map(({ size }) => size)
+        ).some((item) => {
+          const piece = 'sizeId' in item ? item : null;
+          const sizeId = piece ? piece.sizeId : item.id;
+          const active = activeOffer(
+            savedPriceOf(item),
+            { product: offerOf('productId', product.id), size: offerOf('sizeId', sizeId), piece: piece ? offerOf('pieceId', piece.id) : null },
+            today,
+          );
+          return active !== null && !('ignored' in active);
+        }),
       };
     });
     const wanted = (product: ProductSummary) =>

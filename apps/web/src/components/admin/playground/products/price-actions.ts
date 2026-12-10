@@ -4,11 +4,13 @@
  * go out of date and a saved price to stay as it is.
  */
 import {
+  can,
   canonical,
   changeMode,
   givesSizePriceToPieces,
   isSamePrice,
   priceProblem,
+  requestDiffers,
   stateAfterPricing,
   waitsForSizePrice,
   workOutPrice,
@@ -17,10 +19,11 @@ import {
 import { calculatePrice, type GstSetting, type PriceResult, type RoundingRule } from '@argiva/pricing';
 import { checkCalculable, explainPrice } from '../../../../lib/product-charges';
 import { typedPriceSchema } from '../../../../lib/product-schema';
-import { refusalFor, STALE_PRICE_MESSAGE } from '../../../../lib/refusal-messages';
+import { MESSAGES, NO_LONGER_FOR_SALE, OWN_REQUEST_WAITING, PRICE_CHANGED_MESSAGE, refusalFor, STALE_PRICE_MESSAGE } from '../../../../lib/refusal-messages';
 import type { SavePriceInput } from '../../../../server/admin/prices';
-import { change, dropRequests, isNameTaken, look, newId, refused, stop, touch } from './change';
-import { findTarget, inputFor, missingFor, requestState, type Target } from './pricing';
+import { attempt, change, dropRequests, isNameTaken, look, newId, refused, stop, touch } from './change';
+import { decideOfferRequest, findOfferTarget } from './offer-actions';
+import { findTarget, inputFor, missingFor, requestState, targetLabel, type Target } from './pricing';
 import { gstSchema, roundingSchema, silverSchema } from './stored';
 import type { Outcome, PracticeProducts, PracticeSilver, TryAs } from './types';
 
@@ -61,6 +64,55 @@ export function suggestPrice(
   return looked.ok ? { ok: true, result: looked.value } : looked;
 }
 
+/** What a person saw in a list of prices when they chose to publish one. */
+interface Seen {
+  expectedVersion: number;
+  finalPaise: number;
+}
+
+/**
+ * Saves or asks for the price of one target on the copy being changed, as the real `savePriceIn` does.
+ * With `seen` (the person was looking at a list), a price already the same is "nothing changed"
+ * whatever the version, and otherwise a changed version or a final price other than the one seen is
+ * refused as out of date.
+ */
+function setPrice(next: PracticeProducts, mode: 'apply' | 'request', target: Target, typed: number | undefined, seen?: Seen) {
+  const worked = workOutPrice(inputFor(next, target, typed));
+  const { own } = target;
+  const same = worked.ok && own.price !== null && isSamePrice(own.price, worked.price, worked.basisKey);
+  if (seen && !same && (own.priceVersion !== seen.expectedVersion || (worked.ok && worked.price.finalPaise !== seen.finalPaise))) {
+    stop('stale', PRICE_CHANGED_MESSAGE);
+  }
+  if (!worked.ok) stop('no_price', missingFor(next, target) ?? worked.reason);
+  const { price, basisKey } = worked;
+  if (same) {
+    // The Manager sending the price in use takes back the request waiting for it.
+    if (mode !== 'request' || !next.requests.some((request) => request.targetId === own.id)) stop('nothing_changed');
+    dropRequests(next, [own.id]);
+    return { status: 'withdrawn' } as const;
+  }
+  if (mode === 'apply') {
+    applyPrice(next, target, price);
+    return { status: 'applied' } as const;
+  }
+  // Asking again for what is already waiting changes nothing: the first request stays.
+  const waiting = next.requests.find((request) => request.targetId === own.id);
+  if (waiting && !requestDiffers({ price: waiting.price, basisKey: waiting.basisKey }, worked)) stop('nothing_changed', OWN_REQUEST_WAITING);
+  dropRequests(next, [own.id]);
+  next.requests.push({
+    id: newId(),
+    productId: target.product.id,
+    type: target.type,
+    targetId: own.id,
+    baseVersion: own.priceVersion,
+    before: structuredClone(own.price),
+    price,
+    basisKey,
+    createdAt: new Date().toISOString(),
+  });
+  return { status: 'requested' } as const;
+}
+
 /** Without `typedPricePaise` the suggestion is taken. */
 export function savePrice(
   state: PracticeProducts,
@@ -68,39 +120,89 @@ export function savePrice(
   input: Omit<SavePriceInput, 'expectedVersion'>,
 ): Outcome {
   const typed = typedPriceSchema.safeParse(input.typedPricePaise);
-  if (changeMode(tryAs) === 'none') return refused('forbidden');
+  const mode = changeMode(tryAs);
+  if (mode === 'none') return refused('forbidden');
   if (!typed.success) return refused('invalid_price');
+  return change(state, tryAs, 'products.price', (next) => setPrice(next, mode, priceable(next, input.target), typed.data));
+}
+
+/** The most prices published at once. The real service holds the same limit. */
+const MAX_PUBLISH = 200;
+/** The pieces that are for sale: a sold or withdrawn piece keeps its price and is left out. */
+const FOR_SALE: readonly string[] = ['waiting_price', 'available'];
+
+export interface PublishRow {
+  target: SavePriceInput['target'];
+  /** The price version the person was looking at. */
+  expectedVersion: number;
+  /** The final price they saw for what they are publishing. */
+  expectedFinalPaise: number;
+  /** A typed price to keep, or one typed in bulk; left out, the calculated price is taken. */
+  typedPricePaise?: number | undefined;
+}
+
+/**
+ * Saves the prices of the rows the person ticked: at once for the Owner, one request per row for a
+ * Manager. Each row is worked out again and saved on its own, as `savePrice` would; a row that is out
+ * of date, refused or unchanged is skipped and named, and the rest go ahead. At most 200.
+ */
+export function publishPrices(state: PracticeProducts, tryAs: TryAs, rows: PublishRow[]): Outcome {
+  const mode = changeMode(tryAs);
+  if (mode === 'none') return refused('forbidden');
+  if (!Array.isArray(rows) || rows.length < 1 || rows.length > MAX_PUBLISH) return refused('invalid_details');
+  const seen = new Set<string>();
+  for (const row of rows) {
+    const key = `${row.target?.type}:${row.target?.id}`;
+    if (!Number.isSafeInteger(row.expectedVersion) || !Number.isSafeInteger(row.expectedFinalPaise) || seen.has(key)) {
+      return refused('invalid_details');
+    }
+    seen.add(key);
+  }
   return change(state, tryAs, 'products.price', (next) => {
-    const target = priceable(next, input.target);
-    const worked = workOutPrice(inputFor(next, target, typed.data));
-    if (!worked.ok) stop('no_price', missingFor(next, target) ?? worked.reason);
-    const { price, basisKey } = worked;
-    const { own } = target;
-    const mode = changeMode(tryAs);
-    if (own.price && isSamePrice(own.price, price, basisKey)) {
-      // The Manager sending the price in use takes back the request waiting for it.
-      if (mode !== 'request' || !next.requests.some((request) => request.targetId === own.id)) stop('nothing_changed');
-      dropRequests(next, [own.id]);
-      return { status: 'withdrawn' };
+    const skipped: { name: string; message: string }[] = [];
+    let done = 0;
+    for (const row of rows) {
+      if (!findTarget(next, row.target)) {
+        skipped.push({ name: 'An item that no longer exists', message: MESSAGES.not_found });
+        continue;
+      }
+      // A refusal undoes only this row.
+      const trial = structuredClone(next);
+      const target = findTarget(trial, row.target)!;
+      const name = `${target.product.name}, ${targetLabel(trial, target)}`;
+      const result = attempt(() => {
+        const typed = typedPriceSchema.safeParse(row.typedPricePaise);
+        if (!typed.success) stop('invalid_price');
+        if (target.piece && !FOR_SALE.includes(target.piece.state)) stop('stale', NO_LONGER_FOR_SALE);
+        priceable(trial, row.target);
+        // Piece rate has no suggestion: leaving the price out keeps the saved price, as GST or rounding now work it out.
+        const price = typed.data ?? (target.product.method === 'piece_rate' ? target.own.price?.beforeGstPaise : undefined);
+        setPrice(trial, mode, target, price, { expectedVersion: row.expectedVersion, finalPaise: row.expectedFinalPaise });
+      });
+      if (result.ok) {
+        Object.assign(next, trial);
+        done += 1;
+      } else {
+        skipped.push({ name, message: result.message });
+      }
     }
-    if (mode === 'apply') {
-      applyPrice(next, target, price);
-      return { status: 'applied' };
-    }
-    dropRequests(next, [own.id]);
-    next.requests.push({
-      id: newId(),
-      productId: target.product.id,
-      type: target.type,
-      targetId: own.id,
-      baseVersion: own.priceVersion,
-      before: structuredClone(own.price),
-      price,
-      basisKey,
-      createdAt: new Date().toISOString(),
-    });
-    return { status: 'requested' };
+    return { publish: { mode: mode === 'apply' ? 'applied' : 'requested', done, skipped } };
   });
+}
+
+/** Decides one waiting request, a price or an offer, on the copy being changed. */
+function decideOne(next: PracticeProducts, requestId: string, decision: 'approve' | 'reject'): void {
+  const offerRequest = next.offerRequests.find((one) => one.id === requestId);
+  if (offerRequest) return decideOfferRequest(next, offerRequest, decision);
+  const request = next.requests.find((one) => one.id === requestId) ?? stop('not_found');
+  if (decision === 'reject') {
+    next.requests = next.requests.filter((one) => one !== request);
+    return;
+  }
+  const now = requestState(next, request) ?? stop('not_found');
+  if (now.target.product.state === 'archived') stop('archived');
+  if (now.stale || !now.price) stop('stale', STALE_PRICE_MESSAGE);
+  applyPrice(next, now.target, now.price);
 }
 
 export function decideRequest(
@@ -110,15 +212,53 @@ export function decideRequest(
 ): Outcome {
   return change(state, tryAs, 'pricing.approve', (next) => {
     if (decision !== 'approve' && decision !== 'reject') stop('invalid_decision');
-    const request = next.requests.find((one) => one.id === requestId) ?? stop('not_found');
-    if (decision === 'reject') {
-      next.requests = next.requests.filter((one) => one !== request);
-      return;
+    decideOne(next, requestId, decision);
+  });
+}
+
+/** What a request is called when it is skipped: the product and size or piece, with "(offer)" for an offer. */
+function requestName(state: PracticeProducts, requestId: string): string {
+  const price = state.requests.find((one) => one.id === requestId);
+  const priced = price ? findTarget(state, { type: price.type, id: price.targetId }) : null;
+  if (priced) return `${priced.product.name}, ${targetLabel(state, priced)}`;
+  const offer = state.offerRequests.find((one) => one.id === requestId);
+  const offered = offer ? findOfferTarget(state, offer.type, offer.targetId) : null;
+  if (offered) {
+    const label = offered.type === 'product' ? 'Whole product' : targetLabel(state, { product: offered.product, size: offered.size!, piece: offered.piece });
+    return `${offered.product.name}, ${label} (offer)`;
+  }
+  return 'A request that no longer exists';
+}
+
+/**
+ * The Owner approves or rejects several requests (prices and offers) at once. Each is checked and
+ * decided on its own: one that is unknown, already decided or out of date is skipped with its message,
+ * and the rest go ahead. At most 200.
+ */
+export function decideRequests(
+  state: PracticeProducts,
+  tryAs: TryAs,
+  { requestIds, decision }: { requestIds: string[]; decision: 'approve' | 'reject' },
+): Outcome {
+  if (!can(tryAs, 'pricing.approve')) return refused('forbidden');
+  if (!Array.isArray(requestIds) || requestIds.length < 1 || requestIds.length > MAX_PUBLISH) return refused('invalid_details');
+  if (decision !== 'approve' && decision !== 'reject') return refused('invalid_decision');
+  const ids = [...new Set(requestIds.map(String))];
+  return change(state, tryAs, 'pricing.approve', (next) => {
+    const skipped: { id: string; name: string; message: string }[] = [];
+    let done = 0;
+    for (const id of ids) {
+      const name = requestName(next, id);
+      const trial = structuredClone(next);
+      const result = attempt(() => decideOne(trial, id, decision));
+      if (result.ok) {
+        Object.assign(next, trial);
+        done += 1;
+      } else {
+        skipped.push({ id, name, message: result.message });
+      }
     }
-    const now = requestState(next, request) ?? stop('not_found');
-    if (now.target.product.state === 'archived') stop('archived');
-    if (now.stale || !now.price) stop('stale', STALE_PRICE_MESSAGE);
-    applyPrice(next, now.target, now.price);
+    return { batch: { done, skipped } };
   });
 }
 

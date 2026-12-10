@@ -12,8 +12,9 @@ import { Refused } from '../../components/admin/refused';
 import { listPendingRequests } from '../../server/admin/change-requests';
 import { readGuide } from '../../server/admin/guide';
 import { openAdminPage } from '../../server/admin/open-admin';
+import { countPriceReview } from '../../server/admin/price-review';
 import { listProducts } from '../../server/admin/product-reads';
-import { decideRequestAction } from './approvals/actions';
+import { decideRequestAction, decideRequestsAction } from './approvals/actions';
 import { showGuideAction, skipGuideAction } from './guide/actions';
 
 export const metadata = { title: { absolute: 'Home | ARGIVA Admin' } };
@@ -25,6 +26,8 @@ export default async function HomePage() {
   const guide = await readGuide(viewer);
   const pending = can(viewer.role, 'pricing.edit') ? await listPendingRequests(viewer) : null;
   const products = await listProducts(viewer);
+  // Prices that no longer match what they would be today: for those who may publish prices.
+  const outOfDate = can(viewer.role, 'products.price') ? await countPriceReview(viewer) : null;
 
   return (
     <AdminShell viewer={viewer} current="home" title="Home">
@@ -39,6 +42,20 @@ export default async function HomePage() {
       ) : (
         <Unavailable message="The getting-started guide could not be loaded." />
       )}
+      {outOfDate ? (
+        outOfDate.ok ? (
+          outOfDate.count > 0 ? (
+            <p className={styles.notice}>
+              <span>
+                {outOfDate.count === 1 ? '1 price is out of date.' : `${outOfDate.count} prices are out of date.`}
+              </span>
+              <Link href="/admin/prices">Review prices</Link>
+            </p>
+          ) : null
+        ) : (
+          <Unavailable message={outOfDate.message} />
+        )
+      ) : null}
       {pending ? (
         <>
           <h2>Approvals waiting</h2>
@@ -47,6 +64,7 @@ export default async function HomePage() {
               requests={pending.requests.map(approvalView)}
               canDecide={can(viewer.role, 'pricing.approve')}
               action={decideRequestAction}
+              batchAction={decideRequestsAction}
             />
           ) : (
             <Unavailable message={pending.message} />

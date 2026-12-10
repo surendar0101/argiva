@@ -17,8 +17,12 @@ import {
   losesCharges,
   lostForPublishing,
   mayEditDetails,
+  priceProblem,
   structureLocked,
+  type PricingMethod,
+  type ProductState,
   type PublishView,
+  type Tracking,
 } from '@argiva/domain';
 import { and, eq, ilike, isNotNull, ne, sql } from 'drizzle-orm';
 import { MAX_NAME_LENGTH } from '../../lib/pricing-limits';
@@ -44,6 +48,7 @@ import {
   type PricingDeps,
   type PricingResult,
 } from './pricing-shared';
+import { removeSizeOffers } from './offers';
 import { checkReferences, parseDraft, type ProductDetails, type ProductDraft } from './product-draft';
 import { detailsOf, findRow } from './product-reads';
 import { bumpProduct, removeSizes, supersedePriceRequests } from './product-writes';
@@ -199,7 +204,7 @@ export async function updateProduct(
       removedSizes = sizes.length;
       await removeSizes(tx, sizes.map((size) => size.id), actor.id);
     }
-    if (restructured) await restructure(tx, id, actor.id);
+    if (restructured) await restructure(tx, id, { state: row.state, method: details.method, tracking: details.tracking }, actor.id);
     const version = await bumpProduct(tx, row, columns(details));
     await writeTags(tx, id, details);
     await recordAudit(tx, {
@@ -227,12 +232,30 @@ async function supersedeProductPrices(tx: AuditTransaction, productId: string, a
   await supersedePriceRequests(tx, 'piece_price', pieceIds, actorId);
 }
 
+/** Sets aside (and records) every offer still waiting for the product, its sizes and its pieces. */
+async function supersedeProductOffers(tx: AuditTransaction, productId: string, actorId: string): Promise<void> {
+  const { sizeIds, pieceIds } = await partsOf(tx, productId);
+  await supersedePriceRequests(tx, 'product_offer', [productId], actorId);
+  await supersedePriceRequests(tx, 'size_offer', sizeIds, actorId);
+  await supersedePriceRequests(tx, 'piece_offer', pieceIds, actorId);
+}
+
 /**
  * A new way of tracking or pricing: a waiting price was worked out the old way, and a size weight
- * belongs only to a calculator product counted by size, so both go.
+ * belongs only to a calculator product counted by size, so both go. A size that can no longer be
+ * priced (a calculator product tracked by piece) can no longer have an offer either: they go too.
  */
-async function restructure(tx: AuditTransaction, productId: string, actorId: string): Promise<void> {
+async function restructure(
+  tx: AuditTransaction,
+  productId: string,
+  product: { state: ProductState; method: PricingMethod; tracking: Tracking },
+  actorId: string,
+): Promise<void> {
   await supersedeProductPrices(tx, productId, actorId);
+  if (priceProblem('size', product)) {
+    const { sizeIds } = await partsOf(tx, productId);
+    await removeSizeOffers(tx, productId, sizeIds, actorId);
+  }
   await tx
     .update(catalogProductSizes)
     .set({ weightCentigrams: null, version: sql`${catalogProductSizes.version} + 1` })
@@ -332,7 +355,10 @@ async function setArchived(viewer: Viewer, target: ProductTarget, archive: boole
     if (row.version !== expectedVersion) stop('stale');
     if ((row.state === 'archived') === archive) stop('nothing_changed');
     // No price can be set on an archived product, so none is left waiting.
-    if (archive) await supersedeProductPrices(tx, id, actor.id);
+    if (archive) {
+      await supersedeProductPrices(tx, id, actor.id);
+      await supersedeProductOffers(tx, id, actor.id);
+    }
     const version = await bumpProduct(tx, row, { state: archive ? 'archived' : 'draft', publishedAt: null, publishedBy: null });
     await recordAudit(tx, {
       userId: actor.id,

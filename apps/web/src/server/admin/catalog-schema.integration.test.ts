@@ -2,6 +2,7 @@
 import {
   catalogPhotos,
   catalogPhotoUploads,
+  catalogOffers,
   catalogPieces,
   catalogProductOccasions,
   catalogProducts,
@@ -61,6 +62,7 @@ beforeAll(async () => {
 
 // The other files share this database and empty some of the tables these rows point at.
 afterAll(async () => {
+  await db.delete(catalogOffers);
   await db.delete(catalogProductOccasions);
   await db.delete(catalogPhotoUploads);
   await db.delete(catalogPhotos);
@@ -373,5 +375,68 @@ describe('stock settings', () => {
     const [row] = await db.insert(stockSettings).values({}).returning();
     expect(row).toEqual({ id: 1, lowStockLimit: 1 });
     expect(await refusedBy(db.insert(stockSettings).values({ id: 2 }))).toBe('stock_settings_single_row');
+  });
+});
+
+describe('offers', () => {
+  const offerFor = async () => {
+    const product = await addProduct();
+    const size = await addSize(product.id);
+    const [piece] = await db
+      .insert(catalogPieces)
+      .values({ productId: product.id, sizeId: size.id, code: unique('P'), state: 'available' })
+      .returning();
+    return { product, size, piece: piece! };
+  };
+
+  it('takes a percentage for a product and a price for a size or piece, once each', async () => {
+    const { product, size, piece } = await offerFor();
+    expect(await refusedBy(db.insert(catalogOffers).values({ productId: product.id, percentBasisPoints: 1000 }))).toBe('accepted');
+    expect(await refusedBy(db.insert(catalogOffers).values({ sizeId: size.id, priceBeforeGstPaise: 4000 }))).toBe('accepted');
+    expect(await refusedBy(db.insert(catalogOffers).values({ pieceId: piece.id, priceBeforeGstPaise: 4000, endsOn: '2026-12-31' }))).toBe('accepted');
+    expect(await refusedBy(db.insert(catalogOffers).values({ productId: product.id, percentBasisPoints: 500 }))).toBe('catalog_offers_product_unique');
+    expect(await refusedBy(db.insert(catalogOffers).values({ sizeId: size.id, priceBeforeGstPaise: 3000 }))).toBe('catalog_offers_size_unique');
+    expect(await refusedBy(db.insert(catalogOffers).values({ pieceId: piece.id, priceBeforeGstPaise: 3000 }))).toBe('catalog_offers_piece_unique');
+  });
+
+  it('keeps a removed offer as a row with no value, and starts counting versions at 1', async () => {
+    const { product } = await offerFor();
+    const [row] = await db.insert(catalogOffers).values({ productId: product.id }).returning();
+    expect(row).toMatchObject({ percentBasisPoints: null, priceBeforeGstPaise: null, startsOn: null, endsOn: null, version: 1 });
+  });
+
+  it('refuses a row for none, or more than one, of product, size and piece', async () => {
+    const { product, size } = await offerFor();
+    expect(await refusedBy(db.insert(catalogOffers).values({ priceBeforeGstPaise: 100 }))).toBe('catalog_offers_one_target');
+    expect(await refusedBy(db.insert(catalogOffers).values({ productId: product.id, sizeId: size.id }))).toBe('catalog_offers_one_target');
+  });
+
+  it('refuses the wrong kind of value, or values out of range', async () => {
+    const { product, size, piece } = await offerFor();
+    const refused = (values: typeof catalogOffers.$inferInsert) => refusedBy(db.insert(catalogOffers).values(values));
+    expect(await refused({ productId: product.id, priceBeforeGstPaise: 100 })).toBe('catalog_offers_value_kind');
+    expect(await refused({ sizeId: size.id, percentBasisPoints: 100 })).toBe('catalog_offers_value_kind');
+    expect(await refused({ pieceId: piece.id, percentBasisPoints: 100 })).toBe('catalog_offers_value_kind');
+    expect(await refused({ productId: product.id, percentBasisPoints: 0 })).toBe('catalog_offers_percent_range');
+    expect(await refused({ productId: product.id, percentBasisPoints: 10000 })).toBe('catalog_offers_percent_range');
+    expect(await refused({ sizeId: size.id, priceBeforeGstPaise: 0 })).toBe('catalog_offers_price_positive');
+  });
+
+  it('refuses an end before the start, and accepts the same day', async () => {
+    const { size, piece } = await offerFor();
+    expect(await refusedBy(db.insert(catalogOffers).values({ sizeId: size.id, priceBeforeGstPaise: 100, startsOn: '2026-12-20', endsOn: '2026-12-19' }))).toBe(
+      'catalog_offers_dates_order',
+    );
+    expect(await refusedBy(db.insert(catalogOffers).values({ pieceId: piece.id, priceBeforeGstPaise: 100, startsOn: '2026-12-20', endsOn: '2026-12-20' }))).toBe('accepted');
+  });
+
+  it('goes with its product, size or piece when that is removed', async () => {
+    const { size, piece } = await offerFor();
+    await db.insert(catalogOffers).values({ sizeId: size.id, priceBeforeGstPaise: 100 });
+    await db.insert(catalogOffers).values({ pieceId: piece.id, priceBeforeGstPaise: 100 });
+    await db.delete(catalogPieces).where(eq(catalogPieces.id, piece.id));
+    await db.delete(catalogProductSizes).where(eq(catalogProductSizes.id, size.id));
+    expect(await db.select().from(catalogOffers).where(eq(catalogOffers.sizeId, size.id))).toEqual([]);
+    expect(await db.select().from(catalogOffers).where(eq(catalogOffers.pieceId, piece.id))).toEqual([]);
   });
 });

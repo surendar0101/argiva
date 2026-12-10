@@ -46,7 +46,7 @@ describe('suggesting a price', () => {
     const first = ok(await suggestPrice(f.owner, sizeTarget(size.id))).result;
     expect(first).toMatchObject({ ok: true, chosenPaise: 130000, finalPaise: 130000, silverValuePaise: 100000 });
     await db.insert(pricingSettings).values({ id: 1, gstEnabled: true, gstRateBasisPoints: 300, gstNumber: 'X', roundingStepPaise: 1000 });
-    expect(ok(await suggestPrice(f.manager, sizeTarget(size.id))).result).toMatchObject({ ok: true, chosenPaise: 130000, finalPaise: 134000 });
+    expect(ok(await suggestPrice(f.manager, sizeTarget(size.id))).result).toMatchObject({ ok: true, chosenPaise: 130000, finalPaise: 133900 });
   });
 
   it('applies the product charge changes, then the piece changes, to a piece of its own weight', async () => {
@@ -214,6 +214,19 @@ describe('asking for a price as a Manager', () => {
     const third = await managerRequest(sizeTarget(size.id), 2, 120000);
     expect(ok(await save(f.manager, sizeTarget(size.id), 2, 125000))).toMatchObject({ status: 'withdrawn', requestId: third });
     expect(await save(f.manager, sizeTarget(size.id), 2, 125000)).toMatchObject({ ok: false, reason: 'nothing_changed' });
+  });
+
+  it('refuses the same request again as nothing changed, saying it is already waiting, and keeps the first', async () => {
+    const { size } = await weighedSize();
+    const first = await managerRequest(sizeTarget(size.id), 1, 120000);
+    const again = await save(f.manager, sizeTarget(size.id), 1, 120000);
+    expect(again).toMatchObject({ ok: false, reason: 'nothing_changed' });
+    expect((again as { message?: string }).message).toContain('already waiting');
+    expect(await f.request(first)).toMatchObject({ status: 'pending' });
+    // A different price still replaces it.
+    const other = await managerRequest(sizeTarget(size.id), 1, 125000);
+    expect(await f.request(first)).toMatchObject({ status: 'superseded' });
+    expect(await f.request(other)).toMatchObject({ status: 'pending' });
   });
 
   it('is replaced when the Owner saves a price', async () => {

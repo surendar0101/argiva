@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import type { Viewer } from '../../server/auth/guard';
 import styles from './admin.module.css';
 import { ROLE_LABELS } from './roles';
-import { sectionsFor, type AdminSectionId } from './sections';
+import { MoreMenu } from './more-menu';
+import { menuFor, type AdminSection, type AdminSectionId } from './sections';
 import { SignOutButton } from './sign-out-button';
 
 /** A signed-in admin screen: menu down the side on a computer, along the bottom on a phone. */
@@ -22,7 +23,15 @@ export function AdminShell({
   quiet?: boolean;
   children?: ReactNode;
 }) {
-  const sections = viewer ? sectionsFor(viewer.role) : [];
+  const { bottom, more } = viewer ? menuFor(viewer.role) : { bottom: [], more: [] };
+  const currentInMore = more.find((section) => section.id === current);
+  const entry = (section: AdminSection) => (
+    <li key={section.id}>
+      <Link href={section.href} prefetch={quiet ? false : null} aria-current={section.id === current ? 'page' : undefined}>
+        {section.label}
+      </Link>
+    </li>
+  );
   return (
     <div className={styles.shell}>
       <a className={styles.skip} href="#admin-page">
@@ -40,20 +49,15 @@ export function AdminShell({
         ) : null}
         <SignOutButton />
       </header>
-      {sections.length > 0 ? (
+      {bottom.length + more.length > 0 ? (
         <nav className={styles.menu} aria-label="Admin menu">
-          <ul>
-            {sections.map((section) => (
-              <li key={section.id}>
-                <Link
-                  href={section.href}
-                  prefetch={quiet ? false : null}
-                  aria-current={section.id === current ? 'page' : undefined}
-                >
-                  {section.label}
-                </Link>
-              </li>
-            ))}
+          <ul className={styles.menuList}>
+            {bottom.map(entry)}
+            {more.length > 0 ? (
+              <MoreMenu currentLabel={currentInMore?.label ?? null}>
+                <ul className={styles.menuRest}>{more.map(entry)}</ul>
+              </MoreMenu>
+            ) : null}
           </ul>
         </nav>
       ) : null}

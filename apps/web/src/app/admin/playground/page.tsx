@@ -10,10 +10,10 @@ export const metadata = { title: 'Playground (practice)' };
  * Practice. The only thing read from the server is the list of categories that can be copied in,
  * behind the same check as the Categories screen. The playground itself sends nothing back.
  */
-export default async function PlaygroundPage({ searchParams }: { searchParams: Promise<{ tab?: string | string[] }> }) {
+export default async function PlaygroundPage({ searchParams }: { searchParams: Promise<{ tab?: string | string[]; view?: string | string[] }> }) {
   const page = await openAdminPage('pricing.view');
   if (!page.allowed) return <Refused viewer={page.viewer} />;
-  const { tab } = await searchParams;
+  const { tab, view } = await searchParams;
   const result = await listCategories(page.viewer);
   const real: RealCategories = result.ok
     ? {
@@ -35,6 +35,7 @@ export default async function PlaygroundPage({ searchParams }: { searchParams: P
         real={real}
         role={page.viewer.role}
         tab={tab === 'products' ? 'products' : 'prices'}
+        {...(tab === 'products' && view === 'prices' ? { view: 'prices' as const } : {})}
       />
     </AdminShell>
   );

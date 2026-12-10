@@ -1,10 +1,10 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import type { DecisionState } from '../../../components/admin/form-state';
-import { OUT_OF_STEP } from '../../../lib/pricing-answer';
+import type { BatchDecisionState, DecisionState } from '../../../components/admin/form-state';
+import { decidedTogetherAnswer, OUT_OF_STEP } from '../../../lib/pricing-answer';
 import { MAX_NOTE_LENGTH } from '../../../lib/pricing-limits';
-import { decideRequest, type Decision } from '../../../server/admin/change-requests';
+import { decideRequest, decideRequests, type Decision } from '../../../server/admin/change-requests';
 import { openAdminAction } from '../../../server/admin/open-admin';
 import type { PricingRefusalReason } from '../../../server/admin/pricing-shared';
 
@@ -58,4 +58,19 @@ export async function decideRequestAction(data: FormData): Promise<DecisionState
     requestId,
     message: result.status === 'approved' ? 'Approved. The change applies now.' : 'Rejected. Nothing changed.',
   };
+}
+
+/** The Owner approves or rejects the requests ticked on the screen. Each is checked on its own. */
+export async function decideRequestsAction(data: FormData): Promise<BatchDecisionState> {
+  const gate = await openAdminAction('pricing.approve');
+  if (!gate.allowed) return { status: 'error', message: gate.message };
+  const note = text(data, 'note').replace(/\r\n/g, '\n');
+  if (note.trim().length > MAX_NOTE_LENGTH) return { status: 'error', message: NOTE_PROBLEM };
+  const decision = text(data, 'decision') as Decision;
+  const ids = data.getAll('requestId').filter((id): id is string => typeof id === 'string');
+  // The service refuses anything but "approve" and "reject", and an empty or too long list.
+  const result = await decideRequests(gate.viewer, ids, decision, note);
+  if (!result.ok) return { status: 'error', message: result.message, ...(OUT_OF_STEP.has(result.reason) ? { reload: true } : {}) };
+  revalidatePath('/admin', 'layout');
+  return decidedTogetherAnswer(decision === 'approve' ? 'approve' : 'reject', result);
 }

@@ -1,3 +1,4 @@
+import { can } from '@argiva/domain';
 import Link from 'next/link';
 import { AdminShell } from '../../../../components/admin/admin-shell';
 import styles from '../../../../components/admin/admin.module.css';
@@ -23,6 +24,7 @@ export default async function NewCategoryPage() {
       {templates.ok ? null : <Unavailable message={templates.message} />}
       <CategoryEditor
         action={saveCategoryAction}
+        reviewLink={can(page.viewer.role, 'pricing.approve')}
         templates={templates.ok ? templates.templates.filter((template) => template.active) : []}
       />
     </AdminShell>

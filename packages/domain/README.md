@@ -96,3 +96,10 @@ pnpm --filter @argiva/domain typecheck
 # Run unit tests
 pnpm --filter @argiva/domain test
 ```
+
+### Price changes and offers (`price-changes.ts`, `offers.ts`)
+Shared by the admin server and the practice area ([ADR 0021](../../docs/adr/0021-price-changes-offers-and-history.md)).
+
+- **`reviewPrice(saved, inputNow)`:** whether a saved price is out of date, what it would be today, and whether it starts ticked.
+- **`adjustPrice(beforeGstPaise, adjustment, rounding)`:** a price changed by an amount or a percentage, or null when the result is not a usable price.
+- **`indiaDate(now)`, `offerState(offer, today)`, `bestOffer(offers, today)`, `offerPrice(saved, offer)`:** which offer runs on a day in India, and what customers would pay.

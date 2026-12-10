@@ -2,7 +2,7 @@
  * Checks practice data completely before it is used, so that nothing stored on the device, changed or
  * half written, can break a screen. Product details are read with the real draft's own rules.
  */
-import { missingForPublishing } from '@argiva/domain';
+import { checkOffer, missingForPublishing } from '@argiva/domain';
 import { z } from 'zod';
 import {
   MAX_AMOUNT_PAISE,
@@ -19,11 +19,12 @@ import { isPhotoAlt, MAX_PHOTOS } from '../../../../lib/photo-files';
 import { FINISH_LABELS, PURITY_LABELS, ROUNDING_STEPS } from '../../../../lib/pricing-labels';
 import { overridesSchema, parseDraft } from '../../../../lib/product-schema';
 import { label, linesSchema, nameSchema } from '../../../../lib/value-schemas';
-import type { PracticeProduct, PracticeProducts } from './types';
+import type { PracticeOffer, PracticeOfferRequest, PracticeProduct, PracticeProducts } from './types';
 
 export const MAX_PRACTICE_PRODUCTS = 20;
 export const MAX_PRACTICE_PIECES = 300;
 const MAX_PRACTICE_SIZE_LISTS = 20;
+const MAX_PRACTICE_OFFERS = 2 * MAX_PRACTICE_PIECES;
 const MAX_PRACTICE_TAGS = 40;
 const MAX_PRACTICE_CHOICES = 40;
 /** Far more than ordinary practice needs; anything longer is not kept or read. */
@@ -133,6 +134,37 @@ const request = z.strictObject({
   createdAt: when,
 });
 
+/** Dates are only read as far as being real days: whether one has passed depends on the day. */
+const EARLIEST = '0000-01-01';
+const offerValues = z
+  .strictObject({
+    percentBasisPoints: z.number().int().min(1).max(9999).optional(),
+    priceBeforeGstPaise: positive.optional(),
+    startsOn: z.string().nullable(),
+    endsOn: z.string().nullable(),
+  })
+  .nullable();
+const offerType = z.enum(['product', 'size', 'piece']);
+
+const offerRecord = z
+  .strictObject({ type: offerType, targetId: id, version: count, offer: offerValues })
+  .refine((one) => one.offer === null || checkOffer(one.type, one.offer, EARLIEST) === null);
+
+const offerRequest = z
+  .strictObject({ id, type: offerType, targetId: id, baseVersion: count, before: offerValues, offer: offerValues, createdAt: when })
+  .refine((one) => (one.before === null || checkOffer(one.type, one.before, EARLIEST) === null) && (one.offer === null || checkOffer(one.type, one.offer, EARLIEST) === null));
+
+/** Missing, or damaged in part or whole: the damaged part is simply not there, so practice never breaks over an offer. */
+const lenient = <T>(schema: z.ZodType<T>) =>
+  z.unknown().optional().transform((value): T[] =>
+    Array.isArray(value)
+      ? value.slice(0, MAX_PRACTICE_OFFERS).flatMap((item) => {
+          const read = schema.safeParse(item);
+          return read.success ? [read.data] : [];
+        })
+      : [],
+  );
+
 const unique = (values: readonly (string | null)[]) => new Set(values).size === values.length;
 const ids = (list: readonly { id: string }[]) => list.map((item) => item.id);
 
@@ -211,6 +243,8 @@ const practice = z.strictObject({
   lowStockLimit: z.number().int().min(0).max(MAX_LOW_STOCK_LIMIT),
   products: z.array(product).max(MAX_PRACTICE_PRODUCTS),
   requests: z.array(request),
+  offers: lenient(offerRecord),
+  offerRequests: lenient(offerRequest),
 });
 
 /** The data if it is all usable, else null. */
@@ -223,5 +257,25 @@ export function readStored(value: unknown): PracticeProducts | null {
   for (const one of data.products) {
     if (one.state === 'published' && !publishable(one)) one.state = 'draft';
   }
-  return holdsTogether(data) ? data : null;
+  if (!holdsTogether(data)) return null;
+  dropStrayOffers(data);
+  return data;
+}
+
+/** Offers of something that is not there, or a second one for the same thing, are left out rather than failing the rest. */
+function dropStrayOffers(data: PracticeProducts): void {
+  const targets = new Set(
+    data.products.flatMap((one) => [`product:${one.id}`, ...one.sizes.map((item) => `size:${item.id}`), ...one.pieces.map((item) => `piece:${item.id}`)]),
+  );
+  const keep = <T extends { type: string; targetId: string }>(list: T[]): T[] => {
+    const seen = new Set<string>();
+    return list.filter((item) => {
+      const key = `${item.type}:${item.targetId}`;
+      if (!targets.has(key) || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  };
+  data.offers = keep<PracticeOffer>(data.offers);
+  data.offerRequests = keep<PracticeOfferRequest>(data.offerRequests);
 }

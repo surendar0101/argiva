@@ -22,11 +22,28 @@ describe('the steps for each role', () => {
   it.each([
     [
       'owner',
-      ['Create a silver category', 'Set rounding', 'Try the playground', 'Try products in the playground', 'Add your first product', 'Add photos to a product', 'Publish a product'],
+      [
+        'Create a silver category',
+        'Set rounding',
+        'Try the playground',
+        'Try products in the playground',
+        'Add your first product',
+        'Change prices after a rate change',
+        'Add photos to a product',
+        'Publish a product',
+      ],
     ],
     [
       'manager',
-      ['Ask for a silver category', 'Try the playground', 'Try products in the playground', 'Add your first product', 'Add photos to a product', 'Publish a product'],
+      [
+        'Ask for a silver category',
+        'Try the playground',
+        'Try products in the playground',
+        'Add your first product',
+        'Change prices after a rate change',
+        'Add photos to a product',
+        'Publish a product',
+      ],
     ],
     ['catalog_editor', ['Try the playground', 'Try products in the playground', 'Add your first product', 'Add photos to a product']],
   ] as const)('%s sees only what the role allows', (role, titles) => {
@@ -34,7 +51,7 @@ describe('the steps for each role', () => {
   });
 
   it('links each step to a screen the role can open', () => {
-    const products = ['/admin/playground?tab=products', '/admin/products/new', '/admin/products', '/admin/products'];
+    const products = ['/admin/playground?tab=products', '/admin/products/new', '/admin/prices', '/admin/products', '/admin/products'];
     expect(guideSteps(data('owner')).map((step) => step.href)).toEqual(['/admin/categories/new', '/admin/settings', '/admin/playground', ...products]);
     expect(guideSteps(data('manager')).map((step) => step.href)).toEqual(['/admin/categories/new', '/admin/playground', ...products]);
   });
@@ -46,9 +63,18 @@ describe('the steps for each role', () => {
       'device',
       'device-products',
       true,
+      'device-products',
       true,
       false,
     ]);
+  });
+
+  it('explains the three steps and points to the playground for trying them', () => {
+    const step = guideSteps(data('manager')).find((one) => one.id === 'change-prices')!;
+    expect(step.text).toMatch(/review/i);
+    expect(step.text).toMatch(/Owner/);
+    expect(step.text).toMatch(/playground/);
+    expect(step.linkLabel).toBe('Open Prices');
   });
 
   it('tells each role only what it can do with a product', () => {
@@ -86,7 +112,7 @@ describe('the guide on Home', () => {
   it('says in words which steps are done', () => {
     render(panel());
     expect(screen.getByRole('heading', { level: 2, name: 'Getting started' })).toBeInTheDocument();
-    expect(screen.getByText('1 of 7 steps done.')).toBeInTheDocument();
+    expect(screen.getByText('1 of 8 steps done.')).toBeInTheDocument();
     expect(items()[0]).toHaveTextContent(/Done.*Create a silver category/);
     expect(items()[1]).toHaveTextContent(/To do.*Set rounding/);
     expect(items()[2]).toHaveTextContent(/To do.*Try the playground.*this device/);
@@ -100,7 +126,7 @@ describe('the guide on Home', () => {
     markTried(window.localStorage, 'me');
     render(panel());
     expect(items()[2]).toHaveTextContent('Done');
-    expect(screen.getByText('2 of 7 steps done.')).toBeInTheDocument();
+    expect(screen.getByText('2 of 8 steps done.')).toBeInTheDocument();
   });
 
   it('ticks trying products separately from trying prices', () => {

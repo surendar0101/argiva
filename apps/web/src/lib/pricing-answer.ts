@@ -1,5 +1,5 @@
 /** Turns a pricing service's answer into what the form shows: which box, and whether to offer a reload. */
-import type { PricingFormState } from '../components/admin/form-state';
+import type { BatchDecisionState, PricingFormState, PublishState } from '../components/admin/form-state';
 import type { FormProblem } from './pricing-form';
 import type { PricingRefusal, PricingRefusalReason, SaveResult } from '../server/admin/pricing-shared';
 
@@ -55,4 +55,36 @@ export function savedAnswer(result: Extract<SaveResult, { ok: true }>): PricingF
         message: 'The change that was waiting for approval has been withdrawn, because you saved this as it is now. Nothing needs approval.',
       };
   }
+}
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+/** What publishing many prices says: how many were saved or sent, and each price left out with its reason. */
+export function publishedAnswer({
+  mode,
+  done,
+  skipped,
+}: {
+  mode: 'applied' | 'requested';
+  done: number;
+  skipped: { name: string; message: string }[];
+}): Extract<PublishState, { status: 'done' }> {
+  const left = skipped.length ? ` ${skipped.length} ${skipped.length === 1 ? 'was' : 'were'} left as ${skipped.length === 1 ? 'it was' : 'they were'}.` : '';
+  const first = !done
+    ? 'No prices were saved.'
+    : mode === 'applied'
+      ? `Saved ${plural(done, 'price', 'prices')}. They apply now.`
+      : `Sent ${plural(done, 'price', 'prices')} for approval. Nothing changes until the Owner approves ${done === 1 ? 'it' : 'them'}.`;
+  return { status: 'done', mode, done, skipped: skipped.map(({ name, message }) => ({ name, message })), message: `${first}${left}` };
+}
+
+/** What deciding several requests at once says. */
+export function decidedTogetherAnswer(
+  decision: 'approve' | 'reject',
+  { done, skipped }: { done: number; skipped: { id: string; name: string; message: string }[] },
+): Extract<BatchDecisionState, { status: 'done' }> {
+  const verb = decision === 'approve' ? 'Approved' : 'Rejected';
+  const count = skipped.length;
+  const left = count ? ` ${count} could not be ${verb.toLowerCase()} and ${count === 1 ? 'was' : 'were'} left as ${count === 1 ? 'it was' : 'they were'}.` : '';
+  return { status: 'done', done, skipped, message: `${verb} ${plural(done, 'request', 'requests')}.${left}` };
 }

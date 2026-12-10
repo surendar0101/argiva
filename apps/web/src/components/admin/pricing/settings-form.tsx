@@ -45,14 +45,10 @@ export function SettingsForm({
         <h2>GST</h2>
         <div className={styles.notice}>
           <p>
-            With GST on, GST is added after the price, and your rounding then applies to the total (price plus GST). It
-            applies to prices you type as well as suggested ones.
+            With GST on, GST is added after the price and the total is rounded to the nearest whole rupee. Your rounding
+            step does not change that: it only shapes suggested prices and percentage price changes.
           </p>
-          <p>
-            With a large step, the final amount can be well away from price plus GST. Rounding to the nearest step can
-            even make it less than the price before GST. Rounding up never goes below price plus GST, but can add
-            almost a whole step.
-          </p>
+          <p>A price you type is never rounded to the step.</p>
         </div>
         <CheckboxField
           name="gstEnabled"
@@ -78,7 +74,7 @@ export function SettingsForm({
           spellCheck={false}
         />
       </AdminForm>
-      <SaveStatus state={state} pending={pending} />
+      <SaveStatus state={state} pending={pending} reviewLink />
     </div>
   );
 }

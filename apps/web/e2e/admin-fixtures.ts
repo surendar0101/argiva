@@ -96,6 +96,13 @@ export async function sendNewCategory(page: Page, name: string, rate = '100') {
   await page.getByRole('button', { name: 'Save category' }).click();
 }
 
+/** A link in the admin menu. On a phone most are under "More", which this opens first if it is there and closed. */
+export async function menuLink(page: Page, name: string) {
+  const more = page.getByRole('navigation', { name: 'Admin menu' }).getByRole('button', { name: /^More/ });
+  if ((await more.isVisible()) && (await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+  return page.getByRole('navigation', { name: 'Admin menu' }).getByRole('link', { name, exact: true });
+}
+
 export const SENT_FOR_APPROVAL = /^Sent for approval\./;
 
 /** The screen now shown passes the accessibility checks and does not scroll sideways. */

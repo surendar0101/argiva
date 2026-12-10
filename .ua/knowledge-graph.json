@@ -23416,6 +23416,558 @@
         "cost"
       ],
       "complexity": "simple"
+    },
+    {
+      "id": "file:apps/web/src/app/admin/history/page.tsx",
+      "type": "file",
+      "name": "page.tsx",
+      "filePath": "apps/web/src/app/admin/history/page.tsx",
+      "summary": "Admin history page: who changed what, filtered by kind, person and date.",
+      "tags": [
+        "page",
+        "admin",
+        "audit"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:apps/web/src/app/admin/prices/page.tsx",
+      "type": "file",
+      "name": "page.tsx",
+      "filePath": "apps/web/src/app/admin/prices/page.tsx",
+      "summary": "Admin prices page with the Review and Change many tabs.",
+      "tags": [
+        "page",
+        "admin",
+        "pricing",
+        "tested"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:apps/web/src/app/admin/prices/actions.ts",
+      "type": "file",
+      "name": "actions.ts",
+      "filePath": "apps/web/src/app/admin/prices/actions.ts",
+      "summary": "Server action that publishes ticked prices, keeping only the values a person may decide.",
+      "tags": [
+        "server-action",
+        "admin",
+        "pricing",
+        "tested"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/history/describe.ts",
+      "type": "file",
+      "name": "describe.ts",
+      "filePath": "apps/web/src/components/admin/history/describe.ts",
+      "summary": "Turns an audit entry into a plain English sentence with old and new values.",
+      "tags": [
+        "admin",
+        "audit",
+        "formatting",
+        "tested"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/history/history-list.tsx",
+      "type": "file",
+      "name": "history-list.tsx",
+      "filePath": "apps/web/src/components/admin/history/history-list.tsx",
+      "summary": "History filters and the list of entries.",
+      "tags": [
+        "component",
+        "admin",
+        "audit",
+        "tested"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/more-menu.tsx",
+      "type": "file",
+      "name": "more-menu.tsx",
+      "filePath": "apps/web/src/components/admin/more-menu.tsx",
+      "summary": "Phone menu button that opens the admin sections that do not fit in one row.",
+      "tags": [
+        "component",
+        "admin",
+        "navigation",
+        "accessibility",
+        "tested"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/prices/review-table.tsx",
+      "type": "file",
+      "name": "review-table.tsx",
+      "filePath": "apps/web/src/components/admin/prices/review-table.tsx",
+      "summary": "Lists prices that are out of date, with ticks and the keep-or-calculate choice.",
+      "tags": [
+        "component",
+        "admin",
+        "pricing",
+        "tested"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/prices/bulk-table.tsx",
+      "type": "file",
+      "name": "bulk-table.tsx",
+      "filePath": "apps/web/src/components/admin/prices/bulk-table.tsx",
+      "summary": "Changes many piece-rate prices by rupees, percent or typed values.",
+      "tags": [
+        "component",
+        "admin",
+        "pricing",
+        "tested"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/prices/publish-panel.tsx",
+      "type": "file",
+      "name": "publish-panel.tsx",
+      "filePath": "apps/web/src/components/admin/prices/publish-panel.tsx",
+      "summary": "Publish button, confirmation and result; unticks rows once they are sent.",
+      "tags": [
+        "component",
+        "admin",
+        "pricing"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/prices/filters.tsx",
+      "type": "file",
+      "name": "filters.tsx",
+      "filePath": "apps/web/src/components/admin/prices/filters.tsx",
+      "summary": "Category and search filters for the price tables.",
+      "tags": [
+        "component",
+        "admin",
+        "filter"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/prices/price-cells.tsx",
+      "type": "file",
+      "name": "price-cells.tsx",
+      "filePath": "apps/web/src/components/admin/prices/price-cells.tsx",
+      "summary": "Price and difference cells shared by the price tables.",
+      "tags": [
+        "component",
+        "admin",
+        "pricing"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/prices/types.ts",
+      "type": "file",
+      "name": "types.ts",
+      "filePath": "apps/web/src/components/admin/prices/types.ts",
+      "summary": "Types of the price rows and publish action, shared with the practice area.",
+      "tags": [
+        "types",
+        "admin",
+        "pricing"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/playground/products/offer-actions.ts",
+      "type": "file",
+      "name": "offer-actions.ts",
+      "filePath": "apps/web/src/components/admin/playground/products/offer-actions.ts",
+      "summary": "Practice versions of saving and removing offers.",
+      "tags": [
+        "playground",
+        "admin",
+        "offers"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/playground/products/prices-practice.tsx",
+      "type": "file",
+      "name": "prices-practice.tsx",
+      "filePath": "apps/web/src/components/admin/playground/products/prices-practice.tsx",
+      "summary": "Practice screen for reviewing and changing prices.",
+      "tags": [
+        "component",
+        "playground",
+        "pricing"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/playground/products/review.ts",
+      "type": "file",
+      "name": "review.ts",
+      "filePath": "apps/web/src/components/admin/playground/products/review.ts",
+      "summary": "Practice version of the price review and publish rules.",
+      "tags": [
+        "playground",
+        "admin",
+        "pricing",
+        "tested"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/products/offer-form.tsx",
+      "type": "file",
+      "name": "offer-form.tsx",
+      "filePath": "apps/web/src/components/admin/products/offer-form.tsx",
+      "summary": "Form to add or change an offer, with optional dates.",
+      "tags": [
+        "component",
+        "admin",
+        "offers",
+        "form",
+        "tested"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/products/offer-views.tsx",
+      "type": "file",
+      "name": "offer-views.tsx",
+      "filePath": "apps/web/src/components/admin/products/offer-views.tsx",
+      "summary": "Shows an offer, its status and what customers would pay.",
+      "tags": [
+        "component",
+        "admin",
+        "offers"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:apps/web/src/lib/history-kinds.ts",
+      "type": "file",
+      "name": "history-kinds.ts",
+      "filePath": "apps/web/src/lib/history-kinds.ts",
+      "summary": "Groups every audit action by kind and says which roles may read it.",
+      "tags": [
+        "admin",
+        "audit",
+        "permissions"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:apps/web/src/lib/offer-text.ts",
+      "type": "file",
+      "name": "offer-text.ts",
+      "filePath": "apps/web/src/lib/offer-text.ts",
+      "summary": "Words for offers and their dates.",
+      "tags": [
+        "admin",
+        "offers",
+        "formatting",
+        "tested"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:apps/web/src/server/admin/history.ts",
+      "type": "file",
+      "name": "history.ts",
+      "filePath": "apps/web/src/server/admin/history.ts",
+      "summary": "Reads the audit log a page at a time, limited by role in the query.",
+      "tags": [
+        "service",
+        "admin",
+        "audit",
+        "permissions",
+        "tested"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:apps/web/src/server/admin/offers.ts",
+      "type": "file",
+      "name": "offers.ts",
+      "filePath": "apps/web/src/server/admin/offers.ts",
+      "summary": "Saves, removes, requests and lists offers.",
+      "tags": [
+        "service",
+        "admin",
+        "offers",
+        "tested"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:apps/web/src/server/admin/price-review.ts",
+      "type": "file",
+      "name": "price-review.ts",
+      "filePath": "apps/web/src/server/admin/price-review.ts",
+      "summary": "Lists prices that are out of date and publishes many prices at once.",
+      "tags": [
+        "service",
+        "admin",
+        "pricing",
+        "tested"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:packages/domain/src/price-changes.ts",
+      "type": "file",
+      "name": "price-changes.ts",
+      "filePath": "packages/domain/src/price-changes.ts",
+      "summary": "Pure rules: changing a price, and whether a saved price is out of date.",
+      "tags": [
+        "domain",
+        "pricing",
+        "tested"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:packages/domain/src/offers.ts",
+      "type": "file",
+      "name": "offers.ts",
+      "filePath": "packages/domain/src/offers.ts",
+      "summary": "Pure rules: which offer runs on a day in India, and what it comes to.",
+      "tags": [
+        "domain",
+        "offers",
+        "date",
+        "tested"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:apps/web/e2e/admin-menu.spec.ts",
+      "type": "file",
+      "name": "admin-menu.spec.ts",
+      "filePath": "apps/web/e2e/admin-menu.spec.ts",
+      "summary": "Tests for more-menu.tsx.",
+      "tags": [
+        "test"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:apps/web/e2e/admin-prices.spec.ts",
+      "type": "file",
+      "name": "admin-prices.spec.ts",
+      "filePath": "apps/web/e2e/admin-prices.spec.ts",
+      "summary": "Tests for page.tsx.",
+      "tags": [
+        "test"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:apps/web/src/app/admin/prices/actions.test.ts",
+      "type": "file",
+      "name": "actions.test.ts",
+      "filePath": "apps/web/src/app/admin/prices/actions.test.ts",
+      "summary": "Tests for actions.ts.",
+      "tags": [
+        "test"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:apps/web/src/app/admin/prices/page.test.tsx",
+      "type": "file",
+      "name": "page.test.tsx",
+      "filePath": "apps/web/src/app/admin/prices/page.test.tsx",
+      "summary": "Tests for page.tsx.",
+      "tags": [
+        "test"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/history/describe.test.ts",
+      "type": "file",
+      "name": "describe.test.ts",
+      "filePath": "apps/web/src/components/admin/history/describe.test.ts",
+      "summary": "Tests for describe.ts.",
+      "tags": [
+        "test"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/history/history-list.test.tsx",
+      "type": "file",
+      "name": "history-list.test.tsx",
+      "filePath": "apps/web/src/components/admin/history/history-list.test.tsx",
+      "summary": "Tests for history-list.tsx.",
+      "tags": [
+        "test"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/playground/products/practice-prices.test.ts",
+      "type": "file",
+      "name": "practice-prices.test.ts",
+      "filePath": "apps/web/src/components/admin/playground/products/practice-prices.test.ts",
+      "summary": "Tests for review.ts.",
+      "tags": [
+        "test"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/prices/bulk-table.test.tsx",
+      "type": "file",
+      "name": "bulk-table.test.tsx",
+      "filePath": "apps/web/src/components/admin/prices/bulk-table.test.tsx",
+      "summary": "Tests for bulk-table.tsx.",
+      "tags": [
+        "test"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/prices/review-table.test.tsx",
+      "type": "file",
+      "name": "review-table.test.tsx",
+      "filePath": "apps/web/src/components/admin/prices/review-table.test.tsx",
+      "summary": "Tests for review-table.tsx.",
+      "tags": [
+        "test"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/pricing/approval-view.test.ts",
+      "type": "file",
+      "name": "approval-view.test.ts",
+      "filePath": "apps/web/src/components/admin/pricing/approval-view.test.ts",
+      "summary": "Tests for approval-view.ts.",
+      "tags": [
+        "test"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:apps/web/src/components/admin/products/offers.test.tsx",
+      "type": "file",
+      "name": "offers.test.tsx",
+      "filePath": "apps/web/src/components/admin/products/offers.test.tsx",
+      "summary": "Tests for offer-form.tsx.",
+      "tags": [
+        "test"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:apps/web/src/lib/offer-text.test.ts",
+      "type": "file",
+      "name": "offer-text.test.ts",
+      "filePath": "apps/web/src/lib/offer-text.test.ts",
+      "summary": "Tests for offer-text.ts.",
+      "tags": [
+        "test"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:apps/web/src/server/admin/history.integration.test.ts",
+      "type": "file",
+      "name": "history.integration.test.ts",
+      "filePath": "apps/web/src/server/admin/history.integration.test.ts",
+      "summary": "Tests for history.ts.",
+      "tags": [
+        "test"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:apps/web/src/server/admin/offers.integration.test.ts",
+      "type": "file",
+      "name": "offers.integration.test.ts",
+      "filePath": "apps/web/src/server/admin/offers.integration.test.ts",
+      "summary": "Tests for offers.ts.",
+      "tags": [
+        "test"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:apps/web/src/server/admin/price-review.integration.test.ts",
+      "type": "file",
+      "name": "price-review.integration.test.ts",
+      "filePath": "apps/web/src/server/admin/price-review.integration.test.ts",
+      "summary": "Tests for price-review.ts.",
+      "tags": [
+        "test"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:packages/domain/src/price-changes.test.ts",
+      "type": "file",
+      "name": "price-changes.test.ts",
+      "filePath": "packages/domain/src/price-changes.test.ts",
+      "summary": "Tests for price-changes.ts.",
+      "tags": [
+        "test"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:packages/domain/src/offers.test.ts",
+      "type": "file",
+      "name": "offers.test.ts",
+      "filePath": "packages/domain/src/offers.test.ts",
+      "summary": "Tests for offers.ts.",
+      "tags": [
+        "test"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "document:docs/adr/0021-price-changes-offers-and-history.md",
+      "type": "document",
+      "name": "0021-price-changes-offers-and-history.md",
+      "filePath": "docs/adr/0021-price-changes-offers-and-history.md",
+      "summary": "Decision record for price changes, offers and history.",
+      "tags": [
+        "documentation",
+        "pricing"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/superpowers/specs/2026-12-10-stage3-price-changes-design.md",
+      "type": "document",
+      "name": "2026-12-10-stage3-price-changes-design.md",
+      "filePath": "docs/superpowers/specs/2026-12-10-stage3-price-changes-design.md",
+      "summary": "Design for stage 3, price changes.",
+      "tags": [
+        "documentation",
+        "pricing"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:docs/superpowers/plans/2026-12-10-stage3-price-changes.md",
+      "type": "document",
+      "name": "2026-12-10-stage3-price-changes.md",
+      "filePath": "docs/superpowers/plans/2026-12-10-stage3-price-changes.md",
+      "summary": "Build plan for stage 3, price changes.",
+      "tags": [
+        "documentation",
+        "pricing"
+      ],
+      "complexity": "moderate"
     }
   ],
   "edges": [
@@ -52202,6 +52754,1595 @@
       "type": "related",
       "direction": "forward",
       "weight": 0.5
+    },
+    {
+      "source": "file:apps/web/src/components/admin/more-menu.tsx",
+      "target": "file:apps/web/e2e/admin-menu.spec.ts",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/page.tsx",
+      "target": "file:apps/web/e2e/admin-prices.spec.ts",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/actions.ts",
+      "target": "file:apps/web/src/app/admin/prices/actions.test.ts",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/page.tsx",
+      "target": "file:apps/web/src/app/admin/prices/page.test.tsx",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/describe.ts",
+      "target": "file:apps/web/src/components/admin/history/describe.test.ts",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/history-list.tsx",
+      "target": "file:apps/web/src/components/admin/history/history-list.test.tsx",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/review.ts",
+      "target": "file:apps/web/src/components/admin/playground/products/practice-prices.test.ts",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/bulk-table.tsx",
+      "target": "file:apps/web/src/components/admin/prices/bulk-table.test.tsx",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/review-table.tsx",
+      "target": "file:apps/web/src/components/admin/prices/review-table.test.tsx",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:apps/web/src/components/admin/pricing/approval-view.ts",
+      "target": "file:apps/web/src/components/admin/pricing/approval-view.test.ts",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offer-form.tsx",
+      "target": "file:apps/web/src/components/admin/products/offers.test.tsx",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:apps/web/src/lib/offer-text.ts",
+      "target": "file:apps/web/src/lib/offer-text.test.ts",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:apps/web/src/server/admin/history.ts",
+      "target": "file:apps/web/src/server/admin/history.integration.test.ts",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:apps/web/src/server/admin/offers.ts",
+      "target": "file:apps/web/src/server/admin/offers.integration.test.ts",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:apps/web/src/server/admin/price-review.ts",
+      "target": "file:apps/web/src/server/admin/price-review.integration.test.ts",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:packages/domain/src/price-changes.ts",
+      "target": "file:packages/domain/src/price-changes.test.ts",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:packages/domain/src/offers.ts",
+      "target": "file:packages/domain/src/offers.test.ts",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/adr/0021-price-changes-offers-and-history.md",
+      "target": "file:apps/web/src/server/admin/price-review.ts",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/specs/2026-12-10-stage3-price-changes-design.md",
+      "target": "file:apps/web/src/server/admin/price-review.ts",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:docs/superpowers/plans/2026-12-10-stage3-price-changes.md",
+      "target": "file:apps/web/src/server/admin/price-review.ts",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:apps/web/src/app/admin/history/page.tsx",
+      "target": "file:apps/web/src/components/admin/admin-shell.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/history/page.tsx",
+      "target": "file:apps/web/src/components/admin/history/history-list.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/history/page.tsx",
+      "target": "file:apps/web/src/components/admin/pricing/unavailable.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/history/page.tsx",
+      "target": "file:apps/web/src/components/admin/refused.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/history/page.tsx",
+      "target": "file:apps/web/src/lib/history-kinds.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/history/page.tsx",
+      "target": "file:apps/web/src/server/admin/history.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/history/page.tsx",
+      "target": "file:apps/web/src/server/admin/open-admin.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/history/page.tsx",
+      "target": "file:apps/web/src/server/admin/pricing-shared.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/page.tsx",
+      "target": "file:apps/web/src/components/admin/admin-shell.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/page.tsx",
+      "target": "file:apps/web/src/components/admin/admin.module.css",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/page.tsx",
+      "target": "file:apps/web/src/components/admin/pricing/unavailable.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/page.tsx",
+      "target": "file:apps/web/src/components/admin/prices/bulk-table.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/page.tsx",
+      "target": "file:apps/web/src/components/admin/prices/review-table.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/page.tsx",
+      "target": "file:apps/web/src/components/admin/refused.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/page.tsx",
+      "target": "file:apps/web/src/server/admin/categories.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/page.tsx",
+      "target": "file:apps/web/src/server/admin/open-admin.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/page.tsx",
+      "target": "file:apps/web/src/server/admin/price-review.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/page.tsx",
+      "target": "file:apps/web/src/server/admin/product-reads.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/page.tsx",
+      "target": "file:apps/web/src/app/admin/prices/actions.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/page.tsx",
+      "target": "file:packages/domain/src/index.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/actions.ts",
+      "target": "file:apps/web/src/components/admin/form-state.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/actions.ts",
+      "target": "file:apps/web/src/lib/pricing-answer.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/actions.ts",
+      "target": "file:apps/web/src/lib/refusal-messages.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/actions.ts",
+      "target": "file:apps/web/src/server/admin/open-admin.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/actions.ts",
+      "target": "file:apps/web/src/server/admin/price-review.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/describe.ts",
+      "target": "file:apps/web/src/lib/change-view.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/describe.ts",
+      "target": "file:apps/web/src/lib/pricing-labels.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/describe.ts",
+      "target": "file:apps/web/src/lib/offer-text.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/describe.ts",
+      "target": "file:apps/web/src/lib/product-labels.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/describe.ts",
+      "target": "file:apps/web/src/lib/rupees.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/describe.ts",
+      "target": "file:apps/web/src/server/admin/audit.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/describe.ts",
+      "target": "file:apps/web/src/server/admin/history.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/describe.ts",
+      "target": "file:apps/web/src/components/admin/roles.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/history-list.tsx",
+      "target": "file:apps/web/src/lib/change-view.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/history-list.tsx",
+      "target": "file:apps/web/src/lib/history-kinds.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/history-list.tsx",
+      "target": "file:apps/web/src/lib/when.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/history-list.tsx",
+      "target": "file:apps/web/src/server/admin/history.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/history-list.tsx",
+      "target": "file:apps/web/src/components/admin/admin.module.css",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/history-list.tsx",
+      "target": "file:apps/web/src/components/admin/pricing/change-table.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/history-list.tsx",
+      "target": "file:apps/web/src/components/admin/history/describe.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/more-menu.tsx",
+      "target": "file:apps/web/src/components/admin/admin.module.css",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/more-menu.tsx",
+      "target": "file:apps/web/src/components/admin/use-hydrated.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/review-table.tsx",
+      "target": "file:apps/web/src/components/admin/admin.module.css",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/review-table.tsx",
+      "target": "file:apps/web/src/components/admin/prices/filters.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/review-table.tsx",
+      "target": "file:apps/web/src/components/admin/prices/price-cells.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/review-table.tsx",
+      "target": "file:apps/web/src/components/admin/prices/publish-panel.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/review-table.tsx",
+      "target": "file:apps/web/src/components/admin/prices/types.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/bulk-table.tsx",
+      "target": "file:apps/web/src/lib/refusal-messages.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/bulk-table.tsx",
+      "target": "file:apps/web/src/lib/product-schema.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/bulk-table.tsx",
+      "target": "file:apps/web/src/lib/rupees.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/bulk-table.tsx",
+      "target": "file:apps/web/src/components/admin/admin.module.css",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/bulk-table.tsx",
+      "target": "file:apps/web/src/components/admin/prices/filters.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/bulk-table.tsx",
+      "target": "file:apps/web/src/components/admin/prices/price-cells.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/bulk-table.tsx",
+      "target": "file:apps/web/src/components/admin/prices/publish-panel.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/bulk-table.tsx",
+      "target": "file:apps/web/src/components/admin/prices/types.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/bulk-table.tsx",
+      "target": "file:packages/domain/src/index.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/publish-panel.tsx",
+      "target": "file:apps/web/src/components/admin/admin.module.css",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/publish-panel.tsx",
+      "target": "file:apps/web/src/components/admin/form-state.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/publish-panel.tsx",
+      "target": "file:apps/web/src/components/admin/pricing/save-status.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/publish-panel.tsx",
+      "target": "file:apps/web/src/components/admin/use-admin-action.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/publish-panel.tsx",
+      "target": "file:apps/web/src/components/admin/use-hydrated.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/publish-panel.tsx",
+      "target": "file:apps/web/src/components/admin/prices/price-cells.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/publish-panel.tsx",
+      "target": "file:apps/web/src/components/admin/prices/types.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/filters.tsx",
+      "target": "file:apps/web/src/components/admin/admin.module.css",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/filters.tsx",
+      "target": "file:apps/web/src/components/admin/prices/types.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/price-cells.tsx",
+      "target": "file:apps/web/src/lib/rupees.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/types.ts",
+      "target": "file:apps/web/src/components/admin/form-state.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/types.ts",
+      "target": "file:packages/domain/src/index.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/offer-actions.ts",
+      "target": "file:apps/web/src/lib/refusal-messages.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/offer-actions.ts",
+      "target": "file:apps/web/src/lib/rupees.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/offer-actions.ts",
+      "target": "file:apps/web/src/components/admin/playground/products/change.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/offer-actions.ts",
+      "target": "file:apps/web/src/components/admin/playground/products/types.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/offer-actions.ts",
+      "target": "file:packages/domain/src/index.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/prices-practice.tsx",
+      "target": "file:apps/web/src/components/admin/admin.module.css",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/prices-practice.tsx",
+      "target": "file:apps/web/src/components/admin/prices/bulk-table.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/prices-practice.tsx",
+      "target": "file:apps/web/src/components/admin/prices/review-table.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/prices-practice.tsx",
+      "target": "file:apps/web/src/components/admin/playground/products/practice-answers.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/prices-practice.tsx",
+      "target": "file:apps/web/src/components/admin/playground/products/review.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/prices-practice.tsx",
+      "target": "file:apps/web/src/components/admin/playground/products/types.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/prices-practice.tsx",
+      "target": "file:packages/domain/src/index.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/review.ts",
+      "target": "file:apps/web/src/lib/product-charges.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/review.ts",
+      "target": "file:apps/web/src/components/admin/prices/types.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/review.ts",
+      "target": "file:apps/web/src/components/admin/playground/products/pricing.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/review.ts",
+      "target": "file:apps/web/src/components/admin/playground/products/types.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/review.ts",
+      "target": "file:packages/domain/src/index.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offer-form.tsx",
+      "target": "file:apps/web/src/lib/rupees.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offer-form.tsx",
+      "target": "file:apps/web/src/components/admin/admin-form.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offer-form.tsx",
+      "target": "file:apps/web/src/components/admin/products/step-form.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offer-form.tsx",
+      "target": "file:packages/domain/src/index.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offer-views.tsx",
+      "target": "file:apps/web/src/lib/offer-text.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offer-views.tsx",
+      "target": "file:apps/web/src/lib/rupees.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offer-views.tsx",
+      "target": "file:apps/web/src/lib/when.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offer-views.tsx",
+      "target": "file:apps/web/src/server/admin/offers.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offer-views.tsx",
+      "target": "file:apps/web/src/components/admin/admin.module.css",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offer-views.tsx",
+      "target": "file:apps/web/src/components/admin/products/offer-form.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offer-views.tsx",
+      "target": "file:apps/web/src/components/admin/products/products.module.css",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offer-views.tsx",
+      "target": "file:apps/web/src/components/admin/products/step-form.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offer-views.tsx",
+      "target": "file:packages/domain/src/index.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/lib/history-kinds.ts",
+      "target": "file:apps/web/src/server/admin/audit.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/lib/offer-text.ts",
+      "target": "file:apps/web/src/lib/rupees.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/lib/offer-text.ts",
+      "target": "file:packages/domain/src/index.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/history.ts",
+      "target": "file:apps/web/src/lib/history-kinds.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/history.ts",
+      "target": "file:apps/web/src/lib/product-labels.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/history.ts",
+      "target": "file:apps/web/src/server/auth/guard.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/history.ts",
+      "target": "file:apps/web/src/server/admin/audit.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/history.ts",
+      "target": "file:apps/web/src/server/admin/pricing-shared.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/offers.ts",
+      "target": "file:apps/web/src/lib/refusal-messages.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/offers.ts",
+      "target": "file:apps/web/src/lib/rupees.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/offers.ts",
+      "target": "file:apps/web/src/server/auth/guard.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/offers.ts",
+      "target": "file:apps/web/src/server/admin/audit.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/offers.ts",
+      "target": "file:apps/web/src/server/admin/price-target.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/offers.ts",
+      "target": "file:apps/web/src/server/admin/pricing-shared.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/offers.ts",
+      "target": "file:apps/web/src/server/admin/product-reads.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/offers.ts",
+      "target": "file:apps/web/src/server/admin/product-writes.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/offers.ts",
+      "target": "file:packages/domain/src/index.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/price-review.ts",
+      "target": "file:apps/web/src/lib/product-schema.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/price-review.ts",
+      "target": "file:apps/web/src/lib/refusal-messages.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/price-review.ts",
+      "target": "file:apps/web/src/server/auth/guard.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/price-review.ts",
+      "target": "file:apps/web/src/server/admin/audit.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/price-review.ts",
+      "target": "file:apps/web/src/server/admin/price-target.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/price-review.ts",
+      "target": "file:apps/web/src/server/admin/prices.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/price-review.ts",
+      "target": "file:apps/web/src/server/admin/pricing-shared.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/price-review.ts",
+      "target": "file:apps/web/src/server/admin/product-reads.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/price-review.ts",
+      "target": "file:apps/web/src/server/admin/settings.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/price-review.ts",
+      "target": "file:packages/domain/src/index.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:packages/domain/src/price-changes.ts",
+      "target": "file:packages/domain/src/products.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:packages/domain/src/offers.ts",
+      "target": "file:packages/domain/src/price-changes.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:packages/domain/src/offers.ts",
+      "target": "file:packages/domain/src/products.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/e2e/admin-menu.spec.ts",
+      "target": "file:apps/web/e2e/admin-fixtures.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/e2e/admin-menu.spec.ts",
+      "target": "file:apps/web/e2e/test-people.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/e2e/admin-prices.spec.ts",
+      "target": "file:apps/web/e2e/admin-fixtures.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/e2e/admin-prices.spec.ts",
+      "target": "file:apps/web/e2e/test-people.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/actions.test.ts",
+      "target": "file:apps/web/src/app/admin/prices/actions.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/prices/page.test.tsx",
+      "target": "file:apps/web/src/app/admin/prices/page.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/describe.test.ts",
+      "target": "file:apps/web/src/lib/history-kinds.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/describe.test.ts",
+      "target": "file:apps/web/src/server/admin/history.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/describe.test.ts",
+      "target": "file:apps/web/src/components/admin/history/describe.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/history-list.test.tsx",
+      "target": "file:apps/web/src/server/admin/history.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/history/history-list.test.tsx",
+      "target": "file:apps/web/src/components/admin/history/history-list.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/practice-prices.test.ts",
+      "target": "file:apps/web/src/lib/rupees.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/practice-prices.test.ts",
+      "target": "file:apps/web/src/lib/refusal-messages.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/practice-prices.test.ts",
+      "target": "file:apps/web/src/components/admin/playground/clear-practice.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/practice-prices.test.ts",
+      "target": "file:apps/web/src/components/admin/playground/products/practice-products.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/practice-prices.test.ts",
+      "target": "file:apps/web/src/components/admin/playground/products/stored.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/practice-prices.test.ts",
+      "target": "file:packages/domain/src/index.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/bulk-table.test.tsx",
+      "target": "file:apps/web/src/components/admin/form-state.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/bulk-table.test.tsx",
+      "target": "file:apps/web/src/components/admin/prices/bulk-table.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/bulk-table.test.tsx",
+      "target": "file:apps/web/src/components/admin/prices/types.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/review-table.test.tsx",
+      "target": "file:apps/web/src/components/admin/form-state.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/review-table.test.tsx",
+      "target": "file:apps/web/src/components/admin/prices/review-table.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/prices/review-table.test.tsx",
+      "target": "file:apps/web/src/components/admin/prices/types.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/pricing/approval-view.test.ts",
+      "target": "file:apps/web/src/server/admin/change-requests.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/pricing/approval-view.test.ts",
+      "target": "file:apps/web/src/components/admin/pricing/approval-view.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offers.test.tsx",
+      "target": "file:apps/web/src/server/admin/offers.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offers.test.tsx",
+      "target": "file:apps/web/src/server/admin/product-reads.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offers.test.tsx",
+      "target": "file:apps/web/src/components/admin/form-state.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offers.test.tsx",
+      "target": "file:apps/web/src/components/admin/products/fixtures.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offers.test.tsx",
+      "target": "file:apps/web/src/components/admin/products/offer-form.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offers.test.tsx",
+      "target": "file:apps/web/src/components/admin/products/price-step.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/offers.test.tsx",
+      "target": "file:packages/domain/src/index.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/lib/offer-text.test.ts",
+      "target": "file:apps/web/src/lib/offer-text.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/lib/offer-text.test.ts",
+      "target": "file:packages/domain/src/index.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/history.integration.test.ts",
+      "target": "file:apps/web/src/lib/history-kinds.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/history.integration.test.ts",
+      "target": "file:apps/web/src/server/auth/guard.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/history.integration.test.ts",
+      "target": "file:apps/web/src/server/admin/audit.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/history.integration.test.ts",
+      "target": "file:apps/web/src/server/admin/history.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/offers.integration.test.ts",
+      "target": "file:apps/web/test/catalog-fixtures.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/offers.integration.test.ts",
+      "target": "file:apps/web/src/server/admin/change-requests.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/offers.integration.test.ts",
+      "target": "file:apps/web/src/server/admin/offers.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/offers.integration.test.ts",
+      "target": "file:apps/web/src/server/admin/pieces.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/offers.integration.test.ts",
+      "target": "file:apps/web/src/server/admin/product-reads.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/offers.integration.test.ts",
+      "target": "file:apps/web/src/server/admin/products.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/offers.integration.test.ts",
+      "target": "file:apps/web/src/server/admin/prices.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/offers.integration.test.ts",
+      "target": "file:apps/web/src/server/admin/pricing-shared.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/price-review.integration.test.ts",
+      "target": "file:apps/web/test/catalog-fixtures.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/price-review.integration.test.ts",
+      "target": "file:apps/web/src/lib/refusal-messages.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/price-review.integration.test.ts",
+      "target": "file:apps/web/src/server/admin/categories.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/price-review.integration.test.ts",
+      "target": "file:apps/web/src/server/admin/change-requests.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/price-review.integration.test.ts",
+      "target": "file:apps/web/src/server/admin/price-review.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/price-review.integration.test.ts",
+      "target": "file:apps/web/src/server/admin/prices.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/price-review.integration.test.ts",
+      "target": "file:apps/web/src/server/admin/audit.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/price-review.integration.test.ts",
+      "target": "file:apps/web/src/server/admin/pricing-shared.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:packages/domain/src/price-changes.test.ts",
+      "target": "file:packages/domain/src/price-changes.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:packages/domain/src/price-changes.test.ts",
+      "target": "file:packages/domain/src/products.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:packages/domain/src/offers.test.ts",
+      "target": "file:packages/domain/src/offers.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:packages/domain/src/offers.test.ts",
+      "target": "file:packages/domain/src/products.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:packages/domain/src/index.ts",
+      "target": "file:packages/domain/src/composition.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:packages/domain/src/index.ts",
+      "target": "file:packages/domain/src/offers.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:packages/domain/src/index.ts",
+      "target": "file:packages/domain/src/permissions.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:packages/domain/src/index.ts",
+      "target": "file:packages/domain/src/pricing.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:packages/domain/src/index.ts",
+      "target": "file:packages/domain/src/price-changes.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:packages/domain/src/index.ts",
+      "target": "file:packages/domain/src/product-changes.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:packages/domain/src/index.ts",
+      "target": "file:packages/domain/src/products.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:packages/domain/src/index.ts",
+      "target": "file:packages/domain/src/publishing.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:packages/domain/src/index.ts",
+      "target": "file:packages/domain/src/reservation.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/change-requests.ts",
+      "target": "file:apps/web/src/server/admin/offers.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/change-requests.ts",
+      "target": "file:packages/domain/src/index.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/products.ts",
+      "target": "file:apps/web/src/server/admin/offers.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/server/admin/products.ts",
+      "target": "file:packages/domain/src/index.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/admin-shell.tsx",
+      "target": "file:apps/web/src/components/admin/more-menu.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/price-step.tsx",
+      "target": "file:apps/web/src/server/admin/offers.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/price-step.tsx",
+      "target": "file:apps/web/src/components/admin/products/offer-views.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/products/price-step.tsx",
+      "target": "file:packages/domain/src/index.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/products-practice.tsx",
+      "target": "file:apps/web/src/components/admin/playground/products/prices-practice.tsx",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/components/admin/playground/products/products-practice.tsx",
+      "target": "file:packages/domain/src/index.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/page.tsx",
+      "target": "file:apps/web/src/server/admin/price-review.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:apps/web/src/app/admin/page.tsx",
+      "target": "file:packages/domain/src/index.ts",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
     }
   ],
   "layers": [
@@ -52684,7 +54825,44 @@
         "file:apps/web/src/lib/refusal-messages.ts",
         "file:apps/web/src/components/admin/products/products.module.css",
         "file:apps/web/src/server/admin/catalog-schema.integration.test.ts",
-        "file:apps/web/src/components/admin/playground/practice-store.ts"
+        "file:apps/web/src/components/admin/playground/practice-store.ts",
+        "file:apps/web/src/app/admin/history/page.tsx",
+        "file:apps/web/src/app/admin/prices/page.tsx",
+        "file:apps/web/src/app/admin/prices/actions.ts",
+        "file:apps/web/src/components/admin/history/describe.ts",
+        "file:apps/web/src/components/admin/history/history-list.tsx",
+        "file:apps/web/src/components/admin/more-menu.tsx",
+        "file:apps/web/src/components/admin/prices/review-table.tsx",
+        "file:apps/web/src/components/admin/prices/bulk-table.tsx",
+        "file:apps/web/src/components/admin/prices/publish-panel.tsx",
+        "file:apps/web/src/components/admin/prices/filters.tsx",
+        "file:apps/web/src/components/admin/prices/price-cells.tsx",
+        "file:apps/web/src/components/admin/prices/types.ts",
+        "file:apps/web/src/components/admin/playground/products/offer-actions.ts",
+        "file:apps/web/src/components/admin/playground/products/prices-practice.tsx",
+        "file:apps/web/src/components/admin/playground/products/review.ts",
+        "file:apps/web/src/components/admin/products/offer-form.tsx",
+        "file:apps/web/src/components/admin/products/offer-views.tsx",
+        "file:apps/web/src/lib/history-kinds.ts",
+        "file:apps/web/src/lib/offer-text.ts",
+        "file:apps/web/src/server/admin/history.ts",
+        "file:apps/web/src/server/admin/offers.ts",
+        "file:apps/web/src/server/admin/price-review.ts",
+        "file:apps/web/e2e/admin-menu.spec.ts",
+        "file:apps/web/e2e/admin-prices.spec.ts",
+        "file:apps/web/src/app/admin/prices/actions.test.ts",
+        "file:apps/web/src/app/admin/prices/page.test.tsx",
+        "file:apps/web/src/components/admin/history/describe.test.ts",
+        "file:apps/web/src/components/admin/history/history-list.test.tsx",
+        "file:apps/web/src/components/admin/playground/products/practice-prices.test.ts",
+        "file:apps/web/src/components/admin/prices/bulk-table.test.tsx",
+        "file:apps/web/src/components/admin/prices/review-table.test.tsx",
+        "file:apps/web/src/components/admin/pricing/approval-view.test.ts",
+        "file:apps/web/src/components/admin/products/offers.test.tsx",
+        "file:apps/web/src/lib/offer-text.test.ts",
+        "file:apps/web/src/server/admin/history.integration.test.ts",
+        "file:apps/web/src/server/admin/offers.integration.test.ts",
+        "file:apps/web/src/server/admin/price-review.integration.test.ts"
       ]
     },
     {
@@ -52780,7 +54958,11 @@
         "table:packages/db/drizzle/0005_vengeful_victor_mancha.sql:catalog_photos",
         "table:packages/db/drizzle/0005_vengeful_victor_mancha.sql",
         "config:packages/db/drizzle/meta/0005_snapshot.json",
-        "config:packages/db/drizzle/meta/_journal.json"
+        "config:packages/db/drizzle/meta/_journal.json",
+        "file:packages/domain/src/price-changes.ts",
+        "file:packages/domain/src/offers.ts",
+        "file:packages/domain/src/price-changes.test.ts",
+        "file:packages/domain/src/offers.test.ts"
       ]
     },
     {
@@ -52936,7 +55118,10 @@
         "document:packages/db/README.md",
         "document:packages/domain/README.md",
         "document:docs/adr/README.md",
-        "document:docs/superpowers/specs/2026-12-10-production-readiness-design.md"
+        "document:docs/superpowers/specs/2026-12-10-production-readiness-design.md",
+        "document:docs/adr/0021-price-changes-offers-and-history.md",
+        "document:docs/superpowers/specs/2026-12-10-stage3-price-changes-design.md",
+        "document:docs/superpowers/plans/2026-12-10-stage3-price-changes.md"
       ]
     }
   ],

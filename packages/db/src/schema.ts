@@ -6,6 +6,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -305,7 +306,10 @@ export const auditLogs = pgTable('audit_logs', {
   entityId: text('entity_id').notNull(),
   details: jsonb('details'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-});
+}, (table) => [
+  // For the history screen, which reads the newest entries first.
+  index('audit_logs_created_at_idx').on(table.createdAt.desc(), table.id.desc()),
+]);
 
 export const silverCategories = pgTable('silver_categories', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -364,13 +368,21 @@ export const pricingSettings = pgTable(
   (table) => [check('pricing_settings_single_row', sql`${table.id} = 1`)],
 );
 
-export const changeTargetTypeEnum = ['silver_category', 'charge_template', 'size_price', 'piece_price'] as const;
+export const changeTargetTypeEnum = [
+  'silver_category',
+  'charge_template',
+  'size_price',
+  'piece_price',
+  'product_offer',
+  'size_offer',
+  'piece_offer',
+] as const;
 export type ChangeTargetType = (typeof changeTargetTypeEnum)[number];
 
 export const changeStatusEnum = ['pending', 'approved', 'rejected', 'superseded'] as const;
 export type ChangeStatus = (typeof changeStatusEnum)[number];
 
-/** The values of a category, template or price, before or after a requested change. */
+/** The values of a category, template, price or offer, before or after a requested change. */
 export type ChangeValues = Record<string, unknown>;
 
 export const changeRequests = pgTable(
@@ -590,6 +602,46 @@ export const catalogPieces = pgTable(
     priceComplete('catalog_pieces_price_complete', table),
     // The target of the photos' keys on piece and product together.
     unique('catalog_pieces_id_product_unique').on(table.id, table.productId),
+  ],
+);
+
+/**
+ * An offer on a product (a percentage off every size and piece), a size or a piece (a price before
+ * GST): at most one each, and the most specific running one wins. Removing an offer keeps the row
+ * with both values empty, so `version` keeps counting up and a waiting request is judged against it.
+ * Whether it applies today is worked out when it is read (domain `offers.ts`).
+ */
+export const catalogOffers = pgTable(
+  'catalog_offers',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    productId: uuid('product_id').references(() => catalogProducts.id, { onDelete: 'cascade' }),
+    sizeId: uuid('size_id').references(() => catalogProductSizes.id, { onDelete: 'cascade' }),
+    pieceId: uuid('piece_id').references(() => catalogPieces.id, { onDelete: 'cascade' }),
+    /** Product only: the percentage off, in basis points. */
+    percentBasisPoints: integer('percent_basis_points'),
+    /** Size or piece only: the offer price before GST, in paise. */
+    priceBeforeGstPaise: bigint('price_before_gst_paise', { mode: 'number' }),
+    /** Whole days in India time, 'YYYY-MM-DD'. Empty means no limit. */
+    startsOn: date('starts_on', { mode: 'string' }),
+    endsOn: date('ends_on', { mode: 'string' }),
+    version: integer('version').default(1).notNull(),
+    updatedBy: uuid('updated_by').references(() => users.id),
+    updatedAt: timestampTz('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    unique('catalog_offers_product_unique').on(table.productId),
+    unique('catalog_offers_size_unique').on(table.sizeId),
+    unique('catalog_offers_piece_unique').on(table.pieceId),
+    check('catalog_offers_one_target', sql`num_nonnulls(${table.productId}, ${table.sizeId}, ${table.pieceId}) = 1`),
+    // A percentage belongs to a product, a price to a size or piece; neither means removed.
+    check(
+      'catalog_offers_value_kind',
+      sql`(${table.percentBasisPoints} is null or ${table.productId} is not null) and (${table.priceBeforeGstPaise} is null or ${table.productId} is null)`,
+    ),
+    check('catalog_offers_percent_range', sql`${table.percentBasisPoints} between 1 and 9999`),
+    check('catalog_offers_price_positive', sql`${table.priceBeforeGstPaise} > 0`),
+    check('catalog_offers_dates_order', sql`${table.endsOn} >= ${table.startsOn}`),
   ],
 );
 

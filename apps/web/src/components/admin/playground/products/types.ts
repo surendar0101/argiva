@@ -2,7 +2,7 @@
  * The shape of practice products. It follows the real records, with the same names, so the practice
  * screens can show them with the real screens' parts (see views.ts).
  */
-import type { AdminRole, PieceState, ProductState, SavedPrice } from '@argiva/domain';
+import type { AdminRole, Offer, OfferTargetType, PieceState, ProductState, SavedPrice } from '@argiva/domain';
 import type { ChargeOverride, GstSetting, RoundingRule } from '@argiva/pricing';
 import type { ProductDetails } from '../../../../lib/product-schema';
 import type { CategoryView } from '../../../../server/admin/categories';
@@ -75,6 +75,26 @@ export interface PracticeRequest {
   createdAt: string;
 }
 
+/** The offer on a product, size or piece. Saving a new one replaces it; removing keeps the row with no offer, so `version` keeps going up. */
+export interface PracticeOffer {
+  type: OfferTargetType;
+  targetId: string;
+  version: number;
+  offer: Offer | null;
+}
+
+/** An offer (or its removal, `offer: null`) the practice Manager has asked for, waiting for the practice Owner. */
+export interface PracticeOfferRequest {
+  id: string;
+  type: OfferTargetType;
+  targetId: string;
+  /** The target's offer `version` when asked; 0 when it had none. */
+  baseVersion: number;
+  before: Offer | null;
+  offer: Offer | null;
+  createdAt: string;
+}
+
 export interface PracticeProducts {
   /** Goes up with every change. */
   revision: number;
@@ -88,6 +108,9 @@ export interface PracticeProducts {
   lowStockLimit: number;
   products: PracticeProduct[];
   requests: PracticeRequest[];
+  /** Practice saved before offers existed has none of these two: they read as empty. */
+  offers: PracticeOffer[];
+  offerRequests: PracticeOfferRequest[];
 }
 
 /** What every action answers. A refused action changes nothing. */
@@ -101,5 +124,9 @@ export type Outcome =
       status?: 'applied' | 'requested' | 'withdrawn';
       /** The codes of added pieces. */
       codes?: string[];
+      /** Prices published together: how they went. */
+      publish?: { mode: 'applied' | 'requested'; done: number; skipped: { name: string; message: string }[] };
+      /** Requests decided together: how they went. */
+      batch?: { done: number; skipped: { id: string; name: string; message: string }[] };
     }
   | { ok: false; message: string };

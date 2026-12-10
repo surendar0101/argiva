@@ -6,6 +6,7 @@ import type {
 const CENTIGRAMS_PER_GRAM = 100n;
 const BASIS_POINTS_PER_WHOLE = 10_000n;
 const ROUNDING_STEPS: readonly number[] = [100, 1000, 5000];
+const AFTER_GST_ROUNDING: RoundingRule = { stepPaise: 100, mode: 'nearest' };
 const TOO_LARGE = 'The price is too large to work out exactly.';
 
 type FailureReason = Extract<PriceResult, { ok: false }>['reason'];
@@ -195,9 +196,10 @@ function buildPrice(input: PriceInput): PriceResult {
   const gstPaise = enabled
     ? toSafeNumber(divideHalfUp(BigInt(chosenPaise) * BigInt(rateBasisPoints), BASIS_POINTS_PER_WHOLE))
     : 0;
-  // Without GST the customer pays exactly the chosen price.
+  // Without GST the customer pays exactly the chosen price. With GST the total is rounded to the
+  // nearest whole rupee, whatever the rounding rule, which only shapes suggested prices.
   const finalPaise = enabled
-    ? roundAmount(toSafeNumber(BigInt(chosenPaise) + BigInt(gstPaise)), input.rounding)
+    ? roundAmount(toSafeNumber(BigInt(chosenPaise) + BigInt(gstPaise)), AFTER_GST_ROUNDING)
     : chosenPaise;
   return {
     ok: true,

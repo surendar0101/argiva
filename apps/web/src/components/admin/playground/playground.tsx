@@ -48,7 +48,7 @@ export type RealCategories =
 const ANNOUNCE_MS = 900;
 
 const TABS = [
-  ['prices', 'Prices'],
+  ['prices', 'Price calculator'],
   ['products', 'Products'],
 ] as const;
 
@@ -59,12 +59,15 @@ export function Playground({
   real,
   role,
   tab: initial = 'prices',
+  view,
 }: {
   userId: string;
   real: RealCategories;
   /** The signed-in role, which practice products start as. */
   role: AdminRole;
   tab?: PlaygroundTab;
+  /** Where practice products open: the practice Prices screen. */
+  view?: 'prices';
 }) {
   // The device is only read once the page is running, so the server's page and the first one match.
   const hydrated = useHydrated();
@@ -133,7 +136,7 @@ export function Playground({
       {TABS.filter(([id]) => opened.has(id)).map(([id]) => (
         <div key={id} id={`panel-${id}`} role="tabpanel" aria-labelledby={`tab-${id}`} hidden={tab !== id}>
           {id === 'products' ? (
-            <ProductsPractice userId={userId} role={role} />
+            <ProductsPractice userId={userId} role={role} view={view} />
           ) : hydrated ? (
             <Board userId={userId} real={real} />
           ) : (

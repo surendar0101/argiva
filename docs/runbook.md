@@ -395,6 +395,8 @@ Another option: on the GitHub Actions tab, re-run the "Deploy production" run of
 
 ### Rolling back after prices have been requested
 
+The problem below also happens when rolling back from the stage 3 app to the stage 2b app while a **Manager's offer** is waiting. Decide the waiting offers first, or send traffic back to the stage 3 revision by name to decide them.
+
 This applies to rolling back from the stage 2a app to the stage 1 app. Once a Manager has sent a **product price** for approval and it is still waiting, the stage 1 app cannot read the list of waiting requests:
 
 - Home shows "Something went wrong and nothing was saved. Please try again." where the approvals list should be, so **no request can be approved or rejected**, including silver category and charge template ones.
@@ -669,15 +671,15 @@ The admin prevents this, so it can only follow a direct change in the database. 
 - A Manager's change waits until an Owner approves or rejects it. A newer request for the same item replaces the older one. Saving an item as it is now takes back the Manager's own waiting request; another person's request stays, and the screen says it is still waiting. If the item changed after the request was made, approval is refused: reject it and ask for it again.
 - Categories and templates are deactivated, never deleted. Every category rate is kept in the rate history.
 - Limits: GST rate 0% to 40%; percentage charges up to 1000%; 20 charges per item. The GST number's format is **not** checked, so check it yourself. Confirm the GST rate with your accountant (TODO(owner)).
-- **Check large rounding steps with GST on.** With a ₹10 or ₹50 step rounding to the nearest, the final amount can be **below the price before GST** ([worked examples](../packages/pricing/README.md#warning-large-rounding-steps-with-gst)). Whether to change this is an open owner decision.
+- The ₹1, ₹10 or ₹50 rounding applies to the price before GST. With GST on, the total is then rounded to the nearest rupee.
 - A Manager's **product** prices are approved in the same list ([section 11](#11-products-stock-and-prices)). Changing a silver rate, charge, rounding or GST makes a waiting price that depended on it impossible to approve.
 - The shop does not use these prices yet.
 
 ### The audit log
 
-Recorded: sign-ins and refused sign-ins, code checks, password changes, staff changes, Owner command actions, category, template and settings changes, size, occasion and style lists, products (saved, copied, archived, restored), sizes, stock, pieces, the low-stock limit, product prices, and change requests with their decisions. An email nobody has is recorded as `unknown`, without the typed text. Not recorded: attempts stopped by the "too many tries" limits, badly formed requests, passwords typed on the authenticator set-up screen (wrong ones still count towards the lock), sign-outs and idle sign-outs.
+Recorded: sign-ins and refused sign-ins, code checks, password changes, staff changes, Owner command actions, category, template and settings changes, size, occasion and style lists, products (saved, copied, archived, restored), sizes, stock, pieces, the low-stock limit, product prices, offers, and change requests with their decisions. An email nobody has is recorded as `unknown`, without the typed text. Not recorded: attempts stopped by the "too many tries" limits, badly formed requests, passwords typed on the authenticator set-up screen (wrong ones still count towards the lock), sign-outs and idle sign-outs.
 
-There is no screen yet; you read it in the database. The intended readers are the Owner and Manager, but that is **policy only and not enforced**: whoever holds the database connection string (or can open the database in Neon) can read it, including staff names and emails, and can change it. Limit who has that access. In the Neon SQL editor:
+Read it on **History** in the admin ([section 15](#15-changing-prices-offers-and-history)): the Owner sees everything, a Manager sees prices, products and stock. The database itself is **not protected** that way: whoever holds the database connection string (or can open the database in Neon) can read it, including staff names and emails, and can change it. Limit who has that access. To read the raw entries, in the Neon SQL editor:
 
 ```sql
 select a.created_at, a.action, coalesce(u.email, '-') as who, a.entity_type, a.entity_id, a.details
@@ -963,3 +965,48 @@ The **Site check** workflow runs once a day: it checks that `https://argivasilve
 - To run it now: **Actions → Site check → Run workflow**.
 - GitHub pauses it after 60 days without activity in the repository. To restart it: **Actions → Site check → Enable workflow**.
 - If the mail check fails, compare the records with [setup guide 11.2](setup.md#112-dns-records-at-cloudflare).
+
+## 15. Changing prices, offers and history
+
+Nothing here changes what shoppers see until stage 4. Everything can be rehearsed in the playground first. Why it works this way: [ADR 0021](adr/0021-price-changes-offers-and-history.md).
+
+### When the silver rate changes
+
+1. **Categories:** open the silver category and save the new rate. No price changes yet.
+2. **Prices → Review:** every price that no longer matches is listed, with the old price, the new price and the difference. Untick any you don't want to change.
+3. **Publish.** The Owner's prices apply at once. A Manager's are sent to the Owner.
+
+The same review follows a change to charges, rounding or GST. Home shows how many prices are out of date.
+
+- **A price you typed yourself** ("Typed price") starts unticked. Choose **Keep my price** or **Use calculated price**, then tick it.
+- **A row that can't be ticked** says why, for example a missing weight. Its saved price stays.
+- **Some prices were left as they were:** they changed while you were looking, or a piece was sold. Review them again.
+- At most 200 prices are published at a time. Publish again for the rest.
+- **There is no undo.** Find the old price in History and save it again.
+
+### Changing many prices at once
+
+**Prices → Change many** covers piece-rate prices. Tick them and raise or lower by rupees or a percentage, or type a price into a row. A percentage follows your rounding rule.
+
+### Offers
+
+On a product, open step 4, **Price**. A whole product takes a percentage off; a size or piece takes its own price before GST.
+
+- The most specific offer wins: a piece's, then its size's, then the product's.
+- Dates are whole days in India, and the last day is included. Leave them empty to start now or to run until you remove it.
+- An offer must be below the normal price. If the normal price later drops to it or below, the offer is ignored and the screen says so.
+- A Manager's offer waits for the Owner.
+
+### History
+
+**History** shows who changed what and when, newest first, with filters for kind, person and date. The Owner sees everything. A Manager sees prices, products and stock, not staff or sign-ins. It can't be edited.
+
+### If something looks wrong
+
+| What you see | What to do |
+| --- | --- |
+| A new rate is saved but prices are the same | That is intended: publish them under **Prices → Review** |
+| A price isn't in the review | It already matches, or the product is archived, or the piece is sold or withdrawn. A price that was never set is on the product's own Price step |
+| "This price changed while you were looking" | Someone changed the rate or price meanwhile. Reload and review again |
+| An approval is refused as out of date | The rate, weight, charges or price changed after it was asked for. Reject it and ask for it again |
+| An offer isn't running | Check its dates, whether a piece or size has its own offer, and whether it is below the normal price |
