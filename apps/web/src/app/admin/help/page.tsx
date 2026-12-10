@@ -194,8 +194,62 @@ export default async function HelpPage() {
           {explainChange(example.rise)}
         </p>
         <p>
-          Saving a new rate does not change any saved product price. Reviewing and publishing product prices comes in a later
-          stage.
+          Saving a new rate does not change any saved product price. The prices that no longer match are listed on the Prices
+          screen, where you choose which to publish (see the next part).
+        </p>
+
+        <h2>Changing prices in three steps</h2>
+        <ol className={styles.charges}>
+          <li>
+            <strong>Change the rate.</strong> Saving a rate, charge, rounding or GST changes no saved price. The Owner makes the change
+            (a Manager can ask for a rate change, which the Owner approves).
+          </li>
+          <li>
+            <strong>Review.</strong> Open <Link href="/admin/prices">Prices</Link>. It lists the saved prices that no longer match, with the
+            price now, the new price and the difference. A calculated price is ticked. A typed price is left unticked, and shows a choice:{' '}
+            <em>Keep my price</em> (your typed price, worked out again with today’s settings) or <em>Use calculated price</em>. The filters
+            never change a tick.
+          </li>
+          <li>
+            <strong>Publish.</strong> Press Publish and check the summary. The Owner’s prices apply at once. A Manager’s are sent to the
+            Owner, who can approve or reject several together from Home. Each price is worked out again and checked on its own: one that
+            changed while you were looking, was sold, or is already that price is left as it was and named with the reason, and the rest go
+            ahead. Up to 200 at a time.
+          </li>
+        </ol>
+
+        <h2>Changing many prices at once</h2>
+        <p>
+          On <Link href="/admin/prices?tab=many">Prices, Change many</Link>, tick piece-rate prices and raise or lower them by an amount in
+          rupees or a percentage, or type a new price into a row. A percentage follows your rounding rule; a typed price is used exactly as
+          typed. With GST on, the changes and typed prices are before GST. The new price, as the customer pays it, shows before anything is
+          published.
+        </p>
+
+        <h2>Offers</h2>
+        <ul className={styles.charges}>
+          <li>
+            An offer is a lower price for a time. On a whole product it is a percentage off every size and piece that has a price. On a size or
+            a piece it is a price before GST, which must be lower than the normal price.
+          </li>
+          <li>
+            Dates are whole days in India time. Leave the start empty to begin at once and the end empty to run until you remove it. An offer
+            that has not started or has ended does nothing, and no one has to switch it off.
+          </li>
+          <li>Each item has one offer. Saving a new one replaces it. A piece’s offer beats its size’s, and a size’s beats the whole product’s.</li>
+          <li>The Owner’s offers apply at once. A Manager’s are sent to the Owner to approve. A Catalog Editor can only look.</li>
+          <li>Offers are set on the Price step of a product. Shoppers do not see offers yet: the shop shows them from stage 4.</li>
+        </ul>
+
+        <h2>History</h2>
+        <p>
+          <Link href="/admin/history">History</Link> lists changes to rates, prices, offers and approvals: what changed, who did it and
+          when, in India time. The Owner and Managers can open it.
+        </p>
+        <p>
+          You can practise all of this first on{' '}
+          <Link href="/admin/playground?tab=products&view=prices">Prices in the playground</Link>. It uses made-up products, and nothing
+          real changes.
         </p>
 
         <h2>Rounding</h2>
@@ -224,9 +278,9 @@ export default async function HelpPage() {
         <p>
           GST is off until the Owner switches it on in settings. At an example rate of {formatPercent(example.gstRate)}{' '}
           (confirm yours with your accountant), GST {formatRupees(gst.gstPaise)} is added to{' '}
-          {formatRupees(gst.chosenPaise)} and the total is rounded: {formatRupees(gst.finalPaise)}.
+          {formatRupees(gst.chosenPaise)} and the total is rounded to the nearest whole rupee: {formatRupees(gst.finalPaise)}.
         </p>
-        <p>With a large rounding step, the rounded total can be well away from price plus GST.</p>
+        <p>The rounding step above shapes suggested prices only. It does not change the total after GST.</p>
 
         <h2>A price typed over a calculated one</h2>
         <p>

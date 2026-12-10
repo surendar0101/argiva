@@ -2,6 +2,7 @@
 import { priceInputFrom, priceProblem, requestDiffers, workOutPrice, type SavedPrice } from '@argiva/domain';
 import type { PriceInput } from '@argiva/pricing';
 import { missingCharge } from '../../../../lib/product-charges';
+import { sizeName } from '../../../../lib/product-labels';
 import type { PracticePiece, PracticeProduct, PracticeProducts, PracticeRequest, PracticeSize } from './types';
 
 export interface Target {
@@ -54,4 +55,11 @@ export function requestState(
   const now = workOutPrice(inputFor(state, target, request.price.input.typedPricePaise));
   if (!now.ok) return { target, stale: true, price: null };
   return { target, stale: requestDiffers(request, now), price: now.price };
+}
+
+/** "Size 12", "One size", or the piece's code: how a price is named in lists. */
+export function targetLabel(state: PracticeProducts, { product, size, piece }: Pick<Target, 'product' | 'size' | 'piece'>): string {
+  if (piece) return `Piece ${piece.code}`;
+  const values = state.sizeLists.find((list) => list.id === product.sizeListId)?.values ?? [];
+  return sizeName(values.find((value) => value.id === size.sizeValueId)?.label ?? null);
 }

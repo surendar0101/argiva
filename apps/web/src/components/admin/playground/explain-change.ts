@@ -105,8 +105,8 @@ function causes(inputs: ChangeInputs, before: number, after: number): Factor[] {
     // After a move, the rate and charges are the new category's.
     if (moved(inputs) && (factor === 'rate' || factor === 'charges')) return false;
     if (JSON.stringify(part(inputs.before, factor)) === JSON.stringify(part(inputs.after, factor))) return false;
-    // A typed price is only rounded when GST is added to it.
-    return !(typed && factor === 'rounding' && !inputs.after.gst.enabled);
+    // A typed price is never rounded to the step, and the total after GST is always to the whole rupee.
+    return !(typed && factor === 'rounding');
   });
   // A setting that makes no difference with any selection of the others is not a cause.
   const relevant = changed.filter((factor) =>

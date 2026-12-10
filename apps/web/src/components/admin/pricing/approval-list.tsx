@@ -4,7 +4,7 @@ import { Button } from '@argiva/ui';
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeRow } from '../../../lib/change-view';
 import styles from '../admin.module.css';
-import type { DecisionState } from '../form-state';
+import { IDLE, type BatchDecisionState, type DecisionState } from '../form-state';
 import { useAdminAction } from '../use-admin-action';
 import { useHydrated } from '../use-hydrated';
 import { ChangeTable } from './change-table';
@@ -12,10 +12,10 @@ import { ReloadOffer } from './save-status';
 
 export interface ApprovalView {
   id: string;
-  kind: 'silver_category' | 'charge_template' | 'size_price' | 'piece_price';
-  /** For a price, the product's name. */
+  kind: 'silver_category' | 'charge_template' | 'size_price' | 'piece_price' | 'product_offer' | 'size_offer' | 'piece_offer';
+  /** For a price or offer, the product's name. */
   name: string;
-  /** For a price: "Size 12", "One size" or "Piece KADA-3". */
+  /** For a price or offer: "Size 12", "One size", "Piece KADA-3" or "Whole product". */
   target?: string | undefined;
   isNew: boolean;
   /** For a price. */
@@ -24,6 +24,10 @@ export interface ApprovalView {
   waitingPieces?: number | undefined;
   /** The stored request cannot be read, so there is nothing to compare. */
   unreadable?: boolean | undefined;
+  /** For an offer: the request is to take the offer away. */
+  removes?: boolean | undefined;
+  /** For an offer on a size or piece: the price in use, already written out. */
+  normalText?: string | undefined;
   requestedBy: string;
   /** Already written out for reading. */
   when: string;
@@ -32,17 +36,31 @@ export interface ApprovalView {
   rows: ChangeRow[];
 }
 
-const KIND = { silver_category: 'category', charge_template: 'charge template', size_price: 'price', piece_price: 'price' } as const;
+const KIND = {
+  silver_category: 'category',
+  charge_template: 'charge template',
+  size_price: 'price',
+  piece_price: 'price',
+  product_offer: 'offer',
+  size_offer: 'offer',
+  piece_offer: 'offer',
+} as const;
 
 const isPrice = (request: ApprovalView) => request.kind === 'size_price' || request.kind === 'piece_price';
+const isOffer = (request: ApprovalView) => KIND[request.kind] === 'offer';
 
 /** The item's name; for a price, with the size or piece. */
 const named = (request: ApprovalView) => (request.target ? `${request.name}, ${request.target}` : request.name);
 
-const title = (request: ApprovalView) =>
-  isPrice(request)
+const title = (request: ApprovalView) => {
+  if (isOffer(request)) return `${request.removes ? 'Remove offer' : request.isNew ? 'New offer' : 'Offer change'}: ${named(request)}`;
+  return isPrice(request)
     ? `${request.isNew ? 'New price' : 'Price change'}: ${named(request)}`
     : `${request.isNew ? `New ${KIND[request.kind]}` : `Change to ${KIND[request.kind]}`}: ${request.name}`;
+};
+
+/** The most requests the Owner can decide in one go. The service holds the same limit. */
+const MAX_TOGETHER = 200;
 
 const piecesGoingOnSale = (count: number) =>
   `Approving also puts ${count} waiting ${count === 1 ? 'piece' : 'pieces'} of this size on sale at this price.`;
@@ -53,9 +71,11 @@ function blocked(request: ApprovalView, canDecide: boolean): string | null {
   const again = request.nameTaken ? 'Send the change again with a different name.' : 'Send the change again.';
   if (request.stale) {
     const next = canDecide ? 'Reject it and ask for the change again.' : again;
-    const what = isPrice(request)
-      ? 'The price, or what it was worked out from (weight, silver rate, charges, rounding or GST), has changed since the request'
-      : 'This was changed after the request was made';
+    const what = isOffer(request)
+      ? 'The offer was changed, it has ended, or it is no longer below the normal price, or the item can no longer have one'
+      : isPrice(request)
+        ? 'The price, or what it was worked out from (weight, silver rate, charges, rounding or GST), has changed since the request'
+        : 'This was changed after the request was made';
     return `${what}, so it can no longer be approved. ${next}`;
   }
   if (request.nameTaken) {
@@ -74,15 +94,21 @@ export function ApprovalList({
   requests,
   canDecide,
   action,
+  batchAction,
   withoutNotes = false,
 }: {
   requests: ApprovalView[];
   canDecide: boolean;
   action: (data: FormData) => Promise<DecisionState>;
+  /** Where given, the Owner can tick price requests and decide the ticked ones together. */
+  batchAction?: (data: FormData) => Promise<BatchDecisionState>;
   /** Practice keeps no notes, so it offers none. */
   withoutNotes?: boolean;
 }) {
   const { state, pending, run } = useAdminAction(action);
+  const together = useAdminAction<BatchDecisionState>(batchAction ?? (() => Promise.resolve(IDLE)));
+  const [ticks, setTicks] = useState<Record<string, boolean>>({});
+  const answer = useRef<HTMLDivElement>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const hydrated = useHydrated();
   const list = useRef<HTMLDivElement>(null);
@@ -96,6 +122,25 @@ export function ApprovalList({
     const wanted = state.status === 'error' && state.field === 'note' ? 'textarea[aria-invalid="true"]' : '[data-answer]';
     list.current?.querySelector<HTMLElement>(wanted)?.focus();
   }, [state]);
+
+  // Only requests still listed count: a decided one leaves the list.
+  const prices = canDecide && batchAction ? requests.filter(isPrice) : [];
+  const ticked = prices.filter((request) => ticks[request.id]);
+  const busy = pending || together.pending;
+  const done = !together.pending && together.state.status === 'done' ? together.state : null;
+  const failed = !together.pending && together.state.status === 'error' ? together.state : null;
+
+  useEffect(() => {
+    if (together.state.status !== 'idle') answer.current?.focus();
+  }, [together.state]);
+
+  function decideTogether(decision: 'approve' | 'reject') {
+    if (busy || ticked.length === 0 || ticked.length > MAX_TOGETHER) return;
+    const data = new FormData();
+    data.set('decision', decision);
+    for (const request of ticked) data.append('requestId', request.id);
+    together.run(data);
+  }
 
   function decide(requestId: string, decision: 'approve' | 'reject') {
     if (pending) return;
@@ -123,6 +168,61 @@ export function ApprovalList({
       <p className={state.status === 'success' && !pending ? styles.success : styles.quiet} role="status" tabIndex={-1} data-answer={state.status === 'success' || undefined}>
         {pending ? 'Working…' : state.status === 'success' ? state.message : ''}
       </p>
+      {batchAction && canDecide ? (
+        <div ref={answer} tabIndex={-1}>
+          <p className={done ? styles.success : styles.quiet} role="status">
+            {together.pending ? 'Working…' : done ? done.message : ''}
+          </p>
+          {done?.skipped.length ? (
+            <ul>
+              {done.skipped.map((skipped) => (
+                <li key={skipped.id}>
+                  <strong>{skipped.name}:</strong> {skipped.message}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {failed ? (
+            <>
+              <p className={styles.error} role="alert">
+                {failed.message}
+              </p>
+              {failed.reload ? <ReloadOffer /> : null}
+            </>
+          ) : null}
+        </div>
+      ) : null}
+      {prices.length > 0 ? (
+        <div className={styles.notice}>
+          <p>Tick price requests to approve or reject them together. Each one is checked on its own.</p>
+          {ticked.length > MAX_TOGETHER ? <p>Decide up to {MAX_TOGETHER} at a time. Untick some, then decide the rest next.</p> : null}
+          <div className={styles.actions}>
+            <Button variant="outline" onClick={() => setTicks(Object.fromEntries(prices.map((request) => [request.id, true])))}>
+              Tick all price requests
+            </Button>
+            <Button variant="outline" onClick={() => setTicks({})}>
+              Untick all
+            </Button>
+          </div>
+          <div className={styles.actions}>
+            <Button
+              disabled={!hydrated}
+              aria-disabled={busy || ticked.length === 0 || ticked.length > MAX_TOGETHER || undefined}
+              onClick={() => decideTogether('approve')}
+            >
+              Approve ticked prices ({ticked.length})
+            </Button>
+            <Button
+              variant="outline"
+              disabled={!hydrated}
+              aria-disabled={busy || ticked.length === 0 || ticked.length > MAX_TOGETHER || undefined}
+              onClick={() => decideTogether('reject')}
+            >
+              Reject ticked prices ({ticked.length})
+            </Button>
+          </div>
+        </div>
+      ) : null}
       {error && gone ? (
         <>
           {problem(error, false)}
@@ -151,13 +251,30 @@ export function ApprovalList({
             );
             return (
               <li key={request.id} className={styles.card} aria-labelledby={`${id}-title`}>
+                {batchAction && canDecide && isPrice(request) ? (
+                  <label className={styles.checkbox}>
+                    <input
+                      type="checkbox"
+                      checked={ticks[request.id] ?? false}
+                      onChange={(event) => setTicks((all) => ({ ...all, [request.id]: event.target.checked }))}
+                    />
+                    <span>
+                      Tick <span className="argiva-visually-hidden">{named(request)}</span>
+                    </span>
+                  </label>
+                ) : null}
                 <h3 id={`${id}-title`}>{title(request)}</h3>
                 <p className={styles.hint}>
                   Asked by {request.requestedBy} on {request.when}
                 </p>
                 {request.productCode ? <p className={styles.email}>Product code {request.productCode}</p> : null}
                 {why ? <p className={styles.warning}>{why}</p> : null}
-                {request.unreadable ? <p>The requested price cannot be read.</p> : <ChangeTable name={named(request)} rows={request.rows} />}
+                {request.normalText ? <p className={styles.email}>Price in use now: {request.normalText}</p> : null}
+                {request.unreadable ? (
+                  <p>The requested {isOffer(request) ? 'offer' : 'price'} cannot be read.</p>
+                ) : (
+                  <ChangeTable name={named(request)} rows={request.rows} />
+                )}
                 {!why && request.waitingPieces ? <p>{piecesGoingOnSale(request.waitingPieces)}</p> : null}
                 {canDecide ? (
                   <>

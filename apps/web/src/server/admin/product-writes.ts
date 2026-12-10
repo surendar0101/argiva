@@ -1,4 +1,4 @@
-import { catalogProducts, catalogProductSizes, changeRequests } from '@argiva/db';
+import { catalogProducts, catalogProductSizes, changeRequests, type ChangeTargetType } from '@argiva/db';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { AuditTransaction } from './audit';
 import { auditSuperseded, stop } from './pricing-shared';
@@ -21,10 +21,10 @@ export async function bumpProduct(
   return updated.version;
 }
 
-/** Sets aside the prices still waiting for these sizes or pieces, and records that. */
+/** Sets aside the requests (prices or offers) still waiting for these sizes, pieces or products, and records that. */
 export async function supersedePriceRequests(
   tx: AuditTransaction,
-  targetType: 'size_price' | 'piece_price',
+  targetType: ChangeTargetType,
   ids: string[],
   actorId: string,
 ): Promise<void> {
@@ -53,5 +53,6 @@ export const NO_PRICE = {
 export async function removeSizes(tx: AuditTransaction, ids: string[], actorId: string): Promise<void> {
   if (!ids.length) return;
   await supersedePriceRequests(tx, 'size_price', ids, actorId);
+  await supersedePriceRequests(tx, 'size_offer', ids, actorId);
   await tx.delete(catalogProductSizes).where(inArray(catalogProductSizes.id, ids));
 }

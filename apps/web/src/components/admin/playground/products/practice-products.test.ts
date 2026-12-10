@@ -125,6 +125,23 @@ function memory(start: Record<string, string> = {}) {
 
 afterEach(() => vi.unstubAllGlobals());
 
+describe('offers when sizes can no longer be priced', () => {
+  it('switching a calculator product to be tracked by piece removes its size offers and sets aside their requests', () => {
+    const { state, id, sizeId } = made('count', 'calculator');
+    const asked = {
+      ...state,
+      offers: [{ type: 'size' as const, targetId: sizeId, version: 1, offer: { priceBeforeGstPaise: 40000, startsOn: null, endsOn: null } }],
+      offerRequests: [
+        { id: 'r1', type: 'size' as const, targetId: sizeId, baseVersion: 1, before: null, offer: null, createdAt: new Date().toISOString() },
+      ],
+    };
+    const product = byId(asked, id);
+    const next = done(saveProduct(asked, 'owner', { ...draft(asked, { tracking: 'piece', method: 'calculator', silverCategoryId: product.silverCategoryId! }), id }));
+    expect(next.offers).toMatchObject([{ targetId: sizeId, version: 2, offer: null }]);
+    expect(next.offerRequests).toEqual([]);
+  });
+});
+
 describe('samples and storage', () => {
   it('starts with a made-up piece-rate toe ring by count and a calculator kada by piece', () => {
     const state = sampleProducts();

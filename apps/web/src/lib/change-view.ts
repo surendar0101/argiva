@@ -1,8 +1,9 @@
 /** A requested change set out for reading: old and new values in rupees and percentages. */
-import type { SavedPrice } from '@argiva/domain';
+import type { Offer, SavedPrice } from '@argiva/domain';
 import type { ChargeLine } from '@argiva/pricing';
 import type { CategoryDraft } from '../server/admin/categories';
 import type { TemplateDraft } from '../server/admin/templates';
+import { formatIsoDate, offerSummary } from './offer-text';
 import { FINISH_LABELS, PERCENT_OF_LABELS, PURITY_LABELS } from './pricing-labels';
 import { formatPercent, formatRupees, weightText } from './rupees';
 
@@ -125,4 +126,15 @@ export function priceChanges(before: SavedPrice | null, after: SavedPrice): Chan
       calculatorPart(price, (input) => (input.ratePaisePerGram ? formatRupees(input.ratePaisePerGram) : 'None')),
     ),
   ].filter((line) => line.before !== null || line.after !== null);
+}
+
+/** An old and a new offer: its value and its dates. `after` is null when the offer is being removed. */
+export function offerChanges(before: Offer | null, after: Offer | null): ChangeRow[] {
+  const isNew = before === null;
+  const date = (offer: Offer | null, key: 'startsOn' | 'endsOn') => (offer ? (offer[key] ? formatIsoDate(offer[key]) : 'No date') : null);
+  return [
+    row('Offer', before ? offerSummary(before) : null, after ? offerSummary(after) : null, isNew),
+    row('Starts', date(before, 'startsOn'), date(after, 'startsOn'), isNew),
+    row('Ends', date(before, 'endsOn'), date(after, 'endsOn'), isNew),
+  ];
 }

@@ -2,7 +2,7 @@
 import { catalogProducts, catalogProductSizes, categories, sessions, silverCategories } from '@argiva/db';
 import type { Page, Request } from '@playwright/test';
 import { eq } from 'drizzle-orm';
-import { enterCode, expect, forgetCodeTries, heading, signIn, test } from './admin-fixtures';
+import { accessible, enterCode, expect, forgetCodeTries, heading, menuLink, signIn, test } from './admin-fixtures';
 import { addOwnPerson, codeFor } from './test-people';
 
 test('practising sends nothing to the server and survives a reload', async ({ page, db }) => {
@@ -108,7 +108,7 @@ test('a real product is copied into practice and practised on, changing and send
   await expect(page.getByText(/^Sent for approval/)).toBeVisible();
   await page.getByRole('radio', { name: 'Owner' }).check();
   await page.getByRole('button', { name: /^Approvals/ }).click();
-  await page.getByRole('button', { name: /^Approve/ }).click();
+  await page.getByRole('button', { name: /^Approve the change/ }).click();
   await expect(page.getByText('Approved. The change applies now.')).toBeVisible();
   // Nothing was asked of the server while practising, plain files aside.
   const asked = requests.slice(loaded).filter((request) => !new URL(request.url()).pathname.startsWith('/_next/static/'));
@@ -116,6 +116,55 @@ test('a real product is copied into practice and practised on, changing and send
 
   const [size] = await db.select().from(catalogProductSizes).where(eq(catalogProductSizes.productId, product!.id));
   expect(size).toMatchObject({ quantity: 4, priceFinalPaise: null });
+});
+
+test('practising price changes and offers works on a phone and a computer and sends nothing', async ({ page, db }) => {
+  test.slow();
+  const owner = await addOwnPerson(db, 'owner');
+  const requests: Request[] = [];
+  page.context().on('request', (request) => requests.push(request));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await signIn(page, owner);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/admin/playground?tab=products&view=prices', { waitUntil: 'networkidle' });
+  await expect(page.getByRole('heading', { name: 'Practice prices' })).toBeVisible();
+  await expect(page.getByText('Every price is up to date.')).toBeVisible();
+  await accessible(page);
+  const loaded = requests.length;
+
+  // Change the practice rate where the screen says to, then review and publish.
+  await page.getByRole('button', { name: 'Open Silver and settings' }).click();
+  const category = page.locator('details').filter({ hasText: 'Change “Practice 92.5”' });
+  await category.getByText('Change “Practice 92.5”').click();
+  await category.getByLabel('Silver rate per gram (rupees)').fill('120');
+  await category.getByRole('button', { name: 'Save category' }).click();
+  await expect(page.getByText('Saved. Saved prices do not change by themselves.').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Prices', exact: true }).click();
+  const row = page.getByRole('row', { name: /Practice kada/ });
+  await expect(row.getByRole('checkbox')).toBeChecked();
+  await accessible(page);
+  await page.getByRole('button', { name: 'Publish 1 ticked price' }).click();
+  await accessible(page);
+  await page.getByRole('button', { name: 'Publish 1 price' }).click();
+  await expect(page.getByText('Saved 1 price. They apply now.')).toBeVisible();
+  await expect(page.getByText('Every price is up to date.')).toBeVisible();
+
+  // An offer on the price step, with its form open, on a computer.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('button', { name: 'Products', exact: true }).click();
+  await page.getByRole('button', { name: 'Practice toe ring' }).click();
+  await page.getByRole('button', { name: '4 Price' }).click();
+  const size = page.getByRole('listitem', { name: 'Size 12' });
+  await size.getByText('Add an offer').click();
+  await accessible(page);
+  await size.getByLabel('Offer price of Size 12 in rupees, before GST').fill('400');
+  await size.getByRole('button', { name: 'Save offer for Size 12' }).click();
+  await expect(page.getByText('Saved. The change applies now.')).toBeVisible();
+  await expect(size.getByText(/Customers will see/)).toContainText('₹400');
+  await accessible(page);
+
+  const changing = requests.slice(loaded).filter((request) => !['GET', 'HEAD'].includes(request.method()));
+  expect(changing.map((request) => `${request.method()} ${request.url()}`)).toEqual([]);
 });
 
 const PRACTICE_KEYS = ['argiva.practice.v1', 'argiva.practice.products.v1'];
@@ -161,7 +210,7 @@ test('signing out and back in in the same tab leaves practice working', async ({
   const owner = await addOwnPerson(db, 'owner');
   await signIn(page, owner);
   // Moves between pages by their links only, so the page's scripts live on through the sign-out.
-  await page.getByRole('link', { name: 'Playground', exact: true }).first().click();
+  await (await menuLink(page, 'Playground')).click();
   const sample = page.getByRole('region', { name: 'Practice 92.5', exact: true });
   await sample.getByLabel('Silver rate per gram (rupees)').fill('110');
   await expect.poll(() => keptPractice(page)).toEqual([true, false]);
@@ -178,7 +227,7 @@ test('signing out and back in in the same tab leaves practice working', async ({
   await expect(page).toHaveURL(/\/admin\/code$/);
   await enterCode(page, await codeFor(owner.secret!));
   await expect(heading(page, 'Home')).toBeVisible();
-  await page.getByRole('link', { name: 'Playground', exact: true }).first().click();
+  await (await menuLink(page, 'Playground')).click();
   await expect(page.getByRole('region', { name: 'Practice 92.5', exact: true }).getByLabel('Silver rate per gram (rupees)')).toHaveValue('100');
   await page.getByRole('region', { name: 'Practice 92.5', exact: true }).getByLabel('Silver rate per gram (rupees)').fill('120');
   await expect(page.getByText(/was cleared/)).toHaveCount(0);

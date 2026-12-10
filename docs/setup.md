@@ -14,7 +14,7 @@ How to read the commands:
 
 ## 1. Overview and checklist
 
-**Products, stock and prices (stage 2a) need no new setup from you:** no new account, secret or GitHub setting. The next deploy adds the new database tables by itself. Photos (stage 2b) need a Cloudflare R2 account: see [section 9](#9-photo-storage-cloudflare-r2-optional). Without it the site deploys as before, with photo uploading off. Showing the site at your own domain (**not yet tried against a real Cloudflare account**) is [section 10](#10-domain-and-cloudflare).
+**Products, stock and prices (stage 2a), and price changes, offers and history (stage 3), need no new setup from you:** no new account, secret or GitHub setting. The next deploy adds the new database tables by itself. Photos (stage 2b) need a Cloudflare R2 account: see [section 9](#9-photo-storage-cloudflare-r2-optional). Without it the site deploys as before, with photo uploading off. Showing the site at your own domain (**not yet tried against a real Cloudflare account**) is [section 10](#10-domain-and-cloudflare).
 
 > **Before the admin sign-in work reaches `main`:** if your Google Cloud and GitHub setup already exists, do [section 6, steps 6.1 to 6.3](#6-admin-sign-in-before-the-merge) first. Until then every deploy stops.
 
@@ -746,7 +746,7 @@ With all four set, the next deploy runs the site with `STORAGE_DRIVER=r2`. From 
 
 This makes the site answer at your own address, for example `https://staging.argivasilvers.com`, instead of the long `run.app` address. Why this route was chosen, and what it costs: [ADR 0020](adr/0020-cloudflare-worker-in-front-of-cloud-run.md). In short: Cloudflare (free) holds your domain's DNS, and a small **Worker** (code in `apps/edge`) passes each visit on to Cloud Run. The Worker also adds a **shared secret**, and the site refuses any visit that does not carry it, so nobody can bypass Cloudflare through the `run.app` address.
 
-**Not yet tried against a real Cloudflare account or a real Cloud Run service.** The code is tested against stand-ins. Expect to check the first staging deploy carefully (10.8) and to fix a setting here if something differs.
+**Both addresses are live as of 10 December 2026:** staging shows the shop and the main domain shows the coming-soon page. If you repeat this setup, expect to check the first staging deploy carefully (10.8) and to fix a setting here if something differs.
 
 Do staging first. Production comes later, after staging works and you decide the site may be seen.
 
@@ -935,21 +935,21 @@ If something fails, see [runbook section 13](runbook.md#13-email).
 
 The rule: everything stays on free plans until the business grows a lot. Unavoidable costs are the yearly domain renewal and, once you sell, the payment company's fee on each sale. Limits and what to watch: [runbook section 9](runbook.md#9-costs).
 
-### 12.1 Reduce the Google secrets to the free six
+### 12.1 Keep the Google secrets to the free six
 
-Google charges about $0.06 a month for each active secret version above six. On 10 December 2026 there were nine. **Deleting can't be undone.** The two production secrets are not used yet: the database address can be copied again from Neon and the sign-in secret made again, but check first that production was never opened.
+Google charges about $0.06 a month for each active secret version above six. On 10 December 2026 there were seven. Delete the production sign-in secret, which nothing uses until the shop opens. **Deleting can't be undone**, but this one is only a random value: make a new one before the first production release ([6.1](#61-create-the-sign-in-secrets)). Production deploys fail until then; that is intended.
 
 ```sh
-# Superseded staging database versions. List them, and destroy all but the newest.
-gcloud secrets versions list argiva-staging-database-url
-gcloud secrets versions destroy <OLD_NUMBER> --secret=argiva-staging-database-url
-
-# Production secrets, unused until the shop opens.
-gcloud secrets delete argiva-production-database-url
 gcloud secrets delete argiva-production-auth-secret
 ```
 
-Then open the staging site and sign in, to confirm it still works. Production deploys will fail until you create those two secrets again ([3.8](#38-store-the-database-connection-strings-in-secret-manager) and [6.1](#61-create-the-sign-in-secrets)); that is intended.
+To count the active versions at any time (destroyed ones are free):
+
+```sh
+for s in $(gcloud secrets list --format='value(name)'); do
+  gcloud secrets versions list "$s" --format='value(name,state)' | grep -v -i destroyed | sed "s|^|$s |"
+done
+```
 
 Before opening the shop, each environment's secrets should be combined into one secret, so that both environments fit in the free six. That is a code change still to be made.
 

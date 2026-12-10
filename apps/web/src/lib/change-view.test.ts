@@ -1,7 +1,8 @@
 // @vitest-environment node
 import type { ChargeLine } from '@argiva/pricing';
 import { describe, expect, it } from 'vitest';
-import { categoryChanges, describeLine, priceChanges, templateChanges } from './change-view';
+import type { Offer } from '@argiva/domain';
+import { categoryChanges, describeLine, offerChanges, priceChanges, templateChanges } from './change-view';
 
 const design: ChargeLine = { id: 'd', name: 'Design charge', basis: 'fixed', value: 30000, customerVisible: true };
 const making: ChargeLine = { id: 'm', name: 'Making', basis: 'per_gram', value: 2050, customerVisible: false };
@@ -143,5 +144,33 @@ describe('priceChanges', () => {
   it('says when a calculator price has no weight', () => {
     const input = { ...calculated.input, weightCentigrams: undefined };
     expect(priceChanges(null, { ...calculated, input }).find((row) => row.label === 'Weight')?.after).toBe('None');
+  });
+});
+
+describe('offerChanges', () => {
+  const typed = (priceBeforeGstPaise: number, startsOn: string | null = null, endsOn: string | null = null): Offer => ({ priceBeforeGstPaise, startsOn, endsOn });
+
+  it('shows a new offer with its value and dates', () => {
+    expect(offerChanges(null, typed(70000, '2026-12-20', '2026-12-31'))).toEqual([
+      { label: 'Offer', before: null, after: '₹700 before GST', change: null },
+      { label: 'Starts', before: null, after: '20 December 2026', change: null },
+      { label: 'Ends', before: null, after: '31 December 2026', change: null },
+    ]);
+  });
+
+  it('marks what changed, and says when there is no date', () => {
+    expect(offerChanges(typed(70000, null, '2026-12-31'), typed(65000, null, '2026-12-31'))).toEqual([
+      { label: 'Offer', before: '₹700 before GST', after: '₹650 before GST', change: 'Changed' },
+      { label: 'Starts', before: 'No date', after: 'No date', change: null },
+      { label: 'Ends', before: '31 December 2026', after: '31 December 2026', change: null },
+    ]);
+  });
+
+  it('shows a removal as the old values going', () => {
+    expect(offerChanges({ percentBasisPoints: 1250, startsOn: null, endsOn: null }, null)).toEqual([
+      { label: 'Offer', before: '12.5% off', after: null, change: 'Removed' },
+      { label: 'Starts', before: 'No date', after: null, change: 'Removed' },
+      { label: 'Ends', before: 'No date', after: null, change: 'Removed' },
+    ]);
   });
 });

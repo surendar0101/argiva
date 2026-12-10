@@ -207,6 +207,22 @@ describe('changing a category', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('Renamed');
   });
 
+  it('after a change that applies at once, links to the review of prices that are out of date', async () => {
+    render(<CategoryEditor action={action()} initial={existing} templates={[]} reviewLink />);
+    expect(screen.queryByRole('link', { name: 'Review the prices' })).not.toBeInTheDocument();
+    await click('Save category');
+    expect(await screen.findByText('Saved. The change applies now.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Review the prices' })).toHaveAttribute('href', '/admin/prices');
+    expect(screen.getByText(/Saved prices do not change by themselves/)).toBeInTheDocument();
+  });
+
+  it('offers no review link unless asked: a Manager’s change is not in use yet, and practice has no real prices', async () => {
+    render(<CategoryEditor action={action()} initial={existing} templates={[]} />);
+    await click('Save category');
+    expect(await screen.findByText('Saved. The change applies now.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Review the prices' })).not.toBeInTheDocument();
+  });
+
   it('puts a refusal beside its box, announced and focused', async () => {
     const save = action({ status: 'error', message: 'Charge 2: enter a percentage.', field: 'line-waste-value' });
     render(<CategoryEditor action={save} initial={existing} templates={[]} />);
@@ -312,7 +328,7 @@ describe('SettingsForm', () => {
     expect(screen.getByLabelText('GST rate (%)')).toHaveValue('3');
     expect(screen.getByLabelText('GST number')).toHaveValue('');
     expectExplained(container);
-    expect(screen.getByText(/GST is added after the price, and your rounding then applies to the total/)).toBeInTheDocument();
+    expect(screen.getByText(/GST is added after the price and the total is rounded to the nearest whole rupee/)).toBeInTheDocument();
   });
 
   it('saves with the version, and the next save uses the new one', async () => {
@@ -324,6 +340,14 @@ describe('SettingsForm', () => {
     await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
     expect(sent(save, 0).get('expectedVersion')).toBe('0');
     expect(sent(save, 1).get('expectedVersion')).toBe('1');
+  });
+
+  it('after saving, links to the review of prices that are out of date', async () => {
+    render(<SettingsForm action={action({ status: 'saved', message: 'Saved. The settings apply now.', target: { version: 1 } })} initial={settings} />);
+    expect(screen.queryByRole('link', { name: 'Review the prices' })).not.toBeInTheDocument();
+    await click('Save settings');
+    expect(await screen.findByText('Saved. The settings apply now.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Review the prices' })).toHaveAttribute('href', '/admin/prices');
   });
 
   it('puts a refusal beside the GST number', async () => {

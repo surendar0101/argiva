@@ -39,6 +39,8 @@ type Database = ReturnType<typeof getDb>;
 
 export interface PricingDeps {
   db: Database;
+  /** The time dates are read against (offers); the real time unless a test says otherwise. */
+  now?: () => Date;
 }
 
 export const defaultDeps = (): PricingDeps => ({ db: getDb() });
@@ -237,6 +239,42 @@ export async function auditSuperseded(
       details,
     });
   }
+}
+
+/**
+ * A Manager saving what is already in use takes back their own waiting request for the item, and
+ * nobody else's: a colleague's request must not vanish without their knowing. Refused as nothing
+ * changed when they have none waiting.
+ */
+export async function withdrawOwnRequest(
+  tx: AuditTransaction,
+  targetType: ChangeTargetType,
+  itemId: string,
+  actorId: string,
+): Promise<Extract<SaveResult, { ok: true; status: 'withdrawn' }>> {
+  const withdrawn = await tx
+    .update(changeRequests)
+    .set({ status: 'superseded', decidedAt: sql`now()` })
+    .where(
+      and(
+        eq(changeRequests.targetType, targetType),
+        eq(changeRequests.targetId, itemId),
+        eq(changeRequests.status, 'pending'),
+        eq(changeRequests.requestedBy, actorId),
+      ),
+    )
+    .returning({ id: changeRequests.id });
+  const [requestId] = withdrawn.map((row) => row.id);
+  if (!requestId) {
+    const [other] = await tx
+      .select({ id: changeRequests.id })
+      .from(changeRequests)
+      .where(and(eq(changeRequests.targetType, targetType), eq(changeRequests.targetId, itemId), eq(changeRequests.status, 'pending')))
+      .limit(1);
+    stop('nothing_changed', other ? OTHERS_REQUEST_WAITING : undefined);
+  }
+  await auditSuperseded(tx, [requestId], actorId, { replacedBy: null, targetType, itemId });
+  return { ok: true, status: 'withdrawn', requestId };
 }
 
 /** Replaces any waiting request for the same item (or new name), then records the new one. */

@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { reloadPage } from '../navigate';
-import type { DecisionState } from '../form-state';
+import type { BatchDecisionState, DecisionState } from '../form-state';
 import { ApprovalList, type ApprovalView } from './approval-list';
 
 vi.mock('../navigate', () => ({ reloadPage: vi.fn() }));
@@ -23,6 +23,24 @@ const request: ApprovalView = {
   ],
 };
 const second: ApprovalView = { ...request, id: 'r2', name: 'Cast', isNew: true, kind: 'charge_template' };
+
+const offerRequest: ApprovalView = {
+  id: 'o1',
+  kind: 'size_offer',
+  name: 'Toe ring',
+  target: 'Size 12',
+  productCode: 'TR-1',
+  normalText: '₹824 with GST (₹800 before GST)',
+  isNew: true,
+  requestedBy: 'Meena',
+  when: '27 Nov 2026, 3:00 pm',
+  stale: false,
+  nameTaken: false,
+  rows: [
+    { label: 'Offer', before: null, after: '₹700 before GST', change: null },
+    { label: 'Ends', before: null, after: '31 December 2026', change: null },
+  ],
+};
 
 type Action = (data: FormData) => Promise<DecisionState>;
 const action = (state: DecisionState = { status: 'success', requestId: 'r1', message: 'Approved. “Hand-made” is changed.' }) =>
@@ -208,5 +226,143 @@ describe('ApprovalList: what a price card tells the Owner', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Approve/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Reject/ })).toBeInTheDocument();
+  });
+});
+
+describe('ApprovalList: deciding price requests together', () => {
+  const price = (id: string, name: string, over: Partial<ApprovalView> = {}): ApprovalView => ({
+    ...request,
+    id,
+    kind: 'size_price',
+    name,
+    target: 'Size 12',
+    isNew: false,
+    rows: [{ label: 'Final amount', before: '₹800', after: '₹1,300', change: 'Changed' }],
+    ...over,
+  });
+  const batch = (state: BatchDecisionState = { status: 'done', message: 'Approved 2 requests.', done: 2, skipped: [] }) =>
+    vi.fn<(data: FormData) => Promise<BatchDecisionState>>().mockResolvedValue(state);
+  const prices = [price('p1', 'Kada'), price('p2', 'Ring'), price('p3', 'Chain')];
+  const show = (decide = batch(), requests = prices, canDecide = true) =>
+    render(<ApprovalList requests={requests} canDecide={canDecide} action={action()} batchAction={decide} />);
+
+  it('lets the Owner tick price requests, and counts them on the buttons', async () => {
+    show();
+    expect(screen.getByRole('button', { name: 'Approve ticked prices (0)' })).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Tick Kada, Size 12' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Tick Ring, Size 12' }));
+    expect(screen.getByRole('button', { name: 'Approve ticked prices (2)' })).not.toHaveAttribute('aria-disabled');
+    expect(screen.getByRole('button', { name: 'Reject ticked prices (2)' })).not.toHaveAttribute('aria-disabled');
+    await click('Tick all price requests');
+    expect(screen.getByRole('button', { name: 'Approve ticked prices (3)' })).toBeInTheDocument();
+    await click('Untick all');
+    expect(screen.getByRole('button', { name: 'Approve ticked prices (0)' })).toBeInTheDocument();
+  });
+
+  it('sends the ticked requests with the decision, and shows the answer and each one left out', async () => {
+    const decide = batch({
+      status: 'done',
+      message: 'Approved 1 request. 1 could not be approved and was left as it was.',
+      done: 1,
+      skipped: [{ id: 'p2', name: 'Ring, Size 12', message: 'This price changed. Reject it and ask again.' }],
+    });
+    show(decide);
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Tick Kada, Size 12' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Tick Ring, Size 12' }));
+    await click('Approve ticked prices (2)');
+    await waitFor(() => expect(decide).toHaveBeenCalledTimes(1));
+    const data = decide.mock.calls[0]![0];
+    expect(data.get('decision')).toBe('approve');
+    expect(data.getAll('requestId')).toEqual(['p1', 'p2']);
+    const answer = await screen.findByText('Approved 1 request. 1 could not be approved and was left as it was.');
+    expect(answer.closest('[role="status"]')).not.toBeNull();
+    expect(screen.getByText('Ring, Size 12:').closest('li')).toHaveTextContent('This price changed. Reject it and ask again.');
+  });
+
+  it('rejects the ticked ones together', async () => {
+    const decide = batch();
+    show(decide);
+    await click('Tick all price requests');
+    await click('Reject ticked prices (3)');
+    await waitFor(() => expect(decide).toHaveBeenCalled());
+    expect(decide.mock.calls[0]![0].get('decision')).toBe('reject');
+    expect(decide.mock.calls[0]![0].getAll('requestId')).toEqual(['p1', 'p2', 'p3']);
+  });
+
+  it('cannot decide twice while one is on its way', async () => {
+    let finish: (state: BatchDecisionState) => void = () => undefined;
+    const decide = vi.fn(() => new Promise<BatchDecisionState>((resolve) => (finish = resolve)));
+    show(decide);
+    await click('Tick all price requests');
+    await click('Approve ticked prices (3)');
+    await click('Approve ticked prices (3)');
+    await click('Reject ticked prices (3)');
+    await waitFor(() => expect(decide).toHaveBeenCalledTimes(1));
+    finish({ status: 'done', message: 'Approved 3 requests.', done: 3, skipped: [] });
+    await screen.findByText('Approved 3 requests.');
+    expect(decide).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a refusal, with a way to reload where the screen is out of step', async () => {
+    show(batch({ status: 'error', message: 'Some details are missing. Reload the page and try again.', reload: true }));
+    await click('Tick all price requests');
+    await click('Approve ticked prices (3)');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Some details are missing.');
+    expect(screen.getByRole('button', { name: 'Reload this page' })).toBeInTheDocument();
+  });
+
+  it('forgets ticks for requests that are no longer listed', async () => {
+    const view = show();
+    await click('Tick all price requests');
+    view.rerender(<ApprovalList requests={[prices[0]!]} canDecide action={action()} batchAction={batch()} />);
+    expect(screen.getByRole('button', { name: 'Approve ticked prices (1)' })).toBeInTheDocument();
+  });
+
+  it('allows up to 200 at a time', async () => {
+    const many = Array.from({ length: 201 }, (_, i) => price(`m${i}`, `Item ${i}`));
+    show(batch(), many);
+    await click('Tick all price requests');
+    expect(screen.getByText('Decide up to 200 at a time. Untick some, then decide the rest next.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approve ticked prices (201)' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('offers no tick for other requests, to a Manager, or without the action', () => {
+    const view = show(batch(), [request, second]);
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /ticked/ })).not.toBeInTheDocument();
+    view.unmount();
+    show(batch(), prices, false);
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    cleanup();
+    render(<ApprovalList requests={prices} canDecide action={action()} />);
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+});
+
+describe('ApprovalList with an offer', () => {
+  it('names the item, shows the price in use and the offer, and is decided one at a time', async () => {
+    const decide = action({ status: 'success', requestId: 'o1', message: 'Approved.' });
+    render(<ApprovalList requests={[offerRequest, { ...offerRequest, id: 'o2', target: 'Size 14' }]} canDecide action={decide} batchAction={vi.fn()} />);
+    const view = card(/New offer: Toe ring, Size 12/);
+    expect(view.getByText('Product code TR-1')).toBeInTheDocument();
+    expect(view.getByText(/Price in use now: ₹824 with GST/)).toBeInTheDocument();
+    expect(view.getByRole('row', { name: /Offer/ })).toHaveTextContent('₹700 before GST');
+    // Offers have no tick box: the ticked decisions are for prices.
+    expect(view.queryByRole('checkbox')).toBeNull();
+    await click('Approve the change to Toe ring, Size 12');
+    expect(decide.mock.calls[0]![0].get('requestId')).toBe('o1');
+  });
+
+  it('says an out of date offer cannot be approved and why it may be', () => {
+    render(<ApprovalList requests={[{ ...offerRequest, isNew: false, stale: true }]} canDecide action={action()} />);
+    const view = card(/Offer change: Toe ring, Size 12/);
+    expect(view.getByText(/can no longer be approved/)).toHaveTextContent(/the offer was changed, it has ended, or it is no longer below the normal price/i);
+    expect(view.queryByRole('button', { name: /Approve/ })).toBeNull();
+    expect(view.getByRole('button', { name: /Reject/ })).toBeInTheDocument();
+  });
+
+  it('says a removal asks for the offer to be taken away', () => {
+    render(<ApprovalList requests={[{ ...offerRequest, isNew: false, removes: true }]} canDecide={false} action={action()} />);
+    expect(card(/Remove offer: Toe ring, Size 12/).getByText('Waiting for the Owner.')).toBeInTheDocument();
   });
 });

@@ -108,6 +108,8 @@ export function structureLocked(state: ProductState, pieceCount: number, sizesIn
   return state !== 'draft' || pieceCount > 0 || sizesInUse;
 }
 
+/** The most a single amount of money may be, in paise: the database columns are 32-bit whole numbers. */
+export const MAX_AMOUNT_PAISE = 2_147_483_647;
 const MAX_WEIGHTS = 100;
 /** The heaviest a size or piece may be: 100000 g in hundredths of a gram. */
 export const MAX_WEIGHT_CENTIGRAMS = 10_000_000;

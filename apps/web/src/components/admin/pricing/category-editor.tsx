@@ -17,10 +17,13 @@ export function CategoryEditor({
   action,
   initial,
   templates,
+  reviewLink = false,
 }: {
   action: (data: FormData) => Promise<PricingFormState>;
   initial?: CategoryStart;
   templates: TemplateChoice[];
+  /** A saved change applies at once (the Owner's), so the prices it leaves out of date can be reviewed. */
+  reviewLink?: boolean;
 }) {
   const { state, pending, run, target } = usePricingForm(action, initial ?? null);
   return (
@@ -78,7 +81,7 @@ export function CategoryEditor({
         />
         <LineEditor initial={initial?.lines ?? []} templates={templates} />
       </AdminForm>
-      <SaveStatus state={state} pending={pending} />
+      <SaveStatus state={state} pending={pending} reviewLink={reviewLink} />
     </div>
   );
 }

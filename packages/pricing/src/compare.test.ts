@@ -92,11 +92,11 @@ describe('comparing prices after a change', () => {
   it('marks a typed price whose own final amount moves', () => {
     const typed = { typedPricePaise: 326000 };
     const rounding = { stepPaise: 5000, mode: 'up' } as const;
-    // Typed: 326000 plus 9780 rounds up to 340000. Suggested: 320000 plus 9600 rounds up to 330000.
+    // Typed: 326000 plus 9780 rounds to 335800. Suggested: 320000 plus 9600 is 329600.
     expect(compareOne(kada(typed), kada({ ...typed, gst: gstOn, rounding }))).toMatchObject({
       before: { ok: true, finalPaise: 326000 },
-      after: { ok: true, finalPaise: 340000 },
-      proposed: { ok: true, finalPaise: 330000 },
+      after: { ok: true, finalPaise: 335800 },
+      proposed: { ok: true, finalPaise: 329600 },
       handSet: true,
       typedPriceAffected: true,
       changed: true,

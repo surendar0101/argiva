@@ -9,6 +9,7 @@ import { DETAILS_FIELDS, refusedAt, type RefusalFields } from '../../../lib/prod
 import { keptOverrides } from '../../../lib/product-charges';
 import {
   readDetailsForm,
+  readOfferForm,
   readOverridesForm,
   readPieceWeightForm,
   readPiecesForm,
@@ -18,6 +19,7 @@ import {
 } from '../../../lib/product-form';
 import { PIECE_STATE_LABELS } from '../../../lib/product-labels';
 import type { Viewer } from '../../../server/auth/guard';
+import { saveOffer } from '../../../server/admin/offers';
 import { openAdminAction } from '../../../server/admin/open-admin';
 import { addPieces, movePiece, updatePiece } from '../../../server/admin/pieces';
 import { savePrice } from '../../../server/admin/prices';
@@ -162,6 +164,26 @@ export async function savePriceAction(data: FormData): Promise<PricingFormState>
     if (!read.ok) return unreadAnswer(read);
     const result = await savePrice(viewer, read.input);
     if (!result.ok) return refusedAt(result, { invalid_price: 'price', no_price: 'price' });
+    redraw();
+    return savedAnswer(result);
+  });
+}
+
+export async function saveOfferAction(data: FormData): Promise<PricingFormState> {
+  return gated('products.price', async (viewer): Promise<PricingFormState> => {
+    const read = readOfferForm(data);
+    if (!read.ok) return unreadAnswer(read);
+    const result = await saveOffer(viewer, read.input);
+    if (!result.ok) {
+      return refusedAt(result, {
+        invalid_offer_value: 'value',
+        offer_not_lower: 'value',
+        offer_no_price: 'value',
+        invalid_offer_dates: 'startsOn',
+        offer_dates_order: 'endsOn',
+        offer_ended: 'endsOn',
+      });
+    }
     redraw();
     return savedAnswer(result);
   });

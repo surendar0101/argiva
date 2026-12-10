@@ -9,6 +9,7 @@ import {
   restoreProductAction,
   saveChargesAction,
   saveDetailsAction,
+  saveOfferAction,
   savePieceChargesAction,
   savePieceWeightAction,
   savePriceAction,
@@ -35,6 +36,7 @@ const m = vi.hoisted(() => ({
   movePiece: vi.fn(),
   updatePiece: vi.fn(),
   savePrice: vi.fn(),
+  saveOffer: vi.fn(),
   saveSizeList: vi.fn(),
   saveTag: vi.fn(),
 }));
@@ -57,6 +59,7 @@ vi.mock('../../../server/admin/stock', () => ({
 }));
 vi.mock('../../../server/admin/pieces', () => ({ addPieces: m.addPieces, movePiece: m.movePiece, updatePiece: m.updatePiece }));
 vi.mock('../../../server/admin/prices', () => ({ savePrice: m.savePrice }));
+vi.mock('../../../server/admin/offers', () => ({ saveOffer: m.saveOffer }));
 vi.mock('../../../server/admin/lists', () => ({ saveSizeList: m.saveSizeList, saveTag: m.saveTag }));
 
 const viewer = { id: 'u1', name: 'Asha', email: 'asha@example.test', role: 'owner' as const };
@@ -89,6 +92,7 @@ const cases = [
   ['savePieceChargesAction', () => savePieceChargesAction(form({ pieceId: 'x', expectedVersion: '1' })), 'products.price'],
   ['saveChargesAction', () => saveChargesAction(form({ productId: 'p1', expectedVersion: '2' })), 'products.price'],
   ['savePriceAction', () => savePriceAction(form({ targetType: 'size', targetId: 's', expectedVersion: '1', price: '10' })), 'products.price'],
+  ['saveOfferAction', () => saveOfferAction(form({ targetType: 'size', targetId: 's', expectedVersion: '0', value: '10' })), 'products.price'],
   ['copyProductAction', () => copyProductAction(form(target)), 'products.edit'],
   ['archiveProductAction', () => archiveProductAction(form(target)), 'products.manage'],
   ['restoreProductAction', () => restoreProductAction(form(target)), 'products.manage'],
@@ -192,6 +196,53 @@ describe('pieces and prices', () => {
     await copyProductAction(form(target));
     expect(m.copyProduct).toHaveBeenCalledWith(viewer, 'p1');
     expect(m.redirect).toHaveBeenCalledWith('/admin/products/new');
+  });
+});
+
+describe('offers', () => {
+  const offer = { targetType: 'size', targetId: 's1', expectedVersion: '0', value: '700.50', startsOn: '2026-12-20', endsOn: '' };
+
+  it('sends rupees as paise with the dates, and says it applies', async () => {
+    m.saveOffer.mockResolvedValue({ ok: true, status: 'applied', id: 's1', version: 1 });
+    expect(await saveOfferAction(form(offer))).toEqual({ status: 'saved', message: 'Saved. The change applies now.', target: { id: 's1', version: 1 } });
+    expect(m.saveOffer).toHaveBeenCalledWith(viewer, {
+      target: { type: 'size', id: 's1' },
+      expectedVersion: 0,
+      offer: { priceBeforeGstPaise: 70050, startsOn: '2026-12-20', endsOn: null },
+    });
+    expect(m.revalidatePath).toHaveBeenCalled();
+  });
+
+  it('sends a removal, and says a Manager’s request went for approval', async () => {
+    m.saveOffer.mockResolvedValue({ ok: true, status: 'requested', requestId: 'r' });
+    expect(await saveOfferAction(form({ ...offer, expectedVersion: '2', remove: 'yes' }))).toMatchObject({
+      status: 'saved',
+      message: expect.stringMatching(/^Sent for approval/) as string,
+    });
+    expect(m.saveOffer).toHaveBeenCalledWith(viewer, { target: { type: 'size', id: 's1' }, expectedVersion: 2, offer: null });
+  });
+
+  it('names a box that cannot be read without calling the service', async () => {
+    expect(await saveOfferAction(form({ ...offer, value: 'abc' }))).toMatchObject({ status: 'error', field: 'value' });
+    expect(m.saveOffer).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['offer_not_lower', 'value'],
+    ['invalid_offer_value', 'value'],
+    ['offer_no_price', 'value'],
+    ['invalid_offer_dates', 'startsOn'],
+    ['offer_dates_order', 'endsOn'],
+    ['offer_ended', 'endsOn'],
+  ])('puts a refusal for %s at the %s box', async (reason, field) => {
+    m.saveOffer.mockResolvedValue({ ok: false, reason, message: 'No.' });
+    expect(await saveOfferAction(form(offer))).toEqual({ status: 'error', field, message: 'No.' });
+    expect(m.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('asks for a reload when the offer changed meanwhile', async () => {
+    m.saveOffer.mockResolvedValue({ ok: false, reason: 'stale', message: 'Changed.' });
+    expect(await saveOfferAction(form(offer))).toMatchObject({ status: 'error', reload: true });
   });
 });
 

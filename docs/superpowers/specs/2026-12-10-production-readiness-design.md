@@ -47,7 +47,7 @@ Checked on 10 December 2026 against Google's pricing pages and the live project:
 
 | Service | Free limit | Now | Decision |
 | --- | --- | --- | --- |
-| Google Secret Manager | 6 active versions, then about $0.06 each a month | 9 | Destroy the 2 superseded staging database versions; delete the 2 unused production secrets (recreated at opening). Leaves 5 |
+| Google Secret Manager | 6 active versions, then about $0.06 each a month | 7 | Delete the unused production sign-in secret (recreated at opening). Leaves 6. Corrected: an earlier count of 9 included 2 versions that were already destroyed |
 | Google image storage | 0.5 GB | 0.12 GB | Nothing |
 | Google Cloud Run | 2 million requests, 180,000 vCPU-seconds a month | Staging only, switches off when idle | Nothing |
 | Google data sent to visitors | No free amount from Mumbai | Staging testing only | Not avoidable while hosting is in Mumbai; expected to be tiny. Review before opening |

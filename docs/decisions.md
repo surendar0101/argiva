@@ -24,6 +24,7 @@ Short index of decisions. Details, options and consequences are in [docs/adr/](a
 | [0018](adr/0018-product-and-stock-model.md) | Products and stock | One silver type and finish per product; by piece or by count; saved prices never move by themselves; a Catalog Editor never changes a saved price; only the Owner clears or removes one; new tables beside the old ones |
 | [0019](adr/0019-photo-storage-and-publishing.md) | Photos and publishing | Browser uploads straight to Cloudflare R2 (local folder on a developer's computer); the server checks size, rewrites every picture and strips location data; photos shown to signed-in staff only; Owner and Manager publish; a published product cannot lose what publishing needs; practice photos stay on the device |
 | [0020](adr/0020-cloudflare-worker-in-front-of-cloud-run.md) | Domain route | A Cloudflare Worker forwards the domain to Cloud Run (a load balancer costs too much, Singapore mapping is preview, Firebase Hosting drops cookies); a shared secret makes the site refuse direct `run.app` calls; Cloudflare down means the site is down |
+| [0021](adr/0021-price-changes-offers-and-history.md) | Price changes, offers and history | One review lists prices that are out of date; publishing skips any that changed meanwhile; offers worked out from India dates when read; rupee rounding after GST; history screen from the audit log |
 
 ## Tooling notes
 - TypeScript pinned to 6.0.x because Next.js and typescript-eslint need the TypeScript JavaScript API, which 7.0 lacks; revisit when both support 7.
@@ -35,5 +36,9 @@ Short index of decisions. Details, options and consequences are in [docs/adr/](a
 - Domain route chosen: Cloudflare Worker in front of Cloud Run (route A, 9 December 2026), [ADR 0020](adr/0020-cloudflare-worker-in-front-of-cloud-run.md). Not yet tried against a real Cloudflare account.
 - Not yet confirmed by the owner: a real photo upload to R2 on staging, after the Cloudflare account is created.
 
+## Owner decisions on record (stage 3)
+- 10 December 2026: a product-wide offer is a percentage off; after GST, prices round to the nearest rupee only ([ADR 0021](adr/0021-price-changes-offers-and-history.md)).
+- 10 December 2026: the whole system stays on free plans until the business grows a lot.
+
 ## Open owner items
-Legal name, address and grievance officer contact; flat shipping fee; shipping aggregator; GST rate and number confirmation, and whether rounding after GST may lower a price (ADR 0016); how long to keep the audit log and, once the production Cloud Run address is known, putting it in the Worker's production setting (the restriction of direct Cloud Run access is built: ADR 0020); Razorpay account status; support email/phone and WhatsApp number; trademark search.
+Legal name, address and grievance officer contact; flat shipping fee; shipping aggregator; GST rate and number confirmation; how long to keep the audit log and, once the production Cloud Run address is known, putting it in the Worker's production setting (the restriction of direct Cloud Run access is built: ADR 0020); Razorpay account status; support email/phone and WhatsApp number; trademark search.

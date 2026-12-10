@@ -5,7 +5,8 @@
 export const MAX_NAME_LENGTH = 80;
 export const MAX_LINE_NAME_LENGTH = 60;
 export const MAX_LINES = 20;
-export const MAX_AMOUNT_PAISE = 2_147_483_647;
+/** The rule is the domain's, so price changes can check it too. */
+export { MAX_AMOUNT_PAISE } from '@argiva/domain';
 /** 1000%. */
 export const MAX_PERCENT_BASIS_POINTS = 100_000;
 /** 40%, the highest GST rate in India. */

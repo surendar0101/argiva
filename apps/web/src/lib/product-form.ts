@@ -3,7 +3,7 @@
  * which box is wrong. Money becomes whole paise and grams become hundredths of a gram. The services
  * check everything again.
  */
-import { parseWeights } from '@argiva/domain';
+import { isRealDate, parseWeights } from '@argiva/domain';
 import type { ChargeOverride } from '@argiva/pricing';
 import {
   MAX_AMOUNT_PAISE,
@@ -22,6 +22,7 @@ import { METHOD_LABELS, TRACKING_LABELS } from './product-labels';
 import { formatPercent, formatRupees, parsePercent, parseRupees, parseWeight } from './rupees';
 import { weightsProblem } from './weights';
 import type { SizeListInput, TagInput, TagKind } from '../server/admin/lists';
+import type { SaveOfferInput } from '../server/admin/offers';
 import type { AddPiecesInput, UpdatePieceInput } from '../server/admin/pieces';
 import type { SavePriceInput } from '../server/admin/prices';
 import type { ProductDraft } from '../server/admin/product-draft';
@@ -170,6 +171,42 @@ export function readPriceForm(data: FormData): Read<SavePriceInput> {
     if (parsed.paise === 0) stop('Enter a price of more than zero.', 'price');
     if (parsed.paise > MAX_AMOUNT_PAISE) stop(`Enter a price of at most ${formatRupees(MAX_AMOUNT_PAISE)}.`, 'price');
     return { ...base, typedPricePaise: parsed.paise };
+  });
+}
+
+/** A date from a date box: empty is none, anything else must be a real day written YYYY-MM-DD. */
+function offerDate(data: FormData, field: 'startsOn' | 'endsOn'): string | null {
+  const typed = text(data, field).trim();
+  if (!typed) return null;
+  if (!isRealDate(typed)) stop('Enter the date as a day, month and year, for example 31 December 2026.', field);
+  return typed;
+}
+
+/** An offer on a product (a percentage), size or piece (a price), or its removal (`remove`). */
+export function readOfferForm(data: FormData): Read<SaveOfferInput> {
+  return reading(() => {
+    const type = text(data, 'targetType');
+    const target = { type: type === 'product' || type === 'piece' ? type : 'size', id: text(data, 'targetId') } as const;
+    const expectedVersion = readVersion(data);
+    if (ticked(data, 'remove')) return { target, expectedVersion, offer: null };
+    const typed = text(data, 'value');
+    let value: { percentBasisPoints: number } | { priceBeforeGstPaise: number };
+    if (target.type === 'product') {
+      const parsed = parsePercent(typed);
+      if (!parsed.ok) stop(parsed.message, 'value');
+      if (parsed.basisPoints < 1 || parsed.basisPoints > 9999) stop('Enter a percentage off from 0.01 to 99.99.', 'value');
+      value = { percentBasisPoints: parsed.basisPoints };
+    } else {
+      const parsed = parseRupees(typed);
+      if (!parsed.ok) stop(parsed.message, 'value');
+      if (parsed.paise === 0) stop('Enter an offer price of more than zero.', 'value');
+      if (parsed.paise > MAX_AMOUNT_PAISE) stop(`Enter an offer price of at most ${formatRupees(MAX_AMOUNT_PAISE)}.`, 'value');
+      value = { priceBeforeGstPaise: parsed.paise };
+    }
+    const startsOn = offerDate(data, 'startsOn');
+    const endsOn = offerDate(data, 'endsOn');
+    if (startsOn && endsOn && endsOn < startsOn) stop('The offer cannot end before it starts. Choose an end date on or after the start date.', 'endsOn');
+    return { target, expectedVersion, offer: { ...value, startsOn, endsOn } };
   });
 }
 

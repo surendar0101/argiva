@@ -2,6 +2,7 @@
 // helpers that make products and read rows back.
 import {
   auditLogs,
+  catalogOffers,
   catalogPhotos,
   catalogPhotoUploads,
   catalogPieces,
@@ -111,12 +112,13 @@ export function catalogFixtures(tag: string) {
     },
 
     async emptyCatalog() {
-      await db.delete(changeRequests).where(inArray(changeRequests.targetType, ['size_price', 'piece_price']));
+      await db.delete(changeRequests).where(inArray(changeRequests.targetType, ['size_price', 'piece_price', 'product_offer', 'size_offer', 'piece_offer']));
       await db.delete(catalogProductOccasions);
       await db.delete(catalogProductStyles);
       // Uploads and photos point at pieces and products.
       await db.delete(catalogPhotoUploads);
       await db.delete(catalogPhotos);
+      await db.delete(catalogOffers);
       await db.delete(catalogPieces);
       await db.delete(catalogProductSizes);
       await db.delete(catalogProducts);

@@ -4,7 +4,7 @@ import { MAX_PHOTOS } from '../../../lib/photo-files';
 import type { GuideData } from '../../../server/admin/guide';
 
 export interface GuideStep {
-  id: 'category' | 'rounding' | 'playground' | 'practice-products' | 'first-product' | 'photos' | 'publish';
+  id: 'category' | 'rounding' | 'playground' | 'practice-products' | 'first-product' | 'change-prices' | 'photos' | 'publish';
   title: string;
   text: string;
   href: string;
@@ -67,6 +67,17 @@ export function guideSteps({ role, categoryDone, roundingDone, productDone, phot
       href: '/admin/products/new',
       linkLabel: 'Add a product',
       done: productDone === true,
+    },
+    {
+      id: 'change-prices',
+      needs: 'products.price',
+      title: 'Change prices after a rate change',
+      text: `Saving a new silver rate or charge changes no saved price. Review the prices that no longer match, tick them and publish${
+        asks ? '; they go to the Owner to approve' : ''
+      }. Try it in the playground first. This is ticked on this device once you change something in the products playground.`,
+      href: '/admin/prices',
+      linkLabel: 'Open Prices',
+      done: 'device-products',
     },
     {
       id: 'photos',

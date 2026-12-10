@@ -52,6 +52,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ id: s
           <CategoryEditor
             key={category.id}
             action={saveCategoryAction}
+            reviewLink={can(viewer.role, 'pricing.approve')}
             initial={category}
             templates={templates.ok ? templates.templates.filter((template) => template.active) : []}
           />

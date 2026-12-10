@@ -3,6 +3,7 @@ import {
   readDetailsForm,
   readLimitForm,
   readOverridesForm,
+  readOfferForm,
   readPieceWeightForm,
   readPiecesForm,
   readPriceForm,
@@ -159,6 +160,53 @@ describe('prices', () => {
 
   it.each(['', '0', '1.005', '99999999999'])('refuses %j when a price is needed', (typed) => {
     expect(readPriceForm(form({ ...price, price: typed, priceRequired: 'yes' }))).toMatchObject({ ok: false, field: 'price' });
+  });
+});
+
+describe('offers', () => {
+  const offer = { targetType: 'size', targetId: 's1', expectedVersion: '0', value: '700', startsOn: '', endsOn: '' };
+
+  it('reads a size or piece offer price in rupees, and empty dates as none', () => {
+    expect(input(readOfferForm(form(offer)))).toEqual({
+      target: { type: 'size', id: 's1' },
+      expectedVersion: 0,
+      offer: { priceBeforeGstPaise: 70000, startsOn: null, endsOn: null },
+    });
+    expect(input(readOfferForm(form({ ...offer, targetType: 'piece', value: '1,200.50', startsOn: '2026-12-20', endsOn: '2026-12-31' })))).toEqual({
+      target: { type: 'piece', id: 's1' },
+      expectedVersion: 0,
+      offer: { priceBeforeGstPaise: 120050, startsOn: '2026-12-20', endsOn: '2026-12-31' },
+    });
+  });
+
+  it('reads a product offer as a percentage in basis points', () => {
+    expect(input(readOfferForm(form({ ...offer, targetType: 'product', value: '12.5' })))).toMatchObject({
+      target: { type: 'product', id: 's1' },
+      offer: { percentBasisPoints: 1250 },
+    });
+  });
+
+  it('reads a removal', () => {
+    expect(input(readOfferForm(form({ ...offer, remove: 'yes', expectedVersion: '3' })))).toEqual({ target: { type: 'size', id: 's1' }, expectedVersion: 3, offer: null });
+  });
+
+  it.each(['', '0', '1.005', '99999999999', 'abc'])('refuses an offer price of %j', (value) => {
+    expect(readOfferForm(form({ ...offer, value }))).toMatchObject({ ok: false, field: 'value' });
+  });
+
+  it.each(['', '0', '0.001', '100', '150', '-5'])('refuses a percentage of %j', (value) => {
+    expect(readOfferForm(form({ ...offer, targetType: 'product', value }))).toMatchObject({ ok: false, field: 'value' });
+  });
+
+  it('refuses dates that are not real, and an end before the start', () => {
+    expect(readOfferForm(form({ ...offer, startsOn: '31/12/2026' }))).toMatchObject({ ok: false, field: 'startsOn' });
+    expect(readOfferForm(form({ ...offer, endsOn: '2026-02-30' }))).toMatchObject({ ok: false, field: 'endsOn' });
+    expect(readOfferForm(form({ ...offer, startsOn: '2026-12-20', endsOn: '2026-12-19' }))).toMatchObject({ ok: false, field: 'endsOn' });
+    expect(readOfferForm(form({ ...offer, startsOn: '2026-12-20', endsOn: '2026-12-20' }))).toMatchObject({ ok: true });
+  });
+
+  it('asks for a reload when the version is missing', () => {
+    expect(readOfferForm(form({ ...offer, expectedVersion: '' }))).toMatchObject({ ok: false, reload: true });
   });
 });
 

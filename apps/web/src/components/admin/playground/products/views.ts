@@ -2,13 +2,26 @@
  * Practice data in the shapes the real screens take, so the practice screens can show it with the
  * same parts. The lists, filters and warnings are worked out as the real ones are.
  */
-import { givesSizePriceToPieces, hasLowStock, isLowStock, isWaitingForPrice, waitsForSizePrice } from '@argiva/domain';
+import {
+  activeOffer,
+  givesSizePriceToPieces,
+  hasLowStock,
+  hasOffer,
+  indiaDate,
+  isLowStock,
+  isWaitingForPrice,
+  waitsForSizePrice,
+  type Offer,
+  type OfferTargetType,
+} from '@argiva/domain';
 import { sizeName } from '../../../../lib/product-labels';
 import type { PendingRequest } from '../../../../server/admin/change-requests';
+import type { OfferView, ProductOffers, WaitingOffer } from '../../../../server/admin/offers';
 import type { ProductFilter, ProductSummary, ProductView } from '../../../../server/admin/product-reads';
 import type { ProductChoices } from '../../products/choices';
 import type { PhotoUrls } from './photo-urls';
-import { requestState } from './pricing';
+import { offerOf, offerRequestState } from './offer-actions';
+import { requestState, targetLabel } from './pricing';
 import type { PracticeProduct, PracticeProducts } from './types';
 
 /** Stands for the person who asked, in practice. */
@@ -83,11 +96,65 @@ export function practiceView(state: PracticeProducts, productId: string, urls?: 
   };
 }
 
+const offerIn = (state: PracticeProducts, type: OfferTargetType, id: string): Offer | null => {
+  const offer = offerOf(state, type, id)?.offer ?? null;
+  return hasOffer(offer) ? offer : null;
+};
+
+/** Whether any piece for sale (by piece) or size (by count) has an offer running that is below its price. */
+function onOffer(state: PracticeProducts, product: PracticeProduct, today: string): boolean {
+  const items =
+    product.tracking === 'piece'
+      ? product.pieces.filter((piece) => piece.state === 'waiting_price' || piece.state === 'available').map((piece) => ({ size: piece.sizeId, piece: piece.id, price: piece.price }))
+      : product.sizes.map((size) => ({ size: size.id, piece: null, price: size.price }));
+  return items.some((item) => {
+    const active = activeOffer(
+      item.price,
+      {
+        product: offerIn(state, 'product', product.id),
+        size: offerIn(state, 'size', item.size),
+        piece: item.piece ? offerIn(state, 'piece', item.piece) : null,
+      },
+      today,
+    );
+    return active !== null && !('ignored' in active);
+  });
+}
+
+/** The offers on a product and its sizes and pieces, and the requests waiting, as the price step shows them. */
+export function practiceOffers(state: PracticeProducts, productId: string, now: Date = new Date()): ProductOffers {
+  const product = state.products.find((one) => one.id === productId);
+  const view = (type: OfferTargetType, id: string): OfferView => {
+    const row = offerOf(state, type, id);
+    return { version: row?.version ?? 0, offer: row && hasOffer(row.offer) ? structuredClone(row.offer) : null };
+  };
+  const waiting: Record<string, WaitingOffer> = {};
+  for (const request of state.offerRequests) {
+    if (!product || ![product.id, ...product.sizes.map((one) => one.id), ...product.pieces.map((one) => one.id)].includes(request.targetId)) continue;
+    waiting[request.targetId] = {
+      id: request.id,
+      targetType: `${request.type}_offer` as const,
+      offer: request.offer ? structuredClone(request.offer) : null,
+      requestedBy: REQUESTER,
+      createdAt: new Date(request.createdAt),
+    };
+  }
+  return {
+    today: indiaDate(now),
+    product: view('product', productId),
+    sizes: Object.fromEntries((product?.sizes ?? []).map((size) => [size.id, view('size', size.id)])),
+    pieces: Object.fromEntries((product?.pieces ?? []).map((piece) => [piece.id, view('piece', piece.id)])),
+    waiting,
+  };
+}
+
 /** Products by name. Archived ones appear only under the `archived` filter. */
 export function practiceSummaries(
   state: PracticeProducts,
   { search, filter }: { search?: string | undefined; filter?: ProductFilter | undefined } = {},
+  now: Date = new Date(),
 ): ProductSummary[] {
+  const today = indiaDate(now);
   const wanted = search?.trim().toLowerCase() ?? '';
   return byName(state.products)
     .filter((product) => (filter === 'archived') === (product.state === 'archived'))
@@ -128,13 +195,47 @@ export function practiceSummaries(
             ? sizes.filter((size) => isLowStock(size.quantity, limit)).map(({ label, quantity }) => ({ label, quantity }))
             : [],
         photo: null,
+        onOffer: onOffer(state, product, today),
       };
     })
     .filter((product) => (filter === 'waiting_price' ? product.waitingPrice : filter === 'low_stock' ? product.lowStock : true));
 }
 
 /** The prices waiting for the Owner, oldest first, as the approvals screen lists them. */
-export function practiceRequests(state: PracticeProducts): PendingRequest[] {
+export function practiceRequests(state: PracticeProducts, now: Date = new Date()): PendingRequest[] {
+  const prices = pricesWaiting(state);
+  const offers = offersWaiting(state, now);
+  // Oldest first, prices before offers made at the same moment.
+  return [...prices, ...offers].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+}
+
+function offersWaiting(state: PracticeProducts, now: Date): PendingRequest[] {
+  return state.offerRequests.flatMap((request): PendingRequest[] => {
+    const standing = offerRequestState(state, request, now);
+    if (!standing) return [];
+    const { target } = standing;
+    return [
+      {
+        id: request.id,
+        targetType: `${request.type}_offer` as const,
+        targetId: request.targetId,
+        before: request.before && hasOffer(request.before) ? request.before : null,
+        after: request.offer,
+        removes: request.offer === null,
+        normal: target.price,
+        product: { id: target.product.id, code: target.product.code },
+        target: target.type === 'product' ? 'Whole product' : targetLabel(state, { product: target.product, size: target.size!, piece: target.piece }),
+        name: target.product.name,
+        requestedBy: REQUESTER,
+        createdAt: new Date(request.createdAt),
+        stale: standing.refusal !== null,
+        nameTaken: false,
+      },
+    ];
+  });
+}
+
+function pricesWaiting(state: PracticeProducts): PendingRequest[] {
   return state.requests.flatMap((request): PendingRequest[] => {
     const now = requestState(state, request);
     if (!now) return [];

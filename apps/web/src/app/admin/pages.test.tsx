@@ -38,8 +38,10 @@ const m = vi.hoisted(() => ({
   readGuide: vi.fn(),
   playground: vi.fn(),
   listProducts: vi.fn(),
+  countPriceReview: vi.fn(),
 }));
 vi.mock('../../server/admin/product-reads', () => ({ listProducts: m.listProducts }));
+vi.mock('../../server/admin/price-review', () => ({ countPriceReview: m.countPriceReview }));
 vi.mock('../../server/admin/guide', () => ({ readGuide: m.readGuide }));
 vi.mock('./guide/actions', () => ({ skipGuideAction: vi.fn(), showGuideAction: vi.fn() }));
 vi.mock('../../components/admin/playground/playground', () => ({
@@ -66,7 +68,7 @@ vi.mock('../../server/admin/settings', () => ({ getPricingSettings: m.getPricing
 vi.mock('./categories/actions', () => ({ saveCategoryAction: vi.fn() }));
 vi.mock('./categories/templates/actions', () => ({ saveTemplateAction: vi.fn() }));
 vi.mock('./settings/actions', () => ({ saveSettingsAction: vi.fn() }));
-vi.mock('./approvals/actions', () => ({ decideRequestAction: vi.fn() }));
+vi.mock('./approvals/actions', () => ({ decideRequestAction: vi.fn(), decideRequestsAction: vi.fn() }));
 vi.mock('../../server/admin/open-admin', () => ({ openAdminPage: m.openAdminPage, leaveSignIn: m.leaveSignIn }));
 vi.mock('../../server/admin/staff', () => ({ listStaff: m.listStaff }));
 vi.mock('./actions', () => ({ signOutAction: vi.fn() }));
@@ -180,6 +182,7 @@ describe('pricing pages', () => {
     m.listCategories.mockResolvedValue({ ok: true, categories: [category] });
     m.listTemplates.mockResolvedValue({ ok: true, templates: [template, { ...template, id: 'off', name: 'Old set', active: false }] });
     m.listPendingRequests.mockResolvedValue({ ok: true, requests: [waiting] });
+    m.countPriceReview.mockResolvedValue({ ok: true, count: 0 });
     m.getPricingSettings.mockResolvedValue({
       rounding: { stepPaise: 100, mode: 'nearest' },
       gst: { enabled: false, rateBasisPoints: 300 },
@@ -208,7 +211,7 @@ describe('pricing pages', () => {
     render(await page());
     expect(m.openAdminPage).toHaveBeenCalledWith(action);
     expect(screen.getByRole('heading', { level: 1, name: 'You cannot open this page' })).toBeInTheDocument();
-    for (const read of [m.listCategories, m.listTemplates, m.listPendingRequests, m.getPricingSettings, m.readGuide, m.playground, m.listProducts]) {
+    for (const read of [m.listCategories, m.listTemplates, m.listPendingRequests, m.getPricingSettings, m.readGuide, m.playground, m.listProducts, m.countPriceReview]) {
       expect(read).not.toHaveBeenCalled();
     }
   });
@@ -243,7 +246,7 @@ describe('pricing pages', () => {
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Add/ })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Sign out']);
+    expect(screen.getAllByRole('button').map((button) => button.textContent).filter((name) => !name?.startsWith('More'))).toEqual(['Sign out']);
     expect(m.listPendingRequests).not.toHaveBeenCalled();
   });
 
@@ -311,6 +314,28 @@ describe('pricing pages', () => {
     expect(rate).toHaveValue('1400');
     expect(screen.getByText(/Nothing in the form below is in use until it is saved and the Owner approves it/)).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/values below|in use now\./i);
+  });
+
+  it.each([
+    ['owner', true],
+    ['manager', false],
+  ] as const)('after the %s saves a category, the link to review prices shows: %s', async (role, shown) => {
+    as(role);
+    m.listPendingRequests.mockResolvedValue({ ok: true, requests: [] });
+    vi.mocked(saveCategoryAction).mockResolvedValue({ status: 'saved', message: 'Saved.' });
+    render(await CategoryPage(at(category.id)));
+    await userEvent.click(screen.getByRole('button', { name: 'Save category' }));
+    await waitFor(() => expect(screen.getByText('Saved.')).toBeInTheDocument());
+    expect(screen.queryByRole('link', { name: 'Review the prices' }) !== null).toBe(shown);
+  });
+
+  it('after the Owner saves the settings, the link to review prices shows', async () => {
+    as('owner');
+    const { saveSettingsAction } = await import('./settings/actions');
+    vi.mocked(saveSettingsAction).mockResolvedValue({ status: 'saved', message: 'Saved. The settings apply now.' });
+    render(await SettingsPage());
+    await userEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(await screen.findByRole('link', { name: 'Review the prices' })).toHaveAttribute('href', '/admin/prices');
   });
 
   it.each([
@@ -387,9 +412,50 @@ describe('pricing pages', () => {
     expect(screen.queryByRole('button', { name: /Approve|Reject/ })).not.toBeInTheDocument();
   });
 
+  it.each(['owner', 'manager'] as const)('home tells the %s how many prices are out of date, with a link', async (role) => {
+    as(role);
+    m.countPriceReview.mockResolvedValue({ ok: true, count: 12 });
+    render(await HomePage());
+    expect(screen.getByText('12 prices are out of date.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Review prices' })).toHaveAttribute('href', '/admin/prices');
+  });
+
+  it('home says one price in the singular, and nothing when every price is up to date', async () => {
+    as('owner');
+    m.countPriceReview.mockResolvedValue({ ok: true, count: 1 });
+    const view = render(await HomePage());
+    expect(screen.getByText('1 price is out of date.')).toBeInTheDocument();
+    view.unmount();
+    m.countPriceReview.mockResolvedValue({ ok: true, count: 0 });
+    render(await HomePage());
+    expect(screen.queryByText(/out of date/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Review prices' })).not.toBeInTheDocument();
+  });
+
+  it('home says when the count of out-of-date prices could not be read', async () => {
+    as('owner');
+    m.countPriceReview.mockResolvedValue({ ok: false, reason: 'unavailable', message: 'Something went wrong.' });
+    render(await HomePage());
+    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong.');
+  });
+
+  it('home lets the Owner, and only the Owner, tick requests to decide them together', async () => {
+    const price = { ...waiting, id: 'r2', targetType: 'size_price' as const, targetId: 's1', target: 'Size 12', product: { code: 'K-1' }, waitingPieces: 0, before: null, after: null, name: 'Kada' };
+    m.listPendingRequests.mockResolvedValue({ ok: true, requests: [price] });
+    as('owner');
+    const view = render(await HomePage());
+    expect(screen.getByRole('checkbox', { name: /Tick Kada, Size 12/ })).toBeInTheDocument();
+    view.unmount();
+    as('manager');
+    render(await HomePage());
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
   it('home reads no requests for a Catalog Editor', async () => {
     as('catalog_editor');
     render(await HomePage());
+    expect(m.countPriceReview).not.toHaveBeenCalled();
+    expect(screen.queryByText(/out of date/)).not.toBeInTheDocument();
     expect(m.listPendingRequests).not.toHaveBeenCalled();
     expect(screen.getByRole('link', { name: 'categories and charges' })).toHaveAttribute('href', '/admin/categories');
   });
@@ -417,7 +483,7 @@ describe('home, playground and help', () => {
       'Low stock',
       'Published',
     ]);
-    expect(screen.getByText('1 of 7 steps done.')).toBeInTheDocument();
+    expect(screen.getByText('1 of 8 steps done.')).toBeInTheDocument();
   });
 
   it('home says when the guide cannot be loaded, and still shows the rest', async () => {
@@ -455,6 +521,33 @@ describe('home, playground and help', () => {
     as('manager');
     render(await PlaygroundPage({ searchParams: Promise.resolve({ tab: 'products' }) }));
     expect(m.playground).toHaveBeenCalledWith(expect.objectContaining({ tab: 'products' }));
+  });
+
+  it('opens the practice prices when the address asks for them', async () => {
+    as('manager');
+    render(await PlaygroundPage({ searchParams: Promise.resolve({ tab: 'products', view: 'prices' }) }));
+    expect(m.playground).toHaveBeenCalledWith(expect.objectContaining({ tab: 'products', view: 'prices' }));
+  });
+
+  it('help explains changing prices in three steps, many at once, offers and history', async () => {
+    as('manager');
+    render(await HelpPage());
+    for (const name of ['Changing prices in three steps', 'Changing many prices at once', 'Offers', 'History']) {
+      expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument();
+    }
+    const page = screen.getByRole('main');
+    for (const words of [
+      'Saving a rate, charge, rounding or GST changes no saved price.',
+      'A typed price is left unticked',
+      'Keep my price',
+      'Use calculated price',
+      'India time',
+      'Shoppers do not see offers yet',
+    ]) {
+      expect(page).toHaveTextContent(words);
+    }
+    expect(page).not.toHaveTextContent('comes in a later stage');
+    expect(screen.getByRole('link', { name: 'Prices in the playground' })).toHaveAttribute('href', '/admin/playground?tab=products&view=prices');
   });
 
   it('help works every example out with the pricing module and offers the guide again', async () => {

@@ -10,6 +10,7 @@ import {
 import type { PriceResult } from '@argiva/pricing';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { typedPriceSchema } from '../../lib/product-schema';
+import { OWN_REQUEST_WAITING, PRICE_CHANGED_MESSAGE } from '../../lib/refusal-messages';
 import type { Viewer } from '../auth/guard';
 import { recordAudit, type AuditTransaction } from './audit';
 import {
@@ -30,11 +31,11 @@ import {
   inTransaction,
   isId,
   mayAttempt,
-  OTHERS_REQUEST_WAITING,
   refuse,
   requireActor,
   stop,
   takePricingLock,
+  withdrawOwnRequest,
   type PricingDeps,
   type PricingRefusal,
   type PricingResult,
@@ -70,7 +71,7 @@ export interface PriceRequestValues {
   basisKey: string;
 }
 
-function readTarget(target: unknown): PriceTarget | PricingRefusal {
+export function readTarget(target: unknown): PriceTarget | PricingRefusal {
   if (!target || typeof target !== 'object') return refuse('invalid_details');
   const { type, id } = target as Record<string, unknown>;
   if (type !== 'size' && type !== 'piece') return refuse('invalid_details');
@@ -78,7 +79,7 @@ function readTarget(target: unknown): PriceTarget | PricingRefusal {
   return { type, id: id.toLowerCase() };
 }
 
-const isRefusal = (value: object): value is PricingRefusal => 'ok' in value && value.ok === false;
+export const isRefusal = (value: object): value is PricingRefusal => 'ok' in value && value.ok === false;
 
 /** Stops if no price may be set on this target. */
 function checkPriceable(loaded: LoadedTarget): void {
@@ -282,6 +283,67 @@ async function requestPrice(
   return requestId;
 }
 
+/** What `savePriceIn` needs of the person: who, and whether the price applies or is asked for. */
+export interface PriceSaver {
+  id: string;
+  mode: 'apply' | 'request';
+}
+
+/**
+ * Saves the price of one loaded size or piece inside the caller's transaction, which holds the
+ * pricing lock: applied for `apply`, recorded as a request for `request`. Used for one price
+ * (`savePrice`) and for many (publishPrices). With `seen` (many at once, where the person was looking
+ * at a list), a price already the same is "nothing changed" whatever the version, and otherwise a
+ * changed version or a final price other than the one seen is refused as out of date.
+ */
+export async function savePriceIn(
+  tx: AuditTransaction,
+  saver: PriceSaver,
+  loaded: LoadedTarget,
+  expectedVersion: number,
+  typed: number | undefined,
+  seen?: { finalPaise: number },
+): Promise<Extract<SaveResult, { ok: true }>> {
+  const { mode } = saver;
+  checkPriceable(loaded);
+  if (!seen && loaded.priceVersion !== expectedVersion) stop('stale');
+  const worked = await workOut(tx, loaded, typed);
+  const same = worked.ok && loaded.price !== null && isSamePrice(loaded.price, worked.price, worked.basisKey);
+  if (seen && !same && (loaded.priceVersion !== expectedVersion || (worked.ok && worked.price.finalPaise !== seen.finalPaise))) {
+    stop('stale', PRICE_CHANGED_MESSAGE);
+  }
+  if (!worked.ok) stop('no_price', worked.reason);
+  const { price, basisKey } = worked;
+  if (same) {
+    if (mode !== 'request') stop('nothing_changed');
+    // A Manager sending the price in use takes back their own waiting request, and nobody else's.
+    return withdrawOwnRequest(tx, REQUEST_TYPE[loaded.type], loaded.id, saver.id);
+  }
+  if (mode === 'apply') {
+    return { ok: true, status: 'applied', id: loaded.id, version: await applyPrice(tx, loaded, price, saver.id) };
+  }
+  // Asking again for what the person already asked for changes nothing: their first request stays.
+  const own = await tx
+    .select({ after: changeRequests.after })
+    .from(changeRequests)
+    .where(
+      and(
+        eq(changeRequests.targetType, REQUEST_TYPE[loaded.type]),
+        eq(changeRequests.targetId, loaded.id),
+        eq(changeRequests.status, 'pending'),
+        eq(changeRequests.requestedBy, saver.id),
+      ),
+    );
+  for (const { after } of own) {
+    const stored = requestedPrice(after);
+    const storedKey = (after as Partial<PriceRequestValues> | null)?.basisKey;
+    if (stored && typeof storedKey === 'string' && !requestDiffers({ price: stored, basisKey: storedKey }, worked)) {
+      stop('nothing_changed', OWN_REQUEST_WAITING);
+    }
+  }
+  return { ok: true, status: 'requested', requestId: await requestPrice(tx, loaded, price, basisKey, saver.id) };
+}
+
 /**
  * Saves the price of a size or piece: applied at once for an Owner, recorded as a request for a
  * Manager, refused for anyone else. Without `typedPricePaise` the suggestion is taken.
@@ -302,49 +364,7 @@ export async function savePrice(viewer: Viewer, input: SavePriceInput, deps: Pri
     const mode = changeMode(actor.role);
     if (mode === 'none') stop('forbidden');
     await takePricingLock(tx);
-    const loaded = await loadTarget(tx, target);
-    checkPriceable(loaded);
-    if (loaded.priceVersion !== expectedVersion) stop('stale');
-    const worked = await workOut(tx, loaded, typed.data);
-    if (!worked.ok) stop('no_price', worked.reason);
-    const { price, basisKey } = worked;
-    if (loaded.price && isSamePrice(loaded.price, price, basisKey)) {
-      if (mode !== 'request') stop('nothing_changed');
-      // A Manager sending the price in use takes back their own waiting request, and nobody else's.
-      const withdrawn = await tx
-        .update(changeRequests)
-        .set({ status: 'superseded', decidedAt: sql`now()` })
-        .where(
-          and(
-            eq(changeRequests.targetType, REQUEST_TYPE[loaded.type]),
-            eq(changeRequests.targetId, loaded.id),
-            eq(changeRequests.status, 'pending'),
-            eq(changeRequests.requestedBy, actor.id),
-          ),
-        )
-        .returning({ id: changeRequests.id });
-      const [requestId] = withdrawn.map((row) => row.id);
-      if (!requestId) {
-        const [other] = await tx
-          .select({ id: changeRequests.id })
-          .from(changeRequests)
-          .where(
-            and(
-              eq(changeRequests.targetType, REQUEST_TYPE[loaded.type]),
-              eq(changeRequests.targetId, loaded.id),
-              eq(changeRequests.status, 'pending'),
-            ),
-          )
-          .limit(1);
-        stop('nothing_changed', other ? OTHERS_REQUEST_WAITING : undefined);
-      }
-      await auditSuperseded(tx, [requestId], actor.id, { replacedBy: null, targetType: REQUEST_TYPE[loaded.type], itemId: loaded.id });
-      return { ok: true, status: 'withdrawn', requestId };
-    }
-    if (mode === 'apply') {
-      return { ok: true, status: 'applied', id: loaded.id, version: await applyPrice(tx, loaded, price, actor.id) };
-    }
-    return { ok: true, status: 'requested', requestId: await requestPrice(tx, loaded, price, basisKey, actor.id) };
+    return savePriceIn(tx, { id: actor.id, mode }, await loadTarget(tx, target), expectedVersion, typed.data);
   });
 }
 

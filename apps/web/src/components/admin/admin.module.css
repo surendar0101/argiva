@@ -76,36 +76,87 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-.menu ul {
+.menuList {
   display: flex;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.menu li {
+.menuList > li {
   flex: 1;
+  min-width: 0;
 }
 
-.menu a {
+.menu a,
+.moreButton,
+.moreSummary {
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
   min-height: 3.5rem;
+  margin: 0;
   padding: var(--argiva-space-2);
+  border: 0;
   border-top: 3px solid transparent;
+  background: transparent;
   color: var(--argiva-color-text-primary);
+  font: inherit;
   text-decoration: none;
+  cursor: pointer;
 }
 
-.menu a:focus-visible {
+.menu a:focus-visible,
+.moreButton:focus-visible,
+.moreSummary:focus-visible {
   outline-offset: -3px;
 }
 
-.menu a[aria-current='page'] {
+.menu a[aria-current='page'],
+.moreButton[aria-expanded='true'],
+.moreButton[data-current],
+.moreSummary[data-current] {
   border-top-color: var(--argiva-color-action-bg);
   background: var(--argiva-color-surface-muted);
   font-weight: var(--argiva-font-weight-strong);
+}
+
+.moreSummary {
+  list-style: none;
+}
+
+.moreSummary::-webkit-details-marker {
+  display: none;
+}
+
+/* The entries under More open upwards from the bar, and scroll if the screen is short. */
+.morePanel {
+  position: absolute;
+  inset: auto 0 100%;
+  max-height: min(70vh, 26rem);
+  overflow-y: auto;
+  border-top: 1px solid var(--argiva-color-border-default);
+  background: var(--argiva-color-surface-raised);
+}
+
+.menuRest {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menuRest a {
+  justify-content: flex-start;
+  min-height: var(--argiva-size-tap-min);
+  padding-inline: var(--argiva-space-5);
+  border-top: 0;
+  border-left: 3px solid transparent;
+}
+
+.menuRest a[aria-current='page'] {
+  border-left-color: var(--argiva-color-action-bg);
 }
 
 .page,
@@ -142,47 +193,6 @@
   scroll-padding-bottom: 5rem;
 }
 
-/* More than four sections take two rows along the bottom of a phone, four to a row. */
-@media (max-width: 47.999rem) {
-  .menu ul:has(li:nth-child(5)) {
-    flex-wrap: wrap;
-  }
-
-  .menu ul:has(li:nth-child(5)) li {
-    flex: 1 0 25%;
-    max-width: 50%;
-  }
-
-  .menu ul:has(li:nth-child(5)) a {
-    min-height: var(--argiva-size-tap-min);
-    padding-inline: var(--argiva-space-1);
-    font-size: var(--argiva-font-size-sm);
-  }
-
-  .shell:has(.menu li:nth-child(5)) .page {
-    padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
-  }
-
-  :global(html):has(.menu li:nth-child(5)) {
-    scroll-padding-bottom: 6.5rem;
-  }
-}
-
-/* On a very short screen two rows would cover too much of it: the menu stays above the page. */
-@media (max-width: 47.999rem) and (max-height: 30rem) {
-  .shell:has(.menu li:nth-child(5)) .menu {
-    position: static;
-  }
-
-  .shell:has(.menu li:nth-child(5)) .page {
-    padding-bottom: var(--argiva-space-6);
-  }
-
-  :global(html):has(.menu li:nth-child(5)) {
-    scroll-padding-bottom: 0;
-  }
-}
-
 @media (min-width: 48rem) {
   .shell {
     display: grid;
@@ -214,13 +224,13 @@
     padding-block: var(--argiva-space-4);
   }
 
-  .menu ul {
+  .menuList {
     position: sticky;
     top: var(--argiva-space-4);
     flex-direction: column;
   }
 
-  .menu li {
+  .menuList > li {
     flex: none;
   }
 
@@ -236,6 +246,30 @@
     border-left-color: var(--argiva-color-action-bg);
   }
 
+  /* No "More" beside the page: every entry is listed. */
+  .moreButton {
+    display: none;
+  }
+
+  .morePanel {
+    position: static;
+    display: block;
+    max-height: none;
+    overflow: visible;
+    border-top: 0;
+    background: transparent;
+  }
+
+  @supports selector(::details-content) {
+    .moreSummary {
+      display: none;
+    }
+
+    .moreBox::details-content {
+      content-visibility: visible;
+    }
+  }
+
   .page {
     grid-area: page;
     margin-inline: 0;
@@ -245,6 +279,41 @@
   :global(html):has(.menu) {
     scroll-padding-bottom: 0;
   }
+}
+
+/* Every "show more" toggle (a details element) looks tappable: underlined, with a marker for open or closed. */
+.shell details:not(.moreBox) > summary,
+.stepShell details > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--argiva-space-2);
+  min-height: var(--argiva-size-tap-min);
+  list-style: none;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.shell details:not(.moreBox) > summary::-webkit-details-marker,
+.stepShell details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.shell details:not(.moreBox) > summary::before,
+.stepShell details > summary::before {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  /* Points right while closed, down while open. */
+  transform: rotate(-45deg);
+}
+
+.shell details[open] > summary::before,
+.stepShell details[open] > summary::before {
+  transform: rotate(45deg);
 }
 
 .form {
@@ -637,4 +706,16 @@ textarea.input {
 /* Notices at the top of a page sit apart from what follows. */
 .page > .notice {
   margin-block: 0 var(--argiva-space-4);
+}
+
+/* History: one card for each entry, with when and what kind above the sentence. */
+.historyMeta {
+  margin: 0;
+  color: var(--argiva-color-text-muted);
+  font-size: var(--argiva-font-size-sm);
+}
+
+.historySentence {
+  margin: 0;
+  overflow-wrap: anywhere;
 }

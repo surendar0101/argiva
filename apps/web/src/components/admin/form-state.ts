@@ -32,6 +32,18 @@ export type DecisionState =
   | { status: 'success'; requestId: string; message: string }
   | { status: 'error'; requestId: string; message: string; field?: 'note'; reload?: boolean };
 
+/** The Owner's answer to several requests at once: how many were decided, and which were skipped and why. */
+export type BatchDecisionState =
+  | IdleState
+  | { status: 'done'; message: string; done: number; skipped: { id: string; name: string; message: string }[] }
+  | { status: 'error'; message: string; reload?: boolean };
+
+/** Publishing many prices: how many were saved or sent for approval, and each one left out with its reason. */
+export type PublishState =
+  | IdleState
+  | { status: 'done'; mode: 'applied' | 'requested'; message: string; done: number; skipped: { name: string; message: string }[] }
+  | { status: 'error'; message: string; reload?: boolean };
+
 export const IDLE: IdleState = { status: 'idle' };
 
 export const failed = (message: string, field?: string): { status: 'error'; message: string; field?: string } => ({

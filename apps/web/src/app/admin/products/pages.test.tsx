@@ -20,6 +20,7 @@ const m = vi.hoisted(() => ({
   listLists: vi.fn(),
   listPendingRequests: vi.fn(),
   suggestPrices: vi.fn(),
+  listOffers: vi.fn(),
   getLowStockLimit: vi.fn(),
   photoStorage: vi.fn(),
 }));
@@ -33,6 +34,7 @@ vi.mock('../../../server/admin/categories', () => ({ listCategories: m.listCateg
 vi.mock('../../../server/admin/lists', () => ({ listLists: m.listLists }));
 vi.mock('../../../server/admin/change-requests', () => ({ listPendingRequests: m.listPendingRequests }));
 vi.mock('../../../server/admin/prices', () => ({ suggestPrices: m.suggestPrices }));
+vi.mock('../../../server/admin/offers', () => ({ listOffers: m.listOffers }));
 vi.mock('../../../server/admin/stock', () => ({ getLowStockLimit: m.getLowStockLimit }));
 vi.mock('./actions', () => ({
   saveDetailsAction: vi.fn(),
@@ -48,6 +50,7 @@ vi.mock('./actions', () => ({
   saveChargesAction: vi.fn(),
   savePieceChargesAction: vi.fn(),
   savePriceAction: vi.fn(),
+  saveOfferAction: vi.fn(),
 }));
 vi.mock('../lists/actions', () => ({ saveSizeListAction: vi.fn(), saveTagAction: vi.fn(), saveLowStockLimitAction: vi.fn() }));
 vi.mock('../actions', () => ({ signOutAction: vi.fn() }));
@@ -100,6 +103,14 @@ beforeEach(() => {
   m.listLists.mockResolvedValue({ ok: true, sizeLists: choices.sizeLists, occasions: choices.occasions, styles: choices.styles });
   m.listPendingRequests.mockResolvedValue({ ok: true, requests: [] });
   m.getLowStockLimit.mockResolvedValue({ ok: true, limit: 1 });
+  m.listOffers.mockResolvedValue({
+    ok: true,
+    today: '2026-12-15',
+    product: { version: 0, offer: null },
+    sizes: { z12: { version: 0, offer: null } },
+    pieces: { x1: { version: 0, offer: null } },
+    waiting: {},
+  });
   m.suggestPrices.mockResolvedValue({
     ok: true,
     results: { x1: {
@@ -147,13 +158,13 @@ describe('product pages', () => {
   it('lists products with their code, state and warnings, and searches with a filter', async () => {
     m.listProducts.mockResolvedValue({
       ok: true,
-      products: [{ id: 'p1', code: 'K-1', name: 'Kada', categoryName: 'Rings', state: 'draft', tracking: 'piece', method: 'calculator', waitingPrice: true, lowStock: true }],
+      products: [{ id: 'p1', code: 'K-1', name: 'Kada', categoryName: 'Rings', state: 'draft', tracking: 'piece', method: 'calculator', waitingPrice: true, lowStock: true, onOffer: true }],
     });
     await list({ search: 'ka', filter: 'low_stock' });
     expect(m.listProducts).toHaveBeenCalledWith(expect.anything(), { search: 'ka', filter: 'low_stock' });
     const card = within(screen.getByRole('listitem', { name: /Kada/ }));
     expect(card.getByRole('link', { name: 'Kada' })).toHaveAttribute('href', '/admin/products/p1');
-    for (const words of ['K-1', 'Rings', 'Draft', 'Waiting for a price', 'Low stock']) expect(card.getByText(words)).toBeInTheDocument();
+    for (const words of ['K-1', 'Rings', 'Draft', 'Waiting for a price', 'Low stock', 'On offer']) expect(card.getByText(words)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Low stock' })).toHaveAttribute('aria-current', 'true');
     expect(screen.getByLabelText('Search by name or code')).toHaveValue('ka');
     expect(screen.getByRole('link', { name: 'Add a product' })).toBeInTheDocument();
@@ -201,7 +212,7 @@ describe('product pages', () => {
     found({ state: 'archived' });
     render(await SizesPage(at));
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Sign out', 'Copy this product', 'Restore']);
+    expect(screen.getAllByRole('button').map((button) => button.textContent).filter((name) => !name?.startsWith('More'))).toEqual(['Sign out', 'Copy this product', 'Restore']);
   });
 
   it('lets a Catalog Editor restock a published product but not change its sizes', async () => {
@@ -230,6 +241,40 @@ describe('product pages', () => {
     expect(m.suggestPrices).toHaveBeenCalledTimes(1);
     // A calculator product tracked by piece is priced piece by piece.
     expect(screen.queryByRole('button', { name: /price for Size 12/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the offers of the product, with a form to add one for the Owner', async () => {
+    found({ pieces: [{ ...product.pieces[0]!, price: priced, state: 'available' }] });
+    render(await PricePage(at));
+    expect(m.listOffers).toHaveBeenCalledWith(expect.objectContaining({ role: 'owner' }), 'p1');
+    expect(screen.getByRole('heading', { name: 'Offer for the whole product' })).toBeInTheDocument();
+    expect(screen.getAllByText(/Shoppers do not see offers yet/)).toHaveLength(1);
+    expect(within(screen.getByRole('listitem', { name: 'K-1-1' })).getByText('Add an offer')).toBeInTheDocument();
+  });
+
+  it('shows an Editor the offers, and gives no way to change them', async () => {
+    as('catalog_editor');
+    found({ pieces: [{ ...product.pieces[0]!, price: priced, state: 'available' }] });
+    m.listOffers.mockResolvedValue({
+      ok: true,
+      today: '2026-12-15',
+      product: { version: 1, offer: { percentBasisPoints: 1000, startsOn: null, endsOn: null } },
+      sizes: {},
+      pieces: { x1: { version: 0, offer: null } },
+      waiting: {},
+    });
+    render(await PricePage(at));
+    expect(screen.getByText(/Offer: 10% off/)).toBeInTheDocument();
+    expect(screen.queryByText('Add an offer')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /offer/i })).not.toBeInTheDocument();
+  });
+
+  it('says so when the offers could not be read, and still shows the prices', async () => {
+    m.listOffers.mockResolvedValue({ ok: false, reason: 'unavailable', message: 'Something went wrong.' });
+    render(await PricePage(at));
+    expect(screen.getByText(/The offers could not be read\./)).toBeInTheDocument();
+    expect(screen.queryByText('Add an offer')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save price for K-1-1' })).toBeInTheDocument();
   });
 
   it('shows an Editor prices read-only, asking for no suggestion', async () => {
@@ -317,7 +362,7 @@ describe('product pages', () => {
     expect(screen.getByRole('img', { name: 'Kada' })).toHaveAttribute('src', complete.photos[0]!.src);
     expect(screen.getByText(/Only the Owner and Managers can change its photos/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Add photos|Replace|Description of/)).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Sign out']);
+    expect(screen.getAllByRole('button').map((button) => button.textContent).filter((name) => !name?.startsWith('More'))).toEqual(['Sign out']);
   });
 
   it('says why uploading is off', async () => {
@@ -475,7 +520,7 @@ describe('a Manager where a calculator price is saved', () => {
     expect(
       screen.getByText('This piece has a saved price, so only the Owner can change its charges. Ask the Owner to make this change.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /K-1-1/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /price for K-1-1/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save charges' })).toBeInTheDocument();
   });
 

@@ -13,6 +13,7 @@ import {
   lostForPublishing,
   mayEditDetails,
   planSizeValues,
+  priceProblem,
   structureLocked,
 } from '@argiva/domain';
 import { MAX_NAME_LENGTH } from '../../../../lib/pricing-limits';
@@ -36,7 +37,8 @@ import {
   refusalFor,
 } from '../../../../lib/refusal-messages';
 import type { TagKind } from '../../../../server/admin/lists';
-import { change, dropRequests, findProduct, isNameTaken, newId, openProduct, refused, stop, targetIdsOf, touch } from './change';
+import { change, dropOfferRequests, dropRequests, findProduct, isNameTaken, newId, openProduct, refused, stop, targetIdsOf, touch } from './change';
+import { removeSizeOffers } from './offer-actions';
 import { sampleProducts } from './samples';
 import type { Outcome, PracticeProduct, PracticeProducts, TryAs } from './types';
 
@@ -172,6 +174,10 @@ function update(state: PracticeProducts, tryAs: TryAs, id: string, parsed: Produ
   // A waiting price was worked out the old way, and a size weight belongs to the old way too.
   if (restructured) {
     dropRequests(state, targetIdsOf(product));
+    // A size that can no longer be priced can no longer have an offer.
+    if (priceProblem('size', { state: product.state, method: details.method, tracking: details.tracking })) {
+      removeSizeOffers(state, product);
+    }
     product.sizes = product.sizes.map((size) => ({ ...size, weightCentigrams: null }));
   }
   Object.assign(product, details);
@@ -243,7 +249,10 @@ export function archive(
     const product = findProduct(next, productId);
     if ((product.state === 'archived') !== restore) stop('nothing_changed');
     // No price can be set on an archived product, so none is left waiting.
-    if (!restore) dropRequests(next, targetIdsOf(product));
+    if (!restore) {
+      dropRequests(next, targetIdsOf(product));
+      dropOfferRequests(next, [product.id, ...targetIdsOf(product)]);
+    }
     product.state = restore ? 'draft' : 'archived';
     touch(product);
   });

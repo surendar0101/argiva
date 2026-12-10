@@ -42,7 +42,7 @@ import {
 import { readNewPieces } from '../../../../lib/weights';
 import type { AddPiecesInput, MovePieceInput, UpdatePieceInput } from '../../../../server/admin/pieces';
 import type { SaveSizesInput, SetQuantityInput } from '../../../../server/admin/stock';
-import { change, dropRequests, newId, openProduct, refused, stop, touch } from './change';
+import { change, dropOfferRequests, dropRequests, newId, openProduct, refused, stop, touch } from './change';
 import type { Outcome, PracticePiece, PracticeProduct, PracticeProducts, TryAs } from './types';
 
 const inOrder = (sizes: TickedSizes) =>
@@ -89,6 +89,7 @@ export function saveSizes(
       if (touched) stop('price_protected');
     }
     dropRequests(next, removed.map((size) => size.id));
+    dropOfferRequests(next, removed.map((size) => size.id));
     product.sizes = ticked.map((one) => {
       const current = existing.find((size) => size.sizeValueId === one.sizeValueId);
       if (!current) return { ...one, id: newId(), quantity: 0, price: null, priceVersion: 0 };

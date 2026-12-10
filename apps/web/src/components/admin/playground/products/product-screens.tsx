@@ -20,7 +20,7 @@ import type { ProductView } from '../../../../server/admin/product-reads';
 import type { PracticeAnswers } from './practice-answers';
 import { suggestPrice } from './price-actions';
 import type { PracticeProducts, TryAs } from './types';
-import { practiceChoices, practiceRequests } from './views';
+import { practiceChoices, practiceOffers, practiceRequests } from './views';
 
 export function NewProduct({ state, answers }: { state: PracticeProducts; answers: PracticeAnswers }) {
   return <DetailsForm action={answers.saveDetails} suggest={answers.suggestCode(state)} choices={practiceChoices(state)} />;
@@ -148,6 +148,7 @@ export function ProductScreen({
           suggestions={suggestionsFor(state, tryAs, product)}
           stale={new Set(practiceRequests(state).filter((one) => one.stale).map((one) => one.id))}
           actions={answers}
+          offers={practiceOffers(state, product.id)}
           sizesLink={link('step 3', () => onStep('sizes'))}
           decideLink={(label) => link(`${label} in Approvals`, onApprovals)}
           next={<div className={styles.actions}>{link('Next: check', () => onStep('check'))}</div>}
