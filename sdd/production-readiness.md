@@ -32,3 +32,7 @@
 - Coming-soon page (apps/edge, SITE_MODE), daily Site check workflow, config.env untracked (local copy kept), docs: setup 10.6, 12, 13; runbook 9, 14; ADRs 0003, 0020.
 - Checked: Worker tests 44, script tests 135, lint, Worker deploy dry run; page at 320, 360 and 1280 px, no accessibility violations (axe).
 - Not proven: the live Worker at the real domain. The .ua/ code map is not updated yet. Site check will fail daily until the Worker is deployed.
+
+## 2026-12-10, Google billing
+
+- Owner: the trial credit ends 31 January 2027 and the account is already upgraded to full. Staging will not stop; anything above the free limits is charged from 1 February. Setup 12.3 updated; check real costs before then.

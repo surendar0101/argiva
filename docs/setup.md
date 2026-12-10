@@ -957,9 +957,11 @@ Before opening the shop, each environment's secrets should be combined into one 
 
 In [Google Cloud budgets](https://console.cloud.google.com/billing/budgets), open **argiva monthly** and change ₹500 to ₹50. It emails you; it does not stop spending.
 
-### 12.3 Check whether Google's free trial is running
+### 12.3 When the free credit ends: 31 January 2027
 
-In the Google Cloud console, open **Billing → Overview**. If it shows trial credit and an end date, note the date: when a trial ends without upgrading, the staging site stops. Upgrading still charges nothing while you stay inside the free limits.
+The Google account is already upgraded to a full account, so the staging site keeps running after the trial credit ends on 31 January 2027. Until then the credit pays for anything above the free limits. From 1 February 2027 that is charged to the card. An upgrade can't be undone, and a budget alert does not stop spending.
+
+Before that date, see what you would have paid: in [Google Cloud Billing](https://console.cloud.google.com/billing), open **Reports**, and under **Credits** untick only the free-trial or promotional credits. The total that remains is the real cost after the free limits. It should be about ₹0.
 
 ## 13. GitHub security settings
 

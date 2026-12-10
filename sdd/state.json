@@ -186,7 +186,8 @@
     "[done] 2026-12-10: email setup (Zoho free, docs, test passed)",
     "[in progress] Production readiness: built; waiting for owner's merge and steps. Then: update .ua/ code map, next shop stage (Stage 3)",
     "[todo] Before checkout (Phase 5): set up Resend (free tier) for order emails",
-    "[todo] Before the shop opens: combine each environment's secrets into one, production release, backups, data-charge review"
+    "[todo] Before the shop opens: combine each environment's secrets into one, production release, backups, data-charge review",
+    "[todo] By 2027-01-24: with the owner, check Google Billing Reports with promotional credits unticked; real cost should be about zero before the credit ends on 2027-01-31"
   ],
   "phases": [
     {
@@ -726,6 +727,11 @@
       "budget": "Free tiers only for the whole system; nothing paid unless the business booms (owner, 2026-12-10). Domain renewal and per-sale payment fees are the only known exceptions.",
       "postponed": "Production Cloud Run release, production edge secret and backups wait until just before opening",
       "beforeOpening": "Bundle each environment's secrets into one Secret Manager secret; review data charges and hosting"
+    },
+    "googleBilling": {
+      "date": "2026-12-10",
+      "account": "Upgraded to full (cannot be undone); trial credit ends 2027-01-31",
+      "consequence": "Staging keeps running after the trial; use above free limits is charged from 2027-02-01"
     }
   },
   "openItems": [
