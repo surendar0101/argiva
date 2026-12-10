@@ -21,10 +21,10 @@
     "Free tiers only for the whole system; nothing paid unless the business booms (owner, 2026-12-10). Domain renewal and per-sale payment fees are the only known exceptions.",
     "Work faster without lowering quality: batch questions and owner steps, decide conventional things, don't wait for 'go' between agreed stages (owner, 2026-12-10)."
   ],
-  "currentPhase": "stage-3-price-changes",
-  "currentStep": "2026-12-10: Stage 3 (price changes) BUILT, reviewed and tested; uncommitted on production-readiness-notes. Owner: branch, commit, PR, merge, then try it on staging. Next: Stage 4 (shop update) design.",
+  "currentPhase": "stage-4-shop-update",
+  "currentStep": "2026-12-10: Stage 3 MERGED. Package warnings fixed on local branch package-fixes (uncommitted; audit clean). Stage 4 (shop update) design started.",
   "awaitingOwner": [
-    "Owner: create branch stage-3-price-changes (carries the notes commit 4418069 too), commit, PR, merge after CI, try on staging. One browser test may fail by chance in CI (colour contrast): re-run it.",
+    "Owner: commit and merge the package fixes (branch package-fixes, already created locally).",
     "Owner will test staging and the admin later (create first Owner: docs/setup.md section 8).",
     "Optional (does not block): trim sdd/state.json (about 55 KB, read every session) by moving finished history into the sdd logs. Recommended: yes.",
     "Decide (does not block): should a signed-in session also end after a maximum time (for example 12 hours), even when active? Today it ends only after 30 minutes idle. Recommended: yes, 12 hours.",
@@ -188,9 +188,10 @@
     "[todo] Before checkout (Phase 5): set up Resend (free tier) for order emails",
     "[todo] Before the shop opens: combine each environment's secrets into one, production release, backups, data-charge review",
     "[todo] By 2027-01-24: with the owner, check Google Billing Reports with promotional credits unticked; real cost should be about zero before the credit ends on 2027-01-31",
-    "[done] 2026-12-10: Stage 3 built (awaiting merge)",
+    "[done] 2026-12-10: Stage 3 built and merged (PR 11)",
     "[todo] On staging: time publishing about 200 prices (review item M7)",
-    "[todo] Stage 4, shop update: design next"
+    "[todo] Stage 4, shop update: design next",
+    "[done] 2026-12-10: flagged packages updated with pnpm overrides; pnpm audit finds nothing; tests pass (awaiting merge)"
   ],
   "phases": [
     {
@@ -741,6 +742,10 @@
       "design": "approved",
       "productOffers": "percentage off",
       "gstRounding": "owner's rule rounds before GST; after GST nearest rupee only"
+    },
+    "subagentModels": {
+      "date": "2026-12-10",
+      "rule": "Sonnet for subagents; Opus only for a stage's final review and sign-in or payment reviews (AGENTS.md)"
     }
   },
   "openItems": [
