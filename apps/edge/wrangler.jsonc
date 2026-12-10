@@ -11,7 +11,8 @@
       "name": "argiva-edge-staging",
       "vars": {
         "ORIGIN_URL": "https://argiva-web-staging-uocpsarwha-el.a.run.app",
-        "PUBLIC_HOST": "staging.argivasilvers.com"
+        "PUBLIC_HOST": "staging.argivasilvers.com",
+        "SITE_MODE": "open"
       },
       "routes": [{ "pattern": "staging.argivasilvers.com", "custom_domain": true }]
     },
@@ -20,7 +21,11 @@
       "vars": {
         // PLACEHOLDER: the production Cloud Run URL is not known until the first production deploy.
         "ORIGIN_URL": "https://REPLACE-WITH-PRODUCTION-CLOUD-RUN-URL.a.run.app",
-        "PUBLIC_HOST": "argivasilvers.com"
+        "PUBLIC_HOST": "argivasilvers.com",
+        // Only "open" shows the shop. Anything else shows the coming-soon page (src/coming-soon.ts).
+        "SITE_MODE": "closed",
+        "INSTAGRAM_URL": "https://www.instagram.com/argiva_silvers/",
+        "SUPPORT_EMAIL": "support@argivasilvers.com"
       },
       "routes": [
         { "pattern": "argivasilvers.com", "custom_domain": true },

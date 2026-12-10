@@ -35,6 +35,8 @@ Do the steps in this order. Each one depends on the ones before it.
 | 11 | First deploy and check | [7](#7-first-deploy-and-check) | Staging is live |
 | 12 | Create the first Owner and check sign-in | [8](#8-create-the-first-owner-and-check-sign-in) | Using the admin |
 | 13 | Domain and Cloudflare: show the site at `argivasilvers.com` (staging first) | [10](#10-domain-and-cloudflare) | Visitors using your own address |
+| 14 | Mailbox at your own domain (Zoho, free) | [11](#11-email-zoho-mail) | Customers writing to `support@argivasilvers.com` |
+| 15 | Stay on free plans, and GitHub security | [12](#12-staying-free), [13](#13-github-security-settings) | No bills; safer releases |
 
 Only steps 1, 2 and 5 are needed to work on the site locally. The other steps are only for putting it on the internet. If the code already on `main` includes the admin, do step 10 before you set `GCP_PROJECT_ID` (step 9), because that variable switches deploys on.
 
@@ -828,9 +830,18 @@ and if it differs from `env.staging.vars.ORIGIN_URL` in `apps/edge/wrangler.json
 
 Create the secret and grant both accounts (10.3.1-2), `wrangler login` (10.3.3), deploy the Worker (10.4), put the value in both places (10.3.5), set the GitHub variable and redeploy the website (10.3.6, 10.7). If you set `EDGE_SHARED_SECRET_NAME` and redeploy the website **before** the Worker carries the same value, the public site shows `403 Forbidden` to everyone. That is harmless (nothing is lost) but confusing.
 
-### 10.6 DNS for production (later)
+### 10.6 Coming-soon page (now)
 
-Do this only when you are ready to show the real site.
+Until the shop opens, `argivasilvers.com` shows a coming-soon page. The production Worker serves it by itself: it needs no Google service, secret or production release, and it costs nothing. Merge the code first.
+
+1. In Cloudflare **DNS → Records**, delete only the `A` record for `argivasilvers.com` and the `CNAME` for `www`. **Leave every MX and TXT record: they run your email.** Both addresses stop working until step 2.
+2. From the repository's main folder: `npx --loglevel=error pnpm@12.16.1 --filter @argiva/edge deploy:production` (run `wrangler login` first if it asks, see 10.3).
+3. Open `https://argivasilvers.com` and `https://www.argivasilvers.com`: both show the page. Check that `https://staging.argivasilvers.com` still shows the shop.
+4. Send one email each way to confirm mail still works.
+
+### 10.6a Opening the shop for production (later)
+
+Do this only when you are ready to show the real site. First read [staying free](#12-staying-free): the production release needs changes to fit the free limits. Last of all, set `SITE_MODE` to `"open"` under `production` in `apps/edge/wrangler.jsonc` and deploy the production Worker again.
 
 1. In Cloudflare **DNS → Records**, **delete** the existing record for the bare domain (an `A` record pointing at Hostinger's parking address `2.57.91.91`, shown as proxied) and the `www` `CNAME`. The Worker's custom domains replace them, and Cloudflare will not create them while old records exist.
 2. Deploy the website to production once, read its Cloud Run address:
@@ -879,3 +890,82 @@ Do each in order. Write down anything that differs.
 7. **Photos** (if you did section 9): upload a photo from the public address. A failure that mentions the browser or CORS means 9.3 still has the old address.
 
 Costs: the Cloudflare free plan covers 100,000 Worker requests a day. Check [Cloudflare's current pricing page](https://developers.cloudflare.com/workers/platform/pricing/) before you rely on that, and see the [runbook](runbook.md#12-cloudflare-worker-and-shared-secret) for day-to-day care.
+
+---
+
+## 11. Email: Zoho Mail
+
+This gives you a mailbox at `argivasilvers.com` on Zoho's **free plan** (India data centre). Why Zoho: [ADR 0002](adr/0002-email.md). The free plan has 5 users, 5 GB each and one domain, and works only on [Zoho's website](https://mail.zoho.in) and phone app, not in Outlook or Apple Mail. It does not send the shop's automatic emails, such as order confirmations; Resend will do that, set up before checkout.
+
+### 11.1 Sign up
+
+1. Open the [free plan sign-up](https://workplace.zoho.com/signup?type=org&plan=free). The normal pricing page shows paid plans first. Stop if it asks for a card or says "trial".
+2. Choose a domain you already own and enter `argivasilvers.com`.
+3. Turn on two-factor authentication.
+4. Skip **Email Migration**: there is no old mail to copy.
+
+### 11.2 DNS records at Cloudflare
+
+Copy the values Zoho shows you. These are set up as of 10 December 2026:
+
+| Type | Name | Value |
+| --- | --- | --- |
+| MX | `@` | `mx.zoho.in` (priority 10), `mx2.zoho.in` (20), `mx3.zoho.in` (50) |
+| TXT (SPF) | `@` | `v=spf1 include:zoho.in ~all` |
+| TXT (DKIM) | `zmail._domainkey` | the long key from Zoho's Admin Console |
+| TXT (DMARC) | `_dmarc` | `v=DMARC1; p=reject` |
+| TXT | `@` | Zoho's verification code |
+
+Two rules: keep only **one** SPF record on `@` (two break it), and don't loosen DMARC, which helps stop others faking your address.
+
+### 11.3 Addresses
+
+In the [Admin Console](https://mailadmin.zoho.in), add `support@argivasilvers.com` under **Users → your user → Email Alias**. An alias delivers to your own mailbox.
+
+### 11.4 Check it
+
+1. From another mail account, write to your address and to `support@`. Both should arrive.
+2. From Zoho, write to a Gmail account. In Gmail on a computer, open **⋮ → Show original**: SPF, DKIM and DMARC should all say PASS.
+
+If something fails, see [runbook section 13](runbook.md#13-email).
+
+---
+
+## 12. Staying free
+
+The rule: everything stays on free plans until the business grows a lot. Unavoidable costs are the yearly domain renewal and, once you sell, the payment company's fee on each sale. Limits and what to watch: [runbook section 9](runbook.md#9-costs).
+
+### 12.1 Reduce the Google secrets to the free six
+
+Google charges about $0.06 a month for each active secret version above six. On 10 December 2026 there were nine. **Deleting can't be undone.** The two production secrets are not used yet: the database address can be copied again from Neon and the sign-in secret made again, but check first that production was never opened.
+
+```sh
+# Superseded staging database versions. List them, and destroy all but the newest.
+gcloud secrets versions list argiva-staging-database-url
+gcloud secrets versions destroy <OLD_NUMBER> --secret=argiva-staging-database-url
+
+# Production secrets, unused until the shop opens.
+gcloud secrets delete argiva-production-database-url
+gcloud secrets delete argiva-production-auth-secret
+```
+
+Then open the staging site and sign in, to confirm it still works. Production deploys will fail until you create those two secrets again ([3.8](#38-store-the-database-connection-strings-in-secret-manager) and [6.1](#61-create-the-sign-in-secrets)); that is intended.
+
+Before opening the shop, each environment's secrets should be combined into one secret, so that both environments fit in the free six. That is a code change still to be made.
+
+### 12.2 Lower the budget alert to ₹50
+
+In [Google Cloud budgets](https://console.cloud.google.com/billing/budgets), open **argiva monthly** and change ₹500 to ₹50. It emails you; it does not stop spending.
+
+### 12.3 When the free credit ends: 31 January 2027
+
+The Google account is already upgraded to a full account, so the staging site keeps running after the trial credit ends on 31 January 2027. Until then the credit pays for anything above the free limits. From 1 February 2027 that is charged to the card. An upgrade can't be undone, and a budget alert does not stop spending.
+
+Before that date, see what you would have paid: in [Google Cloud Billing](https://console.cloud.google.com/billing), open **Reports**, and under **Credits** untick only the free-trial or promotional credits. The total that remains is the real cost after the free limits. It should be about ₹0.
+
+## 13. GitHub security settings
+
+All free for a public repository.
+
+1. **Settings → Environments → production → Required reviewers:** add yourself, so no release reaches production without your approval.
+2. **Settings → Code security:** turn on **Dependabot security updates**, **Secret scanning** and **Push protection**.

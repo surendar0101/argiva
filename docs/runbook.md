@@ -532,13 +532,15 @@ See the registry note in section 1.
 
 ## 9. Costs
 
-The aim is roughly ₹0 a month while traffic is low. A ₹500 alert ([setup guide section 3.4](setup.md#34-set-a-500-monthly-budget-alert)) catches surprises.
+The rule is ₹0 a month until the business grows a lot ([setup guide section 12](setup.md#12-staying-free)). A budget alert ([setup guide section 3.4](setup.md#34-set-a-500-monthly-budget-alert)) catches surprises.
 
 | Service | Why it should stay cheap | Check current pricing |
 | --- | --- | --- |
 | Cloud Run | Scales to zero instances when idle, and charges only while handling requests. Expected to stay within the free tier at our expected traffic. | <https://cloud.google.com/run/pricing> |
-| Artifact Registry | The cleanup policy keeps only the last 10 images. Expected to stay within the free tier, or cost a few rupees. | <https://cloud.google.com/artifact-registry/pricing> |
-| Secret Manager | A few small secrets (database and sign-in per environment, plus Google if used), read when an instance starts and during deploys. Expected to stay within the free tier. | <https://cloud.google.com/secret-manager/pricing> |
+| Google data sent to visitors | No free amount from Mumbai. Expected to be tiny for staging; review before the shop opens. | <https://cloud.google.com/run/pricing> |
+| Cloudflare R2 (photos) | 10 GB free, then billed. | <https://developers.cloudflare.com/r2/pricing/> |
+| Artifact Registry | 0.5 GB free. The cleanup policy keeps only the last 10 images. Expected to stay within the free tier, or cost a few rupees. | <https://cloud.google.com/artifact-registry/pricing> |
+| Secret Manager | **Six active secret versions are free**, across both environments; more cost about $0.06 each a month. Disabled versions count; destroyed ones don't. So after adding a new version, destroy the old one. | <https://cloud.google.com/secret-manager/pricing> |
 | Workload Identity Federation | No charge expected for this use. | Google Cloud IAM docs |
 | Neon | Free plan. Pauses when idle. | <https://neon.tech/pricing> |
 | Cloudflare Worker | Free plan: 100,000 Worker requests a day. Above that a paid plan is needed (about US$5 a month when written; check the page). Counts every page, image and sign-in. | <https://developers.cloudflare.com/workers/platform/pricing/> |
@@ -931,3 +933,33 @@ unset SECRET
 ```
 
 A browser cannot add that header, and the admin sign-in at the `run.app` address would not work anyway (sign-in accepts only the `APP_BASE_URL` address). So this is for checking that the site is healthy, not for working in the admin. If Cloudflare is down for long, the only fix is to wait.
+
+## 13. Email
+
+Mailboxes are on Zoho Mail's free plan; the DNS records are at Cloudflare. Set-up and the full list of records: [setup guide section 11](setup.md#11-email-zoho-mail).
+
+To see what the domain publishes now:
+
+```sh
+dig +short MX argivasilvers.com
+dig +short TXT argivasilvers.com
+dig +short TXT zmail._domainkey.argivasilvers.com
+dig +short TXT _dmarc.argivasilvers.com
+```
+
+| Problem | Check |
+| --- | --- |
+| Mail doesn't arrive | The MX records match the setup guide, and the message isn't in Zoho's spam folder |
+| Your mail lands in spam or is refused | In Gmail, **Show original**: SPF, DKIM and DMARC should say PASS. In Zoho, DKIM should be Enabled |
+| A new service must send as `@argivasilvers.com` | Set up its DKIM record first: DMARC is `p=reject`, so mail that fails both SPF and DKIM is refused |
+| You need a sixth mailbox | Zoho's paid plans charge for every user, not only the sixth. Use an alias instead |
+
+## 14. Coming-soon page and daily check
+
+`SITE_MODE` in `apps/edge/wrangler.jsonc` decides what the domain shows. Only `"open"` shows the shop; anything else shows the coming-soon page, and the Worker never contacts the shop. Change it, then deploy that environment's Worker.
+
+The **Site check** workflow runs once a day: it checks that `https://argivasilvers.com` answers with our page and that the mail records are still published. GitHub emails you when it fails.
+
+- To run it now: **Actions → Site check → Run workflow**.
+- GitHub pauses it after 60 days without activity in the repository. To restart it: **Actions → Site check → Enable workflow**.
+- If the mail check fails, compare the records with [setup guide 11.2](setup.md#112-dns-records-at-cloudflare).

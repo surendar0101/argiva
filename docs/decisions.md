@@ -5,7 +5,7 @@ Short index of decisions. Details, options and consequences are in [docs/adr/](a
 | # | Decision | Summary |
 |---|---|---|
 | [0001](adr/0001-domain-registrar-dns.md) | Domain & DNS | `argivasilvers.com` (+ `.in` redirect), Cloudflare DNS; registrar actually used: Hostinger (domain only, bought 2026-12-08) |
-| [0002](adr/0002-email.md) | Email | Zoho Mail mailboxes; Resend for transactional email behind an interface |
+| [0002](adr/0002-email.md) | Email | Zoho Mail mailboxes, free plan only; Resend for transactional email behind an interface, before checkout |
 | [0003](adr/0003-cloud-hosting.md) | Hosting | Cloud Run asia-south1 (scale-to-zero), Neon, R2, Cloudflare; local / staging / production |
 | [0004](adr/0004-tech-stack.md) | Stack | TypeScript modular monolith: Next.js, Postgres + Drizzle, Better Auth, Zod, pnpm + Turborepo |
 | [0005](adr/0005-payments-currency.md) | Payments | Razorpay behind `PaymentProvider`; show converted prices, always charge INR; no COD |

@@ -18,4 +18,7 @@ The business needs branded mailboxes for the family (support, owner) and automat
 ## Consequences
 - Keeping mailbox and transactional sending on separate services protects the reputation of the main domain.
 - Moving off Resend later means writing a new adapter, not changing the app.
-- TODO(owner): which support address to publish.
+- The support address is `support@argivasilvers.com` (created 2026-12-10; an alias of the owner's mailbox).
+
+## Update, 2026-12-10
+The owner confirmed Zoho Mail on the free plan only; paid plans wait until the business has grown a lot. Accepted limits: 5 users, one domain, and no IMAP or POP (Zoho's website and app only). Resend stays the choice for transactional email, to be set up before checkout.
