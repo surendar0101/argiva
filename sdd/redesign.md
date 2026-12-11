@@ -105,3 +105,8 @@ Plan approved by the owner. One agent per task, each reviewed.
 - 2026-12-12: code map refresh needs a full rebuild (344 changed files); deferred to save usage, owner to say when.
 - 2026-12-12: Part 3 plan (product page) written, 12 tasks. Waiting for the owner.
 - 2026-12-12: CI integration test (search 'prices what it finds') failed on main: it expected ONLY its product, but other tests' products with alike names share the database. Now checks the product is found, the draft is not, and the price.
+
+## 2026-12-12: CI image pulls no longer use Docker Hub
+- CI run 48865015349 (PR #15) failed before any test ran: Docker Hub's sign-in service returned 500 while pulling `postgres:17-alpine`.
+- Fix: `node` and `postgres` now come from `public.ecr.aws/docker/library/` (the same official images) in the Dockerfile, docker-compose.yml and ci.yml. Removed `# syntax=docker/dockerfile:1`, which also pulled from Docker Hub. CI retries `docker compose up` 3 times. Runbook updated.
+- Checked locally: both images pull from the mirror, the image builds, compose and ci.yml parse.

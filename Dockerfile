@@ -1,5 +1,6 @@
-# syntax=docker/dockerfile:1
-ARG NODE_IMAGE=node:22-alpine
+# Base images come from AWS's free public mirror of Docker's official images, not Docker Hub,
+# which rate-limits and has outages that break CI and deploys. Same image, no sign-in.
+ARG NODE_IMAGE=public.ecr.aws/docker/library/node:22-alpine
 
 FROM ${NODE_IMAGE} AS build
 ARG NPM_CONFIG_REGISTRY=https://registry.npmjs.org/

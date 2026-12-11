@@ -1,7 +1,7 @@
 {
   "$comment": "Single source of truth for resuming ARGIVA work in any agentic editor. Update after every decision or completed task.",
   "project": "ARGIVA Silvers e-commerce platform",
-  "updated": "2026-12-11",
+  "updated": "2026-12-12",
   "sources": {
     "prompt": ".github/prompts/scaffold-argiva.prompt.md",
     "brandContent": "docs/brand-content.md",
@@ -786,6 +786,11 @@
         "Looks must be pluggable and easy to change, e.g. for festivals: keep and use the existing theme system",
         "Reuse working functionality; avoid rework"
       ]
+    },
+    "ci-image-mirror": {
+      "date": "2026-12-12",
+      "decision": "Pull Docker base images (node, postgres) from public.ecr.aws/docker/library, not Docker Hub, in the Dockerfile, docker-compose.yml and CI. Drop the '# syntax=docker/dockerfile:1' line, which also pulled from Docker Hub. Retry 'docker compose up' 3 times in CI.",
+      "why": "CI run 48865015349 on PR #15 failed because Docker Hub's sign-in service returned 500. The earlier main failure (48860576067) was the flaky search test that ce29f71 fixes."
     }
   },
   "openItems": [

@@ -1,7 +1,8 @@
 name: argiva
 services:
   db:
-    image: postgres:17-alpine
+    # Docker's official image from AWS's public mirror (Docker Hub rate-limits and has outages).
+    image: public.ecr.aws/docker/library/postgres:17-alpine
     environment:
       POSTGRES_USER: argiva
       POSTGRES_PASSWORD: argiva_local_only
