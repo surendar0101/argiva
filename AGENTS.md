@@ -17,3 +17,4 @@ Before doing anything in this repo, read [sdd/state.json](sdd/state.json). It ho
 
   The full rule is in the prompt's Process section.
 - Never `git commit` or `git push`.
+- Subagent models: pass `model: "sonnet"` for building, fixing and reviewing. Use `"opus"` only for the one final review of a stage, and for reviewing sign-in or payment code. This overrides any skill's model advice.

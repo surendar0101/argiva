@@ -5,3 +5,9 @@ allowBuilds:
   unrs-resolver: false
   esbuild: true
   workerd: false
+# Fixed versions of developer tools' own dependencies that carry security warnings, until the tools
+# move on by themselves. Remove a line once `pnpm why <name>` shows nothing older without it.
+overrides:
+  "@esbuild-kit/core-utils>esbuild": 0.25.12
+  "glob@13": 14.0.6
+  "minimatch@10 || 11": 11.0.10

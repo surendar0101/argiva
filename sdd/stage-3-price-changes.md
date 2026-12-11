@@ -16,3 +16,4 @@
 - Final checks: web 1697, integration 886, domain 220, db 73, pricing 86, scripts 135, lint and typecheck clean; browser suite 200 of 201, the one failure (a colour-contrast sample under load) passed on rerun.
 - Not done by the agent: staging check; timing a 200-price publish on staging.
 - Awaiting the owner's commit and merge.
+- Merged (PR 11). Dependabot's warnings (esbuild, glob, minimatch, cross-spawn, all developer tools) fixed with pnpm overrides on branch package-fixes; pnpm audit finds nothing.
