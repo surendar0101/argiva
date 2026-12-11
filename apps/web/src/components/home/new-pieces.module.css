@@ -1,0 +1,50 @@
+/*
+ * Night's last colour behind the heading, so it reads at full contrast. The solid sky is held until
+ * --new-solid (the heading and "Shop all" end at least 1.5rem above it, which the home browser test
+ * measures); the fade to day ends at --new-day, before the pieces' words.
+ */
+.new {
+  --new-solid: 14rem;
+  --new-day: 28rem;
+  background: linear-gradient(
+    var(--argiva-color-sky-bottom) 0,
+    var(--argiva-color-sky-bottom) var(--new-solid),
+    var(--argiva-color-surface-page) var(--new-day)
+  );
+  color: var(--argiva-color-text-primary);
+}
+
+section.new {
+  padding-bottom: var(--argiva-space-6);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--argiva-space-3) var(--argiva-space-6);
+  margin-bottom: var(--argiva-space-6);
+  color: var(--argiva-color-text-inverse);
+}
+
+.all {
+  color: var(--argiva-color-text-inverse);
+  --argiva-color-focus-default: var(--argiva-color-focus-inverse);
+}
+
+.rail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--argiva-space-7) var(--argiva-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 48rem) {
+  .rail {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--argiva-space-8) var(--argiva-space-5);
+  }
+}

@@ -1,14 +1,23 @@
 import { getConfig } from '@argiva/config';
 import type { ReactNode } from 'react';
+import { getCategories } from '../../lib/catalog';
 import { buildOrganizationJsonLd, serializeJsonLd } from '../../lib/seo';
+import { getWhatsapp } from '../../server/shop-settings';
+import { shopContent } from '../../shop-content';
 import { CartDrawer } from '../cart/cart-drawer';
 import { CartProvider } from '../cart/cart-context';
+import { ToastProvider } from '../shop/toast';
+import { ShopHeader } from './shop-header';
+import styles from './shop-chrome.module.css';
 import { SiteFooter } from './site-footer';
-import { StorefrontHeader } from './storefront-header';
 
-/** Everything around a shop page: header, cart, footer and the shop's search-engine details. */
-export function ShopChrome({ children }: { children: ReactNode }) {
+/**
+ * Everything around a shop page: header, bag, footer and the shop's search-engine details.
+ * The collections are read once per request (`getCategories` is cached), shared with the page and footer.
+ */
+export async function ShopChrome({ children }: { children: ReactNode }) {
   const config = getConfig();
+  const [categories, whatsapp] = await Promise.all([getCategories(), getWhatsapp()]);
   return (
     <>
       <script
@@ -18,10 +27,17 @@ export function ShopChrome({ children }: { children: ReactNode }) {
         }}
       />
       <CartProvider>
-        <StorefrontHeader />
-        {children}
-        <CartDrawer />
-        <SiteFooter />
+        <ToastProvider>
+          <a href="#main-content" className={styles.skip}>
+            Skip to main content
+          </a>
+          <ShopHeader categories={categories} suggestedSearches={shopContent.suggestedSearches} whatsappNumber={whatsapp?.number} />
+          <div id="main-content" tabIndex={-1} className={styles.content}>
+            {children}
+          </div>
+          <CartDrawer />
+          <SiteFooter />
+        </ToastProvider>
       </CartProvider>
     </>
   );

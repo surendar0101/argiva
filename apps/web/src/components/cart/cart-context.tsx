@@ -23,6 +23,8 @@ interface CartContextValue {
   clearCart: () => void;
   totalPaise: number;
   totalCount: number;
+  /** Goes up each time something is added; 0 until then. The header's bell swings on it, not on the saved bag loading. */
+  addedCount: number;
   isDrawerOpen: boolean;
   openDrawer: () => void;
   closeDrawer: () => void;
@@ -152,8 +154,10 @@ function updateCart(update: (items: CartItem[]) => CartItem[]): void {
 export function CartProvider({ children }: { children: ReactNode }) {
   const items = useSyncExternalStore(subscribeToCart, getCartSnapshot, getServerCartSnapshot);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [addedCount, setAddedCount] = useState(0);
 
   const addItem = (item: CartItem) => {
+    const countBefore = getCartSnapshot().reduce((sum, i) => sum + i.quantity, 0);
     updateCart((current) => {
       const existing = current.find((i) => i.variantId === item.variantId);
       if (existing) {
@@ -166,6 +170,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
       return [...current, { ...item, quantity: capped(item.quantity, item.maxQuantity) }];
     });
+    // Only a real change counts, so a capped add (already at its limit) does not swing the bell.
+    if (getCartSnapshot().reduce((sum, i) => sum + i.quantity, 0) > countBefore) setAddedCount((count) => count + 1);
   };
 
   const removeItem = (variantId: string) => {
@@ -202,6 +208,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         clearCart,
         totalPaise,
         totalCount,
+        addedCount,
         isDrawerOpen,
         openDrawer,
         closeDrawer,

@@ -1,0 +1,33 @@
+.family {
+  display: grid;
+  justify-items: start;
+  gap: var(--argiva-space-6);
+}
+
+.steps {
+  display: grid;
+  gap: var(--argiva-space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--argiva-color-text-muted);
+  font-size: var(--argiva-font-size-md);
+  line-height: var(--argiva-font-line-height-body);
+}
+
+.steps b {
+  display: block;
+  margin-bottom: var(--argiva-space-1);
+  color: var(--argiva-color-text-primary);
+  font-family: var(--argiva-font-family-display);
+  font-size: 1.9rem;
+  font-weight: var(--argiva-font-weight-display);
+  line-height: 1.1;
+}
+
+@media (min-width: 48rem) {
+  .steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--argiva-space-7);
+  }
+}

@@ -1,0 +1,245 @@
+/* A full screen on a phone; a panel from the top on a computer. */
+.panel {
+  position: fixed;
+  inset: var(--panel-top, 0) 0 auto 0;
+  width: 100%;
+  height: var(--panel-height, 100dvh);
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  /* The sky shows at the panel's top corners; the body below paints the page's own colour. */
+  background: var(--argiva-color-sky-top);
+  color: var(--argiva-color-text-primary);
+}
+
+.panel::backdrop {
+  background: color-mix(in srgb, var(--argiva-color-sky-top) 60%, transparent);
+}
+
+.inside {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: inherit;
+}
+
+/* The box sits on the night sky, as the header it opens from does. */
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--argiva-space-2);
+  padding: var(--argiva-space-3) var(--argiva-space-gutter);
+  background: var(--argiva-color-sky-top);
+  color: var(--argiva-color-text-inverse);
+  --argiva-color-focus-default: var(--argiva-color-focus-inverse);
+}
+
+.form {
+  flex: 1;
+  min-width: 0;
+}
+
+.box {
+  width: 100%;
+  min-height: 48px;
+  padding: var(--argiva-space-2) var(--argiva-space-4);
+  border: 1px solid var(--argiva-color-border-default);
+  border-radius: var(--argiva-component-input-radius);
+  background: var(--argiva-color-surface-raised);
+  color: var(--argiva-color-text-primary);
+  font: inherit;
+  font-size: 1.0625rem;
+}
+
+/* A word, not a cross: the box already has a cross of its own that empties it. */
+.close {
+  flex: none;
+  min-width: var(--argiva-size-tap-min);
+  height: var(--argiva-size-tap-min);
+  padding: 0 var(--argiva-space-2);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--argiva-space-6);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--argiva-color-surface-page);
+  padding: var(--argiva-space-5) var(--argiva-space-gutter) var(--argiva-space-6);
+}
+
+.label {
+  margin: 0 0 var(--argiva-space-3);
+  font-family: var(--argiva-font-family-body);
+  font-size: var(--argiva-font-size-sm);
+  font-weight: var(--argiva-font-weight-strong);
+}
+
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--argiva-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.word {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--argiva-size-tap-min);
+  min-height: var(--argiva-size-tap-min);
+  padding-inline: var(--argiva-space-4);
+  border: 1px solid var(--argiva-color-border-default);
+  border-radius: var(--argiva-radius-control);
+  background: var(--argiva-color-surface-raised);
+  color: var(--argiva-color-text-primary);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.word:hover {
+  border-color: var(--argiva-color-action-bg);
+  background: var(--argiva-color-action-bg);
+  color: var(--argiva-color-action-fg);
+}
+
+.clear {
+  min-width: var(--argiva-size-tap-min);
+  min-height: var(--argiva-size-tap-min);
+  margin-top: var(--argiva-space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--argiva-color-text-primary);
+  font: inherit;
+  font-size: var(--argiva-font-size-sm);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+  cursor: pointer;
+}
+
+.hits {
+  display: grid;
+  gap: var(--argiva-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hit {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  column-gap: var(--argiva-space-4);
+  align-content: center;
+  padding: var(--argiva-space-2);
+  border-radius: var(--argiva-radius-control);
+  background: var(--argiva-color-surface-raised);
+  color: var(--argiva-color-text-primary);
+  text-decoration: none;
+}
+
+.hit:hover .name {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+/* Arched, as the product tiles are. */
+.thumb {
+  grid-row: span 2;
+  width: 4rem;
+  height: 4rem;
+  overflow: hidden;
+  border-radius: 2rem 2rem var(--argiva-radius-control) var(--argiva-radius-control);
+  background: var(--argiva-color-surface-muted);
+}
+
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thumb[data-sample] img {
+  object-fit: contain;
+}
+
+.name {
+  align-self: end;
+  overflow-wrap: anywhere;
+}
+
+.price {
+  align-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--argiva-space-3);
+  font-size: var(--argiva-font-size-sm);
+  font-weight: var(--argiva-font-weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.sample {
+  color: var(--argiva-color-text-muted);
+  font-weight: var(--argiva-font-weight-body);
+}
+
+.message {
+  margin: 0 0 var(--argiva-space-3);
+  color: var(--argiva-color-text-muted);
+}
+
+.all {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  min-height: var(--argiva-size-tap-min);
+  color: var(--argiva-color-text-primary);
+  font-weight: var(--argiva-font-weight-strong);
+  text-underline-offset: 0.3em;
+}
+
+.box:focus-visible,
+.close:focus-visible,
+.word:focus-visible,
+.clear:focus-visible,
+.hit:focus-visible,
+.all:focus-visible {
+  outline: 3px solid var(--argiva-color-focus-default);
+  outline-offset: 2px;
+}
+
+@media (min-width: 48rem) {
+  .panel {
+    inset: var(--argiva-space-4) 0 auto 0;
+    width: min(100% - 2 * var(--argiva-space-gutter), 40rem);
+    height: auto;
+    max-height: min(85dvh, 44rem);
+    margin-inline: auto;
+    border-radius: var(--argiva-space-5);
+  }
+
+  .panel[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .inside {
+    height: auto;
+    min-height: 0;
+  }
+}

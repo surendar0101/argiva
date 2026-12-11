@@ -40,5 +40,8 @@ Short index of decisions. Details, options and consequences are in [docs/adr/](a
 - 10 December 2026: a product-wide offer is a percentage off; after GST, prices round to the nearest rupee only ([ADR 0021](adr/0021-price-changes-offers-and-history.md)).
 - 10 December 2026: the whole system stays on free plans until the business grows a lot.
 
+## Redesign part 2
+- 11 December 2026: search forgives spelling slips with PostgreSQL `pg_trgm`, and filters live in the page address ([ADR 0023](adr/0023-search-and-filters.md)).
+
 ## Open owner items
 Legal name, address and grievance officer contact; flat shipping fee; shipping aggregator; GST rate and number confirmation; how long to keep the audit log and, once the production Cloud Run address is known, putting it in the Worker's production setting (the restriction of direct Cloud Run access is built: ADR 0020); Razorpay account status; support email/phone and WhatsApp number; trademark search.

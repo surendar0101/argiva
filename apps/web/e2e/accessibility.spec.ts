@@ -19,12 +19,16 @@ async function expectNoSeriousViolations(page: Page) {
 
 for (const path of [
   '/',
+  '/shop',
+  '/collections',
   '/collections/chains-and-pendants',
+  '/shop?max=1',
   '/products/test-fixed-chain',
   '/products/test-rate-anklet',
   '/cart',
   '/search?q=Test',
   '/contact',
+  '/links',
   '/policies/shipping',
 ]) {
   test(`${path} has no serious accessibility violations`, async ({ page }) => {
@@ -35,8 +39,8 @@ for (const path of [
 
 test('the open cart drawer and a filled cart page have no serious violations', async ({ page }) => {
   await page.goto('/products/test-fixed-chain', { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: 'Add to Cart' }).click();
-  await expect(page.getByRole('dialog', { name: 'Your Cart' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add to bag' }).click();
+  await expect(page.getByRole('dialog', { name: 'Your bag' })).toBeVisible();
   await expectNoSeriousViolations(page);
 
   await page.goto('/cart', { waitUntil: 'networkidle' });

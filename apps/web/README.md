@@ -6,11 +6,14 @@ The ARGIVA Silvers website (the shop and the staff admin), built with Next.js 16
 
 | Path | What it returns |
 | --- | --- |
-| `/` | Storefront home with active collections, brand story and promise sections |
+| `/` | Home: opening with a picture per collection, newest pieces, worn picture, shop by price, gift finder, silver guide, packing-video promise, family story |
 | `/collections` | Active collections |
-| `/collections/[slug]` | A collection with available filters and products |
+| `/collections/[slug]` | A collection with filter and sort, 24 products at a time. The choices are in the address |
+| `/shop` | All silver, with the same filters plus collection; also where the price shelves and gift finder lead |
+| `/links` | One page for a social profile: newest pieces, collections, WhatsApp and Instagram |
 | `/products/[slug]` | Published product details and photos, choosing a size or piece, and add-to-cart. The address is the product code in lower case |
-| `/search?q=…` | Search across published products |
+| `/search?q=…` | Search across published products, forgiving spelling slips; never indexed by search engines |
+| `/search-suggestions?q=…` | JSON for the search panel: up to 6 products and 3 collections. GET only, not cached, 2 to 60 characters |
 | `/photos/<product>/<photo>/<width>.webp` | One stored size of a photo, only while its product is published in an active category; anything else is the same 404 |
 | `/cart` | Browser-persisted cart; says online checkout is not available yet |
 | `/our-story`, `/faq`, `/contact` | Brand and customer information |
@@ -67,7 +70,12 @@ The cart drawer is a native modal dialog: Escape or the backdrop closes it, and 
 | `src/server/admin/qr.ts` | Draws the authenticator QR code locally (`uqr`). |
 | `src/server/auth/action-limits.ts` | Per-person limits per minute on code entry, authenticator set-up and password change, counted in `rate_limits`. |
 | `src/app/theme-provider.tsx` | Re-exports `ThemeProvider` from `@argiva/ui` as a client component. |
-| `src/app/(shop)/page.tsx` | The storefront home page. |
+| `src/app/(shop)/page.tsx`, `src/components/home/` | The home page and its sections. |
+| `src/shop-content.ts` | The home page's headline, lead collection, price shelves, suggested searches and pictures ([runbook](../../docs/runbook.md#17-home-page-words-and-pictures-search-and-known-limits)). `scripts/share-image.mjs` redraws the share image. |
+| `src/lib/shop-view.ts`, `src/components/catalog/` | Filters, sorting and paging read from the address; the listing, filter sheet and "Show more". |
+| `src/components/layout/shop-header.tsx`, `search-slot.tsx`, `src/components/shop/search-panel.tsx` | The header and the search panel, loaded when first needed. |
+| `src/components/shop/product-tile.tsx`, `quick-add.tsx`, `size-sheet.tsx`, `toast.tsx` | Product tile with "+" to add, asking the size when there is more than one. |
+| `src/lib/recent-searches.ts` | Recent searches, kept on the shopper's device only. |
 | `src/lib/catalog.ts` | Server-side queries for active categories and published products (`catalog_*` tables), including search and product details. At most two waits for the database each. Prices and availability come from `@argiva/domain` `shop.ts`; screens only show them. |
 | `src/server/photos/public-photo.ts`, `src/lib/shop-photos.ts` | Photos for shoppers, and their addresses. |
 | `src/server/shop-settings.ts`, `src/components/shop/ask-on-whatsapp.tsx` | The WhatsApp switch and its link. |

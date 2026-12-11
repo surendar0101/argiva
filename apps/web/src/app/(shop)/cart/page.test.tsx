@@ -29,7 +29,7 @@ describe('CartPage', () => {
   test('shows a useful empty-cart state with a collections link', () => {
     renderCart();
 
-    expect(screen.getByText('Your cart is empty')).toBeInTheDocument();
+    expect(screen.getByText('Your bag is empty')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Explore collections' })).toHaveAttribute('href', '/collections');
   });
 
@@ -71,6 +71,6 @@ describe('CartPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Remove Classic Curb Silver Chain' }));
 
-    expect(screen.getByText('Your cart is empty')).toBeInTheDocument();
+    expect(screen.getByText('Your bag is empty')).toBeInTheDocument();
   });
 });

@@ -22,6 +22,8 @@ const POLICIES = [
 const PAGES = [
   '/',
   '/collections',
+  '/shop',
+  '/shop?for=mother&max=1000',
   ...COLLECTIONS.map((slug) => `/collections/${slug}`),
   '/products/test-fixed-chain',
   '/products/test-second-chain',
@@ -32,6 +34,7 @@ const PAGES = [
   '/our-story',
   '/faq',
   '/contact',
+  '/links',
   ...POLICIES.map((slug) => `/policies/${slug}`),
 ];
 
@@ -72,5 +75,18 @@ test('no internal link leads to an error', async ({ page, request, baseURL }) =>
 
 test('a search made of special characters finds nothing and does not fail', async ({ page }) => {
   await expectHealthyPage(page, '/search?q=%25_%3Cscript%3E');
-  await expect(page.getByText('No products match your search.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Nothing found for/ })).toBeVisible();
+});
+
+test('pages name their own address, preview picture and words without JavaScript', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  for (const path of ['/', '/shop', '/collections', '/collections/anklets', '/our-story', '/faq', '/contact', '/links', '/policies/shipping']) {
+    await page.goto(`${baseURL}${path}`);
+    await expect(page.getByRole('heading', { level: 1 }), path).toHaveCount(1);
+    await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible();
+    await expect(page.locator('link[rel="canonical"]'), path).toHaveAttribute('href', new RegExp(`^${baseURL}${path === '/' ? '/?' : path}$`));
+    await expect(page.locator('meta[property="og:image"]').first(), path).toHaveAttribute('content', `${baseURL}/images/shop/share.jpg`);
+  }
+  await context.close();
 });

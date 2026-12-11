@@ -1053,3 +1053,51 @@ npx --loglevel=error pnpm@12.16.1 sample-shop remove
 ```
 
 It prints the database it will use and waits for you to type `yes`; anything else changes nothing. (`--yes` skips the question.) It needs an Owner ([setup section 8](setup.md#8-create-the-first-owner-and-check-sign-in)). It puts photos wherever the settings in that terminal say, so for staging it needs staging's photo storage settings as well as its database address.
+
+## 17. Home page words and pictures, search and known limits
+
+Why search and filters work this way: [ADR 0023](adr/0023-search-and-filters.md).
+
+### The content file
+
+`apps/web/src/shop-content.ts` holds what the home page says and shows. **Everything in it is a sample** for you to confirm. It is part of the app, so a change needs a developer, then a merge and a deploy.
+
+| Entry | What it does |
+| --- | --- |
+| `headline` | The big line on the first screen |
+| `leadCollection` | The collection listed first everywhere (`anklets`) |
+| `priceShelvesRupees` | The "Shop by price" amounts (1000, 2000, 5000). A shelf shows only when something in stock is that price or less |
+| `suggestedSearches` | The words offered in search (anklets, rings, jhumkas, gifts) |
+| `openings` | The picture that opens each collection |
+| `wornPicture` | The photo of anklets being worn, and its `credit`. `null` removes it |
+
+The other home page text (family story, gifts, silver guide, packing video) is in `apps/web/src/components/home/`.
+
+### Replacing the sample pictures
+
+The six drawings are made by computer. The worn photo is another person's anklets, from Wikimedia Commons, and must keep its credit while used. **On the live site, sample pictures never show:** a collection opens with its newest product photo instead (or just its name), and the worn photo is left out.
+
+To use your own:
+
+1. Put the file in `apps/web/public/images/shop/`. Opening pictures float over the moon, so they need a see-through background (a cut-out). Keep files small, around 100 KB or less for openings.
+2. In `shop-content.ts` set `src`, `alt` (what the picture shows), `width`, `height` and `sample: false`. For your own worn photo, also delete `credit`.
+3. The test `shop-content.test.ts` accepts your own photos. While the borrowed worn photo (`walk2.webp`) is used, it checks that its credit is still there.
+
+**The share image** (`public/images/shop/share.jpg`) is what people see when a link to the shop is shared, including from the live site. It shows only the moon and the ARGIVA name, no jewellery. To use your own picture, put a 1200 × 630 one there under the same name (no sample or borrowed picture), or edit `apps/web/scripts/share-image.mjs` (its colours and words are written in the script) and run `node scripts/share-image.mjs` from `apps/web`. The test `share-image.test.ts` checks for plain sky below the moon, so the developer updates it with a new picture. A shared product link shows the product's first real photo; on the live site, never a sample.
+
+### Search
+
+Search matches names, descriptions, collections, product codes, finish and silver content. From 3 letters it also forgives spelling slips in product and collection names, using the database add-on `pg_trgm`.
+
+- **Too strict or too loose:** change `SIMILARITY_THRESHOLD` (0.35, on a scale of 0 to 1) in `apps/web/src/lib/catalog.ts`. Higher is stricter. At 0.35 "ankelt" finds anklets; "chian" does not find chains.
+- **A deploy fails at the database step mentioning `pg_trgm`:** the host has not allowed the add-on (not yet verified on our host). In Neon's **SQL Editor**, on that environment's branch and signed in as the database owner, run `CREATE EXTENSION IF NOT EXISTS pg_trgm;`, then re-run the deploy. If that is refused too, ask a developer.
+- Recent searches are kept only on the shopper's own device.
+
+### Known limits
+
+- **Search page speed.** In a simulated slow-phone Lighthouse test the largest picture or text appeared after about 2.8 s (target 2.5 s). With the slowdown actually applied it was 1.7 s. Measure again on staging with real photos.
+- **Keep the database close to the app.** Our database settings (`prepare: false`) make each query with values take two round trips, so distance counts twice. A page waits for the database at most twice, which is up to four round trips.
+- Lists show 24 products at a time, up to 240; after that the shopper narrows with filters.
+- Search has no special index. This suits a few hundred products.
+- The suggestions address has no limit on how often it is called.
+- Not tried on a real phone: how the search panel fits above the keyboard. The phone's Back button does not close the panel.

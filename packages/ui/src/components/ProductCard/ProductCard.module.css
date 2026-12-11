@@ -1,21 +1,64 @@
 .card {
   position: relative;
   display: grid;
-  gap: var(--argiva-space-3);
+  gap: var(--argiva-space-1);
+  text-align: center;
 }
 
+/* The picture and the control on its lower edge share one grid cell, so the control can sit on the
+   edge whatever the card's width, and still come after the name in reading order. */
 .media {
+  grid-area: 1 / 1;
   position: relative;
+  display: grid;
+  place-items: center;
   aspect-ratio: 4 / 5;
   overflow: hidden;
-  background: var(--argiva-component-card-media-bg);
-  border-radius: var(--argiva-component-card-media-radius);
+  background: linear-gradient(170deg, var(--argiva-color-tile-from, var(--argiva-component-card-media-bg)), var(--argiva-color-tile-to, var(--argiva-component-card-media-bg)));
+  border-radius: var(--argiva-radius-tile, var(--argiva-component-card-media-radius));
 }
 
 .media img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* A drawn stand-in: the whole piece, floating on the tile. */
+.media[data-fit='contain'] img {
+  width: 78%;
+  height: 64%;
+  margin-top: 4%;
+  object-fit: contain;
+  filter: drop-shadow(0 18px 16px rgb(10 16 45 / 0.22));
+}
+
+/* The second photo, laid over the first. Its address is only used where a pointer can hover,
+   so a phone never downloads it. */
+.hover {
+  position: absolute;
+  inset: 0;
+  background: center / cover no-repeat;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .hover {
+    background-image: var(--card-hover-image);
+  }
+
+  .card:hover .hover {
+    opacity: 1;
+  }
+}
+
+.action {
+  grid-area: 1 / 1;
+  z-index: 1;
+  align-self: end;
+  justify-self: center;
+  transform: translateY(50%);
 }
 
 .placeholder {
@@ -37,20 +80,28 @@
 
 .sample {
   position: absolute;
-  top: var(--argiva-space-3);
-  right: var(--argiva-space-3);
+  top: 12%;
+  left: 50%;
+  translate: -50% 0;
   padding: var(--argiva-space-1) var(--argiva-space-3);
-  background: var(--argiva-color-surface-raised);
+  border-radius: var(--argiva-radius-control);
+  background: color-mix(in srgb, var(--argiva-color-surface-raised) 88%, transparent);
   color: var(--argiva-color-text-primary);
-  font-size: var(--argiva-font-size-sm);
+  font-size: 0.75rem;
 }
 
 .name {
+  margin: var(--argiva-space-2) 0 0;
   font-family: var(--argiva-font-family-body);
   font-size: 1.02rem;
   font-weight: 500;
   letter-spacing: normal;
   color: var(--argiva-component-card-title);
+}
+
+/* Room for the control that hangs below the picture. */
+.card[data-room] .name {
+  margin-top: calc(var(--argiva-space-6) + var(--argiva-space-1));
 }
 
 .link {
@@ -74,10 +125,16 @@
   outline-offset: 4px;
 }
 
+.facts {
+  margin: 0;
+  color: var(--argiva-component-card-meta);
+  font-size: var(--argiva-font-size-sm);
+}
+
 .meta {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--argiva-space-3);
+  display: grid;
+  justify-items: center;
+  gap: var(--argiva-space-1);
   margin: 0;
   color: var(--argiva-component-card-meta);
   font-size: var(--argiva-font-size-sm);
@@ -86,8 +143,16 @@
 .price {
   display: inline-flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: center;
+  color: var(--argiva-color-text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   gap: var(--argiva-space-1) var(--argiva-space-2);
+}
+
+.soldOut {
+  color: var(--argiva-component-card-meta);
+  font-weight: 600;
 }
 
 .was {
@@ -113,5 +178,13 @@
 
   .card:hover .media img {
     transform: scale(1.06);
+  }
+
+  .card:hover .media[data-fit='contain'] img {
+    transform: translateY(-3%) rotate(-3deg) scale(1.05);
+  }
+
+  .hover {
+    transition: opacity 350ms var(--argiva-motion-easing-out);
   }
 }

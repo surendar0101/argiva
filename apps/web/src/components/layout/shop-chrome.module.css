@@ -1,0 +1,18 @@
+.skip {
+  position: absolute;
+  z-index: 50;
+  top: 0;
+  left: var(--argiva-space-3);
+  padding: var(--argiva-space-3) var(--argiva-space-4);
+  background: var(--argiva-color-action-inverse-bg);
+  color: var(--argiva-color-action-inverse-fg);
+  transform: translateY(-120%);
+}
+
+.skip:focus {
+  transform: translateY(var(--argiva-space-2));
+}
+
+.content:focus {
+  outline: none;
+}

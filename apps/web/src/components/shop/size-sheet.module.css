@@ -1,0 +1,125 @@
+.sheet {
+  width: min(100%, 30rem);
+  max-width: none;
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  background: var(--argiva-color-surface-raised);
+  color: var(--argiva-color-text-primary);
+  border-radius: var(--argiva-radius-control) var(--argiva-radius-control) 0 0;
+}
+
+.sheet::backdrop {
+  background: color-mix(in srgb, var(--argiva-color-sky-top) 50%, transparent);
+}
+
+.panel {
+  text-align: left;
+  padding: var(--argiva-space-5) var(--argiva-space-5) var(--argiva-space-6);
+}
+
+.close {
+  float: right;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.75rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.close:focus-visible,
+.size:focus-visible {
+  outline: 3px solid var(--argiva-color-focus-default);
+  outline-offset: 2px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--argiva-space-4);
+}
+
+.picture {
+  width: 92px;
+  height: 92px;
+  object-fit: contain;
+}
+
+.name {
+  margin: 0;
+  font-family: var(--argiva-font-family-body);
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+.price {
+  margin: var(--argiva-space-1) 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.question {
+  margin: var(--argiva-space-5) 0 var(--argiva-space-3);
+  font-weight: 600;
+}
+
+.sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--argiva-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.size {
+  display: grid;
+  justify-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--argiva-space-2) var(--argiva-space-4);
+  border: 1px solid var(--argiva-color-border-default);
+  border-radius: var(--argiva-radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.size:hover:not(:disabled) {
+  border-color: var(--argiva-color-action-bg);
+  background: var(--argiva-color-action-bg);
+  color: var(--argiva-color-action-fg);
+}
+
+.size:disabled {
+  color: var(--argiva-color-text-muted);
+  cursor: not-allowed;
+}
+
+.note {
+  font-size: var(--argiva-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 47.5rem) {
+  .sheet {
+    margin: auto;
+    border-radius: var(--argiva-radius-control);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet[open] {
+    animation: rise 0.32s cubic-bezier(0.2, 0.9, 0.2, 1);
+  }
+
+  @keyframes rise {
+    from {
+      transform: translateY(60%);
+      opacity: 0;
+    }
+  }
+}

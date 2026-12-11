@@ -14,7 +14,7 @@ Implements strict silver jewellery naming rules from Brand Content §5:
 - **Purity Badges:** Issues hallmark badges (`925`, `800`, `600`) only with verified certification.
 
 ### 2. Pricing Engine (`pricing.ts`)
-The shop's older pricing code. The admin does not use it: new pricing lives in [`@argiva/pricing`](../pricing/README.md) ([ADR 0016](../../docs/adr/0016-pricing-module-and-approval.md)), and the shop no longer uses this module either. It is removed, with the old product tables, before the shop opens. What a shopper sees (options, price, whether it can be added) is in `shop.ts`.
+The shop's older pricing code. The admin does not use it: new pricing lives in [`@argiva/pricing`](../pricing/README.md) ([ADR 0016](../../docs/adr/0016-pricing-module-and-approval.md)), and the shop no longer uses this module either. It is removed, with the old product tables, before the shop opens. What a shopper sees (options, price, whether it can be added) is in `shop.ts`; its `quickAdd` says what a tile's "+" does: nothing, add the one choice, or ask which size.
 
 Implements flexible pricing rules (ADR 0007 & Brand Content §10):
 - **Fixed Pricing:** Validates positive integer paise prices.

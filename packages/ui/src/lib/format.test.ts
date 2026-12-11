@@ -8,7 +8,8 @@ describe('formatInr', () => {
 });
 
 describe('formatWeight', () => {
-  test('up to two decimals with unit', () => expect(formatWeight(12.4)).toBe('12.4 g'));
-  test('rounds to two decimals', () => expect(formatWeight(3.456)).toBe('3.46 g'));
+  test('up to two decimals with unit', () => expect(formatWeight(12.4)).toBe('12.4\u00a0g'));
+  test('rounds to two decimals', () => expect(formatWeight(3.456)).toBe('3.46\u00a0g'));
+  test('never breaks before the unit', () => expect(formatWeight(9)).toBe('9\u00a0g'));
   test('rejects non-positive', () => expect(() => formatWeight(0)).toThrow(RangeError));
 });

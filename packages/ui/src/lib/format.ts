@@ -9,5 +9,6 @@ export function formatInr(paise: number): string {
 
 export function formatWeight(g: number): string {
   if (!(g > 0)) throw new RangeError(`weight must be positive, got ${g}`);
-  return `${grams.format(g)} g`;
+  // A no-break space, so a weight never wraps between the number and "g".
+  return `${grams.format(g)}\u00a0g`;
 }

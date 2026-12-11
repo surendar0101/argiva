@@ -1,15 +1,30 @@
-import { generateCompositionLabel } from '@argiva/domain';
-import { Button, ProductCard } from '@argiva/ui';
-import { cardProps } from '../../../lib/card-props';
-import { getSearchProducts } from '../../../lib/catalog';
+import { getConfig } from '@argiva/config';
+import { Button } from '@argiva/ui';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { ProductTile } from '../../../components/shop/product-tile';
+import { RememberSearch } from '../../../components/shop/remember-search';
+import { NothingFound } from '../../../components/shop/search-help';
+import { getCategories, getSearchProducts } from '../../../lib/catalog';
+import { leadFirst } from '../../../lib/collection-copy';
+import { MOST_SHOWN } from '../../../lib/shop-view';
+import { getWhatsapp } from '../../../server/shop-settings';
+import { shopContent } from '../../../shop-content';
 import styles from './page.module.css';
+
+/** Pictures in the first row of a phone: on screen at once, so not left to load lazily. */
+const FIRST_SCREEN = 2;
 
 interface SearchPageProps {
   searchParams: Promise<{ q?: string | string[] }>;
 }
 
-function getFinishLabel(finish: 'plain' | 'oxidised' | 'rose_gold'): string {
-  return finish === 'rose_gold' ? 'Rose Gold' : finish === 'oxidised' ? 'Oxidised' : 'Plain';
+/**
+ * A page of the shopper's own words: never in search results. Setting robots here replaces the
+ * site-wide setting, so following links has to be repeated: production only.
+ */
+export function generateMetadata(): Metadata {
+  return { title: 'Search', robots: { index: false, follow: getConfig().appEnv === 'production' } };
 }
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
@@ -17,6 +32,8 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const rawQuery = Array.isArray(params.q) ? params.q[0] ?? '' : params.q ?? '';
   const query = rawQuery.trim();
   const products = query ? await getSearchProducts(query) : [];
+  // Both are read for the header and footer of this same page, so asking again costs nothing.
+  const nothing = query && products.length === 0 ? await Promise.all([getCategories(), getWhatsapp()]) : null;
 
   return (
     <main className={styles.page}>
@@ -32,41 +49,50 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
             name="q"
             type="search"
             defaultValue={query}
-            placeholder="Search by product, finish, silver composition or code"
+            placeholder="Search silver"
             autoComplete="off"
           />
           <Button type="submit">Search</Button>
         </div>
       </form>
 
+      {query ? <RememberSearch words={query} /> : null}
+
       {!query ? (
-        <p className={styles.status} role="status">
-          Enter a product name, finish, silver composition or code to search.
-        </p>
-      ) : products.length === 0 ? (
-        <p className={styles.status} role="status">
-          No products match your search.
-        </p>
+        <div className={styles.empty}>
+          <p className={styles.status} role="status">
+            Enter a product name, finish, silver composition or code to search.
+          </p>
+          <h2 id="suggested-searches" className={styles.label}>
+            Try searching for
+          </h2>
+          <ul className={styles.words} aria-labelledby="suggested-searches">
+            {shopContent.suggestedSearches.map((word) => (
+              <li key={word}>
+                <Link href={`/search?q=${encodeURIComponent(word)}`} className={styles.word}>
+                  {word}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : nothing ? (
+        <div className={styles.results}>
+          <p className="argiva-visually-hidden" role="status">
+            Nothing found for “{query}”.
+          </p>
+          <NothingFound query={query} collections={leadFirst(nothing[0])} whatsappNumber={nothing[1]?.number} />
+        </div>
       ) : (
         <section className={styles.results} aria-label={`Search results for ${query}`}>
-          <h2>Search results</h2>
+          <p className={styles.status} role="status">
+            {products.length === MOST_SHOWN ? 'The first ' : null}
+            {products.length} {products.length === 1 ? 'piece' : 'pieces'} for “{query}”
+          </p>
           <ul className={styles.grid}>
-            {products.map((product) => (
+            {products.map((product, index) => (
               <li key={product.id}>
-                <ProductCard
-                  href={`/products/${product.slug}`}
-                  name={product.name}
-                  {...cardProps(product)}
-                  finish={getFinishLabel(product.finish)}
-                  purity={{
-                    label: generateCompositionLabel({
-                      purity: product.purity,
-                      purityVerified: product.purityVerified,
-                      finish: product.finish,
-                    }),
-                    tone: product.purity === '92.5' && product.purityVerified ? 'sterling' : 'alloy',
-                  }}
-                />
+                <ProductTile product={product} eager={index < FIRST_SCREEN} titleAs="h2" />
               </li>
             ))}
           </ul>

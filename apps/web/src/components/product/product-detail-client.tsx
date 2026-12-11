@@ -85,7 +85,7 @@ export function ProductDetailClient({ product, whatsappNumber = null }: { produc
       <StickyMobileCta
         pricePaise={selected?.pricePaise ?? null}
         disabled={!canAddToCart}
-        label={soldOut ? 'Sold out' : 'Add to Cart'}
+        label={soldOut ? 'Sold out' : 'Add to bag'}
         onAddToCart={addSelected}
       />
     </section>

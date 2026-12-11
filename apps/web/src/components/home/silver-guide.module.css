@@ -1,0 +1,70 @@
+.grades {
+  display: flex;
+  gap: var(--argiva-space-2);
+  margin: var(--argiva-space-5) 0;
+}
+
+.grades button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.5rem;
+  min-height: 3rem;
+  padding: 0.25rem 1.2rem;
+  border: 1.5px solid var(--argiva-color-text-primary);
+  border-radius: var(--argiva-radius-control);
+  background: none;
+  color: var(--argiva-color-text-primary);
+  font: inherit;
+  font-weight: var(--argiva-font-weight-strong);
+  cursor: pointer;
+}
+
+.grades button[aria-pressed='true'] {
+  background: var(--argiva-color-action-bg);
+  border-color: var(--argiva-color-action-bg);
+  color: var(--argiva-color-action-fg);
+}
+
+.grades button[aria-pressed='true']::before {
+  content: '✓';
+  margin-right: 0.4em;
+}
+
+.grades button:focus-visible {
+  outline: 3px solid var(--argiva-color-focus-default);
+  outline-offset: 3px;
+}
+
+.meter {
+  height: clamp(3.5rem, 9vw, 7.5rem);
+  overflow: hidden;
+  border-radius: 5rem;
+  background: var(--argiva-color-surface-muted);
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(
+    100deg,
+    var(--argiva-color-text-muted),
+    var(--argiva-color-surface-raised) 22%,
+    var(--argiva-color-border-default) 44%,
+    var(--argiva-color-surface-raised) 60%,
+    var(--argiva-color-text-muted) 82%,
+    var(--argiva-color-surface-muted)
+  );
+}
+
+.text {
+  max-width: 56ch;
+  margin: var(--argiva-space-4) 0 0;
+  color: var(--argiva-color-text-muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .meter i {
+    transition: width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}

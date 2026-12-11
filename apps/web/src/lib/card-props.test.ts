@@ -38,4 +38,20 @@ describe('cardProps', () => {
       height: 1500,
     });
   });
+
+  test('says sold out only when it is priced and nothing can be bought', () => {
+    expect(cardProps(catalogProduct({ options: [option({ maxQuantity: 0 })] }))).toMatchObject({ soldOut: true });
+    expect(cardProps(catalogProduct())).not.toHaveProperty('soldOut');
+    expect(cardProps(catalogProduct({ price: null, options: [option({ pricePaise: null })] }))).not.toHaveProperty('soldOut');
+  });
+
+  test('offers the worn photo for a hover, at a middling size', () => {
+    const worn = photo({
+      src: '/photos/w/1200.webp',
+      srcSet: '/photos/w/400.webp 400w, /photos/w/800.webp 800w, /photos/w/1200.webp 1200w',
+      alt: 'Worn',
+    });
+    expect(cardProps(catalogProduct({ worn }))).toMatchObject({ hoverImage: { src: '/photos/w/800.webp', alt: 'Worn' } });
+    expect(cardProps(catalogProduct())).not.toHaveProperty('hoverImage');
+  });
 });

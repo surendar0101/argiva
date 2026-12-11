@@ -1,0 +1,235 @@
+/* The bar wears the sky's top colour, as the owner's chosen look does. */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--argiva-space-4);
+  height: 60px;
+  padding-inline: var(--argiva-space-gutter);
+  background: var(--argiva-color-sky-top);
+  color: var(--argiva-color-text-inverse);
+}
+
+.bar a,
+.bar button,
+.menu a,
+.menu button {
+  /* The bar and sheet sit on the dark sky, so their focus ring is the light one. */
+  --argiva-color-focus-default: var(--argiva-color-focus-inverse);
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--argiva-size-tap-min);
+  font-family: var(--argiva-font-family-display);
+  font-size: 1.7rem;
+  line-height: 1;
+  letter-spacing: var(--argiva-font-tracking-wordmark);
+  color: inherit;
+  text-decoration: none;
+}
+
+.nav {
+  display: none;
+  min-width: 0;
+}
+
+.navList {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.75rem, 1.4vw, 1.75rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--argiva-size-tap-min);
+  color: inherit;
+  font-size: var(--argiva-font-size-sm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.navLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+}
+
+.wide {
+  display: none;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--argiva-space-1);
+  margin-right: -10px;
+}
+
+.tool {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--argiva-size-tap-min);
+  height: var(--argiva-size-tap-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.menuButton {
+  padding-inline: var(--argiva-space-3);
+}
+
+.count {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 19px;
+  height: 19px;
+  padding-inline: 4px;
+  border-radius: 10px;
+  background: var(--argiva-color-action-inverse-bg);
+  color: var(--argiva-color-action-inverse-fg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 19px;
+  text-align: center;
+}
+
+.count[hidden] {
+  display: none;
+}
+
+.bell {
+  transform-origin: 50% 8%;
+}
+
+.bell[data-ringing='true'] {
+  animation: ring 0.9s ease-out;
+}
+
+@keyframes ring {
+  15% {
+    transform: rotate(22deg);
+  }
+  35% {
+    transform: rotate(-17deg);
+  }
+  55% {
+    transform: rotate(11deg);
+  }
+  75% {
+    transform: rotate(-6deg);
+  }
+}
+
+@media (min-width: 56.25rem) {
+  .nav {
+    display: block;
+    flex: 1 1 auto;
+    margin-inline: var(--argiva-space-4);
+  }
+
+  .menuButton {
+    display: none;
+  }
+}
+
+/* The phone menu: a sheet from the top. */
+.menu {
+  position: fixed;
+  inset: 0 0 auto 0;
+  width: 100%;
+  max-width: none;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0 var(--argiva-space-gutter) var(--argiva-space-5);
+  border: 0;
+  overflow-y: auto;
+  background: var(--argiva-color-sky-top);
+  color: var(--argiva-color-text-inverse);
+}
+
+.menu::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.menuHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 60px;
+}
+
+.menuTitle {
+  margin: 0;
+  font-family: var(--argiva-font-family-display);
+  font-size: var(--argiva-font-size-xl);
+  font-weight: var(--argiva-font-weight-body);
+  letter-spacing: var(--argiva-font-tracking-wordmark);
+}
+
+.menuClose {
+  display: grid;
+  place-items: center;
+  min-width: var(--argiva-size-tap-min);
+  height: var(--argiva-size-tap-min);
+  margin-right: -10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.75rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.menuList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menuInfo {
+  margin-top: var(--argiva-space-4);
+  padding-top: var(--argiva-space-4);
+  border-top: 1px solid var(--argiva-color-text-inverse-muted);
+}
+
+.menuLink {
+  display: flex;
+  align-items: center;
+  min-height: var(--argiva-size-tap-min);
+  color: inherit;
+  font-size: var(--argiva-font-size-lg);
+  text-decoration: none;
+}
+
+@media (min-width: 56.25rem) {
+  .menu {
+    display: none;
+  }
+}
+
+/* "All collections" needs room; below this the phone menu and footer still list every collection. */
+@media (min-width: 80rem) {
+  .wide {
+    display: list-item;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bell[data-ringing='true'] {
+    animation: none;
+  }
+}

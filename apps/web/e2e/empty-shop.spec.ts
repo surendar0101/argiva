@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { expectHealthyPage } from './page-health';
 
-for (const path of ['/', '/collections', '/collections/anklets', '/search?q=silver', '/policies/shipping']) {
+for (const path of ['/', '/collections', '/shop', '/shop?max=1000', '/collections/anklets', '/search?q=silver', '/policies/shipping']) {
   test(`a shop with no products serves ${path}`, async ({ page }) => {
     await expectHealthyPage(page, path);
   });

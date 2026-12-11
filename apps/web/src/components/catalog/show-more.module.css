@@ -1,0 +1,35 @@
+.more,
+.note {
+  display: flex;
+  justify-content: center;
+  margin: var(--argiva-space-7) 0 0;
+}
+
+.note {
+  color: var(--argiva-color-text-muted);
+  text-align: center;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--argiva-size-tap-min);
+  padding-inline: var(--argiva-space-6);
+  border: 1.5px solid var(--argiva-color-text-primary);
+  border-radius: var(--argiva-radius-control);
+  color: var(--argiva-color-text-primary);
+  font-weight: var(--argiva-font-weight-strong);
+  text-decoration: none;
+}
+
+.link:hover {
+  background: var(--argiva-color-action-bg);
+  border-color: var(--argiva-color-action-bg);
+  color: var(--argiva-color-action-fg);
+}
+
+.link:focus-visible {
+  outline: 3px solid var(--argiva-color-focus-default);
+  outline-offset: 3px;
+}

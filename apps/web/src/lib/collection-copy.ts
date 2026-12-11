@@ -1,3 +1,4 @@
+import { shopContent } from '../shop-content';
 import type { Category } from './catalog';
 
 const COLLECTION_DESCRIPTIONS: Record<string, string> = {
@@ -17,4 +18,15 @@ const COLLECTION_DESCRIPTIONS: Record<string, string> = {
 
 export function getCollectionDescription(category: Pick<Category, 'name' | 'description'>): string {
   return COLLECTION_DESCRIPTIONS[category.name] ?? category.description ?? '';
+}
+
+/** The part of a collection's name before " — " ("Anklets — Our Heritage Collection" is "Anklets"), for tight places. */
+export function collectionShortName(name: string): string {
+  return name.split(' — ')[0] ?? name;
+}
+
+/** The lead collection first, the rest as they come: the order of the header, the footer and the pages. */
+export function leadFirst<T extends { slug: string }>(categories: readonly T[]): T[] {
+  const lead = categories.filter((category) => category.slug === shopContent.leadCollection);
+  return [...lead, ...categories.filter((category) => category.slug !== shopContent.leadCollection)];
 }

@@ -13,6 +13,9 @@ const CONTRAST_PAIRS = [
   ['color.text.inverse', 'color.surface.inverse', TEXT],
   ['color.text.inverse', 'color.surface.inverse-raised', TEXT],
   ['color.text.inverse-muted', 'color.surface.inverse', TEXT],
+  ['color.text.inverse', 'color.sky.top', TEXT],
+  ['color.text.inverse', 'color.sky.middle', TEXT],
+  ['color.text.inverse', 'color.sky.bottom', TEXT],
   ['color.action.fg', 'color.action.bg', TEXT],
   ['color.action.fg', 'color.action.bg-hover', TEXT],
   ['color.action-inverse.fg', 'color.action-inverse.bg', TEXT],
@@ -33,6 +36,7 @@ const ORNAMENTS = {
   purityBadge: ['hallmark', 'text'],
   divider: ['rule', 'ghungroo'],
   heroMedia: ['rect', 'arch'],
+  opening: ['orb', 'plain'],
 };
 
 const errors = [];

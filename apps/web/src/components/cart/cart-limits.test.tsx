@@ -101,3 +101,16 @@ describe('CartContext with limits', () => {
     expect(result.current.totalPaise).toBe(300000);
   });
 });
+
+describe('addedCount', () => {
+  test('rises on a real add, not on one capped at its limit', () => {
+    localStorage.clear();
+    const wrapper = ({ children }: { children: ReactNode }) => <CartProvider>{children}</CartProvider>;
+    const { result } = renderHook(() => useCart(), { wrapper });
+    const item = { variantId: 'piece:cap', productName: 'Ring', variantName: 'One', pricePaise: 100, quantity: 1, imageUrl: '', maxQuantity: 1 };
+    act(() => result.current.addItem(item));
+    expect(result.current.addedCount).toBe(1);
+    act(() => result.current.addItem(item));
+    expect(result.current.addedCount).toBe(1);
+  });
+});

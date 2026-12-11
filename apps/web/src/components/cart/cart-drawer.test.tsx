@@ -73,7 +73,7 @@ describe('CartDrawer', () => {
     );
     const opener = screen.getByRole('button', { name: 'Open cart' });
     await user.click(opener);
-    return { user, opener, dialog: screen.getByRole('dialog', { name: 'Your Cart' }) };
+    return { user, opener, dialog: screen.getByRole('dialog', { name: 'Your bag' }) };
   }
 
   test('opens as a modal dialog with focus on the close button', async () => {
@@ -82,14 +82,14 @@ describe('CartDrawer', () => {
 
     expect(showModal).toHaveBeenCalled();
     expect(dialog).toHaveAttribute('open');
-    expect(screen.getByRole('button', { name: 'Close cart' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Close bag' })).toHaveFocus();
     showModal.mockRestore();
   });
 
   test('returns focus to the opening control when closed', async () => {
     const { user, opener } = await openCart();
 
-    await user.click(screen.getByRole('button', { name: 'Close cart' }));
+    await user.click(screen.getByRole('button', { name: 'Close bag' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(opener).toHaveFocus();
@@ -103,13 +103,13 @@ describe('CartDrawer', () => {
     expect(opener).toHaveFocus();
 
     await user.click(opener);
-    expect(screen.getByRole('dialog', { name: 'Your Cart' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Your bag' })).toBeInTheDocument();
   });
 
   test('closes on a backdrop click but not on a click inside', async () => {
     const { user, dialog } = await openCart();
 
-    await user.click(screen.getByRole('heading', { name: 'Your Cart' }));
+    await user.click(screen.getByRole('heading', { name: 'Your bag' }));
     expect(dialog).toHaveAttribute('open');
 
     fireEvent.click(dialog);

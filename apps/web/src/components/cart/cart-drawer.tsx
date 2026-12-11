@@ -50,15 +50,15 @@ export function CartDrawer() {
     >
       <div className={styles.panel}>
         <div className={styles.header}>
-          <h2 id={titleId} className={styles.title}>Your Cart</h2>
-          <button ref={closeRef} className={styles.closeButton} onClick={closeDrawer} aria-label="Close cart">
+          <h2 id={titleId} className={styles.title}>Your bag</h2>
+          <button ref={closeRef} className={styles.closeButton} onClick={closeDrawer} aria-label="Close bag">
             ×
           </button>
         </div>
 
         {items.length === 0 ? (
           <div className={styles.empty}>
-            <p>Your cart is empty</p>
+            <p>Your bag is empty</p>
             <Link href="/collections" className={styles.shopLink} onClick={closeDrawer}>
               Start Shopping
             </Link>
@@ -131,7 +131,7 @@ export function CartDrawer() {
                 Applicable shipping charges will be communicated or displayed before the order is confirmed.
               </p>
               <Link href="/cart" className={styles.viewCartButton} onClick={closeDrawer}>
-                View Cart
+                View bag
               </Link>
             </div>
           </>

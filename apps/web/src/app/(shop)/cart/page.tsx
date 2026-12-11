@@ -12,18 +12,18 @@ export default function CartPage() {
     <main className={styles.page}>
       <header className={styles.header}>
         <p className={styles.eyebrow}>ARGIVA Silvers</p>
-        <h1>Your Cart</h1>
+        <h1>Your bag</h1>
       </header>
 
       {items.length === 0 ? (
         <section className={styles.empty}>
-          <h2>Your cart is empty</h2>
+          <h2>Your bag is empty</h2>
           <p>Find a piece that feels like you, or choose something special for someone you love.</p>
           <ButtonLink href="/collections">Explore collections</ButtonLink>
         </section>
       ) : (
         <div className={styles.layout}>
-          <ul className={styles.items} aria-label="Cart items">
+          <ul className={styles.items} aria-label="Items in your bag">
             {items.map((item) => (
               <li className={styles.item} key={item.variantId}>
                 <article className={styles.itemDetails}>

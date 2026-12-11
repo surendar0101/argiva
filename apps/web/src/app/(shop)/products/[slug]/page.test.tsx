@@ -134,11 +134,11 @@ describe('ProductPage', () => {
 
     expect(metadata).toMatchObject({
       title: product.searchTitle,
-      description: product.metaDescription,
+      description: `₹2,500. ${product.metaDescription}`,
       alternates: { canonical: `/products/${product.slug}` },
       openGraph: {
         title: product.searchTitle,
-        description: product.metaDescription,
+        description: `₹2,500. ${product.metaDescription}`,
         url: `/products/${product.slug}`,
       },
     });
@@ -227,7 +227,7 @@ describe('ProductPage', () => {
     });
     await renderProductPage();
 
-    await user.click(screen.getByRole('button', { name: 'Add to Cart' }));
+    await user.click(screen.getByRole('button', { name: 'Add to bag' }));
 
     expect(await screen.findByText('Cart count: 1')).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem('argiva-cart')!)).toEqual([
@@ -253,7 +253,7 @@ describe('ProductPage', () => {
     await renderProductPage();
 
     expect(screen.getByRole('status')).toHaveTextContent('Price unavailable');
-    expect(screen.getByRole('button', { name: 'Add to Cart' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add to bag' })).toBeDisabled();
   });
 
   test('marks a sold-out size and starts on one that can be added', async () => {
@@ -266,7 +266,7 @@ describe('ProductPage', () => {
 
     expect(screen.getByRole('radio', { name: /20 inch/ })).toHaveAccessibleName(/Sold out/);
     expect(screen.getByRole('radio', { name: /24 inch/ })).toBeChecked();
-    expect(screen.getByRole('button', { name: 'Add to Cart' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Add to bag' })).toBeEnabled();
   });
 
   test('opens with a disabled button when no size can be added', async () => {
@@ -288,6 +288,6 @@ describe('ProductPage', () => {
     await renderProductPage();
 
     expect(screen.getByText('No sizes are available right now.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add to Cart' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add to bag' })).toBeDisabled();
   });
 });

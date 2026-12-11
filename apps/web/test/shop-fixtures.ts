@@ -27,6 +27,11 @@ export function catalogProduct(over: Partial<CatalogProduct> = {}): CatalogProdu
     soldAsPair: false,
     photo: null,
     worn: null,
+    categorySlug: 'chains-and-pendants',
+    sample: false,
+    categoryName: 'Chains & Pendants',
+    publishedAt: null,
+    occasions: [],
     ...over,
   };
 }

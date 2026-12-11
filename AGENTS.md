@@ -18,3 +18,5 @@ Before doing anything in this repo, read [sdd/state.json](sdd/state.json). It ho
   The full rule is in the prompt's Process section.
 - Never `git commit` or `git push`.
 - Subagent models: pass `model: "sonnet"` for building, fixing and reviewing. Use `"opus"` only for the one final review of a stage, and for reviewing sign-in or payment code. This overrides any skill's model advice.
+  Use `"haiku"` for narrow jobs: re-checking a small fix, running the full test suite and reporting, or looking something up. Never use it for sign-in, payment or price code.
+- Keep subagent runs short: plan tasks to finish in about 60 steps, and start a fresh agent for fixes to a run longer than that.

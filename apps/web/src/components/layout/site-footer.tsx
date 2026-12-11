@@ -1,6 +1,7 @@
 import { getConfig } from '@argiva/config';
 import Link from 'next/link';
 import { getCategories } from '../../lib/catalog';
+import { collectionShortName, leadFirst } from '../../lib/collection-copy';
 import { DETAILS_COMING_SOON } from '../../lib/placeholders';
 import { getWhatsapp } from '../../server/shop-settings';
 import { AskOnWhatsapp, GENERAL_QUESTION } from '../shop/ask-on-whatsapp';
@@ -38,10 +39,10 @@ export async function SiteFooter() {
             <h3 className={styles.linksTitle}>Collections</h3>
             <ul className={styles.linksList}>
               {categories.length > 0 ? (
-                categories.map((category) => (
+                leadFirst(categories).map((category) => (
                   <li key={category.id}>
                     <Link href={`/collections/${category.slug}`} className={styles.link}>
-                      {category.name}
+                      {collectionShortName(category.name)}
                     </Link>
                   </li>
                 ))
@@ -74,9 +75,28 @@ export async function SiteFooter() {
                 </Link>
               </li>
             </ul>
+            <div className={styles.connect}>
+              <h3 className={styles.linksTitle}>Stay Connected</h3>
+              <div className={styles.social}>
+                {instagramUrl ? (
+                  <a
+                    href={instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.socialLink}
+                    aria-label="Follow us on Instagram"
+                  >
+                    Instagram
+                  </a>
+                ) : (
+                  <span className={styles.socialText}>Instagram: @argiva_silvers</span>
+                )}
+                <AskOnWhatsapp number={whatsapp?.number} message={GENERAL_QUESTION} className={styles.socialLink} />
+              </div>
+            </div>
           </div>
 
-          <div className={styles.links}>
+          <div className={`${styles.links} ${styles.legal}`}>
             <h3 className={styles.linksTitle}>Legal</h3>
             <ul className={styles.linksList}>
               {POLICY_LINKS.map((link) => (
@@ -87,26 +107,6 @@ export async function SiteFooter() {
                 </li>
               ))}
             </ul>
-          </div>
-
-          <div className={styles.connect}>
-            <h3 className={styles.linksTitle}>Stay Connected</h3>
-            <div className={styles.social}>
-              {instagramUrl ? (
-                <a
-                  href={instagramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={styles.socialLink}
-                  aria-label="Follow us on Instagram"
-                >
-                  Instagram
-                </a>
-              ) : (
-                <span className={styles.socialLink}>Instagram: @argiva_silvers</span>
-              )}
-              <AskOnWhatsapp number={whatsapp?.number} message={GENERAL_QUESTION} className={styles.socialLink} />
-            </div>
             {/* TODO(owner): grievance officer name, email and phone. */}
             <p className={styles.grievance}>
               <strong>Consumer Grievance Officer:</strong>

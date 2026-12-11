@@ -1,6 +1,16 @@
+import type { Metadata } from 'next';
+import { buildPageMetadata } from '../../../lib/seo';
 import { Divider } from '@argiva/ui';
 import Link from 'next/link';
 import styles from './page.module.css';
+
+const OPENING = 'Every family business begins with a dream. Ours began with our grandfather.';
+
+export const metadata: Metadata = buildPageMetadata({
+  title: 'Our story',
+  description: OPENING,
+  path: '/our-story',
+});
 
 export default function OurStoryPage() {
   return (
@@ -8,7 +18,7 @@ export default function OurStoryPage() {
       <section className={styles.opening}>
         <div className={styles.openingInner}>
           <h1>Three Generations. One Continuing Legacy.</h1>
-          <p>Every family business begins with a dream. Ours began with our grandfather.</p>
+          <p>{OPENING}</p>
           <p>
             He laid the foundation of our family&apos;s silver jewellery business, building something that would go on to
             become part of our family story. Our father carried that work forward, continuing the business with a

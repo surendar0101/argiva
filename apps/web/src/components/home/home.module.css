@@ -1,0 +1,76 @@
+/* Pieces shared by the home page's sections. Colours only through the look's tokens. */
+.section {
+  padding-block: clamp(3.5rem, 8vw, 7rem);
+  padding-inline: var(--argiva-space-gutter);
+}
+
+.inner {
+  width: min(100%, 80rem);
+  margin-inline: auto;
+}
+
+.h2 {
+  margin: 0;
+  font-family: var(--argiva-font-family-display);
+  font-size: clamp(2.25rem, 5.6vw, 4.5rem);
+  font-weight: var(--argiva-font-weight-display);
+  letter-spacing: var(--argiva-font-tracking-display);
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.25rem;
+  padding: 0.5rem 1.75rem;
+  border-radius: var(--argiva-radius-control);
+  background: var(--argiva-color-action-bg);
+  color: var(--argiva-color-action-fg);
+  font-size: var(--argiva-font-size-md);
+  font-weight: var(--argiva-font-weight-strong);
+  text-decoration: none;
+}
+
+.button:hover {
+  background: var(--argiva-color-action-bg-hover);
+}
+
+.button[data-tone='light'] {
+  background: var(--argiva-color-action-inverse-bg);
+  color: var(--argiva-color-action-inverse-fg);
+}
+
+.button[data-tone='light']:hover {
+  background: var(--argiva-color-action-inverse-bg-hover);
+}
+
+.button:focus-visible,
+.link:focus-visible {
+  outline: 3px solid var(--argiva-color-focus-default);
+  outline-offset: 3px;
+}
+
+[data-tone='light']:focus-visible {
+  outline-color: var(--argiva-color-focus-inverse);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--argiva-size-tap-min);
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button {
+    transition: transform 0.18s;
+  }
+
+  .button:active {
+    transform: scale(0.97);
+  }
+}
