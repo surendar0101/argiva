@@ -28,6 +28,7 @@
       "page:our-story",
       "collection:anklets"
     ],
-    "heroMedia": "rect"
+    "heroMedia": "rect",
+    "opening": "plain"
   }
 }

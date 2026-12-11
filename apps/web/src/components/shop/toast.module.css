@@ -1,0 +1,39 @@
+/* Always in the accessibility tree (no visibility or display toggle), so readers hear the first message.
+   Sits in the page, under the bag drawer's backdrop, so it never covers the drawer's buttons.
+   On a phone it clears the fixed buy bar on a product page. */
+.toast {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: var(--argiva-space-3) var(--argiva-space-5);
+  border-radius: var(--argiva-radius-control);
+  background: var(--argiva-color-surface-inverse);
+  color: var(--argiva-color-text-inverse);
+  font-size: var(--argiva-font-size-sm);
+  transform: translate(-50%, 150%);
+  opacity: 0;
+  transition:
+    transform 0.35s cubic-bezier(0.2, 0.9, 0.2, 1),
+    opacity 0.35s;
+  pointer-events: none;
+}
+
+.toast[data-on='true'] {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+
+@media (min-width: 54rem) {
+  .toast {
+    bottom: var(--argiva-space-5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transition: none;
+  }
+}

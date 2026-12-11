@@ -1,0 +1,34 @@
+.plus {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--argiva-color-action-bg);
+  color: var(--argiva-color-action-fg);
+  box-shadow:
+    0 0 0 4px var(--argiva-color-surface-page),
+    0 6px 14px color-mix(in srgb, var(--argiva-color-text-primary) 22%, transparent);
+  cursor: pointer;
+}
+
+.plus:hover {
+  background: var(--argiva-color-action-bg-hover);
+}
+
+.plus:focus-visible {
+  outline: 3px solid var(--argiva-color-focus-default);
+  outline-offset: 5px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .plus {
+    transition: transform 0.18s;
+  }
+
+  .plus:active {
+    transform: scale(0.88);
+  }
+}

@@ -78,3 +78,25 @@ Plan approved. Built by one agent per task, each reviewed.
 - Final check from a clean copy: build, lint, types, 2,367 unit tests, 949 database tests, 202 browser tests and the Docker build all pass.
 - Left: the code map (.ua/) after the commit; a look at staging by the owner.
 - Before the shop opens: Cloudflare copies of /photos/, and removing the old product tables and pricing code.
+
+## 2026-12-11, Part 1 merged, Part 2 planned
+
+- Owner committed; Part 1 is on main (PR 13), with the package fixes (PR 12).
+- Part 2 plan: docs/superpowers/plans/2026-12-11-redesign-2-home-listing-search.md, branch redesign-part-2. Waiting for the owner.
+- Fault found while planning: every page without its own address setting tells search engines its true address is the home page. Fixed in Part 2, Task 8.
+- Code map: refreshed once after Part 2, covering both parts (agent's call).
+- Owner asked about SEO: Part 2 Task 8 widened (titles, collection structured data, crawlable lists, sitemap). Plan still awaits approval.
+
+## 2026-12-11, Part 2 (home, collections, search) started
+
+Plan approved by the owner. One agent per task, each reviewed.
+- [x] Task 1: what a look and the content file control
+- [x] Task 2: filters and lists, as rules
+- [x] Task 3: new header, bag bell and messages
+- [x] Task 4: product tile with one-tap add and size sheet
+- [x] Task 5: collection pages, All silver, filters in the address
+- [x] Task 6: home page: moonlit opening, new pieces, shelves, gift finder
+- [x] Task 7: search with pictures and spelling help
+- [x] Task 8: search engines and sharing
+- Task 9 so far: speed, tap and accessibility checks with 200 sample products (search largest paint about 2.8 s simulated, 1.7 s applied: over the 2.5 s target in one method); look swap whole; 18 screenshots in redesign/part-2/; documents written. Final review: ready with fixes; all fixed and re-checked. Clean copy: install, build, lint, typecheck, unit, 965 integration, 264 browser (1 skipped by design) and Docker build pass.
+- [x] Task 9: checks and documents. Part 2 is ready for the owner to commit.

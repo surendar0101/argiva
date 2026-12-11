@@ -97,6 +97,8 @@ export interface ThemeManifest {
     /** "all", "page:<slug>" or "collection:<slug>". */
     dividerScope: string[];
     heroMedia: 'rect' | 'arch';
+    /** The home page opening: a moon over the sky, or a plain band. */
+    opening: 'orb' | 'plain';
   };
 }
 export declare const themes: readonly ThemeManifest[];

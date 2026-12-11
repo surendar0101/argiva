@@ -31,6 +31,7 @@
     "purityBadge": "text",
     "divider": "rule",
     "dividerScope": [],
-    "heroMedia": "rect"
+    "heroMedia": "rect",
+    "opening": "plain"
   }
 }

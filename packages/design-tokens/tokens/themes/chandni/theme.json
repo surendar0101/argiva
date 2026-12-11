@@ -25,9 +25,11 @@
     "purityBadge": "hallmark",
     "divider": "ghungroo",
     "dividerScope": [
+      "page:home",
       "page:our-story",
       "collection:anklets"
     ],
-    "heroMedia": "rect"
+    "heroMedia": "rect",
+    "opening": "orb"
   }
 }

@@ -27,6 +27,7 @@
     "dividerScope": [
       "all"
     ],
-    "heroMedia": "arch"
+    "heroMedia": "arch",
+    "opening": "plain"
   }
 }

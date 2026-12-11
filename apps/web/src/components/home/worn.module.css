@@ -1,0 +1,63 @@
+.worn {
+  display: grid;
+  gap: var(--argiva-space-6);
+}
+
+.figure {
+  margin: 0;
+}
+
+.figure img {
+  width: 100%;
+  height: min(120vw, 34rem);
+  object-fit: cover;
+  object-position: 60% 60%;
+  border-radius: var(--argiva-radius-tile, var(--argiva-radius-media));
+  filter: saturate(0.8);
+}
+
+.credit {
+  display: inline-block;
+  padding-block: var(--argiva-space-3);
+  color: var(--argiva-color-text-muted);
+  font-size: var(--argiva-font-size-xs);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.credit:focus-visible {
+  outline: 3px solid var(--argiva-color-focus-default);
+  outline-offset: 3px;
+}
+
+.text {
+  display: grid;
+  justify-items: center;
+  gap: var(--argiva-space-5);
+  text-align: center;
+}
+
+figcaption.caption {
+  text-align: center;
+}
+
+@media (min-width: 56.25rem) {
+  .worn[data-picture] {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--argiva-space-8);
+  }
+
+  .figure img {
+    height: min(46rem, 80svh);
+  }
+
+  .text {
+    justify-items: start;
+    text-align: left;
+  }
+
+  figcaption.caption {
+    text-align: left;
+  }
+}

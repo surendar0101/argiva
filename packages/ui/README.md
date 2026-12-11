@@ -22,7 +22,7 @@ The package ships TypeScript source (no build step). Apps compile it themselves.
 | `Hero` | Large banner: optional eyebrow, title, body, a call-to-action link and an optional image. Without an image it draws a decorative placeholder. The frame follows the theme's `heroMedia` setting. |
 | `Price` | A price in rupees. Takes `paise` (whole number). `size`: `md` or `lg`. |
 | `PurityBadge` | Silver purity label, `tone` `sterling` or `alloy`. The style follows the theme's `purityBadge` setting. |
-| `ProductCard` | Product tile: image, purity badge, linked name, weight, finish and price. `pricePaise={null}` shows "Price unavailable". |
+| `ProductCard` | Product tile: image, purity badge, linked name, weight, finish and price. `pricePaise={null}` shows "Price unavailable". Options: `link` (router link), `action` (a control on the picture), `soldOut`, `labelAsText`, `hoverImage`, `eager` (first-screen pictures), `titleAs` (`h2` or `h3`). |
 | `ProductHeader` | Top of a product page: image gallery with thumbnails, badge, name, price, weight, finish and an add-to-cart button. Client component. |
 | `SiteHeader` | Wordmark, main navigation with a mobile "Menu" toggle, and a cart link with item count. Client component. |
 
@@ -33,7 +33,7 @@ Exported types: `ButtonVariant`, `ProductCardProps`, `ProductHeaderProps`, `Puri
 | Export | What it does |
 | --- | --- |
 | `formatInr(paise)` | Formats paise as Indian rupees (`en-IN`). Whole rupees show no decimals; otherwise two. Throws if `paise` is not a safe whole number. |
-| `formatWeight(grams)` | Formats a weight such as `24.5 g`, up to two decimals. Throws if not positive. |
+| `formatWeight(grams)` | Formats a weight such as `24.5 g`, up to two decimals, with a no-break space before `g`. Throws if not positive. |
 | `isInOrnamentScope(scope, ctx)` | True if a theme ornament applies here. Scope entries are `all`, `page:<name>` or `collection:<name>`. |
 | `ThemeProvider` | Puts a theme's manifest into React context. Takes `themeId`; defaults to the registry's default theme. |
 | `useThemeManifest()` | Reads the current theme manifest (label, fonts, ornaments) inside a component. |

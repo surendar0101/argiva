@@ -104,6 +104,19 @@ export function shopOptions(row: ShopRow, today: string): ShopOption[] {
 /** Priced and in stock. */
 export const canAdd = (option: ShopOption): boolean => option.pricePaise !== null && option.maxQuantity > 0;
 
+export type QuickAdd =
+  | { kind: 'none' }
+  | { kind: 'one'; option: ShopOption }
+  | { kind: 'choose'; options: ShopOption[] };
+
+/** What a "+" on a product card does: nothing to add, add the one choice, or ask which size. */
+export function quickAdd(options: readonly ShopOption[]): QuickAdd {
+  const addable = options.filter(canAdd);
+  if (addable.length === 0) return { kind: 'none' };
+  if (addable.length === 1) return { kind: 'one', option: addable[0] as ShopOption };
+  return { kind: 'choose', options: [...options] };
+}
+
 /**
  * The price to show for a product: the lowest among options that can be added, "from" when those
  * prices differ. When none can be added, the lowest known price; null when nothing is priced.

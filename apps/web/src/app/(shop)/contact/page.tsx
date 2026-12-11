@@ -1,9 +1,19 @@
+import type { Metadata } from 'next';
+import { buildPageMetadata } from '../../../lib/seo';
 import { getConfig } from '@argiva/config';
 import Link from 'next/link';
 import { AskOnWhatsapp, GENERAL_QUESTION } from '../../../components/shop/ask-on-whatsapp';
 import { DETAILS_COMING_SOON } from '../../../lib/placeholders';
 import { getWhatsapp } from '../../../server/shop-settings';
 import styles from './page.module.css';
+
+const HOW_TO_REACH_US = 'Use the official contact details published on our website or message us through our Instagram account';
+
+export const metadata: Metadata = buildPageMetadata({
+  title: 'Contact ARGIVA',
+  description: `${HOW_TO_REACH_US}.`,
+  path: '/contact',
+});
 
 // TODO(owner): confirm the support phone and email, the seller entity (once
 // registered), legal name, business address, grievance officer and jurisdiction.
@@ -15,7 +25,7 @@ export default async function ContactPage() {
     <main className={styles.page}>
       <header className={styles.header}>
         <h1>Contact ARGIVA</h1>
-        <p>Use the official contact details published on our website or message us through our Instagram account:</p>
+        <p>{HOW_TO_REACH_US}:</p>
       </header>
 
       <section aria-labelledby="support-heading" className={styles.section}>

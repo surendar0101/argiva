@@ -2,7 +2,7 @@ import type { PriceInput } from '@argiva/pricing';
 import { describe, expect, it } from 'vitest';
 import type { Offer } from './offers';
 import { savedPriceFrom, type SavedPrice } from './products';
-import { canAdd, shopOptions, shopPrice, type ShopOption, type ShopRow } from './shop';
+import { canAdd, quickAdd, shopOptions, shopPrice, type ShopOption, type ShopRow } from './shop';
 
 const saved = (typed: number): SavedPrice => {
   const input: PriceInput = {
@@ -141,5 +141,22 @@ describe('empty', () => {
   it('has no options and no price', () => {
     expect(shopOptions(row({}), TODAY)).toEqual([]);
     expect(shopOptions(row({ tracking: 'piece' }), TODAY)).toEqual([]);
+  });
+});
+
+describe('quickAdd', () => {
+  it('is none when nothing can be added', () => {
+    expect(quickAdd([])).toEqual({ kind: 'none' });
+    expect(quickAdd([opt({ maxQuantity: 0 }), opt({ id: 'size:b', pricePaise: null })])).toEqual({ kind: 'none' });
+  });
+
+  it('is the one addable option, even beside sold-out ones', () => {
+    const only = opt({ id: 'size:b' });
+    expect(quickAdd([opt({ maxQuantity: 0 }), only])).toEqual({ kind: 'one', option: only });
+  });
+
+  it('asks to choose when two or more can be added, listing sold-out ones too', () => {
+    const options = [opt({ id: 'size:a' }), opt({ id: 'size:b', maxQuantity: 0 }), opt({ id: 'size:c' })];
+    expect(quickAdd(options)).toEqual({ kind: 'choose', options });
   });
 });

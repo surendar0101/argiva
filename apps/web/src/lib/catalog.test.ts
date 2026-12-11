@@ -35,7 +35,7 @@ const size = (over: object = {}) =>
 const photoRow = (position: number) =>
   ({ id: `ph${position}`, productId: 'p1', keyPrefix: `photos/p1/k${position}`, width: 800, height: 400, alt: `Photo ${position}`, sample: false }) as never;
 const listed = (over: object = {}) => ({ product: product(over), categoryName: 'Rings', categorySlug: 'rings', silver: null });
-const parts = (over: object = {}) => ({ sizes: [size()], pieces: [], offers: [], photos: [], ...over });
+const parts = (over: object = {}) => ({ sizes: [size()], pieces: [], offers: [], photos: [], occasions: [], ...over });
 
 describe('codeOfSlug', () => {
   test('upper-cases a code of letters, digits and hyphens', () => {
@@ -59,6 +59,17 @@ describe('makeSearchPattern', () => {
 });
 
 describe('assembleProduct', () => {
+  test('carries the collection, publishing date and occasions the lists need', () => {
+    const publishedAt = new Date('2026-11-01T00:00:00Z');
+    expect(assembleProduct(listed({ publishedAt }), parts({ occasions: ['Wedding', 'Birthday'] }), TODAY)).toMatchObject({
+      categorySlug: 'rings',
+      categoryName: 'Rings',
+      publishedAt,
+      occasions: ['Wedding', 'Birthday'],
+    });
+    expect(assembleProduct(listed({ publishedAt: null }), parts(), TODAY)).toMatchObject({ publishedAt: null, occasions: [] });
+  });
+
   test('uses the code in lower case as the address and counts a missing verified flag as false', () => {
     expect(assembleProduct(listed(), parts(), TODAY)).toMatchObject({ slug: 'sr-1', purity: '92.5', purityVerified: false, finish: 'plain' });
   });

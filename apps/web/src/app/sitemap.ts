@@ -1,6 +1,6 @@
 import { getConfig } from '@argiva/config';
 import type { MetadataRoute } from 'next';
-import { getCategories, getPublishedProductSlugs } from '../lib/catalog';
+import { getCategories, getSitemapProducts } from '../lib/catalog';
 import { getPolicySlugs } from '../lib/policies';
 
 export const dynamic = 'force-dynamic';
@@ -19,10 +19,10 @@ function entry(
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const { baseUrl } = getConfig();
+  const { appEnv, baseUrl } = getConfig();
   const [categories, products, policySlugs] = await Promise.all([
     getCategories(),
-    getPublishedProductSlugs(),
+    getSitemapProducts(),
     getPolicySlugs(),
   ]);
 
@@ -32,7 +32,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...categories.map((category) =>
       entry(`/collections/${encodeURIComponent(category.slug)}`, baseUrl, 'weekly', 0.7),
     ),
-    ...products.map((slug) => entry(`/products/${encodeURIComponent(slug)}`, baseUrl, 'weekly', 0.8)),
+    entry('/shop', baseUrl, 'weekly', 0.8),
+    entry('/links', baseUrl, 'weekly', 0.5),
+    // The live site never lists a sample piece.
+    ...products
+      .filter((product) => appEnv !== 'production' || !product.sample)
+      .map((product) => ({ ...entry(`/products/${encodeURIComponent(product.slug)}`, baseUrl, 'weekly', 0.8), lastModified: product.updatedAt })),
     ...policySlugs.map((slug) => entry(`/policies/${encodeURIComponent(slug)}`, baseUrl, 'monthly', 0.3)),
     entry('/our-story', baseUrl, 'monthly', 0.5),
     entry('/faq', baseUrl, 'monthly', 0.5),

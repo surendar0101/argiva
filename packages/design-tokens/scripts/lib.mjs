@@ -3,7 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const TOKENS = path.join(ROOT, 'tokens');
+// ARGIVA_TOKENS_DIR lets the tests validate an edited copy of the tokens.
+export const TOKENS = process.env.ARGIVA_TOKENS_DIR ?? path.join(ROOT, 'tokens');
 export const THEMES_DIR = path.join(TOKENS, 'themes');
 export const THEME_ID = /^[a-z][a-z0-9-]{1,39}$/;
 

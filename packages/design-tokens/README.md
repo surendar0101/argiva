@@ -22,7 +22,7 @@ UI code uses `--argiva-color-*`, `--argiva-component-*` and the base variables, 
 | `warm-craft` | Indigo cloth, khadi, marigold; arched hero; ghungroo dividers everywhere | No |
 | `modern-bold` | Black and white, rose-gold accent; condensed poster type | No |
 
-`theme.json` holds each theme's label, fonts and `ornaments`. The ornament flags tell the UI which version of a signature component to render, for example the hallmark purity badge or plain text.
+`theme.json` holds each theme's label, fonts and `ornaments`. The ornament flags tell the UI which version of a signature component to render, for example the hallmark purity badge or plain text, or `opening` (`orb` or `plain`) for the home page sky. Every theme also sets the home-page tokens `color.sky.{top,middle,bottom}`, `color.orb.{core,edge}`, `color.tile.{from,to}` and `radius.tile`; see [docs/looks.md](../../docs/looks.md).
 
 ## How theme switching works
 
@@ -43,7 +43,7 @@ open packages/design-tokens/dist/preview.html#festive-2027
 `pnpm tokens:build` fails if any theme:
 - is missing a semantic token or adds an extra one,
 - has a broken reference or a colour that is not a hex value,
-- fails WCAG AA contrast: 4.5:1 for text, 3:1 for focus rings and input borders, across 22 colour pairs.
+- fails WCAG AA contrast: 4.5:1 for text, 3:1 for focus rings and input borders, across 25 colour pairs (the sky colours included).
 
 CI ([.github/workflows/design-tokens.yml](../../.github/workflows/design-tokens.yml)) runs the same build on every pull request that touches tokens and uploads `dist/` (including `preview.html`) as an artifact for review.
 

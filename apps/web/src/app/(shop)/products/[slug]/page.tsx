@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
     return { robots: { index: false, follow: false } };
   }
 
-  return buildProductMetadata(product);
+  return buildProductMetadata(product, getConfig().appEnv === 'production');
 }
 
 export default async function ProductPage({ params }: ProductPageProps) {

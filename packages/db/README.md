@@ -83,6 +83,9 @@ It does not check: the limit of 5, that positions are different or without gaps,
 - `0006_gray_triton.sql`: the `catalog_offers` table, and an index on `audit_logs (created_at desc, id desc)` for the history screen.
 - `0007_boring_misty_knight.sql`: the `sample` column on `catalog_photos` (default false), for stand-in photos that the live site must never show or publish.
 
+- `0008_grey_starfox.sql`: the one-row `shop_settings` table (the Ask on WhatsApp switch).
+- `0009_search_similarity.sql`: `CREATE EXTENSION IF NOT EXISTS pg_trgm`, for the shop search. Safe to repeat. The database user running the migration must be allowed to create it (not yet verified on the hosted database; [ADR 0023](../../docs/adr/0023-search-and-filters.md)).
+
 All only add things, so the previous app version keeps working. A local database that applied an earlier version of `0002` during development must be [reset](../../docs/runbook.md#storefront-schema-and-content-readiness).
 
 ## Scripts

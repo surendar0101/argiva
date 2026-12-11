@@ -1,0 +1,18 @@
+.pack {
+  background: var(--argiva-color-surface-muted);
+  color: var(--argiva-color-text-primary);
+  text-align: center;
+}
+
+.inner {
+  display: grid;
+  justify-items: center;
+  gap: var(--argiva-space-4);
+}
+
+.inner p {
+  max-width: 44ch;
+  margin: 0;
+  font-size: var(--argiva-font-size-lg);
+  line-height: var(--argiva-font-line-height-body);
+}

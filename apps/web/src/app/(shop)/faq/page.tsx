@@ -1,13 +1,23 @@
+import type { Metadata } from 'next';
+import { buildPageMetadata } from '../../../lib/seo';
 import { getConfig } from '@argiva/config';
 import styles from './page.module.css';
+
+const RANGE =
+  'Our collections include chains, pendants, bangles, bracelets, anklets, earrings, rings and silver gifting items. Our range will continue to grow as we introduce new designs.';
+
+export const metadata: Metadata = buildPageMetadata({
+  title: 'Frequently Asked Questions',
+  description: RANGE,
+  path: '/faq',
+});
 
 export default function FAQPage() {
   const instagramAccount = getConfig().instagramUrl ?? '@argiva_silvers';
   const questions = [
     {
       question: 'What types of jewellery does ARGIVA offer?',
-      answer:
-        'Our collections include chains, pendants, bangles, bracelets, anklets, earrings, rings and silver gifting items. Our range will continue to grow as we introduce new designs.',
+      answer: RANGE,
     },
     {
       question: 'Is all ARGIVA jewellery made from 925 sterling silver?',

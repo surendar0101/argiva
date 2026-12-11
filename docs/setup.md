@@ -14,6 +14,8 @@ How to read the commands:
 
 ## 1. Overview and checklist
 
+**Search (redesign part 2) uses a database add-on, `pg_trgm`.** The next deploy switches it on by itself; you do nothing. We have **not yet checked that the hosted database allows it**: the first staging deploy will show. If that deploy fails while preparing the database, see [runbook section 17](runbook.md#17-home-page-words-and-pictures-search-and-known-limits). Production needs it too.
+
 **Products, stock and prices (stage 2a), and price changes, offers and history (stage 3), need no new setup from you:** no new account, secret or GitHub setting. The next deploy adds the new database tables by itself. Photos (stage 2b) need a Cloudflare R2 account: see [section 9](#9-photo-storage-cloudflare-r2-optional). Without it the site deploys as before, with photo uploading off. Showing the site at your own domain (**not yet tried against a real Cloudflare account**) is [section 10](#10-domain-and-cloudflare).
 
 > **Before the admin sign-in work reaches `main`:** if your Google Cloud and GitHub setup already exists, do [section 6, steps 6.1 to 6.3](#6-admin-sign-in-before-the-merge) first. Until then every deploy stops.
@@ -37,6 +39,7 @@ Do the steps in this order. Each one depends on the ones before it.
 | 13 | Domain and Cloudflare: show the site at `argivasilvers.com` (staging first) | [10](#10-domain-and-cloudflare) | Visitors using your own address |
 | 14 | Mailbox at your own domain (Zoho, free) | [11](#11-email-zoho-mail) | Customers writing to `support@argivasilvers.com` |
 | 15 | Stay on free plans, and GitHub security | [12](#12-staying-free), [13](#13-github-security-settings) | No bills; safer releases |
+| 16 | Google Search Console and Google Business Profile (before opening) | [14](#14-be-found-on-google-before-opening) | People finding the shop |
 
 Only steps 1, 2 and 5 are needed to work on the site locally. The other steps are only for putting it on the internet. If the code already on `main` includes the admin, do step 10 before you set `GCP_PROJECT_ID` (step 9), because that variable switches deploys on.
 
@@ -970,3 +973,32 @@ All free for a public repository.
 
 1. **Settings → Environments → production → Required reviewers:** add yourself, so no release reaches production without your approval.
 2. **Settings → Code security:** turn on **Dependabot security updates**, **Secret scanning** and **Push protection**.
+
+---
+
+## 14. Be found on Google (before opening)
+
+Both are free. You need a Google account; use the business one.
+
+### 14.1 Google Search Console
+
+It tells Google about the shop and shows which searches bring visitors.
+
+1. Open [Search Console](https://search.google.com/search-console) and sign in.
+2. Choose **Add property**, then the **Domain** type, and enter `argivasilvers.com`.
+3. Google shows a line of text starting `google-site-verification=`. Copy it.
+4. In Cloudflare **DNS → Records → Add record**: type `TXT`, name `@`, content the copied line. **Add** it; do not change or delete the existing records, which run your email.
+5. Back in Search Console press **Verify**. If it fails, wait an hour and try again.
+6. **On opening day**, once the shop (not the coming-soon page) is showing ([10.6a](#106a-opening-the-shop-for-production-later)), check that `https://argivasilvers.com/sitemap.xml` opens and lists pages. Then in Search Console open **Sitemaps**, enter `sitemap.xml` and press **Submit**.
+
+Staging tells search engines to stay away, so do not add it.
+
+### 14.2 Google Business Profile
+
+It is the card with your name, hours and phone number on Google Search and Maps.
+
+1. Open [Google Business Profile](https://business.google.com) and sign in.
+2. Enter the business name exactly as you trade, and choose the closest category (for example "Silversmith" or "Jewelry store").
+3. If customers cannot visit you, say so: Google then lists the areas you serve and hides your address.
+4. Add the phone number and, once the shop is open, the website `https://argivasilvers.com`.
+5. Complete Google's verification (it may ask for a video or a code; follow what it shows). It can take several days, so start early.

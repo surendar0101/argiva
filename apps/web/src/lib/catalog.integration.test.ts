@@ -2,24 +2,32 @@
 import {
   catalogOffers,
   catalogPhotos,
+  catalogProductOccasions,
   catalogProducts,
   catalogProductSizes,
   categories,
+  occasions,
   products,
   productVariants,
   silverCategories,
 } from '@argiva/db';
-import { eq, inArray } from 'drizzle-orm';
+import { readFileSync } from 'node:fs';
+import { eq, inArray, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrl } from '../../e2e/databases.mjs';
 import { catalogFixtures, db, priceColumns } from '../../test/catalog-fixtures';
 import {
   getCategories,
+  getShopProducts,
   getProductBySlug,
   getProductsByCategory,
   getPublishedProductSlugs,
+  getSitemapProducts,
   getSearchProducts,
+  getSearchSuggestions,
 } from './catalog';
+import { MOST_SHOWN } from './shop-view';
 
 const f = catalogFixtures('shop');
 beforeAll(() => f.setUp());
@@ -88,7 +96,8 @@ describe('which products appear', () => {
     await db.update(categories).set({ isActive: false }).where(eq(categories.id, other.id));
     expect(await getProductBySlug(product.code)).toBeNull();
     expect(await getProductsByCategory(other.id)).toEqual([]);
-    expect(await getSearchProducts(product.name)).toEqual([]);
+    // Other test products have names close to this one, so only this product is checked for.
+    expect((await getSearchProducts(product.name)).map((one) => one.id)).not.toContain(product.id);
     expect(await getPublishedProductSlugs()).not.toContain(product.code.toLowerCase());
     expect((await getCategories()).map((category) => category.id)).not.toContain(other.id);
     await db.update(categories).set({ isActive: true }).where(eq(categories.id, other.id));
@@ -115,7 +124,7 @@ describe('which products appear', () => {
       stockQuantity: 5,
     });
     expect(names(await inShop())).not.toContain(name);
-    expect(await getSearchProducts(name)).toEqual([]);
+    expect(names(await getSearchProducts(name))).not.toContain(name);
     expect(await getProductBySlug(row!.slug)).toBeNull();
     expect(await getPublishedProductSlugs()).not.toContain(row!.slug);
   });
@@ -253,6 +262,15 @@ describe('price, options and photos', () => {
     expect(detail.photos.map((photo) => photo.alt)).toEqual(['First', 'Second', 'Third']);
   });
 
+  it('says a piece is a sample when any of its own photos is', async () => {
+    const { product } = await listed({ name: `Stand ${unique()}` });
+    await addPhoto(product.id, 0);
+    const mine = async () => (await inShop()).find((one) => one.id === product.id)!.sample;
+    expect(await mine()).toBe(false);
+    await addPhoto(product.id, 2, { sample: true });
+    expect(await mine()).toBe(true);
+  });
+
   it('has no photos when none were added', async () => {
     const { product } = await listed({ name: `Plain ${unique()}` });
     const found = (await inShop()).find((one) => one.id === product.id)!;
@@ -292,7 +310,7 @@ describe('search', () => {
     for (const term of [`zephyr ${tag}`, `wovenwind ${tag}`, category!.name, `zc-${tag}`, 'rose gold', '92.5']) {
       expect((await getSearchProducts(term)).map((one) => one.id), term).toContain(product.id);
     }
-    expect((await getSearchProducts(`nothing-${tag}-nothing`)).map((one) => one.id)).not.toContain(product.id);
+    expect((await getSearchProducts('xqzv-wjkq')).map((one) => one.id)).not.toContain(product.id);
   });
 
   it('searches the silver category finish of a calculator product', async () => {
@@ -322,22 +340,179 @@ describe('search', () => {
   });
 });
 
-describe('filters', () => {
-  it('filters by purity, finish and price (the price now)', async () => {
-    const category = await addCategory(`Filters ${unique()}`, `filters-${unique()}`);
-    const cheap = await listed({ name: `Cheap ${unique()}`, categoryId: category.id, purity: '92.5', finish: 'plain' }, { ...priceColumns, priceFinalPaise: 50000 });
-    const dear = await listed({ name: `Dear ${unique()}`, categoryId: category.id, purity: '80', finish: 'oxidised' }, { ...priceColumns, priceFinalPaise: 250000 });
-    const idsOf = async (filters: Parameters<typeof getProductsByCategory>[1]) => (await getProductsByCategory(category.id, filters)).map((one) => one.id);
-    expect(await idsOf({})).toHaveLength(2);
-    expect(await idsOf({ purity: '80' })).toEqual([dear.product.id]);
-    expect(await idsOf({ finish: 'plain' })).toEqual([cheap.product.id]);
-    expect(await idsOf({ minPricePaise: 100000 })).toEqual([dear.product.id]);
-    expect(await idsOf({ maxPricePaise: 100000 })).toEqual([cheap.product.id]);
-    expect(await idsOf({ minPricePaise: 60000, maxPricePaise: 200000 })).toEqual([]);
-    // An unpriced product never passes a price filter.
-    const unpriced = await listed({ name: `Unpriced ${unique()}`, categoryId: category.id }, {});
-    expect(await idsOf({})).toContain(unpriced.product.id);
-    expect(await idsOf({ minPricePaise: 0 })).not.toContain(unpriced.product.id);
+describe('search that forgives spelling', () => {
+  const tag = unique();
+  const ids = (found: { id: string }[]) => found.map((one) => one.id);
+
+  it('finds "Ghungroo anklets" from "ankelt" and jhumkas from "jhumkas" or "jumkas"', async () => {
+    const anklets = await listed({ name: 'Ghungroo anklets', description: 'Bells on a strap.' });
+    const jhumkas = await listed({ name: 'Jhumkas', description: 'Bells on a hook.' });
+    expect(ids(await getSearchProducts('ankelt'))).toContain(anklets.product.id);
+    expect(ids(await getSearchProducts('jhumkas'))).toContain(jhumkas.product.id);
+    expect(ids(await getSearchProducts('jumkas'))).toContain(jhumkas.product.id);
+    expect(ids(await getSearchProducts('ghungru'))).toContain(anklets.product.id);
+  });
+
+  it('finds nothing for "zzzz"', async () => {
+    expect(await getSearchProducts('zzzz')).toEqual([]);
+  });
+
+  it('puts the exact name first, then names that start with the words, then names that contain them, then the rest', async () => {
+    const contains = await listed({ name: `Wide kada ${tag}` });
+    const starts = await listed({ name: `Kada ${tag} wide` });
+    const exact = await listed({ name: `Kada ${tag}` });
+    const similar = await listed({ name: `Kadaa ${tag.slice(0, 3)}x`, description: 'Unrelated.' });
+    const found = ids(await getSearchProducts(`kada ${tag}`));
+    expect(found.slice(0, 3)).toEqual([exact.product.id, starts.product.id, contains.product.id]);
+    // Close in spelling only, so it comes after every name that holds the words.
+    expect(found).toContain(similar.product.id);
+    expect(found.indexOf(similar.product.id)).toBeGreaterThan(2);
+  });
+
+  it('orders the similar ones by how close they are, then by name', async () => {
+    const near = await listed({ name: `Payal ${tag}` });
+    const nearer = await listed({ name: `Payals ${tag}` });
+    const found = ids(await getSearchProducts('payals'));
+    expect(found.indexOf(nearer.product.id)).toBeLessThan(found.indexOf(near.product.id));
+  });
+
+  it('also compares with the name of the collection', async () => {
+    const category = await addCategory(`Payals ${tag}`, `payals-${tag.toLowerCase()}`);
+    const { product } = await listed({ name: `Plain item ${tag}`, categoryId: category.id });
+    expect(ids(await getSearchProducts('paials'))).toContain(product.id);
+    expect((await getSearchSuggestions('paials')).collections.map((one) => one.slug)).toContain(category.slug);
+  });
+
+  it('never shows a draft or an archived product, even to a close spelling', async () => {
+    const draft = await f.withSize(f.draft({ name: 'Mangalsutra draft', tracking: 'count' }), priceColumns);
+    const archived = await f.withSize(f.draft({ name: 'Mangalsutra gone', tracking: 'count' }), priceColumns);
+    await f.setState(archived.product.id, 'archived');
+    const hidden = [draft.product.id, archived.product.id];
+    for (const term of ['mangalsutra', 'mangalsuthra', 'mangalsutra draft']) {
+      expect(ids(await getSearchProducts(term)).filter((id) => hidden.includes(id)), term).toEqual([]);
+      expect(ids((await getSearchSuggestions(term)).products).filter((id) => hidden.includes(id)), term).toEqual([]);
+    }
+  });
+
+  it('reads a percent sign as text: it finds only names that hold one', async () => {
+    await listed({ name: `Plain pass ${tag}` });
+    for (const found of await getSearchProducts('%')) expect(found.name).toContain('%');
+    for (const found of (await getSearchSuggestions('%%')).products) expect(found.name).toContain('%');
+  });
+
+  it('treats a query that looks like SQL as plain words', async () => {
+    const attack = "'; drop table catalog_products; --";
+    expect(Array.isArray(await getSearchProducts(attack))).toBe(true);
+    await getSearchSuggestions(attack);
+    const [{ count }] = (await db.execute(sql`select count(*)::int as count from catalog_products`)) as unknown as [{ count: number }];
+    expect(count).toBeGreaterThan(0);
+  });
+
+  it('offers only collections that have a published piece', async () => {
+    // Random, so it is not close in spelling to the other tests' made-up words.
+    const word = `Qzv${randomUUID().slice(0, 8)}`;
+    await addCategory(`${word} empty`, `${word.toLowerCase()}-empty`);
+    const full = await addCategory(`${word} full`, `${word.toLowerCase()}-full`);
+    const drafted = await addCategory(`${word} draft`, `${word.toLowerCase()}-draft`);
+    await listed({ name: 'Band', categoryId: full.id });
+    await f.make(f.draft({ name: 'Unfinished', categoryId: drafted.id }));
+    expect((await getSearchSuggestions(word)).collections.map((one) => one.slug)).toEqual([full.slug]);
+  });
+
+  it('caps search results at the most a list shows', async () => {
+    // Random, so it is not close in spelling to the other tests' made-up words.
+    const word = `Wvx${randomUUID().slice(0, 8)}`;
+    const { product } = await listed({ name: `${word} 0` });
+    const [row] = await db.select().from(catalogProducts).where(eq(catalogProducts.id, product.id));
+    const copies = Array.from({ length: MOST_SHOWN }, (_, i) => ({ ...row!, id: randomUUID(), code: `${word}C${i}`.toUpperCase(), name: `${word} ${i + 1}` }));
+    await db.insert(catalogProducts).values(copies);
+    expect(await getSearchProducts(word)).toHaveLength(MOST_SHOWN);
+  });
+
+  it('gives at most six products and three collections for the suggestion list', async () => {
+    const many = unique();
+    for (let index = 0; index < 8; index += 1) await listed({ name: `Chime ${many} ${index}` });
+    const found = await getSearchSuggestions(`chime ${many}`);
+    expect(found.products).toHaveLength(6);
+    for (let index = 0; index < 4; index += 1) {
+      const chimes = await addCategory(`Chimes ${many} ${index}`, `chimes-${many.toLowerCase()}-${index}`);
+      await listed({ name: `Piece ${index}`, categoryId: chimes.id });
+    }
+    expect((await getSearchSuggestions(`chimes ${many}`)).collections).toHaveLength(3);
+  });
+
+  it('asks the database the same number of times for the suggestion list, however many products', async () => {
+    const queries: string[] = [];
+    const [{ drizzle }, { default: postgres }] = await Promise.all([import('drizzle-orm/postgres-js'), import('postgres')]);
+    const client = postgres(databaseUrl('argiva_it_e2e'), { max: 4, onnotice: () => {} });
+    const counting = drizzle(client, { logger: { logQuery: (query) => void queries.push(query) } });
+    const word = `Tinkle${unique()}`;
+    const asked = async (matches: number) => {
+      queries.length = 0;
+      expect((await getSearchSuggestions(word, counting as never)).products).toHaveLength(matches);
+      return queries.length;
+    };
+    try {
+      await listed({ name: `${word} first` });
+      const withOne = await asked(1);
+      for (let index = 0; index < 5; index += 1) await listed({ name: `${word} more ${index}` });
+      expect(await asked(6)).toBe(withOne);
+    } finally {
+      await client.end();
+    }
+  });
+
+  it('applies the similarity migration twice without a fault', async () => {
+    const text = readFileSync(new URL('../../../../packages/db/drizzle/0009_search_similarity.sql', import.meta.url), 'utf8');
+    await db.execute(sql.raw(text));
+    await db.execute(sql.raw(text));
+    const [{ found }] = (await db.execute(sql`select count(*)::int as found from pg_extension where extname = 'pg_trgm'`)) as unknown as [{ found: number }];
+    expect(found).toBe(1);
+  });
+});
+
+describe('what the sitemap needs', () => {
+  it('gives each published piece its last change and whether it is a sample', async () => {
+    const real = await listed({ name: `Mapped ${unique()}` });
+    const draft = await f.withSize(f.draft({ name: `Unmapped ${unique()}`, tracking: 'count' }), priceColumns);
+    const rows = await getSitemapProducts();
+    const row = rows.find((one) => one.slug === real.product.code.toLowerCase());
+    expect(row).toMatchObject({ sample: false });
+    expect(row!.updatedAt).toBeInstanceOf(Date);
+    expect(rows.map((one) => one.slug)).not.toContain(draft.product.code.toLowerCase());
+  });
+});
+
+describe('what the lists need', () => {
+  it('gives the collection, publishing date and the occasions still in use', async () => {
+    const category = await addCategory(`Lists ${unique()}`, `lists-${unique()}`);
+    const { product } = await listed({ name: `Listed ${unique()}`, categoryId: category.id });
+    const publishedAt = new Date('2026-11-01T00:00:00Z');
+    await db.update(catalogProducts).set({ publishedAt }).where(eq(catalogProducts.id, product.id));
+    const [live] = await db.insert(occasions).values({ name: `Live ${unique()}` }).returning();
+    const [retired] = await db.insert(occasions).values({ name: `Retired ${unique()}`, retired: true }).returning();
+    try {
+      await db.insert(catalogProductOccasions).values([
+        { productId: product.id, occasionId: live!.id },
+        { productId: product.id, occasionId: retired!.id },
+      ]);
+      const [found] = await getProductsByCategory(category.id);
+      expect(found).toMatchObject({ categorySlug: category.slug, categoryName: category.name, occasions: [live!.name] });
+      expect(found!.publishedAt).toEqual(publishedAt);
+    } finally {
+      await db.delete(catalogProductOccasions).where(eq(catalogProductOccasions.productId, product.id));
+      await db.delete(occasions).where(inArray(occasions.id, [live!.id, retired!.id]));
+    }
+  });
+
+  it('getShopProducts gives every published product and no draft', async () => {
+    const other = await addCategory(`Shop all ${unique()}`, `shop-all-${unique()}`);
+    const one = await listed({ name: `All one ${unique()}` });
+    const two = await listed({ name: `All two ${unique()}`, categoryId: other.id });
+    const draft = await f.withSize(f.draft({ name: `All draft ${unique()}`, tracking: 'count' }), priceColumns);
+    const ids = (await getShopProducts()).map((product) => product.id);
+    expect(ids).toEqual(expect.arrayContaining([one.product.id, two.product.id]));
+    expect(ids).not.toContain(draft.product.id);
   });
 });
 
@@ -351,19 +526,24 @@ describe('waits for the database', () => {
       const category = await addCategory(`Count ${unique()}`, `count-${unique()}`);
       const run = async () => {
         queries.length = 0;
-        await getProductsByCategory(category.id, undefined, counting as never);
-        const list = queries.length;
+        await getProductsByCategory(category.id, counting as never);
+        const all = queries.length;
+        queries.length = 0;
+        await getShopProducts(counting as never);
+        const everything = queries.length;
+        const list = all;
         queries.length = 0;
         await getSearchProducts('zzz-no-match', counting as never);
-        return { list, search: queries.length };
+        return { list, everything, search: queries.length };
       };
       await listed({ name: `Count one ${unique()}`, categoryId: category.id });
       const few = await run();
       for (let index = 0; index < 5; index += 1) await listed({ name: `Count more ${unique()}`, categoryId: category.id });
       const many = await run();
       expect(many).toEqual(few);
-      // One query for the products, then four sent together.
-      expect(many.list).toBeLessThanOrEqual(5);
+      // One query for the products, then five sent together (the fifth reads occasions).
+      expect(many.list).toBeLessThanOrEqual(6);
+      expect(many.everything).toBeLessThanOrEqual(6);
       expect(many.search).toBeLessThanOrEqual(1);
       queries.length = 0;
       await getProductBySlug(`nobody-${unique()}`.toLowerCase(), counting as never);

@@ -1,5 +1,6 @@
 // Runs the production build against one test database:
 // node e2e/start-server.mjs <port> <database> [google-stand-in]
+import { cpSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { databaseUrl } from './databases.mjs';
 import { E2E_AUTH_SECRET, E2E_GOOGLE } from './test-settings.mjs';
@@ -26,5 +27,12 @@ Object.assign(process.env, {
   PORT: port,
   HOSTNAME: '127.0.0.1',
 });
+
+// Next's standalone output leaves out `public` (the Dockerfile copies it), so copy it here too, or the
+// shop's pictures would not be served.
+cpSync(fileURLToPath(new URL('../public', import.meta.url)), fileURLToPath(new URL('../.next/standalone/apps/web/public', import.meta.url)), { recursive: true });
+
+// The same for the built scripts and styles, so the browser tests see the page as a shopper does.
+cpSync(fileURLToPath(new URL('../.next/static', import.meta.url)), fileURLToPath(new URL('../.next/standalone/apps/web/.next/static', import.meta.url)), { recursive: true });
 
 await import(fileURLToPath(new URL('../.next/standalone/apps/web/server.js', import.meta.url)));

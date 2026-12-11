@@ -1,0 +1,81 @@
+.gift {
+  --argiva-color-focus-default: var(--argiva-color-focus-inverse);
+  background: linear-gradient(160deg, var(--argiva-color-surface-inverse), var(--argiva-color-surface-inverse-raised));
+  color: var(--argiva-color-text-inverse);
+}
+
+.layout {
+  display: grid;
+  gap: var(--argiva-space-6);
+}
+
+.copy p {
+  margin: var(--argiva-space-4) 0 0;
+  max-width: 36ch;
+  color: var(--argiva-color-text-inverse-muted);
+  font-size: var(--argiva-font-size-lg);
+}
+
+.question {
+  margin: 0 0 var(--argiva-space-5);
+  padding: 0;
+  border: 0;
+}
+
+.question legend {
+  margin-bottom: var(--argiva-space-3);
+  padding: 0;
+  font-weight: var(--argiva-font-weight-strong);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--argiva-space-2);
+}
+
+.chips label {
+  position: relative;
+}
+
+.chips input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.chips span {
+  display: grid;
+  place-items: center;
+  min-width: var(--argiva-size-tap-min);
+  min-height: 2.9rem;
+  padding: 0.25rem 1.1rem;
+  border: 1.5px solid currentColor;
+  border-radius: var(--argiva-radius-control);
+}
+
+.chips input:checked + span {
+  border-color: var(--argiva-color-text-inverse);
+  background: var(--argiva-color-text-inverse);
+  color: var(--argiva-color-surface-inverse);
+  font-weight: var(--argiva-font-weight-strong);
+}
+
+.chips input:checked + span::before {
+  content: '✓';
+  margin-right: 0.4em;
+}
+
+.chips input:focus-visible + span {
+  outline: 3px solid var(--argiva-color-focus-default);
+  outline-offset: 3px;
+}
+
+@media (min-width: 56.25rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: var(--argiva-space-8);
+    align-items: center;
+  }
+}
