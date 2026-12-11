@@ -100,3 +100,4 @@ Plan approved by the owner. One agent per task, each reviewed.
 - [x] Task 8: search engines and sharing
 - Task 9 so far: speed, tap and accessibility checks with 200 sample products (search largest paint about 2.8 s simulated, 1.7 s applied: over the 2.5 s target in one method); look swap whole; 18 screenshots in redesign/part-2/; documents written. Final review: ready with fixes; all fixed and re-checked. Clean copy: install, build, lint, typecheck, unit, 965 integration, 264 browser (1 skipped by design) and Docker build pass.
 - [x] Task 9: checks and documents. Part 2 is ready for the owner to commit.
+- 2026-12-11: CI browser test (finish filter, phone) failed once: the test forced a click on the filter sheet while it was still sliding up. Removed the force in e2e/catalog.spec.ts; 60 of 60 passes locally. No other spec forces clicks.

@@ -19,7 +19,7 @@ async function applyInSheet(page: Page, fill: (sheet: ReturnType<Page['getByRole
 test('the finish filter narrows the collection, lives in the address and can be removed', async ({ page }) => {
   await openChains(page);
 
-  await applyInSheet(page, (sheet) => sheet.getByRole('radio', { name: 'Plain', exact: true }).check({ force: true }));
+  await applyInSheet(page, (sheet) => sheet.getByRole('radio', { name: 'Plain', exact: true }).check());
   await expect(page).toHaveURL(/finish=plain/);
   await expect(product(page, 'Test Fixed Chain')).toBeVisible();
   await expect(product(page, 'Test Second Chain')).toBeHidden();
