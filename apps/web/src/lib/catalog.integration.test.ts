@@ -333,10 +333,12 @@ describe('search', () => {
   it('prices what it finds, and does not find drafts', async () => {
     const tag = unique();
     const { product } = await listed({ name: `Findable ${tag}` });
-    await f.withSize(f.draft({ name: `Findable draft ${tag}`, tracking: 'count' }), priceColumns);
+    const { product: draft } = await f.withSize(f.draft({ name: `Findable draft ${tag}`, tracking: 'count' }), priceColumns);
     const found = await getSearchProducts(`findable ${tag}`);
-    expect(found.map((one) => one.id)).toEqual([product.id]);
-    expect(found[0]!.price).toMatchObject({ paise: 82400 });
+    // Other tests share this database and their names can be alike, so look for ours and not for "only ours".
+    expect(found.map((one) => one.id)).toContain(product.id);
+    expect(found.map((one) => one.id)).not.toContain(draft.id);
+    expect(found.find((one) => one.id === product.id)!.price).toMatchObject({ paise: 82400 });
   });
 });
 
