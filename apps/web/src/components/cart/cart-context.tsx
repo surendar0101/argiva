@@ -4,12 +4,15 @@ import type { ReactNode } from 'react';
 import { createContext, useContext, useState, useSyncExternalStore } from 'react';
 
 export interface CartItem {
+  /** The id of the option chosen: `size:<id>` or `piece:<id>`. Bags saved earlier hold old product ids. */
   variantId: string;
   productName: string;
   variantName: string;
   pricePaise: number;
   quantity: number;
   imageUrl: string;
+  /** How many can be added; a piece is 1. Absent in bags saved earlier. */
+  maxQuantity?: number;
 }
 
 interface CartContextValue {
@@ -62,6 +65,16 @@ function isCartItem(value: unknown): value is CartItem {
   );
 }
 
+const capped = (quantity: number, maxQuantity: number | undefined): number =>
+  maxQuantity === undefined ? quantity : Math.min(quantity, maxQuantity);
+
+/** A saved quantity above its saved limit is brought down to it. */
+function withReadableLimit(item: CartItem): CartItem {
+  const { maxQuantity, ...rest } = item;
+  if (!Number.isSafeInteger(maxQuantity) || (maxQuantity as number) < 1) return rest;
+  return { ...item, quantity: capped(item.quantity, maxQuantity) };
+}
+
 function parseCart(serialized: string | null): CartItem[] {
   if (!serialized) return EMPTY_CART;
 
@@ -78,7 +91,7 @@ function parseCart(serialized: string | null): CartItem[] {
     return EMPTY_CART;
   }
 
-  const validItems = parsed.filter(isCartItem);
+  const validItems = parsed.filter(isCartItem).map(withReadableLimit);
   if (validItems.length !== parsed.length) {
     console.warn('Malformed saved cart entries were ignored.');
   }
@@ -144,11 +157,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     updateCart((current) => {
       const existing = current.find((i) => i.variantId === item.variantId);
       if (existing) {
+        const maxQuantity = item.maxQuantity ?? existing.maxQuantity;
         return current.map((i) =>
-          i.variantId === item.variantId ? { ...i, quantity: i.quantity + item.quantity } : i
+          i.variantId === item.variantId
+            ? { ...i, ...item, ...(maxQuantity === undefined ? {} : { maxQuantity }), quantity: capped(i.quantity + item.quantity, maxQuantity) }
+            : i,
         );
       }
-      return [...current, item];
+      return [...current, { ...item, quantity: capped(item.quantity, item.maxQuantity) }];
     });
   };
 
@@ -161,7 +177,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       removeItem(variantId);
       return;
     }
-    updateCart((current) => current.map((i) => (i.variantId === variantId ? { ...i, quantity } : i)));
+    updateCart((current) =>
+      current.map((i) => (i.variantId === variantId ? { ...i, quantity: capped(quantity, i.maxQuantity) } : i)),
+    );
   };
 
   const clearCart = () => {

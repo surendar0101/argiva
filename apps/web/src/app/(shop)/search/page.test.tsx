@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '@argiva/ui';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { catalogProduct, option } from '../../../../test/shop-fixtures';
 import { getSearchProducts } from '../../../lib/catalog';
 import SearchPage from './page';
 
@@ -8,17 +9,13 @@ vi.mock('../../../lib/catalog', () => ({
   getSearchProducts: vi.fn(),
 }));
 
-const searchResult = {
+const searchResult = catalogProduct({
   id: 'product-chain',
-  variantId: 'variant-chain-20',
   name: 'Classic Curb Silver Chain',
   slug: 'classic-curb-silver-chain',
-  pricePaise: 210825,
-  purity: '92.5' as const,
-  purityVerified: true,
-  finish: 'plain' as const,
-  weightGrams: 18.2,
-};
+  price: { paise: 210825, wasPaise: null, from: false },
+  options: [option({ pricePaise: 210825 })],
+});
 
 async function renderSearch(query?: string) {
   const page = await SearchPage({
@@ -46,7 +43,7 @@ describe('SearchPage', () => {
   test('prompts shoppers to enter a query without fetching the full catalog', async () => {
     await renderSearch();
 
-    expect(screen.getByText(/enter a product name, finish, silver composition or sku/i)).toBeInTheDocument();
+    expect(screen.getByText(/enter a product name, finish, silver composition or code/i)).toBeInTheDocument();
     expect(getSearchProducts).not.toHaveBeenCalled();
   });
 
@@ -59,7 +56,7 @@ describe('SearchPage', () => {
   });
 
   test('shows a result whose price is unavailable', async () => {
-    vi.mocked(getSearchProducts).mockResolvedValueOnce([{ ...searchResult, pricePaise: null }]);
+    vi.mocked(getSearchProducts).mockResolvedValueOnce([{ ...searchResult, price: null }]);
 
     await renderSearch('curb');
 

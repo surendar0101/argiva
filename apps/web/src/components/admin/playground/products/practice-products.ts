@@ -11,6 +11,7 @@ export { PhotoUrls } from './photo-urls';
 export { setPublished } from './publish-actions';
 export { saveOffer } from './offer-actions';
 export { decideRequest, decideRequests, publishPrices, savePrice, saveSettings, saveSilver, suggestPrice } from './price-actions';
+export { saveWhatsapp } from './whatsapp-action';
 export { pieceRateRows, reviewRows } from './review';
 export { sampleProducts } from './samples';
 export { addPieces, movePiece, saveSizes, setLowStockLimit, setQuantity, updatePiece } from './stock-actions';

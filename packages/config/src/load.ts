@@ -14,6 +14,8 @@ export interface AppConfig {
   databaseUrl: string;
   storage: StorageConfig;
   defaultThemeId: ThemeId;
+  /** The look the shop wears (SHOP_LOOK_ID). The admin keeps `defaultThemeId`. */
+  shopLookId: ThemeId;
   /** Sign-in settings. Optional here because migrate and seed run without them; the web app calls `requireAuthConfig`. */
   auth?: AuthConfig;
   /**
@@ -66,6 +68,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     databaseUrl: env.DATABASE_URL,
     storage: storageFrom(env),
     defaultThemeId: env.DEFAULT_THEME_ID,
+    shopLookId: env.SHOP_LOOK_ID,
     ...(env.AUTH_SECRET ? { auth: authFrom(env, env.AUTH_SECRET) } : {}),
     trustedProxyRanges: env.TRUSTED_PROXY_RANGES ?? [],
     ...(env.EDGE_SHARED_SECRET ? { edgeSecret: env.EDGE_SHARED_SECRET } : {}),

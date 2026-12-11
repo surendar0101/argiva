@@ -30,6 +30,7 @@ jobs:
       GOOGLE_CLIENT_SECRET_NAME: ${{ vars.GOOGLE_CLIENT_SECRET_NAME }}
       # Optional comma-separated CIDR ranges of proxies in front of the site (such as Cloudflare's).
       TRUSTED_PROXY_RANGES: ${{ vars.TRUSTED_PROXY_RANGES }}
+      SHOP_LOOK_ID: ${{ vars.SHOP_LOOK_ID }}
       # Optional: the name of the Secret Manager secret shared with the Cloudflare forwarder. When
       # set, the site refuses requests that do not carry it. Never the secret itself.
       EDGE_SHARED_SECRET_NAME: ${{ vars.EDGE_SHARED_SECRET_NAME }}
@@ -98,8 +99,8 @@ jobs:
             process.exit(problems.length === 0 ? 0 : 1);
           ' || fail "Correct the settings named above in this GitHub environment, then run the deploy again."
           # The release step separates its settings with this character.
-          for value in "$APP_ENV" "$APP_BASE_URL" "$INSTAGRAM_URL" "$GOOGLE_CLIENT_ID" "$R2_ACCOUNT_ID" "$R2_BUCKET"; do
-            [[ "$value" != *"|"* ]] || fail "APP_ENV, APP_BASE_URL, INSTAGRAM_URL, GOOGLE_CLIENT_ID, R2_ACCOUNT_ID and R2_BUCKET must not contain |"
+          for value in "$APP_ENV" "$APP_BASE_URL" "$INSTAGRAM_URL" "$GOOGLE_CLIENT_ID" "$R2_ACCOUNT_ID" "$R2_BUCKET" "$SHOP_LOOK_ID"; do
+            [[ "$value" != *"|"* ]] || fail "APP_ENV, APP_BASE_URL, INSTAGRAM_URL, GOOGLE_CLIENT_ID, R2_ACCOUNT_ID, R2_BUCKET and SHOP_LOOK_ID must not contain |"
           done
       - uses: actions/checkout@v4
         with:
@@ -165,6 +166,9 @@ jobs:
           fi
           if [ -n "$TRUSTED_PROXY_RANGES" ]; then
             settings="$settings|TRUSTED_PROXY_RANGES=$TRUSTED_PROXY_RANGES"
+          fi
+          if [ -n "$SHOP_LOOK_ID" ]; then
+            settings="$settings|SHOP_LOOK_ID=$SHOP_LOOK_ID"
           fi
           gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" \
             --service-account "$RUNTIME_SA" --allow-unauthenticated --port 8080 \

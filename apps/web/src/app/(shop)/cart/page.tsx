@@ -65,6 +65,7 @@ export default function CartPage() {
                       <button
                         type="button"
                         aria-label={`Increase quantity for ${item.productName}`}
+                        disabled={item.maxQuantity !== undefined && item.quantity >= item.maxQuantity}
                         onClick={() => updateQuantity(item.variantId, item.quantity + 1)}
                       >
                         +

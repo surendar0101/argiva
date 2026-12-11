@@ -8,6 +8,7 @@ import { AdminForm, CheckboxField, Field, SelectField } from '../../admin-form';
 import styles from '../../admin.module.css';
 import { CategoryEditor } from '../../pricing/category-editor';
 import { SaveStatus } from '../../pricing/save-status';
+import { WhatsappForm } from '../../whatsapp-form';
 import { useAdminAction } from '../../use-admin-action';
 import own from '../playground.module.css';
 import type { PracticeAnswers } from './practice-answers';
@@ -89,6 +90,10 @@ export function ValuesView({ state, tryAs, answers, said }: { state: PracticePro
       </details>
       <h3>Rounding and GST</h3>
       <RoundingForm state={state} answers={answers} />
+      <WhatsappForm
+        action={answers.saveWhatsapp}
+        initial={{ enabled: state.whatsapp.enabled, number: state.whatsapp.number ? `+${state.whatsapp.number}` : '', version: 0 }}
+      />
     </>
   );
 }

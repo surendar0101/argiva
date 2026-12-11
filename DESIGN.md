@@ -108,6 +108,8 @@ components:
 
 > **Source of truth:** values come from [packages/design-tokens](packages/design-tokens/README.md). The frontmatter above mirrors the default theme, `quiet-luxury`. If the two disagree, the token package wins; update this file after changing tokens. UI code reads only `--argiva-*` CSS variables and never uses hex literals.
 
+> **The shop now wears `chandni`**, not `quiet-luxury` ([ADR 0022](docs/adr/0022-shop-core-and-looks.md)). Until Part 2 of the redesign rewrites this file, what follows describes the admin; for the shop follow the [redesign design](docs/superpowers/specs/2026-12-11-redesign-design.md).
+
 ## Overview
 
 **Creative North Star: "The Silversmith's Ledger"**

@@ -1,13 +1,13 @@
 // Photos of products and pieces: uploads, replacing, ordering, removing and descriptions. Runs
 // against the throwaway Postgres (pnpm test:integration), with a local storage folder per run.
-import { catalogPhotos, catalogPhotoUploads, rateLimits, sessions, twoFactors, users } from '@argiva/db';
+import { catalogPhotos, catalogPhotoUploads, catalogProducts, rateLimits, sessions, twoFactors, users } from '@argiva/db';
 import { and, asc, eq, isNull, like, sql } from 'drizzle-orm';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { catalogFixtures, db, NOWHERE, ok } from '../../../test/catalog-fixtures';
+import { catalogFixtures, db, NOWHERE, ok, priceColumns } from '../../../test/catalog-fixtures';
 import { ACTION_LIMITS } from '../auth/action-limits';
 import type { AdminSession, Viewer } from '../auth/guard';
 import { MAX_WAITING_PHOTOS } from '../photos/waiting';
@@ -16,6 +16,8 @@ import type { PhotoStorage } from '../storage';
 import { MAX_PHOTOS, type PhotoDeps } from './photo-shared';
 import { cancelUpload, finishUpload, removeExpiredUploads, requestUpload } from './photo-uploads';
 import { removePhoto, reorderPhotos, setPhotoAlt } from './photos';
+import { publishProduct } from './publishing';
+import { removeSamples } from '../sample-shop';
 
 const f = catalogFixtures('photos');
 let folder = '';
@@ -626,6 +628,24 @@ describe('replacing a photo', () => {
     expect(await exists(`${after.keyPrefix}/300.webp`)).toBe(true);
     expect(await photosOf(p.id)).toHaveLength(MAX_PHOTOS);
     expect((await f.audit(p.id)).at(-1)).toMatchObject({ action: 'photo.replaced', details: { photoId: target.photoId } });
+  });
+
+  it('clears the sample mark: it can be published in production, and the sample-shop leaves the product alone', async () => {
+    const draft = f.draft({ tracking: 'count', description: 'A plain band.', careInstructions: 'Keep dry.', code: 'SAMPLE-7001' });
+    const { product: p } = await f.withSize(draft, priceColumns);
+    const photo = await addPhoto(f.owner, p.id);
+    await db.update(catalogPhotos).set({ sample: true }).where(eq(catalogPhotos.id, photo.photoId));
+    const target = { id: p.id, expectedVersion: await version(p.id) };
+    expect(await publishProduct(f.owner, target, { db, production: true })).toMatchObject({ ok: false, reason: 'sample_photo' });
+
+    const { uploadId } = await upload(f.owner, p.id, { replacesPhotoId: photo.photoId });
+    ok(await finishUpload(await as(f.owner), { uploadId }, deps));
+    expect((await photoRow(photo.photoId))!.sample).toBe(false);
+
+    const result = await removeSamples({ db, storage, appEnv: 'local' });
+    expect(result.skipped).toContain('SAMPLE-7001');
+    expect((await db.select().from(catalogProducts).where(eq(catalogProducts.id, p.id))).length).toBe(1);
+    expect(await publishProduct(f.owner, { id: p.id, expectedVersion: await version(p.id) }, { db, production: true })).toMatchObject({ ok: true });
   });
 
   it('must replace a photo of the same piece', async () => {

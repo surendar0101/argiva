@@ -81,6 +81,7 @@ It does not check: the limit of 5, that positions are different or without gaps,
 - `0004_dry_meggan.sql`: the product, stock and price tables. It creates new tables (with their keys and indexes) and changes no existing table.
 - `0005_vengeful_victor_mancha.sql`: the two photo tables; empty `published_at` and `published_by` columns on `catalog_products`; and a unique rule on `catalog_pieces (id, product_id)` for the photos' keys (it includes the primary key, so no row can break it). drizzle-kit wrote that rule after the keys that need it, which PostgreSQL refuses, so the statement was moved up by hand. Check the order if you regenerate this file.
 - `0006_gray_triton.sql`: the `catalog_offers` table, and an index on `audit_logs (created_at desc, id desc)` for the history screen.
+- `0007_boring_misty_knight.sql`: the `sample` column on `catalog_photos` (default false), for stand-in photos that the live site must never show or publish.
 
 All only add things, so the previous app version keeps working. A local database that applied an earlier version of `0002` during development must be [reset](../../docs/runbook.md#storefront-schema-and-content-readiness).
 

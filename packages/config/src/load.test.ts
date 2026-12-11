@@ -30,8 +30,14 @@ describe('loadConfig', () => {
       databaseUrl: valid.DATABASE_URL,
       storage: { driver: 'local', localDir: './.data/uploads' },
       defaultThemeId: 'quiet-luxury',
+      shopLookId: 'chandni',
       trustedProxyRanges: [],
     });
+  });
+
+  it('uses SHOP_LOOK_ID for the shop look and refuses unknown looks', () => {
+    expect(loadConfig({ ...valid, SHOP_LOOK_ID: 'warm-craft' }).shopLookId).toBe('warm-craft');
+    expect(problemsOf({ ...valid, SHOP_LOOK_ID: 'nope' }).join('\n')).toContain('SHOP_LOOK_ID');
   });
 
   it('includes an optional configured Instagram URL', () => {

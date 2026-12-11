@@ -41,6 +41,8 @@ export interface PricingDeps {
   db: Database;
   /** The time dates are read against (offers); the real time unless a test says otherwise. */
   now?: () => Date;
+  /** Whether this is the live site, where sample photos are not allowed; read from the setup unless a test says. */
+  production?: boolean;
 }
 
 export const defaultDeps = (): PricingDeps => ({ db: getDb() });

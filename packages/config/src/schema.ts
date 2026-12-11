@@ -41,6 +41,9 @@ export const envSchema = z
     DEFAULT_THEME_ID: z
       .custom<ThemeId>((v) => typeof v === 'string' && isThemeId(v), { message: 'must be a registered theme id' })
       .default(defaultThemeId),
+    SHOP_LOOK_ID: z
+      .custom<ThemeId>((v) => typeof v === 'string' && isThemeId(v), { message: 'must be a registered theme id' })
+      .default('chandni'),
     AUTH_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
     EDGE_SHARED_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
     GOOGLE_CLIENT_ID: optionalText,

@@ -33,6 +33,7 @@ import {
   saveOffer,
   savePrice,
   saveProducts,
+  saveWhatsapp,
   saveSilver,
   type Outcome,
   type PracticeProducts,
@@ -481,6 +482,32 @@ describe('offers kept on the device', () => {
     expect(read!.offers).toEqual([]);
     const storage = { getItem: () => JSON.stringify(old), setItem: () => {}, removeItem: () => {} };
     expect(loadProducts(storage)).toEqual({ state: sampleProducts(), warning: null });
+  });
+
+  it('reads practice saved before Ask on WhatsApp existed as off with no number, and damaged values the same', () => {
+    const old = kept(sampleProducts());
+    delete old.whatsapp;
+    expect(readStored(old)).toEqual(sampleProducts());
+    expect(readStored(old)!.whatsapp).toEqual({ enabled: false, number: '' });
+    for (const whatsapp of ['broken', { enabled: 'yes' }, { enabled: true, number: 5 }]) {
+      expect(readStored({ ...old, whatsapp })!.whatsapp).toEqual({ enabled: false, number: '' });
+    }
+  });
+
+  it('keeps the practice WhatsApp setting through a save and a load, and refuses like the real one', () => {
+    const start = sampleProducts();
+    expect(saveWhatsapp(start, 'owner', { enabled: true, number: '' })).toEqual({ ok: false, message: MESSAGES.whatsapp_number_required });
+    expect(saveWhatsapp(start, 'owner', { enabled: false, number: 'abc' })).toEqual({ ok: false, message: MESSAGES.invalid_whatsapp_number });
+    expect(saveWhatsapp(start, 'owner', { enabled: false, number: '' })).toEqual({ ok: false, message: MESSAGES.nothing_changed });
+    for (const role of ['manager', 'catalog_editor'] as const) {
+      expect(saveWhatsapp(start, role, { enabled: true, number: '9876543210' }).ok).toBe(false);
+    }
+    const state = done(saveWhatsapp(start, 'owner', { enabled: true, number: '+91 98765-43210' }));
+    expect(state.whatsapp).toEqual({ enabled: true, number: '919876543210' });
+    const values = new Map<string, string>();
+    const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => void values.set(key, value), removeItem: (key: string) => void values.delete(key) };
+    expect(saveProducts(storage, state)).toBeNull();
+    expect(loadProducts(storage)).toEqual({ state, warning: null });
   });
 
   it('keeps a saved offer and a waiting request through a save and a load', () => {

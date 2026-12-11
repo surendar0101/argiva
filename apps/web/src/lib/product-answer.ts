@@ -1,5 +1,5 @@
 /** Turns a product or list service's refusal into what its form shows. */
-import type { PricingFormState } from '../components/admin/form-state';
+import type { PricingFormState } from './form-state';
 import type { PricingRefusal, PricingRefusalReason } from '../server/admin/pricing-shared';
 import { OUT_OF_STEP } from './pricing-answer';
 

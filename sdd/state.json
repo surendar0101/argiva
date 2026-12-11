@@ -1,7 +1,7 @@
 {
   "$comment": "Single source of truth for resuming ARGIVA work in any agentic editor. Update after every decision or completed task.",
   "project": "ARGIVA Silvers e-commerce platform",
-  "updated": "2026-12-10",
+  "updated": "2026-12-11",
   "sources": {
     "prompt": ".github/prompts/scaffold-argiva.prompt.md",
     "brandContent": "docs/brand-content.md",
@@ -21,10 +21,10 @@
     "Free tiers only for the whole system; nothing paid unless the business booms (owner, 2026-12-10). Domain renewal and per-sale payment fees are the only known exceptions.",
     "Work faster without lowering quality: batch questions and owner steps, decide conventional things, don't wait for 'go' between agreed stages (owner, 2026-12-10)."
   ],
-  "currentPhase": "stage-4-shop-update",
-  "currentStep": "2026-12-10: Stage 3 MERGED. Package warnings fixed on local branch package-fixes (uncommitted; audit clean). Stage 4 (shop update) design started.",
+  "currentPhase": "redesign",
+  "currentStep": "2026-12-11: Redesign Part 1 (groundwork) COMPLETE on branch redesign-groundwork, uncommitted; all checks pass. Waiting for the owner to commit and merge. Next: plan Part 2 (home, collections, search).",
   "awaitingOwner": [
-    "Owner: commit and merge the package fixes (branch package-fixes, already created locally).",
+    "REDESIGN: commit and merge Part 1 (branch redesign-groundwork), then look at staging.",
     "Owner will test staging and the admin later (create first Owner: docs/setup.md section 8).",
     "Optional (does not block): trim sdd/state.json (about 55 KB, read every session) by moving finished history into the sdd logs. Recommended: yes.",
     "Decide (does not block): should a signed-in session also end after a maximum time (for example 12 hours), even when active? Today it ends only after 30 minutes idle. Recommended: yes, 12 hours.",
@@ -190,8 +190,8 @@
     "[todo] By 2027-01-24: with the owner, check Google Billing Reports with promotional credits unticked; real cost should be about zero before the credit ends on 2027-01-31",
     "[done] 2026-12-10: Stage 3 built and merged (PR 11)",
     "[todo] On staging: time publishing about 200 prices (review item M7)",
-    "[todo] Stage 4, shop update: design next",
-    "[done] 2026-12-10: flagged packages updated with pnpm overrides; pnpm audit finds nothing; tests pass (awaiting merge)"
+    "[todo] After the commit: update the code map (.ua/)",
+    "[todo] Redesign Part 2: plan home, collections and search"
   ],
   "phases": [
     {
@@ -746,6 +746,41 @@
     "subagentModels": {
       "date": "2026-12-10",
       "rule": "Sonnet for subagents; Opus only for a stage's final review and sign-in or payment reviews (AGENTS.md)"
+    },
+    "redesign": {
+      "date": "2026-12-11",
+      "summary": "See sdd/redesign.md. Up to checkout review only, payment type deferred; simple striking home, no film; build on existing UI and wording; one theme; design decoupled from a robust core; stock only as scenes or labelled staging samples."
+    },
+    "redesignLook": {
+      "date": "2026-12-11",
+      "look": "C Chandni (moonlight), with the tap-to-change opening from B",
+      "leadCollection": "anklets",
+      "customersComeFrom": [
+        "Instagram",
+        "WhatsApp and family",
+        "Google search",
+        "existing offline customers"
+      ],
+      "whatsapp": "business number exists; owner sends it later"
+    },
+    "redesignScope": {
+      "date": "2026-12-11",
+      "now": "Shop only: groundwork, home/collections/search, product page, bag + checkout + practice order",
+      "later": [
+        "admin redesign and speed",
+        "payment and orders",
+        "tracking",
+        "rest of roadmap"
+      ],
+      "whatsapp": "owner-controlled Yes/No switch in admin Settings, No at first",
+      "payment": "coming soon; practice order saves nothing"
+    },
+    "redesignApproved": {
+      "date": "2026-12-11",
+      "notes": [
+        "Looks must be pluggable and easy to change, e.g. for festivals: keep and use the existing theme system",
+        "Reuse working functionality; avoid rework"
+      ]
     }
   },
   "openItems": [
@@ -954,5 +989,41 @@
       7
     ],
     "tasksTotal": 7
+  },
+  "redesign": {
+    "plan": "docs/superpowers/plans/2026-12-11-redesign-discovery.md",
+    "log": "sdd/redesign.md",
+    "stepsDone": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "stopAfter": 5,
+    "noProductCode": false,
+    "spec": "docs/superpowers/specs/2026-12-11-redesign-design.md",
+    "parts": [
+      "1 groundwork",
+      "2 home, collections, search",
+      "3 product page",
+      "4 bag, checkout, practice order"
+    ],
+    "plan1": "docs/superpowers/plans/2026-12-11-redesign-1-groundwork.md",
+    "part1": {
+      "status": "complete-awaiting-commit",
+      "tasksDone": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "tasksTotal": 7,
+      "workspace": ".superpowers/sdd/2026-12-11-redesign-1-groundwork/",
+      "lastVerification": "2026-12-11 clean copy: build, lint, typecheck, unit web 1766/domain 256/config 89/pricing 86/db 73/ui 53/edge 44, integration 949, browser 202, docker build"
+    }
   }
 }

@@ -1,6 +1,6 @@
 import styles from './promise-section.module.css';
 
-const PROMISES = [
+const promises = (whatsapp: boolean) => [
   {
     title: 'Rooted in Legacy',
     description: 'Inspired by a family journey spanning three generations.',
@@ -15,17 +15,20 @@ const PROMISES = [
   },
   {
     title: 'A Personal Shopping Experience',
-    description: 'Browse online, complete your purchase securely or connect with us on WhatsApp for assistance.',
+    description: whatsapp
+      ? 'Browse online, complete your purchase securely or connect with us on WhatsApp for assistance.'
+      : 'Browse online and complete your purchase securely.',
   },
 ];
 
-export function PromiseSection() {
+/** `whatsapp` is whether Ask on WhatsApp is on: the last promise only mentions it then. */
+export function PromiseSection({ whatsapp }: { whatsapp: boolean }) {
   return (
     <section className={styles.section}>
       <div className={styles.container}>
         <h2 className={styles.title}>The ARGIVA Promise</h2>
         <div className={styles.grid}>
-          {PROMISES.map((promise) => (
+          {promises(whatsapp).map((promise) => (
             <div key={promise.title} className={styles.item}>
               <h3 className={styles.itemTitle}>{promise.title}</h3>
               <p className={styles.itemDescription}>{promise.description}</p>

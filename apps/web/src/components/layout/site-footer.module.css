@@ -30,7 +30,7 @@
 .brandName {
   font-family: var(--argiva-font-family-display);
   font-size: var(--argiva-font-size-2xl);
-  font-weight: var(--argiva-font-weight-strong);
+  font-weight: var(--argiva-font-weight-display);
   color: var(--argiva-color-text-primary);
   margin: 0 0 var(--argiva-space-2) 0;
 }
@@ -57,7 +57,7 @@
 
 .linksTitle {
   font-size: var(--argiva-font-size-sm);
-  font-weight: var(--argiva-font-weight-strong);
+  font-weight: var(--argiva-font-weight-display);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--argiva-color-text-primary);

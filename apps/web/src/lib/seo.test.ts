@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import sitemap from '../app/sitemap';
 import robots, { dynamic as robotsDynamic } from '../app/robots';
+import { option, productDetail } from '../../test/shop-fixtures';
 import type { ProductDetail } from './catalog';
 import {
   buildBreadcrumbJsonLd,
@@ -32,48 +33,19 @@ vi.mock('./policies', () => ({
   getPolicySlugs: vi.fn(() => Promise.resolve(mockState.policySlugs)),
 }));
 
-const product: ProductDetail = {
+const product: ProductDetail = productDetail({
   id: 'product-chain',
   name: 'Classic Curb Silver Chain',
   slug: 'classic-curb-silver-chain',
   description: 'A silver chain for everyday wear.',
   searchTitle: 'Classic Curb Chain | ARGIVA Silvers',
   metaDescription: 'A precision-crafted silver curb chain.',
-  careInstructions: null,
-  returnEligibility: null,
-  category: { name: 'Chains & Pendants', slug: 'chains-and-pendants' },
-  pricingUnavailable: true,
-  variants: [
-    {
-      id: 'variant-priced',
-      sku: 'CHN-CRB-925',
-      name: '20 inch Chain',
-      purity: '92.5',
-      purityVerified: true,
-      finish: 'plain',
-      weightGrams: 18.2,
-      dimensions: null,
-      pricingMode: 'fixed',
-      pricePaise: 12345,
-      stockQuantity: 2,
-      isPair: false,
-    },
-    {
-      id: 'variant-unpriced',
-      sku: 'CHN-CRB-925-L',
-      name: '24 inch Chain',
-      purity: '92.5',
-      purityVerified: true,
-      finish: 'plain',
-      weightGrams: 20,
-      dimensions: null,
-      pricingMode: 'silver_rate',
-      pricePaise: null,
-      stockQuantity: 0,
-      isPair: false,
-    },
+  options: [
+    option({ id: 'size:20', label: '20 inch', pricePaise: 12345, maxQuantity: 2 }),
+    option({ id: 'size:24', label: '24 inch', pricePaise: null, maxQuantity: 0 }),
+    option({ id: 'size:28', label: '28 inch', pricePaise: 15000, maxQuantity: 0 }),
   ],
-};
+});
 
 beforeEach(() => {
   mockState.appEnv = 'local';
@@ -112,16 +84,16 @@ describe('SEO helpers', () => {
     });
   });
 
-  test('omits Product offers when every variant price is unavailable', () => {
+  test('omits Product offers when no option has a price', () => {
     const unavailableProduct = {
       ...product,
-      variants: product.variants.map((variant) => ({ ...variant, pricePaise: null })),
+      options: product.options.map((one) => ({ ...one, pricePaise: null })),
     };
 
     expect(buildProductJsonLd(unavailableProduct, mockState.baseUrl)).not.toHaveProperty('offers');
   });
 
-  test('builds Product JSON-LD with INR offers only for variants with a known price', () => {
+  test('builds Product JSON-LD with INR offers only for options with a known price', () => {
     expect(buildProductJsonLd(product, mockState.baseUrl)).toEqual({
       '@context': 'https://schema.org',
       '@type': 'Product',
@@ -136,6 +108,14 @@ describe('SEO helpers', () => {
           priceCurrency: 'INR',
           price: '123.45',
           availability: 'https://schema.org/InStock',
+          itemCondition: 'https://schema.org/NewCondition',
+        },
+        {
+          '@type': 'Offer',
+          url: 'https://argiva.test/products/classic-curb-silver-chain',
+          priceCurrency: 'INR',
+          price: '150.00',
+          availability: 'https://schema.org/OutOfStock',
           itemCondition: 'https://schema.org/NewCondition',
         },
       ],

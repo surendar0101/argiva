@@ -37,7 +37,7 @@ A family business with three generations of silver work, rooted in anklet-making
 - 100–500 SKUs now, 500–2000 within two years. 100–1000 orders a month.
 - Infrastructure budget: target ₹1000 a month, ceiling ₹2000. Must cost close to nothing when idle.
 - Config-driven: no hard-coded domains, URLs or business constants.
-- Three visual themes ship. The Owner switches between them in Admin > Appearance. Admins can never upload raw CSS.
+- The shop wears one look at a time, swappable without touching how it works, for example for a festival. Admins can never upload raw CSS.
 - English only.
 - Not in v1: gift wrap, engraving, pre-order, hallmark/HUID images, bulk CSV import.
 - **Undecided (`TODO(owner)`):** legal name, address, grievance officer, flat shipping fee, shipping aggregator, silver-rate pricing formula, payment gateway account status, trademark search.

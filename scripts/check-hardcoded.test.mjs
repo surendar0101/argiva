@@ -41,3 +41,10 @@ test('ignores package imports, paise numbers and escaped lines', () => {
 test('reports 1-based line numbers', () => {
   assert.equal(findHardcoded("a\nconst e = 'a@b.co';")[0].line, 2);
 });
+
+test('allows the WhatsApp click-to-chat address, and only that host', () => {
+  assert.deepEqual(kinds("const link = 'https://wa.me/' + number;"), []);
+  assert.deepEqual(kinds("const link = `https://wa.me/${number}?text=${text}`;"), []);
+  assert.deepEqual(kinds("const bad = 'https://wa.me.evil.test/x';"), ['url']);
+  assert.deepEqual(kinds("const bad = 'https://notwa.me/x';"), ['url']);
+});

@@ -24,7 +24,8 @@
     "lint:css-vars": "pnpm tokens:build && node scripts/check-css-vars.mjs apps/web/src packages/ui/src apps/ui-preview/src",
     "lint:hardcoded": "node scripts/check-hardcoded.mjs apps/web/src packages/ui/src packages/config/src packages/pricing/src",
     "e2e": "pnpm --filter @argiva/web test:e2e",
-    "owner-account": "pnpm --filter @argiva/web run owner-account"
+    "owner-account": "pnpm --filter @argiva/web run owner-account",
+    "sample-shop": "pnpm --filter @argiva/web run sample-shop"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

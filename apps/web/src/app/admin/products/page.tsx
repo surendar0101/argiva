@@ -37,7 +37,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
 
   return (
     <AdminShell viewer={page.viewer} current="products" title="Products">
-      <p>Everything you sell. A new product is a draft. Shoppers do not see products from here yet, published or not.</p>
+      <p>Everything you sell. A new product is a draft. Shoppers see a product once it is published.</p>
       {can(page.viewer.role, 'products.edit') ? (
         <p className={styles.links}>
           <Link href="/admin/products/new">Add a product</Link>

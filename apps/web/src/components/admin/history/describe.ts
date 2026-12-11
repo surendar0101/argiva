@@ -90,6 +90,8 @@ const KEY_LABELS: Record<string, string> = {
   gstEnabled: 'GST charged',
   gstRateBasisPoints: 'GST rate',
   gstNumber: 'GST number',
+  whatsappEnabled: 'Shown in the shop',
+  whatsappNumber: 'WhatsApp number',
   lineOverrides: 'Charge changes',
   careInstructions: 'Care instructions',
   returnEligibility: 'Returns',
@@ -337,6 +339,7 @@ const DESCRIBERS: Record<AuditAction, Describer> = {
       storedChanges(c.d.from, c.d.to),
     ),
   'settings.saved': (c) => done(`${c.who} changed the price settings.`, storedChanges(c.d.from, c.d.to)),
+  'whatsapp.saved': (c) => done(`${c.who} changed the WhatsApp setting.`, storedChanges(c.d.from, c.d.to)),
 
   'list.saved': (c) =>
     done(

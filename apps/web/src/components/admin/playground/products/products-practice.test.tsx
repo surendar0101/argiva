@@ -279,6 +279,29 @@ describe('every practice action is on screen', () => {
     expect(screen.queryByRole('button', { name: /^Save/ })).not.toBeInTheDocument();
   });
 
+  it('practises Ask on WhatsApp on the device only, starting at No, for the Owner only', async () => {
+    open();
+    await section('Silver and settings');
+    expect(screen.getByRole('heading', { name: 'Ask on WhatsApp' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Show it in the shop')).toHaveValue('no');
+    await press('Save WhatsApp setting');
+    await said(MESSAGES.nothing_changed);
+    await userEvent.selectOptions(screen.getByLabelText('Show it in the shop'), 'yes');
+    await press('Save WhatsApp setting');
+    await said(MESSAGES.whatsapp_number_required);
+    await userEvent.type(screen.getByLabelText('WhatsApp number'), '12345');
+    await press('Save WhatsApp setting');
+    await said(MESSAGES.invalid_whatsapp_number);
+    await userEvent.clear(screen.getByLabelText('WhatsApp number'));
+    await userEvent.type(screen.getByLabelText('WhatsApp number'), '98765 43210');
+    await press('Save WhatsApp setting');
+    await said('Saved. This is practice: the real shop is not changed.');
+    expect(stored().whatsapp).toEqual({ enabled: true, number: '919876543210' });
+    await tryAs('Manager');
+    expect(screen.queryByLabelText('WhatsApp number')).not.toBeInTheDocument();
+    // The check that nothing was sent is in afterEach.
+  });
+
   it('adds a silver category as Owner', async () => {
     open();
     await section('Silver and settings');
@@ -756,6 +779,17 @@ describe('practising prices', () => {
     await section('Prices');
     expect(screen.getByText('Every price is up to date.')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('reads practice saved before Ask on WhatsApp existed, starting at No', async () => {
+    const old = JSON.parse(JSON.stringify(sampleProducts())) as Record<string, unknown>;
+    delete old.whatsapp;
+    window.localStorage.setItem(PRODUCTS_KEY, JSON.stringify(old));
+    open();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await section('Silver and settings');
+    expect(screen.getByLabelText('Show it in the shop')).toHaveValue('no');
+    expect(screen.getByLabelText('WhatsApp number')).toHaveValue('');
   });
 
   it('is cleared with practice by Reset, and sends nothing to the server', async () => {

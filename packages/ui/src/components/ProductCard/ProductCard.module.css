@@ -35,6 +35,16 @@
   left: var(--argiva-space-3);
 }
 
+.sample {
+  position: absolute;
+  top: var(--argiva-space-3);
+  right: var(--argiva-space-3);
+  padding: var(--argiva-space-1) var(--argiva-space-3);
+  background: var(--argiva-color-surface-raised);
+  color: var(--argiva-color-text-primary);
+  font-size: var(--argiva-font-size-sm);
+}
+
 .name {
   font-family: var(--argiva-font-family-body);
   font-size: 1.02rem;
@@ -71,6 +81,29 @@
   margin: 0;
   color: var(--argiva-component-card-meta);
   font-size: var(--argiva-font-size-sm);
+}
+
+.price {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--argiva-space-1) var(--argiva-space-2);
+}
+
+.was {
+  color: var(--argiva-component-card-meta);
+}
+
+/* Read aloud, not shown. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: no-preference) {

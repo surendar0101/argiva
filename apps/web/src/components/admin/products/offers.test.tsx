@@ -111,7 +111,7 @@ describe('offers on the price step', () => {
     expect(card.getByText(/Price in use:/)).toHaveTextContent('₹824');
     expect(card.getByText(/Offer: ₹700 before GST/)).toHaveTextContent('Runs until 31 December 2026');
     expect(card.getByText(/Customers will see/)).toHaveTextContent('₹721 with GST (₹700 before GST), instead of ₹824');
-    expect(screen.getAllByText(/Shoppers do not see offers yet/)).toHaveLength(1);
+    expect(screen.getAllByText(/Shoppers see an offer while it runs/)).toHaveLength(1);
   });
 
   it('says an offer that is not below the price is ignored, and that nothing applies', () => {

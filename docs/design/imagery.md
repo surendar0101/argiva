@@ -29,5 +29,7 @@ These rules apply to every product, hero and story image on the ARGIVA site.
 - Do not repeat the price or purity in alt text; those are shown as text on the page.
 
 ## Sources
-- Until ARGIVA's own photos exist, use only the neutral placeholders in `apps/ui-preview/public/placeholders/`, each labelled "Placeholder".
-- Never use third-party, stock or supplier photos, and never use photos copied from other websites.
+- How to take them with a phone: [photo guide](../photo-guide.md).
+- Until ARGIVA's own photos exist, products use the computer-drawn samples, marked "Sample", never on the live site ([runbook](../runbook.md#sample-products)).
+- Openly licensed stock pictures may appear as scenery, with their credit recorded, never as a product for sale (owner, 11 December 2026).
+- Never use supplier photos or photos copied from other websites.

@@ -11,7 +11,8 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "typecheck": "next typegen && tsc --noEmit",
     "test:e2e": "tsx e2e/prepare-database.ts && playwright test",
-    "owner-account": "tsx scripts/owner.ts"
+    "owner-account": "tsx scripts/owner.ts",
+    "sample-shop": "tsx scripts/sample-shop.ts"
   },
   "dependencies": {
     "@argiva/config": "workspace:*",

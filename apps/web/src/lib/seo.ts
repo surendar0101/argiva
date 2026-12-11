@@ -54,8 +54,8 @@ export function buildProductMetadata(product: ProductDetail): Metadata {
 
 export function buildProductJsonLd(product: ProductDetail, baseUrl: string): Record<string, unknown> {
   const url = absoluteUrl(productPath(product.slug), baseUrl);
-  const offers = product.variants.flatMap((variant) => {
-    if (variant.pricePaise === null) {
+  const offers = product.options.flatMap((option) => {
+    if (option.pricePaise === null) {
       return [];
     }
 
@@ -63,8 +63,8 @@ export function buildProductJsonLd(product: ProductDetail, baseUrl: string): Rec
       '@type': 'Offer',
       url,
       priceCurrency: 'INR',
-      price: formatPaise(variant.pricePaise),
-      availability: variant.stockQuantity > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      price: formatPaise(option.pricePaise),
+      availability: option.maxQuantity > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
       itemCondition: 'https://schema.org/NewCondition',
     }];
   });

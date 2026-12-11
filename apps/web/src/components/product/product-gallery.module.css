@@ -1,4 +1,6 @@
 .gallery {
+  display: grid;
+  gap: var(--argiva-space-3);
   min-width: 0;
 }
 
@@ -11,4 +13,26 @@
   color: var(--argiva-component-card-meta);
   font-size: var(--argiva-font-size-sm);
   text-align: center;
+}
+
+.photo {
+  position: relative;
+  margin: 0;
+  background: var(--argiva-component-card-media-bg);
+}
+
+.photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sample {
+  position: absolute;
+  top: var(--argiva-space-3);
+  right: var(--argiva-space-3);
+  padding: var(--argiva-space-1) var(--argiva-space-3);
+  background: var(--argiva-color-surface-raised);
+  color: var(--argiva-color-text-primary);
+  font-size: var(--argiva-font-size-sm);
 }

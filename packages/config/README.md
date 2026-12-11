@@ -19,7 +19,8 @@ Every setting is listed with an example in the root `.env.example`. Empty or bla
 | `STORAGE_DRIVER` | Yes | `local`, `r2` | |
 | `STORAGE_LOCAL_DIR` | When `STORAGE_DRIVER=local` | A folder path | |
 | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | All four when `STORAGE_DRIVER=r2` | Text | |
-| `DEFAULT_THEME_ID` | No | A theme id registered in `@argiva/design-tokens` | The registry's default theme |
+| `DEFAULT_THEME_ID` | No | A theme id registered in `@argiva/design-tokens` | The registry's default theme. The admin wears it |
+| `SHOP_LOOK_ID` | No | A theme id registered in `@argiva/design-tokens`. The look the shop wears | `chandni` |
 | `AUTH_SECRET` | For the web app (migrate and seed run without it); also whenever Google is set | Text, at least 32 characters. A value starting `local-only` is refused unless `APP_ENV=local`. | |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No; both or neither | Text | |
 | `TRUSTED_PROXY_RANGES` | No | Comma-separated CIDR ranges (IPv4 or IPv6) of proxies in front of the app, such as Cloudflare's published ranges | none |
@@ -67,7 +68,7 @@ There is no build step. The package ships TypeScript source and apps compile it.
 
 ## How it fits with other packages
 
-- Depends on `@argiva/design-tokens` to check `DEFAULT_THEME_ID` against the theme registry, and on `zod` for the schema.
+- Depends on `@argiva/design-tokens` to check `DEFAULT_THEME_ID` and `SHOP_LOOK_ID` against the theme registry, and on `zod` for the schema.
 - Used by `@argiva/web` and by the migrate and seed commands in `@argiva/db`.
 
 ## Rules for contributors

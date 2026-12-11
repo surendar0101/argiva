@@ -1,16 +1,22 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { getCategories } from '../../lib/catalog';
+import { getWhatsapp } from '../../server/shop-settings';
 import { SiteFooter } from './site-footer';
 
 vi.mock('../../lib/catalog', () => ({
   getCategories: vi.fn(),
 }));
 
+vi.mock('../../server/shop-settings', () => ({
+  getWhatsapp: vi.fn(),
+}));
+
 afterEach(cleanup);
 
 describe('SiteFooter', () => {
   beforeEach(() => {
+    vi.mocked(getWhatsapp).mockResolvedValue(null);
     vi.mocked(getCategories).mockResolvedValue([
       {
         id: 'category-1',
@@ -41,6 +47,20 @@ describe('SiteFooter', () => {
     );
   });
 
+  test('offers Ask on WhatsApp when it is on', async () => {
+    vi.mocked(getWhatsapp).mockResolvedValue({ number: '919876543210' });
+    render(await SiteFooter());
+    const link = screen.getByRole('link', { name: 'Ask on WhatsApp' });
+    expect(link.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/919876543210\?text=/);
+    expect(link).toHaveAttribute('target', '_blank');
+  });
+
+  test('leaves no empty list item or gap when it is off', async () => {
+    const { container } = render(await SiteFooter());
+    expect(container.querySelectorAll('li:empty, ul:empty, h3 + :empty')).toHaveLength(0);
+    expect(container.querySelector('[class*="social"]')?.children.length).toBe(1);
+  });
+
   test('uses the configured Instagram profile URL', async () => {
     render(await SiteFooter());
 
@@ -66,8 +86,8 @@ describe('SiteFooter', () => {
       expect(document.querySelector(`a[href="${href}"]`)).not.toBeNull();
     }
 
-    expect(screen.queryByRole('link', { name: 'Contact us on WhatsApp' })).not.toBeInTheDocument();
-    expect(document.body).toHaveTextContent('WhatsApp: Details coming soon.');
+    expect(screen.queryByRole('link', { name: /WhatsApp/ })).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/WhatsApp/);
     expect(document.body.textContent).not.toContain('TODO(owner)');
   });
 });

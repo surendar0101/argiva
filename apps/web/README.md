@@ -9,21 +9,22 @@ The ARGIVA Silvers website (the shop and the staff admin), built with Next.js 16
 | `/` | Storefront home with active collections, brand story and promise sections |
 | `/collections` | Active collections |
 | `/collections/[slug]` | A collection with available filters and products |
-| `/products/[slug]` | Published product details, variant selection and add-to-cart |
-| `/search?q=…` | Search across published products and variants |
+| `/products/[slug]` | Published product details and photos, choosing a size or piece, and add-to-cart. The address is the product code in lower case |
+| `/search?q=…` | Search across published products |
+| `/photos/<product>/<photo>/<width>.webp` | One stored size of a photo, only while its product is published in an active category; anything else is the same 404 |
 | `/cart` | Browser-persisted cart; says online checkout is not available yet |
 | `/our-story`, `/faq`, `/contact` | Brand and customer information |
 | `/policies/[slug]` | Database-backed policy content with a draft notice when its status is `draft` |
 | `/admin` | Admin home, for signed-in staff. Menu at the side on a computer, along the bottom on a phone. The Owner sees changes waiting for approval, with old and new values, and approves or rejects them with an optional note; Managers see what is waiting (and are told to send again a request that can no longer be approved). Above it, the getting-started checklist for the person's role, which they can skip and show again. Below, the first five drafts, products waiting for a price (Owner and Manager only), products low on stock and published products (Owner and Manager), each linking to the step where it is dealt with. |
 | `/admin/playground` | All three admin roles: practise pricing, and products (`?tab=products`), in the browser (see [The playground](#the-playground)). |
 | `/admin/help` | All three admin roles: how prices are worked out, with examples computed by `@argiva/pricing`, by piece and by count, piece rate and calculator, restocking and low stock, who can do what, and a button to show the guide again. |
-| `/admin/products`, `/admin/products/new`, `/admin/products/[id]` (and `/photos`, `/sizes`, `/price`, `/check`) | Products, with search, filters and the main photo of each. Entry is in five steps, each openable directly: details, photos, sizes and pieces, price, check and publish. A new product is a draft. The Owner's price applies at once, a Manager's goes for approval, a Catalog Editor sees prices and charges only, and cannot change or remove anything that would change a saved price (charges, the weight or removal of a priced size or piece). Only the Owner makes a change that clears or removes a saved price; a Manager sees those items read-only and is told to ask the Owner. Archived products can only be restored or copied. Photos go from the browser straight to storage, one file at a time; Owner and Manager publish and unpublish. Where uploading is off, the photo step says why. The practice area covers photos and publishing (see below), and shoppers see none of these products until stage 4. |
+| `/admin/products`, `/admin/products/new`, `/admin/products/[id]` (and `/photos`, `/sizes`, `/price`, `/check`) | Products, with search, filters and the main photo of each. Entry is in five steps, each openable directly: details, photos, sizes and pieces, price, check and publish. A new product is a draft. The Owner's price applies at once, a Manager's goes for approval, a Catalog Editor sees prices and charges only, and cannot change or remove anything that would change a saved price (charges, the weight or removal of a priced size or piece). Only the Owner makes a change that clears or removes a saved price; a Manager sees those items read-only and is told to ask the Owner. Archived products can only be restored or copied. Photos go from the browser straight to storage, one file at a time; Owner and Manager publish and unpublish. Where uploading is off, the photo step says why. The practice area covers photos and publishing (see below), and shoppers see a product and its photos once it is published. |
 | `/admin/prices` | Owner and Manager: review and publish prices that are out of date, or change many piece-rate prices (`?tab=many`). |
 | `/admin/history` | The audit log in plain English. The Owner sees everything; a Manager sees prices, products and stock. |
 | `/admin/lists` | Size lists, occasions, styles and the overall low-stock limit. Owner and Manager. |
 | `/admin/categories`, `/admin/categories/new`, `/admin/categories/[id]` | Silver categories. The Owner saves at once, a Manager's save is sent for approval, a Catalog Editor can only look. Categories are deactivated, never deleted. |
 | `/admin/categories/templates`, `…/new`, `…/[id]` | Charge templates, with the same roles. A category copies a template's charges; it is not linked to it. |
-| `/admin/settings` | Owner only: rounding, GST on or off, GST rate and GST number. |
+| `/admin/settings` | Owner only: rounding, GST on or off, GST rate and GST number; Ask on WhatsApp, Yes or No, and its number. |
 | `/admin/sign-in`, `/admin/change-password`, `/admin/enrol`, `/admin/code` | Sign-in (Google button only when Google is configured), the temporary-password change, authenticator set-up (QR code drawn on this server, setup key, backup codes) and the code step. Anyone at the wrong step is sent to the right one. |
 | `/admin/staff` | Owner only: add people, change roles, deactivate and reactivate, reset passwords and authenticators. |
 | `/sitemap.xml` | Sitemap generated from active categories, published products and stored policy rows |
@@ -40,7 +41,7 @@ Policy routes only resolve for policy records present in the database. Their see
 
 Two rules keep the shop honest:
 
-- A product with no confirmed price (no approved silver rate, or no fixed price) is listed as **Price unavailable**, can't be added to the cart and never matches a price filter.
+- A product with no confirmed price (none saved in the admin) is listed as **Price unavailable**, can't be added to the cart and never matches a price filter.
 - A business fact the owner hasn't confirmed shows as **Details coming soon.** (`src/lib/placeholders.ts`).
 
 The cart drawer is a native modal dialog: Escape or the backdrop closes it, and focus returns to where it was.
@@ -67,7 +68,11 @@ The cart drawer is a native modal dialog: Escape or the backdrop closes it, and 
 | `src/server/auth/action-limits.ts` | Per-person limits per minute on code entry, authenticator set-up and password change, counted in `rate_limits`. |
 | `src/app/theme-provider.tsx` | Re-exports `ThemeProvider` from `@argiva/ui` as a client component. |
 | `src/app/(shop)/page.tsx` | The storefront home page. |
-| `src/lib/catalog.ts` | Server-side queries for active categories and published products, including search and product details. |
+| `src/lib/catalog.ts` | Server-side queries for active categories and published products (`catalog_*` tables), including search and product details. At most two waits for the database each. Prices and availability come from `@argiva/domain` `shop.ts`; screens only show them. |
+| `src/server/photos/public-photo.ts`, `src/lib/shop-photos.ts` | Photos for shoppers, and their addresses. |
+| `src/server/shop-settings.ts`, `src/components/shop/ask-on-whatsapp.tsx` | The WhatsApp switch and its link. |
+| `src/components/layout/shop-look.tsx` | Dresses shop pages in `SHOP_LOOK_ID` ([looks](../../docs/looks.md)). |
+| `src/server/sample-shop.ts`, `scripts/sample-shop.ts` | Sample products ([runbook](../../docs/runbook.md#sample-products)). |
 | `src/lib/policies.ts` | Server-side queries for stored policy content and sitemap slugs. |
 | `src/lib/seo.ts` | Metadata and JSON-LD builders with safe script serialization. |
 | `src/components/cart/cart-context.tsx` | Validated client cart state synchronized to browser local storage through an external-store snapshot; not an order or payment system. |

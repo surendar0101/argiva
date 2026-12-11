@@ -1,6 +1,7 @@
+import { getConfig } from '@argiva/config';
 import { catalogPhotos, catalogPieces, catalogProductSizes, categories, silverCategories } from '@argiva/db';
 import { missingForPublishing, type PublishView } from '@argiva/domain';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { notReadyMessage, PUBLISH_CATEGORY_DEACTIVATED, PUBLISH_SILVER_DEACTIVATED } from '../../lib/refusal-messages';
 import type { Viewer } from '../auth/guard';
 import { recordAudit, type AuditTransaction } from './audit';
@@ -50,6 +51,16 @@ async function checkCategoriesActive(tx: AuditTransaction, row: Row): Promise<vo
   if (!silver!.active) stop('invalid_silver_category', PUBLISH_SILVER_DEACTIVATED);
 }
 
+/** On the live site, a product with a sample photo (its own or a piece's) is not published. */
+async function checkNoSamplePhotos(tx: AuditTransaction, row: Row): Promise<void> {
+  const [sample] = await tx
+    .select({ id: catalogPhotos.id })
+    .from(catalogPhotos)
+    .where(and(eq(catalogPhotos.productId, row.id), eq(catalogPhotos.sample, true)))
+    .limit(1);
+  if (sample) stop('sample_photo');
+}
+
 async function setPublished(viewer: Viewer, target: ProductTarget, publish: boolean, deps: PricingDeps): Promise<Saved> {
   if (!mayAttempt(viewer, 'products.manage')) return refuse('forbidden');
   if (!target || typeof target !== 'object') return refuse('invalid_details');
@@ -67,6 +78,7 @@ async function setPublished(viewer: Viewer, target: ProductTarget, publish: bool
       await checkCategoriesActive(tx, row);
       const missing = missingForPublishing(await publishViewOf(tx, row));
       if (missing.length) stop('not_ready', notReadyMessage(missing));
+      if (deps.production ?? getConfig().appEnv === 'production') await checkNoSamplePhotos(tx, row);
     }
     const version = await bumpProduct(tx, row, {
       state: publish ? 'published' : 'draft',

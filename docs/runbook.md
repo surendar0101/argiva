@@ -118,7 +118,7 @@ npx --loglevel=error pnpm@12.16.1 --filter @argiva/db db:seed
 - Both are safe to run again.
 - If either fails on the database, it prints `Database query failed:` with the query and an error code, never the values sent ([database errors in the logs](#database-errors-in-the-logs)).
 
-There are **no sample products**. Collections show "There are no products in this collection yet." The shop does not read the products entered in the admin ([section 11](#11-products-stock-and-prices)) until stage 4.
+A new database has **no products**. Collections show "There are no products in this collection yet." The shop shows the products you publish in the admin ([section 11](#11-products-stock-and-prices)). To fill it with made-up ones, see [Sample products](#sample-products).
 
 **If you seeded your local database before 26 November 2026**, it still holds invented products, a made-up silver rate and old policy text, because the seed never changes existing rows. To start clean, run the following. It **permanently deletes your local database and uploaded files**:
 
@@ -255,7 +255,8 @@ Where each value comes from:
 | `R2_BUCKET` | Cloudflare R2 bucket name. | Required when `r2`. | — | Set from the GitHub variables when uploading is on (setup guide section 9) |
 | `R2_ACCESS_KEY_ID` | Cloudflare R2 access key ID. | Required when `r2`. Secret. | — | Set from the GitHub variables when uploading is on (setup guide section 9) |
 | `R2_SECRET_ACCESS_KEY` | Cloudflare R2 secret key. | Required when `r2`. Secret. | — | Set from the GitHub variables when uploading is on (setup guide section 9) |
-| `DEFAULT_THEME_ID` | Site theme until the admin "Appearance" setting exists. | Optional. `quiet-luxury`, `warm-craft` or `modern-bold`. Defaults to the design-token default. | `quiet-luxury` | Not set (uses the default) |
+| `DEFAULT_THEME_ID` | The admin's theme. | Optional. `quiet-luxury`, `warm-craft` or `modern-bold`. Defaults to the design-token default. | `quiet-luxury` | Not set (uses the default) |
+| `SHOP_LOOK_ID` | The look the shop wears ([section 16](#16-the-shops-look-whatsapp-and-samples)). The admin keeps `DEFAULT_THEME_ID`. | Optional. Any built theme id. Defaults to `chandni`. | Not set | GitHub environment variable `SHOP_LOOK_ID`; not set uses the default |
 | `AUTH_SECRET` | Signs sign-in cookies and encrypts authenticator keys and backup codes. [Changing it](#changing-the-sign-in-secret) has consequences. | Required by the website (migrate, seed and the Owner command run without it). At least 32 characters. A value starting `local-only` is refused unless `APP_ENV=local`. Secret. | See `.env.example` (local only) | Secret Manager secret named in `AUTH_SECRET_NAME` |
 | `GOOGLE_CLIENT_ID` | Google sign-in. | Optional. Set both Google values or neither. | — | GitHub environment variable `GOOGLE_CLIENT_ID` |
 | `GOOGLE_CLIENT_SECRET` | Google sign-in. | As above. Secret. | — | Secret Manager secret named in `GOOGLE_CLIENT_SECRET_NAME` |
@@ -390,6 +391,8 @@ Another option: on the GitHub Actions tab, re-run the "Deploy production" run of
 **Migration `0004` (products, stock and prices) only adds tables**, with their keys and indexes. It changes no existing table or row, so the earlier app still starts and the shop is unaffected. Leave the new tables in place when you roll back; the earlier app ignores them.
 
 **Migration `0005` (photos and publishing) adds two tables and changes two existing ones.** It adds the empty columns `published_at` and `published_by` to `catalog_products`, and a unique rule on `catalog_pieces (id, product_id)` (which includes the primary key, so no row can break it). Adding these takes a **brief exclusive lock** on those two tables while the deploy migrates: a product or piece change in that moment waits a moment. The earlier app ignores the new tables and columns, so rolling back needs no database change; leave them in place. Photos already uploaded stay in storage and in the tables, and reappear when you roll forward. While rolled back, nobody can see or add photos and products stay drafts for the old app.
+
+**Migrations `0007` and `0008` (redesign part 1) add a column and a table**, and rolling back needs no database change. But the earlier app shows the **old, empty product tables**, so after rolling back past redesign part 1 **the shop shows no products** until you roll forward. Nothing is lost, and the admin works as before.
 
 **Rate-limit rows read differently after a rollback.** From stage 2b, the limiter stores the **end** of each window where the earlier app stored the time of the last request. Rolled back, the earlier app counts a window as starting at that later time, so **current windows are roughly doubled** (for example a 10-minute window lasts about 20 minutes). Nothing is lost; people who hit a limit just wait longer. They return to normal by themselves once the old windows pass.
 
@@ -773,7 +776,7 @@ Add the previous value back as a new version. Authenticators that were not reset
 
 ## 11. Products, stock and prices
 
-For day-to-day work in the admin. Nothing is set up in advance, and **shoppers see none of it until stage 4**. Photos and publishing are in [the photos section below](#photos-and-publishing). Why it works this way: [ADR 0018](adr/0018-product-and-stock-model.md). The Help page and the Products tab of the playground explain and rehearse the same rules.
+For day-to-day work in the admin. Nothing is set up in advance, and **shoppers see a product only once it is published**. Photos and publishing are in [the photos section below](#photos-and-publishing). Why it works this way: [ADR 0018](adr/0018-product-and-stock-model.md). The Help page and the Products tab of the playground explain and rehearse the same rules.
 
 ### Who can do what
 
@@ -839,7 +842,7 @@ Photos are kept in Cloudflare R2 online (a local folder on a developer's compute
 
 **Adding photos.** On a product, step 2 **Photos**: up to 5 for the product and up to 5 for each piece. JPEG, PNG or WebP, up to 10 MB each. The first photo is the main one. Reorder, describe (for screen readers; filled from the product name) and replace or remove. The server rewrites every picture: location and other hidden data are removed, and only smaller WebP copies are kept, never the original. A person may start at most 30 uploads in 10 minutes.
 
-**Publishing.** The Owner and Managers use **Publish** on step 5, **Check and publish**. The button appears only when nothing is missing: name, code, shop category, at least one photo of the product itself (a piece's photo does not count), silver, description, care instructions, and a priced size with stock (by count; 0 is fine) or an available piece (by piece). While a product is published its details and photos cannot lose those items: the screen says which and "Unpublish it first". Replacing the last photo is fine. Archiving unpublishes a product, and restoring gives a draft. A published product that sells out stays published. **Shoppers cannot see published products until stage 4.**
+**Publishing.** The Owner and Managers use **Publish** on step 5, **Check and publish**. The button appears only when nothing is missing: name, code, shop category, at least one photo of the product itself (a piece's photo does not count), silver, description, care instructions, and a priced size with stock (by count; 0 is fine) or an available piece (by piece). While a product is published its details and photos cannot lose those items: the screen says which and "Unpublish it first". Replacing the last photo is fine. Archiving unpublishes a product, and restoring gives a draft. A published product that sells out stays published. **Publishing shows the product and its photos in the shop; unpublishing hides them** (a browser that already loaded a photo may keep it for up to an hour).
 
 **Practice.** The practice area covers photos, the checklist, publish and unpublish. Practice pictures are shown from that device only, never uploaded and not stored, so after you leave the page they read "Photo not kept". Practice data is removed from the device at sign-out; a session that ends by itself clears it when the sign-in page next opens on that device.
 
@@ -968,7 +971,7 @@ The **Site check** workflow runs once a day: it checks that `https://argivasilve
 
 ## 15. Changing prices, offers and history
 
-Nothing here changes what shoppers see until stage 4. Everything can be rehearsed in the playground first. Why it works this way: [ADR 0021](adr/0021-price-changes-offers-and-history.md).
+**A price you publish, and an offer that is running, show in the shop at once.** Everything can be rehearsed in the playground first. Why it works this way: [ADR 0021](adr/0021-price-changes-offers-and-history.md).
 
 ### When the silver rate changes
 
@@ -1010,3 +1013,43 @@ On a product, open step 4, **Price**. A whole product takes a percentage off; a 
 | "This price changed while you were looking" | Someone changed the rate or price meanwhile. Reload and review again |
 | An approval is refused as out of date | The rate, weight, charges or price changed after it was asked for. Reject it and ask for it again |
 | An offer isn't running | Check its dates, whether a piece or size has its own offer, and whether it is below the normal price |
+
+## 16. The shop's look, WhatsApp and samples
+
+Why it works this way: [ADR 0022](adr/0022-shop-core-and-looks.md).
+
+### Changing the look
+
+[Looks](looks.md) explains how to make one, for example for a festival. A new look ships inside the app, so merge and release it first. Then, to wear it:
+
+- **Online:** on github.com, **Settings → Environments →** `staging` or `production`, add the variable `SHOP_LOOK_ID` with the look's id, and deploy again (re-run the last deploy). To go back, delete the variable and deploy again. A value typed straight into Cloud Run disappears at the next deploy.
+- **On your computer:** put it in your environment file and restart.
+
+ Nothing else changes: products, prices and the admin are untouched. An unknown id stops the app at start-up with a message naming the setting.
+
+### Ask on WhatsApp
+
+**Settings, Ask on WhatsApp**, Owner only. It starts at **No**.
+
+1. Choose **Yes** and type the number. Customers see it.
+2. **Save WhatsApp setting.** Product pages, the footer and the contact page show "Ask on WhatsApp" on the shopper's next visit.
+
+**No** removes every link and keeps the number for next time. Each change is in History. Rehearse it in the playground under practice products, **Silver and settings**.
+
+| What you see | What to do |
+| --- | --- |
+| "Enter the WhatsApp number first." | Yes needs a number |
+| "That doesn't look like a phone number" | Type all 10 digits. Spaces, dashes and +91 are fine; for another country start with its code |
+| The link doesn't appear | Reload the shop page. If it still doesn't, look in the logs for "the WhatsApp setting could not be read": the shop hides the link when the database doesn't answer |
+
+### Sample products
+
+Made-up products with computer-drawn pictures, each photo marked "Sample", for trying the design. Codes start `SAMPLE-`. The command refuses to run where `APP_ENV` is `production`, and the live site shows no sample photo even if one were there.
+
+```sh
+npx --loglevel=error pnpm@12.16.1 sample-shop add               # 12 products
+npx --loglevel=error pnpm@12.16.1 sample-shop add --count 200   # for speed checks
+npx --loglevel=error pnpm@12.16.1 sample-shop remove
+```
+
+It prints the database it will use and waits for you to type `yes`; anything else changes nothing. (`--yes` skips the question.) It needs an Owner ([setup section 8](setup.md#8-create-the-first-owner-and-check-sign-in)). It puts photos wherever the settings in that terminal say, so for staging it needs staging's photo storage settings as well as its database address.

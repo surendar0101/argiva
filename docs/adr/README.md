@@ -4,7 +4,7 @@ Each file records one decision: the context, the options considered, the decisio
 
 To change a decision, write a new ADR that supersedes the old one, and set the old one's status to `Superseded by NNNN`. Do not rewrite history.
 
-[0018](0018-product-and-stock-model.md) (products, stock and saved prices) partly supersedes [0006](0006-catalog-variant-model.md). [0019](0019-photo-storage-and-publishing.md) (photo storage and publishing) builds on 0018 and supersedes nothing. [0020](0020-cloudflare-worker-in-front-of-cloud-run.md) (Cloudflare Worker in front of Cloud Run) builds on 0001 and 0003 and supersedes nothing. [0021](0021-price-changes-offers-and-history.md) (price changes, offers and history) updates the rounding rule in 0016.
+[0018](0018-product-and-stock-model.md) (products, stock and saved prices) partly supersedes [0006](0006-catalog-variant-model.md). [0019](0019-photo-storage-and-publishing.md) (photo storage and publishing) builds on 0018 and supersedes nothing. [0020](0020-cloudflare-worker-in-front-of-cloud-run.md) (Cloudflare Worker in front of Cloud Run) builds on 0001 and 0003 and supersedes nothing. [0021](0021-price-changes-offers-and-history.md) (price changes, offers and history) updates the rounding rule in 0016. [0022](0022-shop-core-and-looks.md) (shop core and looks) updates how looks are used in 0011 and photo delivery in 0019.
 
 ## Template
 

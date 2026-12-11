@@ -105,6 +105,7 @@ const SETTINGS = {
   GOOGLE_CLIENT_ID: '',
   GOOGLE_CLIENT_SECRET_NAME: '',
   TRUSTED_PROXY_RANGES: '',
+  SHOP_LOOK_ID: '',
   EDGE_SHARED_SECRET_NAME: '',
 };
 
@@ -127,7 +128,7 @@ test('deploy checks its settings before it touches anything', () => {
 
 test('deploy hands the check and the release the same settings from GitHub variables', () => {
   const text = read('deploy.yml');
-  for (const name of ['AUTH_SECRET_NAME', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET_NAME', 'TRUSTED_PROXY_RANGES', 'EDGE_SHARED_SECRET_NAME']) {
+  for (const name of ['AUTH_SECRET_NAME', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET_NAME', 'TRUSTED_PROXY_RANGES', 'SHOP_LOOK_ID', 'EDGE_SHARED_SECRET_NAME']) {
     assert.ok(text.includes(`      ${name}: \${{ vars.${name} }}\n`), `${name} is not read from the variables`);
   }
   // Secret values stay in Secret Manager; only the database address (migration) and the edge
@@ -261,6 +262,17 @@ test('the release adds Google sign-in when its variables are set', () => {
     GOOGLE_CLIENT_SECRET: 'google:latest',
   });
   assert.deepEqual(gcloudList(value('--set-env-vars')), { ...PLAIN_ENV, GOOGLE_CLIENT_ID: 'id.apps.googleusercontent.com' });
+});
+
+test('the release passes the shop look only when one is set', () => {
+  const { value } = releaseArguments({ SHOP_LOOK_ID: 'warm-craft' });
+  assert.deepEqual(gcloudList(value('--set-env-vars')), { ...PLAIN_ENV, SHOP_LOOK_ID: 'warm-craft' });
+  assert.deepEqual(gcloudList(releaseArguments({}).value('--set-env-vars')), PLAIN_ENV);
+});
+
+test('the check refuses a shop look containing the separator', () => {
+  const result = checkSettings({ SHOP_LOOK_ID: 'a|b' });
+  assert.notEqual(result.status, 0);
 });
 
 test('the release keeps a comma-separated list of proxy ranges whole', () => {

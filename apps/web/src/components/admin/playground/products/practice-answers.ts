@@ -4,7 +4,7 @@
  */
 import { can, type PieceState } from '@argiva/domain';
 import { decidedTogetherAnswer, publishedAnswer, savedAnswer, unreadAnswer } from '../../../../lib/pricing-answer';
-import { readCategoryForm, readSettingsForm, type Read } from '../../../../lib/pricing-form';
+import { readCategoryForm, readSettingsForm, readWhatsappForm, type Read } from '../../../../lib/pricing-form';
 import { keptOverrides } from '../../../../lib/product-charges';
 import {
   readDetailsForm,
@@ -30,6 +30,7 @@ import type { PhotoUrls } from './photo-urls';
 import { setPublished } from './publish-actions';
 import { saveOffer } from './offer-actions';
 import { decideRequest, decideRequests, publishPrices, savePrice, saveSettings, saveSilver } from './price-actions';
+import { saveWhatsapp } from './whatsapp-action';
 import { addPieces, movePiece, saveSizes, setLowStockLimit, setQuantity, updatePiece } from './stock-actions';
 import type { Outcome, PracticeProducts, TryAs } from './types';
 import type { Apply } from './use-practice';
@@ -95,7 +96,7 @@ export function practiceAnswers({ tryAs, apply, openProduct, added, urls }: Prac
       run(
         (state) => setPublished(state, tryAs, { productId: text(data, 'id'), publish }),
         publish
-          ? 'Published. In practice nothing changes in the shop: shoppers see these products only from stage 4, and not practice ones.'
+          ? 'Published. In practice nothing changes in the shop: practice products are never shown to shoppers.'
           : 'Unpublished. It is a draft again.',
       ),
     );
@@ -274,6 +275,16 @@ export function practiceAnswers({ tryAs, apply, openProduct, added, urls }: Prac
       boxes.set('expectedVersion', '0');
       return read(readSettingsForm(boxes), ({ rounding, gst }) =>
         run((state) => saveSettings(state, tryAs, { rounding, gst }), SAVED_PRICES_STAY),
+      );
+    }),
+
+    saveWhatsapp: later((data: FormData) => {
+      // Practice keeps no version.
+      const boxes = new FormData();
+      for (const [name, value] of data.entries()) boxes.set(name, value);
+      boxes.set('expectedVersion', '0');
+      return read(readWhatsappForm(boxes), ({ enabled, number }) =>
+        run((state) => saveWhatsapp(state, tryAs, { enabled, number }), 'Saved. This is practice: the real shop is not changed.'),
       );
     }),
 

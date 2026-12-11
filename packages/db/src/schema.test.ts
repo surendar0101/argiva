@@ -515,6 +515,7 @@ describe('Catalog and stock tables', () => {
       width: 'width integer not null',
       height: 'height integer not null',
       alt: 'alt text not null',
+      sample: 'sample boolean not null default false',
       createdBy: 'created_by uuid not null',
       createdAt,
     });

@@ -3,9 +3,10 @@ import { CollectionGrid } from '../../components/home/collection-grid';
 import { HeritageSection } from '../../components/home/heritage-section';
 import { PromiseSection } from '../../components/home/promise-section';
 import { getCategories } from '../../lib/catalog';
+import { getWhatsapp } from '../../server/shop-settings';
 
 export default async function HomePage() {
-  const categories = await getCategories();
+  const [categories, whatsapp] = await Promise.all([getCategories(), getWhatsapp()]);
 
   return (
     <main>
@@ -16,7 +17,7 @@ export default async function HomePage() {
       />
       <CollectionGrid categories={categories} />
       <HeritageSection />
-      <PromiseSection />
+      <PromiseSection whatsapp={whatsapp !== null} />
     </main>
   );
 }

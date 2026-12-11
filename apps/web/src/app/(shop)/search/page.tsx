@@ -1,5 +1,6 @@
 import { generateCompositionLabel } from '@argiva/domain';
 import { Button, ProductCard } from '@argiva/ui';
+import { cardProps } from '../../../lib/card-props';
 import { getSearchProducts } from '../../../lib/catalog';
 import styles from './page.module.css';
 
@@ -31,7 +32,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
             name="q"
             type="search"
             defaultValue={query}
-            placeholder="Search by product, finish, silver composition or SKU"
+            placeholder="Search by product, finish, silver composition or code"
             autoComplete="off"
           />
           <Button type="submit">Search</Button>
@@ -40,7 +41,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 
       {!query ? (
         <p className={styles.status} role="status">
-          Enter a product name, finish, silver composition or SKU to search.
+          Enter a product name, finish, silver composition or code to search.
         </p>
       ) : products.length === 0 ? (
         <p className={styles.status} role="status">
@@ -55,8 +56,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                 <ProductCard
                   href={`/products/${product.slug}`}
                   name={product.name}
-                  pricePaise={product.pricePaise}
-                  weightGrams={product.weightGrams}
+                  {...cardProps(product)}
                   finish={getFinishLabel(product.finish)}
                   purity={{
                     label: generateCompositionLabel({

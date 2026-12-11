@@ -1,12 +1,15 @@
 import { getConfig } from '@argiva/config';
 import Link from 'next/link';
+import { AskOnWhatsapp, GENERAL_QUESTION } from '../../../components/shop/ask-on-whatsapp';
 import { DETAILS_COMING_SOON } from '../../../lib/placeholders';
+import { getWhatsapp } from '../../../server/shop-settings';
 import styles from './page.module.css';
 
-// TODO(owner): confirm the support phone, email and WhatsApp link, the seller entity (once
+// TODO(owner): confirm the support phone and email, the seller entity (once
 // registered), legal name, business address, grievance officer and jurisdiction.
-export default function ContactPage() {
+export default async function ContactPage() {
   const instagramUrl = getConfig().instagramUrl;
+  const whatsapp = await getWhatsapp();
 
   return (
     <main className={styles.page}>
@@ -26,10 +29,14 @@ export default function ContactPage() {
             <dt>Email</dt>
             <dd>{DETAILS_COMING_SOON}</dd>
           </div>
-          <div className={styles.entry}>
-            <dt>WhatsApp</dt>
-            <dd>{DETAILS_COMING_SOON}</dd>
-          </div>
+          {whatsapp ? (
+            <div className={styles.entry}>
+              <dt>WhatsApp</dt>
+              <dd>
+                <AskOnWhatsapp number={whatsapp.number} message={GENERAL_QUESTION} />
+              </dd>
+            </div>
+          ) : null}
           <div className={styles.entry}>
             <dt>Instagram</dt>
             <dd>

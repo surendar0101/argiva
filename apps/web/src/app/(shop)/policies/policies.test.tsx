@@ -6,9 +6,14 @@ import FAQPage from '../faq/page';
 import OurStoryPage from '../our-story/page';
 import PolicyPage from './[slug]/page';
 import { getPolicyBySlug } from '../../../lib/policies';
+import { getWhatsapp } from '../../../server/shop-settings';
 
 vi.mock('../../../lib/policies', () => ({
   getPolicyBySlug: vi.fn(),
+}));
+
+vi.mock('../../../server/shop-settings', () => ({
+  getWhatsapp: vi.fn(),
 }));
 
 afterEach(cleanup);
@@ -42,18 +47,28 @@ describe('Task 6 storefront pages', () => {
     ).toBeInTheDocument();
   });
 
-  test('shows Instagram and does not invent an unresolved WhatsApp link', () => {
-    render(<ContactPage />);
+  test('shows Instagram and no WhatsApp row at all while it is off', async () => {
+    vi.mocked(getWhatsapp).mockResolvedValue(null);
+    const { container } = render(await ContactPage());
 
     expect(screen.getByRole('link', { name: '@argiva_silvers' })).toHaveAttribute(
       'href',
       'https://www.instagram.com/argiva_silvers/',
     );
     expect(screen.queryByRole('link', { name: /WhatsApp/ })).not.toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/WhatsApp/);
   });
 
-  test('shows missing business facts as coming soon, without internal notes or unconfirmed claims', () => {
-    const { container } = render(<ContactPage />);
+  test('shows the Ask on WhatsApp link on the contact page when it is on', async () => {
+    vi.mocked(getWhatsapp).mockResolvedValue({ number: '919876543210' });
+    render(await ContactPage());
+    expect(screen.getByText('WhatsApp', { selector: 'dt' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ask on WhatsApp' }).getAttribute('href')).toMatch(/^https:\/\/wa\.me\/919876543210\?text=/);
+  });
+
+  test('shows missing business facts as coming soon, without internal notes or unconfirmed claims', async () => {
+    vi.mocked(getWhatsapp).mockResolvedValue(null);
+    const { container } = render(await ContactPage());
 
     expect(container.textContent).not.toContain('TODO(owner)');
     expect(container.textContent).not.toMatch(/sole proprietorship|Bengaluru/i);
