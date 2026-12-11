@@ -33,7 +33,14 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - run: docker compose up -d --build --wait
+      # Retry so a brief registry hiccup doesn't fail the build.
+      - name: Start the app and database
+        run: |
+          for attempt in 1 2 3; do
+            docker compose up -d --build --wait && exit 0
+            echo "Attempt $attempt failed; retrying in 15s"; sleep 15
+          done
+          exit 1
       - run: pnpm install --frozen-lockfile --filter "@argiva/db..."
       # The seed loads settings that import a built package.
       - run: pnpm --filter "@argiva/db^..." run build
@@ -82,7 +89,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17-alpine
+        # Docker's official image from AWS's public mirror; Docker Hub outages failed CI before.
+        image: public.ecr.aws/docker/library/postgres:17-alpine
         env:
           POSTGRES_USER: argiva
           # A throwaway database that exists only for this job.

@@ -1,7 +1,7 @@
 {
   "$comment": "Single source of truth for resuming ARGIVA work in any agentic editor. Update after every decision or completed task.",
   "project": "ARGIVA Silvers e-commerce platform",
-  "updated": "2026-12-11",
+  "updated": "2026-12-12",
   "sources": {
     "prompt": ".github/prompts/scaffold-argiva.prompt.md",
     "brandContent": "docs/brand-content.md",
@@ -22,9 +22,10 @@
     "Work faster without lowering quality: batch questions and owner steps, decide conventional things, don't wait for 'go' between agreed stages (owner, 2026-12-10)."
   ],
   "currentPhase": "redesign",
-  "currentStep": "Redesign part 2 (home, collections, search) finished and checked, uncommitted on redesign-part-2. Next: the owner commits, merges and checks staging; then refresh .ua/ (Parts 1 and 2) and plan Part 3.",
+  "currentStep": "Redesign part 3 plan written (12 tasks): docs/superpowers/plans/2026-12-12-redesign-3-product-page.md. Waiting for the owner to approve it.",
   "awaitingOwner": [
-    "Commit redesign part 2 (git add -A, includes .claude/settings.json), open the PR, and after it deploys check search on staging (the database must allow pg_trgm).",
+    "Approve the Part 3 plan (product page), and answer if wanted: returns wording, size guide facts, stay-on-page after Add (defaults set).",
+    "Check search on the staging shop after the PR 14 deploy (the database must allow pg_trgm); tell me the error if the deploy fails.",
     "Owner will test staging and the admin later (create first Owner: docs/setup.md section 8).",
     "Optional (does not block): trim sdd/state.json (about 55 KB, read every session) by moving finished history into the sdd logs. Recommended: yes.",
     "Decide (does not block): should a signed-in session also end after a maximum time (for example 12 hours), even when active? Today it ends only after 30 minutes idle. Recommended: yes, 12 hours.",
@@ -191,11 +192,11 @@
     "[done] 2026-12-10: Stage 3 built and merged (PR 11)",
     "[todo] On staging: time publishing about 200 prices (review item M7)",
     "[done] 2026-12-11: Redesign Part 2 built and checked (clean copy: unit, 965 integration, 264 browser, Docker build)",
-    "[todo] Code map (.ua/): refresh once after Part 2 is committed, covering Parts 1 and 2 (agent's call, to avoid mapping the shop twice)",
+    "[todo] Code map (.ua/): needs a FULL rebuild (344 files changed since 2026-12-09; about 30+ agent runs). Run `/understand --full` when usage allows, after Part 3 if possible, so the shop is mapped once",
     "[todo] Check the staging deploy of PR 13 succeeded (CI run 48750626418)",
     "[todo] Before the shop opens (owner, free): Google Search Console with the sitemap; Google Business Profile for the family shop",
     "[todo] Redesign Part 3: product page SEO (photos in structured data, photo descriptions, speed)",
-    "[todo] After the Part 2 commit: delete .superpowers/sdd/ workspaces for redesign parts 1 and 2"
+    "[todo] Redesign Part 3: on approval, build the 12 tasks (subagent-driven, sonnet; opus for the final review)"
   ],
   "phases": [
     {
@@ -785,6 +786,11 @@
         "Looks must be pluggable and easy to change, e.g. for festivals: keep and use the existing theme system",
         "Reuse working functionality; avoid rework"
       ]
+    },
+    "ci-image-mirror": {
+      "date": "2026-12-12",
+      "decision": "Pull Docker base images (node, postgres) from public.ecr.aws/docker/library, not Docker Hub, in the Dockerfile, docker-compose.yml and CI. Drop the '# syntax=docker/dockerfile:1' line, which also pulled from Docker Hub. Retry 'docker compose up' 3 times in CI.",
+      "why": "CI run 48865015349 on PR #15 failed because Docker Hub's sign-in service returned 500. The earlier main failure (48860576067) was the flaky search test that ce29f71 fixes."
     }
   },
   "openItems": [

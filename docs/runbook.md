@@ -214,6 +214,10 @@ npx --loglevel=error pnpm@12.16.1 e2e
 
 ESLint skips third-party and generated folders, including `.claude/`, `.agents/` (agent skills) and `.ua/` (codebase map). CI runs build, lint, typecheck and test in that order (the `verify` job). Two more jobs follow: `container` builds the Docker image, creates the tables and reference data and runs the smoke test; `e2e` runs the integration tests and then the browser tests against its own throwaway database.
 
+### Note on where Docker images come from
+
+The `Dockerfile`, `docker-compose.yml` and CI pull `node` and `postgres` from `public.ecr.aws/docker/library/`. That is AWS's free public mirror of Docker's official images. The images are the same, but the mirror needs no sign-in and has no download limits. We don't use Docker Hub: in December 2026 its sign-in service had an outage that failed CI. If a pull still fails, re-run the job. CI's `container` job already retries starting the app and database 3 times.
+
 ### Note on the npm registry used by the Docker build
 
 The `Dockerfile` downloads packages from the public npm registry (`https://registry.npmjs.org/`) by default. It has a build argument, `NPM_CONFIG_REGISTRY`, to point at another registry:
