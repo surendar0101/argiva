@@ -1,0 +1,33 @@
+{
+  "id": "chandni",
+  "label": "Chandni",
+  "description": "Moonlit blue and silver. A soft, rounded look for the shop.",
+  "default": false,
+  "fonts": [
+    {
+      "family": "Bellefair",
+      "weights": [
+        400
+      ],
+      "source": "google"
+    },
+    {
+      "family": "Figtree",
+      "weights": [
+        400,
+        500,
+        600
+      ],
+      "source": "google"
+    }
+  ],
+  "ornaments": {
+    "purityBadge": "hallmark",
+    "divider": "ghungroo",
+    "dividerScope": [
+      "page:our-story",
+      "collection:anklets"
+    ],
+    "heroMedia": "rect"
+  }
+}

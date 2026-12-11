@@ -8,7 +8,7 @@ Start here to find any document in the project. When a new document is added, li
 | --- | --- |
 | [Project README](../README.md) | You want to know what's in the repo and how to start the site locally |
 | [Setup guide](setup.md) | You're doing the one-time setup: tools, GitHub, Google Cloud, Neon, GitHub settings, the sign-in secret, Google sign-in, the first Owner and [photo storage (Cloudflare R2)](setup.md#9-photo-storage-cloudflare-r2-optional), the [domain and Cloudflare Worker](setup.md#10-domain-and-cloudflare), [email](setup.md#11-email-zoho-mail), and [staying on free plans](setup.md#12-staying-free) |
-| [Runbook](runbook.md) | Day-to-day work: local development, configuration, deploying, rollback, troubleshooting, costs, [admin accounts, lockouts and resets](runbook.md#10-admin-accounts-and-sign-in), [products, stock and price approvals](runbook.md#11-products-stock-and-prices), [photos, publishing and storage problems](runbook.md#photos-and-publishing), [the Cloudflare Worker and its shared secret](runbook.md#12-cloudflare-worker-and-shared-secret), [email problems](runbook.md#13-email), [changing prices, offers and history](runbook.md#15-changing-prices-offers-and-history) |
+| [Runbook](runbook.md) | Day-to-day work: local development, configuration, deploying, rollback, troubleshooting, costs, [admin accounts, lockouts and resets](runbook.md#10-admin-accounts-and-sign-in), [products, stock and price approvals](runbook.md#11-products-stock-and-prices), [photos, publishing and storage problems](runbook.md#photos-and-publishing), [the Cloudflare Worker and its shared secret](runbook.md#12-cloudflare-worker-and-shared-secret), [email problems](runbook.md#13-email), [changing prices, offers and history](runbook.md#15-changing-prices-offers-and-history), [the shop's look, WhatsApp and samples](runbook.md#16-the-shops-look-whatsapp-and-samples) |
 
 ## Product and design
 
@@ -17,6 +17,8 @@ Start here to find any document in the project. When a new document is added, li
 | [PRODUCT.md](../PRODUCT.md) | Who the site is for, and what it must do |
 | [DESIGN.md](../DESIGN.md) | The design system: tokens, type, colour, motion, themes |
 | [Imagery rules](design/imagery.md) | How product photos are shot, cropped and shown |
+| [Looks](looks.md) | Changing the shop's style, for example for a festival |
+| [Photo guide](photo-guide.md) | You are taking jewellery photos with a phone |
 | [Brand content](brand-content.md) | All site copy and policies (the source of truth) |
 
 ## Audits
@@ -45,6 +47,8 @@ Start here to find any document in the project. When a new document is added, li
 | [Domain and Cloudflare plan](superpowers/plans/2026-12-09-domain-cloudflare-forwarding.md) | Task-by-task plan for that work |
 | [Stage 1 plan](superpowers/plans/2026-11-27-stage1-pricing-signin.md) | Task-by-task plan for stage 1 |
 | [Stage 2a plan](superpowers/plans/2026-12-08-stage2a-products-stock-prices.md) | Task-by-task plan for products, stock and prices |
+| [Redesign design](superpowers/specs/2026-12-11-redesign-design.md) | The new shop: look, pages, taps, and the order of work |
+| [Redesign part 1 plan](superpowers/plans/2026-12-11-redesign-1-groundwork.md) | Task-by-task plan for the groundwork |
 | [Stage 2b plan](superpowers/plans/2026-12-08-stage2b-photos-publishing.md) | Task-by-task plan for photos, publishing and the guide |
 
 ### Architecture Decision Records
@@ -71,6 +75,8 @@ Start here to find any document in the project. When a new document is added, li
 | [0018](adr/0018-product-and-stock-model.md) | Products, stock and saved prices |
 | [0019](adr/0019-photo-storage-and-publishing.md) | Photo storage and publishing |
 | [0020](adr/0020-cloudflare-worker-in-front-of-cloud-run.md) | Cloudflare Worker in front of Cloud Run |
+| [0021](adr/0021-price-changes-offers-and-history.md) | Price changes, offers and history |
+| [0022](adr/0022-shop-core-and-looks.md) | Shop core and swappable looks |
 
 ## Apps and packages
 

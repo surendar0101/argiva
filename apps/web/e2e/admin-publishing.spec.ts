@@ -26,7 +26,7 @@ KINDS.forEach((kind, index) => {
     await accessible(page);
 
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
-    await expect(page.getByText('Published. Shoppers will not see it until stage 4.')).toBeVisible();
+    await expect(page.getByText('Published. It is now in the shop.')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Published', exact: true })).toBeVisible();
     expect(await stored()).toMatchObject({ state: 'published', publishedBy: person.id });
     expect((await stored()).publishedAt).not.toBeNull();

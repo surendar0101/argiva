@@ -2,6 +2,7 @@ import { getConfig } from '@argiva/config';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { ProductDetailClient } from '../../../../components/product/product-detail-client';
 import { ProductGallery } from '../../../../components/product/product-gallery';
 import { getProductBySlug } from '../../../../lib/catalog';
@@ -11,7 +12,11 @@ import {
   buildProductMetadata,
   serializeJsonLd,
 } from '../../../../lib/seo';
+import { getWhatsapp } from '../../../../server/shop-settings';
 import styles from './page.module.css';
+
+/** The page and its metadata both ask for the product: the database is read once per request. */
+const readProduct = cache(getProductBySlug);
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
@@ -19,7 +24,7 @@ interface ProductPageProps {
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const product = await getProductBySlug(slug);
+  const product = await readProduct(slug);
 
   if (!product) {
     return { robots: { index: false, follow: false } };
@@ -30,7 +35,8 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const { slug } = await params;
-  const product = await getProductBySlug(slug);
+  // Started together, so the page waits for the slower of the two, not both.
+  const [product, whatsapp] = await Promise.all([readProduct(slug), getWhatsapp()]);
 
   if (!product) {
     notFound();
@@ -68,8 +74,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
       </nav>
 
       <div className={styles.productLayout}>
-        <ProductGallery name={product.name} />
-        <ProductDetailClient product={product} />
+        <ProductGallery name={product.name} photos={product.photos} />
+        <ProductDetailClient product={product} whatsappNumber={whatsapp?.number ?? null} />
       </div>
 
       <div className={styles.information}>

@@ -105,6 +105,7 @@ export function CartDrawer() {
                         className={styles.quantityButton}
                         onClick={() => updateQuantity(item.variantId, item.quantity + 1)}
                         aria-label="Increase quantity"
+                        disabled={item.maxQuantity !== undefined && item.quantity >= item.maxQuantity}
                       >
                         +
                       </button>

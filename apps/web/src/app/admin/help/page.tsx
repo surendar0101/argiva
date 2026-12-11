@@ -32,12 +32,11 @@ export default async function HelpPage() {
         </p>
         <p>
           Products, sizes, stock and prices can be entered now, starting on <Link href="/admin/products">Products</Link>. The
-          Owner and Managers set prices; a Manager’s price waits for the Owner. Shoppers do not see any of these products yet.
-          That comes in stage 4.
+          Owner and Managers set prices; a Manager’s price waits for the Owner. Shoppers see a product once it is published.
         </p>
         <p>
-          Each product can have up to {MAX_PHOTOS} photos of its own, and up to {MAX_PHOTOS} for each piece, added on step 2. They are kept for staff
-          only; shoppers see nothing until stage 4. Only the Owner and Managers can publish a product (step 5), once nothing is
+          Each product can have up to {MAX_PHOTOS} photos of its own, and up to {MAX_PHOTOS} for each piece, added on step 2. They stay private to staff
+          while the product is a draft; once it is published, shoppers see them. Only the Owner and Managers can publish a product (step 5), once nothing is
           missing, and unpublish it again.
         </p>
         <p>
@@ -90,8 +89,7 @@ export default async function HelpPage() {
             description that is read aloud to people who cannot see it. JPEG, PNG or WebP, up to {MAX_PHOTO_BYTES / (1024 * 1024)} MB each.
           </li>
           <li>
-            Photos you upload are kept for staff only. Nothing is shown to shoppers until stage 4, when the shop switches to
-            these products.
+            Photos of a draft are private to staff. Once the product is published, shoppers see its photos.
           </li>
           <li>
             A Catalog Editor can add and change photos while a product is a draft. Once it is published, only the Owner and
@@ -238,7 +236,7 @@ export default async function HelpPage() {
           </li>
           <li>Each item has one offer. Saving a new one replaces it. A piece’s offer beats its size’s, and a size’s beats the whole product’s.</li>
           <li>The Owner’s offers apply at once. A Manager’s are sent to the Owner to approve. A Catalog Editor can only look.</li>
-          <li>Offers are set on the Price step of a product. Shoppers do not see offers yet: the shop shows them from stage 4.</li>
+          <li>Offers are set on the Price step of a product. Shoppers see an offer while it runs, with the normal price struck through.</li>
         </ul>
 
         <h2>History</h2>

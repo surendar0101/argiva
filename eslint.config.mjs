@@ -49,4 +49,17 @@ export default defineConfig([
       }],
     },
   },
+  {
+    // ADR 0022: how the shop works must not depend on how it looks.
+    files: ['apps/web/src/lib/**/*.{ts,tsx}', 'apps/web/src/server/**/*.{ts,tsx}', 'packages/domain/src/**/*.{ts,tsx}', 'packages/pricing/src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          regex: '(^|/)(components|app)(/|$)|^@argiva/ui(/|$)|\\.css$',
+          message: 'Rules must not depend on screens: see docs/adr/0022-shop-core-and-looks.md.',
+        }],
+      }],
+    },
+  },
 ]);

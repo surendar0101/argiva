@@ -44,6 +44,12 @@ describe('CartPage', () => {
     expect(summary).toHaveTextContent('₹2,500');
   });
 
+  test('cannot raise a piece above the one available', () => {
+    renderCart([{ ...item, variantId: 'piece:one', maxQuantity: 1 }]);
+
+    expect(screen.getByRole('button', { name: 'Increase quantity for Classic Curb Silver Chain' })).toBeDisabled();
+  });
+
   test('says checkout is unavailable instead of linking to a missing page', () => {
     renderCart([item]);
 

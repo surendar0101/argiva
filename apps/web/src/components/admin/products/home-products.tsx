@@ -128,7 +128,7 @@ export function HomeProducts({ role, products }: { role: string; products: Produ
           all="published"
           products={products.filter((product) => product.state === 'published')}
           empty="Nothing is published."
-          hint="Marked as ready for the shop. Shoppers will not see them until stage 4."
+          hint="Published: shoppers can see them in the shop."
           step="/check"
         />
       ) : null}

@@ -1,95 +1,92 @@
 'use client';
 
-import { generateCompositionLabel } from '@argiva/domain';
+import { canAdd, generateCompositionLabel, type ShopOption } from '@argiva/domain';
 import { formatWeight, Price, PurityBadge } from '@argiva/ui';
 import { useState } from 'react';
 import { useCart } from '../cart/cart-context';
 import type { ProductDetail } from '../../lib/catalog';
+import { thumbSrc } from '../../lib/shop-photos';
+import { AskOnWhatsapp, productQuestion } from '../shop/ask-on-whatsapp';
 import { StickyMobileCta } from './sticky-mobile-cta';
 import { VariantSelector } from './variant-selector';
 import styles from './product-detail-client.module.css';
 
-export function ProductDetailClient({ product }: { product: ProductDetail }) {
-  const [selectedVariantId, setSelectedVariantId] = useState(product.variants[0]?.id ?? '');
+const FINISH_LABELS = { plain: 'Plain', oxidised: 'Oxidised', rose_gold: 'Rose-gold finish' } as const;
+
+/** The first size that can be bought, or else the first. */
+const firstChoice = (options: readonly ShopOption[]): ShopOption | undefined => options.find(canAdd) ?? options[0];
+
+export function ProductDetailClient({ product, whatsappNumber = null }: { product: ProductDetail; whatsappNumber?: string | null }) {
+  const [selectedId, setSelectedId] = useState(firstChoice(product.options)?.id ?? '');
   const { addItem, openDrawer } = useCart();
-  const selectedVariant =
-    product.variants.find((variant) => variant.id === selectedVariantId) ?? product.variants[0];
+  const selected = product.options.find((option) => option.id === selectedId) ?? firstChoice(product.options);
+  const composition = generateCompositionLabel({
+    purity: product.purity,
+    purityVerified: product.purityVerified,
+    finish: product.finish,
+  });
+  const canAddToCart = selected !== undefined && canAdd(selected);
+  const soldOut = selected !== undefined && selected.maxQuantity === 0;
 
-  const composition = selectedVariant
-    ? generateCompositionLabel({
-        purity: selectedVariant.purity,
-        purityVerified: selectedVariant.purityVerified,
-        finish: selectedVariant.finish,
-      })
-    : null;
-  const canAddToCart =
-    selectedVariant !== undefined &&
-    selectedVariant.pricePaise !== null &&
-    selectedVariant.stockQuantity > 0;
-
-  function addSelectedVariant() {
-    if (!selectedVariant || selectedVariant.pricePaise === null || selectedVariant.stockQuantity <= 0) {
-      return;
-    }
-
+  function addSelected() {
+    if (!selected || selected.pricePaise === null || selected.maxQuantity <= 0) return;
     addItem({
-      variantId: selectedVariant.id,
+      variantId: selected.id,
       productName: product.name,
-      variantName: selectedVariant.name,
-      pricePaise: selectedVariant.pricePaise,
+      variantName: selected.label,
+      pricePaise: selected.pricePaise,
       quantity: 1,
-      imageUrl: '',
+      imageUrl: product.photo ? thumbSrc(product.photo) : '',
+      maxQuantity: selected.maxQuantity,
     });
     openDrawer();
   }
 
   return (
     <section className={styles.details} aria-label={`${product.name} details`}>
-      {selectedVariant && composition && (
-        <PurityBadge
-          label={composition}
-          tone={selectedVariant.purity === '92.5' && selectedVariant.purityVerified ? 'sterling' : 'alloy'}
-        />
-      )}
+      <PurityBadge label={composition} tone={product.purity === '92.5' && product.purityVerified ? 'sterling' : 'alloy'} />
       <h1 className={styles.title}>{product.name}</h1>
-      {selectedVariant && selectedVariant.pricePaise !== null ? (
-        <p className={styles.price}><Price paise={selectedVariant.pricePaise} size="lg" /></p>
-      ) : selectedVariant ? (
+      {selected && selected.pricePaise !== null ? (
+        <p className={styles.price}>
+          {selected.wasPaise !== null && (
+            <s className={styles.was}>
+              <span className={styles.hidden}>Was </span>
+              <Price paise={selected.wasPaise} size="lg" />
+            </s>
+          )}
+          <Price paise={selected.pricePaise} size="lg" />
+        </p>
+      ) : selected ? (
         <p className={styles.priceUnavailable} role="status">
-          {selectedVariant.pricingMode === 'silver_rate'
-            ? 'The current silver rate could not be confirmed. Please check back soon.'
-            : 'Price unavailable'}
+          Price unavailable
         </p>
       ) : null}
-
-      {selectedVariant ? (
+      {selected ? (
         <>
           <dl className={styles.facts}>
-            <div><dt>Weight</dt><dd>{formatWeight(selectedVariant.weightGrams)}</dd></div>
-            <div><dt>Finish</dt><dd>{selectedVariant.finish === 'rose_gold' ? 'Rose-gold finish' : selectedVariant.finish === 'oxidised' ? 'Oxidised' : 'Plain'}</dd></div>
-            {selectedVariant.dimensions && (
-              <div><dt>Size</dt><dd>{selectedVariant.dimensions}</dd></div>
+            {selected.weightCentigrams !== null && (
+              <div><dt>Weight</dt><dd>{formatWeight(selected.weightCentigrams / 100)}</dd></div>
             )}
-            <div><dt>Availability</dt><dd>{selectedVariant.stockQuantity > 0 ? 'In stock' : 'Out of stock'}</dd></div>
-            {selectedVariant.isPair && <div><dt>Sold as</dt><dd>Pair</dd></div>}
+            <div><dt>Finish</dt><dd>{FINISH_LABELS[product.finish]}</dd></div>
+            {product.dimensions && (
+              <div><dt>Dimensions</dt><dd>{product.dimensions}</dd></div>
+            )}
+            <div><dt>Availability</dt><dd>{selected.maxQuantity > 0 ? 'In stock' : 'Sold out'}</dd></div>
+            {product.soldAsPair && <div><dt>Sold as</dt><dd>Pair</dd></div>}
           </dl>
-          <VariantSelector
-            variants={product.variants}
-            selectedVariantId={selectedVariant.id}
-            onChange={setSelectedVariantId}
-          />
+          <VariantSelector options={product.options} selectedId={selected.id} onChange={setSelectedId} />
         </>
       ) : (
         <p className={styles.priceUnavailable} role="status">
-          No active variants are currently available.
+          No sizes are available right now.
         </p>
       )}
-
+      <AskOnWhatsapp number={whatsappNumber} message={productQuestion(product.name, product.slug.toUpperCase())} />
       <StickyMobileCta
-        pricePaise={selectedVariant?.pricePaise ?? null}
+        pricePaise={selected?.pricePaise ?? null}
         disabled={!canAddToCart}
-        label={selectedVariant?.stockQuantity === 0 ? 'Out of Stock' : 'Add to Cart'}
-        onAddToCart={addSelectedVariant}
+        label={soldOut ? 'Sold out' : 'Add to Cart'}
+        onAddToCart={addSelected}
       />
     </section>
   );

@@ -248,7 +248,7 @@ describe('product pages', () => {
     render(await PricePage(at));
     expect(m.listOffers).toHaveBeenCalledWith(expect.objectContaining({ role: 'owner' }), 'p1');
     expect(screen.getByRole('heading', { name: 'Offer for the whole product' })).toBeInTheDocument();
-    expect(screen.getAllByText(/Shoppers do not see offers yet/)).toHaveLength(1);
+    expect(screen.getAllByText(/Shoppers see an offer while it runs/)).toHaveLength(1);
     expect(within(screen.getByRole('listitem', { name: 'K-1-1' })).getByText('Add an offer')).toBeInTheDocument();
   });
 
@@ -312,7 +312,7 @@ describe('product pages', () => {
     expect(screen.getByRole('heading', { name: 'Still missing before publishing' })).toBeInTheDocument();
     expect(screen.getByText('Add a description (step 1).')).toBeInTheDocument();
     expect(screen.getByText(/Add at least one product photo \(step 2\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Shoppers will not see it until stage 4/)).toBeInTheDocument();
+    expect(screen.getByText(/Once published, it appears in the shop/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Archive' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /publish/i })).not.toBeInTheDocument();
     expect(screen.getByText('The Publish button appears here when nothing is missing.')).toBeInTheDocument();
@@ -335,7 +335,7 @@ describe('product pages', () => {
     expect(screen.getByRole('heading', { level: 2, name: title })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: button })).toBeInTheDocument();
     expect(screen.getByText('Product photos: 1.')).toBeInTheDocument();
-    expect(screen.getByText(/Shoppers will not see it until stage 4/)).toBeInTheDocument();
+    expect(screen.getByText(/Once published, it appears in the shop/)).toBeInTheDocument();
   });
 
   it('tells an archived product’s check step to restore it, listing nothing missing', async () => {

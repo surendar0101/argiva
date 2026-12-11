@@ -31,8 +31,8 @@ test('the maximum price filter narrows the collection', async ({ page }) => {
 test('a product without a confirmed price is listed but cannot be bought', async ({ page }) => {
   await page.goto('/collections/anklets', { waitUntil: 'networkidle' });
   await expect(product(page, 'Test Rate Anklet')).toBeVisible();
-  await expect(page.getByText('Price unavailable')).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Price range in rupees' })).toHaveCount(0);
+  // Other specs publish products of their own, so look only at this one's card.
+  await expect(page.getByRole('article').filter({ has: product(page, 'Test Rate Anklet') })).toContainText('Price unavailable');
 
   await product(page, 'Test Rate Anklet').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Test Rate Anklet' })).toBeVisible();

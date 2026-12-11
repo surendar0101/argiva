@@ -1,7 +1,7 @@
 // Rebuilds the two throwaway test databases and readies the built server.
 import { cpSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { categories, getDb, policies, products, productVariants, seedDatabase } from '@argiva/db';
+import { catalogProducts, catalogProductSizes, categories, getDb, policies, seedDatabase } from '@argiva/db';
 import { runMigrations } from '@argiva/db/migrate';
 import { eq } from 'drizzle-orm';
 import postgres from 'postgres';
@@ -11,10 +11,11 @@ import { addPerson, openTestDatabase, SEEDED_PEOPLE } from './test-people';
 
 const webRoot = fileURLToPath(new URL('..', import.meta.url));
 
+/** What the shop specs look at. The code, lower case, is the address: /products/test-fixed-chain. */
 const TEST_PRODUCTS = [
-  { name: 'Test Fixed Chain', category: 'chains-and-pendants', pricingMode: 'fixed', fixedPricePaise: 150000, finish: 'plain' },
-  { name: 'Test Second Chain', category: 'chains-and-pendants', pricingMode: 'fixed', fixedPricePaise: 250000, finish: 'oxidised' },
-  { name: 'Test Rate Anklet', category: 'anklets', pricingMode: 'silver_rate', fixedPricePaise: null, finish: 'oxidised' },
+  { name: 'Test Fixed Chain', code: 'TEST-FIXED-CHAIN', category: 'chains-and-pendants', finalPaise: 150000, finish: 'plain' },
+  { name: 'Test Second Chain', code: 'TEST-SECOND-CHAIN', category: 'chains-and-pendants', finalPaise: 250000, finish: 'oxidised' },
+  { name: 'Test Rate Anklet', code: 'TEST-RATE-ANKLET', category: 'anklets', finalPaise: null, finish: 'oxidised' },
 ] as const;
 
 async function recreate(name: string): Promise<void> {
@@ -45,35 +46,47 @@ async function prepare(name: string): Promise<void> {
   }
 }
 
+/** Published straight into the new tables: one size by count, 5 in stock, no photos. Never priced if `finalPaise` is null. */
 async function addTestProducts(): Promise<void> {
   const db = getDb(databaseUrl(FULL_DATABASE));
 
-  for (const [index, item] of TEST_PRODUCTS.entries()) {
+  for (const item of TEST_PRODUCTS) {
     const [category] = await db.select().from(categories).where(eq(categories.slug, item.category));
     if (!category) throw new Error(`Missing reference category ${item.category}`);
 
     const [product] = await db
-      .insert(products)
+      .insert(catalogProducts)
       .values({
-        categoryId: category.id,
+        code: item.code,
         name: item.name,
-        slug: item.name.toLowerCase().replaceAll(' ', '-'),
+        categoryId: category.id,
+        state: 'published',
+        publishedAt: new Date(),
+        tracking: 'count',
+        method: 'piece_rate',
+        purity: '92.5',
+        purityVerified: true,
+        finish: item.finish,
         description: 'A product that exists only in the browser tests.',
-        status: 'published',
       })
-      .returning({ id: products.id });
+      .returning({ id: catalogProducts.id });
 
-    await db.insert(productVariants).values({
+    await db.insert(catalogProductSizes).values({
       productId: product!.id,
-      sku: `TEST-${index + 1}`,
-      name: 'Standard',
-      purity: '92.5',
-      purityVerified: true,
-      finish: item.finish,
-      weightGrams: '10.00',
-      pricingMode: item.pricingMode,
-      fixedPricePaise: item.fixedPricePaise,
-      stockQuantity: 5,
+      quantity: 5,
+      ...(item.finalPaise === null
+        ? {}
+        : {
+            priceBeforeGstPaise: item.finalPaise,
+            priceFinalPaise: item.finalPaise,
+            priceHandSet: true,
+            priceInput: {
+              method: 'piece_rate' as const,
+              typedPricePaise: item.finalPaise,
+              rounding: { stepPaise: 100 as const, mode: 'nearest' as const },
+              gst: { enabled: false, rateBasisPoints: 300 },
+            },
+          }),
     });
   }
 }

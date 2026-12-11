@@ -49,12 +49,27 @@ Items marked **(placement proposed)** were agreed earlier but had no step. Move 
 | 2a | **Stage 2a, products, stock and prices** | **Built, awaiting release** ([plan](../superpowers/plans/2026-12-08-stage2a-products-stock-prices.md)): products, sizes, pieces, stock, price approval, size, occasion and style lists, shipping weight, dimensions, return eligibility, low stock, practice and guide steps | The owner can enter a real product with its prices and stock from a phone, on staging | Commit and push; no new setup ([ADR 0018](../adr/0018-product-and-stock-model.md) has one open question) |
 | 2b | **Stage 2b, photos and publishing** | **Built, awaiting the owner's commit** ([plan](../superpowers/plans/2026-12-08-stage2b-photos-publishing.md), [ADR 0019](../adr/0019-photo-storage-and-publishing.md)): up to 5 photos per product and piece, uploaded straight to storage, location data removed, the publish checklist, publish and unpublish, practice for both. **Not proven by the agent:** a real R2 upload | The owner can add a real product with photos from a phone and publish it, on staging | Commit and push; create the Cloudflare R2 account ([setup guide section 9](../setup.md#9-photo-storage-cloudflare-r2-optional)) and confirm one real upload on staging |
 | 3 | **Stage 3, price changes** | **Built, awaiting the owner's merge** ([plan](../superpowers/plans/2026-12-10-stage3-price-changes.md), [ADR 0021](../adr/0021-price-changes-offers-and-history.md)): review and publish after a rate change, bulk changes, group approvals, offers, history, practice | A rate change shows old and new prices and changes nothing until published | Merge; accountant's confirmation of GST before switching it on |
-| 4 | **Stage 4, shop update** | Choosing a piece, price display, all filters, homepage sections, cart notices, old pricing code removed. Size guide **(placement proposed)** | The shop sells from the new product data; speed targets met on mobile (LCP < 2.5 s, INP < 200 ms, CLS < 0.1) | Product details, photos, size guide content |
+| 4 | **Stage 4, shop update (replaced by the redesign, below)** | Choosing a piece, price display, all filters, homepage sections, cart notices, old pricing code removed. Size guide **(placement proposed)** | The shop sells from the new product data; speed targets met on mobile (LCP < 2.5 s, INP < 200 ms, CLS < 0.1) | Product details, photos, size guide content |
 | 5 | **Phase 5, checkout and payments** | Customer sign-in, India-only addresses, shipping charge, Razorpay behind `PaymentProvider`, webhooks, stock reservation in the database, order price snapshot using the new pricing module, order emails. International selling, built but switched off **(placement proposed)** | A test-mode payment works end to end; repeated webhooks are handled safely; a later price change never alters an order | Domain and email service; Razorpay test keys; shipping fee and carrier |
 | 6a | **Phase 6, orders and after-sales** | Orders, packaging video and invoice, CSV export, damage claims and re-polishing (customer forms and admin handling), new-order alerts, Fulfilment and Support roles | Each action is tested against the permission matrix | Names and roles of staff |
 | 6b | **Phase 6, content and account extras** | Policy editing with draft and publish, theme setting, business settings, new-device sign-in email. Wishlist and moderated reviews **(placement proposed)** | The owner can change a policy and the theme without a developer | Approved policy text; legal details |
 | 7 | **Phase 7, analytics and integrations** | PostHog events, sales dashboard (revenue, paid orders, average order value, funnel, bestsellers, slow movers, stock), WhatsApp button, Instagram links | Events show up in PostHog; dashboard figures match test data | WhatsApp number; Instagram handle confirmed |
 | 8 | **Phase 8, hardening and launch** | Security review (OWASP Top 10), accessibility and speed pass, end-to-end tests, backups, monitoring, domain cut-over, payment go-live, deferred review items | Launch checklist complete and signed off | Trademark search, legal name and address, Razorpay live approval |
+
+### The redesign, from 11 December 2026
+
+It replaces Stage 4 and comes before steps 5 to 8. [Design](../superpowers/specs/2026-12-11-redesign-design.md).
+
+| Part | What gets built | State |
+|---|---|---|
+| 1. Groundwork | Products and photos from admin in the shop, a swappable look, WhatsApp switch, samples ([plan](../superpowers/plans/2026-12-11-redesign-1-groundwork.md)) | Built, awaiting the owner's commit |
+| 2. Home, collections, search | The moonlight look | Next |
+| 3. Product page | Photos, sizes, buy bar | |
+| 4. Bag, checkout | Up to a practice order; payment coming soon | |
+
+Then, in order: admin redesign and speed; payment and orders (steps 5 and 6a); tracking (step 7); the rest.
+
+**Before opening**, besides step 8: let Cloudflare keep copies of `/photos/`, and remove the old product tables and old pricing code.
 
 ```mermaid
 flowchart LR

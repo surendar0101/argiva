@@ -42,6 +42,13 @@ test('shows an accessible placeholder when product photography is unavailable', 
   expect(screen.getByRole('img', { name: 'Ghungroo Payal photograph coming soon' })).toBeInTheDocument();
 });
 
+test('shows the word Sample on a sample photo, and only then', () => {
+  const { rerender } = render(<ProductCard {...props} sample />);
+  expect(screen.getByText('Sample')).toBeInTheDocument();
+  rerender(<ProductCard {...props} />);
+  expect(screen.queryByText('Sample')).not.toBeInTheDocument();
+});
+
 test('is accessible', async () => {
   const { container } = render(<ProductCard {...props} />);
   await expectNoAxeViolations(container);
@@ -52,4 +59,44 @@ test('says the price is unavailable instead of showing an amount', async () => {
   expect(screen.getByText('Price unavailable')).toBeInTheDocument();
   expect(container.textContent).not.toContain('₹');
   await expectNoAxeViolations(container);
+});
+
+test('leaves out the weight when it is not shown', () => {
+  const withoutWeight: ProductCardProps = { ...props };
+  delete withoutWeight.weightGrams;
+  render(<ProductCard {...withoutWeight} />);
+  expect(screen.getByText('Oxidised')).toBeInTheDocument();
+  expect(screen.queryByText(/ g/)).not.toBeInTheDocument();
+});
+
+test('says "From" before a price that differs between sizes', async () => {
+  const { container } = render(<ProductCard {...props} pricePaise={129000} from />);
+  expect(container).toHaveTextContent('From ₹1,290');
+  await expectNoAxeViolations(container);
+});
+
+test('strikes through the normal price, with the word "Was" for screen readers', async () => {
+  const { container } = render(<ProductCard {...props} pricePaise={199000} wasPaise={245000} />);
+  const was = container.querySelector('s');
+  expect(was).toHaveTextContent('Was ₹2,450');
+  expect(screen.getByText('Was')).toBeInTheDocument();
+  expect(container).toHaveTextContent('₹1,990');
+  await expectNoAxeViolations(container);
+});
+
+test('shows no old price when there is no price', () => {
+  const { container } = render(<ProductCard {...props} pricePaise={null} wasPaise={245000} />);
+  expect(container.querySelector('s')).toBeNull();
+});
+
+test('passes on other sizes of the picture', () => {
+  render(
+    <ProductCard
+      {...props}
+      image={{ ...props.image!, srcSet: '/p/400.webp 400w, /p/1200.webp 1200w', sizes: '50vw' }}
+    />,
+  );
+  const img = screen.getByRole('img', { name: 'Pair of silver anklets with small bells' });
+  expect(img).toHaveAttribute('srcset', '/p/400.webp 400w, /p/1200.webp 1200w');
+  expect(img).toHaveAttribute('sizes', '50vw');
 });

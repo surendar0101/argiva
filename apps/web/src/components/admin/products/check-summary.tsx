@@ -53,7 +53,7 @@ export function CheckSummary({ product }: { product: ProductView }) {
           ) : null}
         </>
       )}
-      <p>Shoppers will not see it until stage 4, when the shop switches to these products.</p>
+      <p>Once published, it appears in the shop.</p>
     </>
   );
 }

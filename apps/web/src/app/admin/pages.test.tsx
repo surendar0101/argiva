@@ -35,6 +35,7 @@ const m = vi.hoisted(() => ({
   listTemplates: vi.fn(),
   listPendingRequests: vi.fn(),
   getPricingSettings: vi.fn(),
+  getShopSettings: vi.fn(),
   readGuide: vi.fn(),
   playground: vi.fn(),
   listProducts: vi.fn(),
@@ -67,7 +68,8 @@ vi.mock('../../server/admin/change-requests', () => ({ listPendingRequests: m.li
 vi.mock('../../server/admin/settings', () => ({ getPricingSettings: m.getPricingSettings }));
 vi.mock('./categories/actions', () => ({ saveCategoryAction: vi.fn() }));
 vi.mock('./categories/templates/actions', () => ({ saveTemplateAction: vi.fn() }));
-vi.mock('./settings/actions', () => ({ saveSettingsAction: vi.fn() }));
+vi.mock('../../server/shop-settings', () => ({ getShopSettings: m.getShopSettings }));
+vi.mock('./settings/actions', () => ({ saveSettingsAction: vi.fn(), saveWhatsappAction: vi.fn() }));
 vi.mock('./approvals/actions', () => ({ decideRequestAction: vi.fn(), decideRequestsAction: vi.fn() }));
 vi.mock('../../server/admin/open-admin', () => ({ openAdminPage: m.openAdminPage, leaveSignIn: m.leaveSignIn }));
 vi.mock('../../server/admin/staff', () => ({ listStaff: m.listStaff }));
@@ -189,6 +191,7 @@ describe('pricing pages', () => {
       gstNumber: null,
       version: 0,
     });
+    m.getShopSettings.mockResolvedValue({ whatsappEnabled: true, whatsappNumber: '919876543210', version: 2 });
     m.readGuide.mockResolvedValue({
       ok: true,
       guide: { role: 'owner', dismissed: false, categoryDone: true, roundingDone: false, productDone: false, photoDone: false, publishDone: false },
@@ -211,7 +214,7 @@ describe('pricing pages', () => {
     render(await page());
     expect(m.openAdminPage).toHaveBeenCalledWith(action);
     expect(screen.getByRole('heading', { level: 1, name: 'You cannot open this page' })).toBeInTheDocument();
-    for (const read of [m.listCategories, m.listTemplates, m.listPendingRequests, m.getPricingSettings, m.readGuide, m.playground, m.listProducts, m.countPriceReview]) {
+    for (const read of [m.listCategories, m.listTemplates, m.listPendingRequests, m.getPricingSettings, m.getShopSettings, m.readGuide, m.playground, m.listProducts, m.countPriceReview]) {
       expect(read).not.toHaveBeenCalled();
     }
   });
@@ -396,6 +399,16 @@ describe('pricing pages', () => {
     expect(m.openAdminPage.mock.invocationCallOrder[0]).toBeLessThan(m.getPricingSettings.mock.invocationCallOrder[0]!);
   });
 
+  it('shows the Owner the Ask on WhatsApp form, with what is saved, after the check', async () => {
+    as('owner');
+    render(await SettingsPage());
+    expect(screen.getByRole('heading', { name: 'Ask on WhatsApp' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Show it in the shop')).toHaveValue('yes');
+    expect(screen.getByLabelText('WhatsApp number')).toHaveValue('+919876543210');
+    expect(screen.getByRole('button', { name: 'Save WhatsApp setting' })).toBeInTheDocument();
+    expect(m.openAdminPage.mock.invocationCallOrder[0]).toBeLessThan(m.getShopSettings.mock.invocationCallOrder[0]!);
+  });
+
   it('home shows the Owner each waiting change with a way to decide', async () => {
     as('owner');
     render(await HomePage());
@@ -542,7 +555,7 @@ describe('home, playground and help', () => {
       'Keep my price',
       'Use calculated price',
       'India time',
-      'Shoppers do not see offers yet',
+      'Shoppers see an offer while it runs',
     ]) {
       expect(page).toHaveTextContent(words);
     }
@@ -587,8 +600,8 @@ describe('home, playground and help', () => {
     expect(screen.getByRole('heading', { name: 'Photos and publishing' })).toBeInTheDocument();
     for (const words of [
       'up to 5 photos',
-      'kept for staff only',
-      'shoppers see nothing until stage 4',
+      'private to staff',
+      'shoppers see them',
       'Only the Owner and Managers can publish',
       'Once it is published, only the Owner and Managers can change its details or photos',
       'an Editor can still restock',
@@ -694,7 +707,7 @@ describe('products on home', () => {
       ['Counted ring', '/admin/products/c/check'],
       ['Pieced kada', '/admin/products/k/check'],
     ]);
-    expect(screen.getByRole('region', { name: 'Published' })).toHaveTextContent(/Shoppers will not see them until stage 4/);
+    expect(screen.getByRole('region', { name: 'Published' })).toHaveTextContent(/shoppers can see them in the shop/);
   });
 
   it('does not show a Catalog Editor the list of published products, but says which low ones are', async () => {
@@ -759,7 +772,7 @@ describe('help about products', () => {
   });
 
   it.each([
-    'Shoppers do not see any of these products yet. That comes in stage 4.',
+    'Shoppers see a product once it is published.',
     'A Catalog Editor can never change a saved price or charges.',
     'Changing the weight of a calculator piece or size clears its price.',
     'Only the Owner can make a change that clears or removes a saved price. A Manager or Catalog Editor is told to ask the Owner.',
@@ -821,6 +834,13 @@ describe('rules for every admin screen', () => {
     const source = readFileSync(callers[0]!, 'utf8');
     expect(source.indexOf("openAdminPage('settings.edit')")).toBeGreaterThan(0);
     expect(source.indexOf("openAdminPage('settings.edit')")).toBeLessThan(source.indexOf('getPricingSettings('));
+  });
+
+  it('getShopSettings is only called after a check', () => {
+    const callers = sources('..').filter((f) => /getShopSettings\(/.test(readFileSync(f, 'utf8')));
+    expect(callers).toEqual([join(__dirname, 'settings/page.tsx')]);
+    const source = readFileSync(callers[0]!, 'utf8');
+    expect(source.indexOf("openAdminPage('settings.edit')")).toBeLessThan(source.indexOf('getShopSettings('));
   });
 
   it.each(pages)('%s checks on the server', (file) => {

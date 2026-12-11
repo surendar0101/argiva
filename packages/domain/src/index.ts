@@ -7,3 +7,5 @@ export * from './product-changes';
 export * from './products';
 export * from './publishing';
 export * from './reservation';
+export * from './shop';
+export * from './whatsapp';

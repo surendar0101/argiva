@@ -312,7 +312,7 @@ export function DetailsForm({
         />
 
         <h2>What customers will see</h2>
-        <p className={styles.hint}>Recorded now. Customers see nothing until the shop switches to these products.</p>
+        <p className={styles.hint}>Once the product is published, the shop shows the weight if you choose it. The per-pair note and the charge lines are recorded and will show later.</p>
         <CheckboxField name="showWeight" label="Show the weight" hint="Besides the price, show how much it weighs." defaultChecked={initial?.shownFields.weight ?? false} />
         <CheckboxField name="perPair" label="Say the price is per pair" hint="For things sold two at a time." defaultChecked={initial?.shownFields.perPair ?? false} />
         {charges.map((line) => (

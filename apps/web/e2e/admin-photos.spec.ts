@@ -121,7 +121,7 @@ test('the Owner uploads photos, arranges them and publishes', async ({ page, db 
   await page.getByRole('link', { name: '5 Check and publish' }).click();
   await expect(page.getByRole('heading', { name: 'Ready to publish' })).toBeVisible();
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByText('Published. Shoppers will not see it until stage 4.')).toBeVisible();
+  await expect(page.getByText('Published. It is now in the shop.')).toBeVisible();
   await accessible(page);
 
   await page.goto('/admin/products?filter=published');

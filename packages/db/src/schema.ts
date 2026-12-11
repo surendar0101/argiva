@@ -368,6 +368,25 @@ export const pricingSettings = pgTable(
   (table) => [check('pricing_settings_single_row', sql`${table.id} = 1`)],
 );
 
+/**
+ * The shop's own switches, as one row (id 1). There is none until the Owner first saves; readers
+ * treat that as everything off. Ask on WhatsApp is the first: it can be on only with a number.
+ */
+export const shopSettings = pgTable(
+  'shop_settings',
+  {
+    id: integer('id').default(1).primaryKey(),
+    whatsappEnabled: boolean('whatsapp_enabled').default(false).notNull(),
+    /** Digits only, with the country code (see normaliseWhatsapp); kept while the link is off. */
+    whatsappNumber: text('whatsapp_number'),
+    version: integer('version').default(1).notNull(),
+  },
+  (table) => [
+    check('shop_settings_single_row', sql`${table.id} = 1`),
+    check('shop_settings_whatsapp_needs_number', sql`${table.whatsappEnabled} = false OR ${table.whatsappNumber} IS NOT NULL`),
+  ],
+);
+
 export const changeTargetTypeEnum = [
   'silver_category',
   'charge_template',
@@ -662,6 +681,8 @@ export const catalogPhotos = pgTable(
     width: integer('width').notNull(),
     height: integer('height').notNull(),
     alt: text('alt').notNull(),
+    /** A stand-in picture, not of the real piece. Never shown, nor allowed to publish, on the live site. */
+    sample: boolean('sample').default(false).notNull(),
     createdBy: uuid('created_by')
       .references(() => users.id)
       .notNull(),
@@ -789,6 +810,7 @@ export type SilverRateHistory = typeof silverRateHistory.$inferSelect;
 export type NewSilverRateHistory = typeof silverRateHistory.$inferInsert;
 export type ChargeTemplate = typeof chargeTemplates.$inferSelect;
 export type NewChargeTemplate = typeof chargeTemplates.$inferInsert;
+export type ShopSettings = typeof shopSettings.$inferSelect;
 export type PricingSettings = typeof pricingSettings.$inferSelect;
 export type NewPricingSettings = typeof pricingSettings.$inferInsert;
 export type ChangeRequest = typeof changeRequests.$inferSelect;

@@ -160,7 +160,7 @@ async function record(
   let oldFiles: string[] = [];
   if (upload.replacesPhotoId) {
     const old = (await findPhoto(tx, upload.replacesPhotoId))!;
-    await tx.update(catalogPhotos).set(files).where(eq(catalogPhotos.id, old.id));
+    await tx.update(catalogPhotos).set({ ...files, sample: false }).where(eq(catalogPhotos.id, old.id));
     ({ id: photoId, position } = old);
     oldFiles = filesOf(old);
   } else {

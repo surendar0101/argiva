@@ -4,7 +4,7 @@ import { catalogPhotos, categories, products, productVariants, silverCategories 
 import { count, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { catalogFixtures, db, NOWHERE, ok, priceColumns } from '../../../test/catalog-fixtures';
-import { getCategories, getPublishedProductSlugs, getSearchProducts } from '../../lib/catalog';
+import { getProductBySlug, getProductsByCategory, getPublishedProductSlugs, getSearchProducts } from '../../lib/catalog';
 import type { ProductDraft } from './product-draft';
 import { addPieces } from './pieces';
 import { removePhoto } from './photos';
@@ -38,6 +38,33 @@ async function published(over: Partial<ProductDraft> = {}) {
   const { version } = ok(await publishProduct(f.owner, made.target));
   return { ...made, version, input: { ...made.product, expectedVersion: version } };
 }
+
+describe('sample photos', () => {
+  const sampleOn = async (productId: string) => db.update(catalogPhotos).set({ sample: true }).where(eq(catalogPhotos.productId, productId));
+
+  it('refuses publishing in production when a photo is a sample, and changes nothing', async () => {
+    const { target } = await ready();
+    await sampleOn(target.id);
+    const refused = await publishProduct(f.owner, target, { db, production: true });
+    expect(refused).toMatchObject({ ok: false, reason: 'sample_photo', message: 'Replace the sample photos before publishing.' });
+    expect((await record(target.id)).state).toBe('draft');
+    expect(await actions(target.id)).toEqual(['product.saved']);
+  });
+
+  it('allows it outside production, and by default where the app is not production', async () => {
+    const first = await ready();
+    await sampleOn(first.target.id);
+    expect(await publishProduct(f.owner, first.target, { db, production: false })).toMatchObject({ ok: true });
+    const second = await ready();
+    await sampleOn(second.target.id);
+    expect(await publishProduct(f.owner, second.target)).toMatchObject({ ok: true });
+  });
+
+  it('publishes in production when no photo is a sample', async () => {
+    const { target } = await ready();
+    expect(await publishProduct(f.owner, target, { db, production: true })).toMatchObject({ ok: true });
+  });
+});
 
 const record = async (id: string) => {
   const { state, publishedAt, publishedBy, version } = await f.product(id);
@@ -243,17 +270,33 @@ describe('a published product', () => {
 });
 
 describe('the shop', () => {
-  it('reads exactly what it did before a product was published', async () => {
-    const shop = async () => ({
-      categories: await getCategories(),
-      slugs: await getPublishedProductSlugs(),
-      search: await getSearchProducts('Shop unseen'),
+  it('shows a product once it is published, and stops when it is unpublished', async () => {
+    const { product, target } = await ready({ name: 'Shop seen' });
+    const code = product.code.toLowerCase();
+    const seen = async () => ({
+      page: (await getProductBySlug(code))?.name ?? null,
+      slug: (await getPublishedProductSlugs()).includes(code),
+      search: (await getSearchProducts('Shop seen')).map((one) => one.name),
+      // Other tests in this file leave published products in the same category.
+      collection: (await getProductsByCategory(f.categoryId)).map((one) => one.name).filter((name) => name === 'Shop seen'),
+    });
+    expect(await seen()).toEqual({ page: null, slug: false, search: [], collection: [] });
+    const { version } = ok(await publishProduct(f.owner, target));
+    expect(await seen()).toEqual({ page: 'Shop seen', slug: true, search: ['Shop seen'], collection: ['Shop seen'] });
+    ok(await unpublishProduct(f.owner, { id: product.id, expectedVersion: version }));
+    expect(await seen()).toEqual({ page: null, slug: false, search: [], collection: [] });
+  });
+
+  it('keeps reading the old tables out of the shop', async () => {
+    const before = {
       products: (await db.select({ n: count() }).from(products))[0]!.n,
       variants: (await db.select({ n: count() }).from(productVariants))[0]!.n,
-    });
-    const { target } = await ready({ name: 'Shop unseen' });
-    const before = await shop();
+    };
+    const { target } = await ready({ name: 'Shop old tables' });
     ok(await publishProduct(f.owner, target));
-    expect(await shop()).toEqual(before);
+    expect({
+      products: (await db.select({ n: count() }).from(products))[0]!.n,
+      variants: (await db.select({ n: count() }).from(productVariants))[0]!.n,
+    }).toEqual(before);
   });
 });

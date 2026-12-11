@@ -33,6 +33,7 @@ export const ACTION_KIND: Record<AuditAction, HistoryKind> = {
   'category.saved': 'prices',
   'template.saved': 'prices',
   'settings.saved': 'prices',
+  'whatsapp.saved': 'prices',
   'list.saved': 'products',
   'product.saved': 'products',
   'product.copied': 'products',

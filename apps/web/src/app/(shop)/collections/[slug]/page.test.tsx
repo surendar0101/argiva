@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { catalogProduct, photo } from '../../../../../test/shop-fixtures';
 import { getCategoryBySlug, getProductsByCategory } from '../../../../lib/catalog';
 import CollectionPage from './page';
 
@@ -18,28 +19,25 @@ const category = {
 };
 
 const products = [
-  {
+  catalogProduct({
     id: 'product-1',
-    variantId: 'variant-1',
     name: 'Plain Chain',
     slug: 'plain-chain',
-    pricePaise: 250000,
-    purity: '92.5' as const,
+    price: { paise: 250000, wasPaise: null, from: false },
+    purity: '92.5',
     purityVerified: true,
-    finish: 'plain' as const,
-    weightGrams: 12.5,
-  },
-  {
+    finish: 'plain',
+    weightCentigrams: 1250,
+  }),
+  catalogProduct({
     id: 'product-2',
-    variantId: 'variant-2',
     name: 'Oxidised Band',
     slug: 'oxidised-band',
-    pricePaise: 180000,
-    purity: '80' as const,
+    price: { paise: 180000, wasPaise: null, from: false },
+    purity: '80',
     purityVerified: false,
-    finish: 'oxidised' as const,
-    weightGrams: 9.2,
-  },
+    finish: 'oxidised',
+  }),
 ];
 
 describe('CollectionPage', () => {
@@ -94,7 +92,7 @@ describe('CollectionPage', () => {
 
   test('hides the price filter when no price is known', async () => {
     vi.mocked(getCategoryBySlug).mockResolvedValue(category);
-    vi.mocked(getProductsByCategory).mockResolvedValue(products.map((p) => ({ ...p, pricePaise: null })));
+    vi.mocked(getProductsByCategory).mockResolvedValue(products.map((p) => ({ ...p, price: null })));
 
     render(await CollectionPage({ params: Promise.resolve({ slug: category.slug }) }));
 
@@ -104,10 +102,48 @@ describe('CollectionPage', () => {
 
   test('hides an unpriced product once a maximum price is set', async () => {
     vi.mocked(getCategoryBySlug).mockResolvedValue(category);
-    vi.mocked(getProductsByCategory).mockResolvedValue([products[0]!, { ...products[1]!, pricePaise: null }]);
+    vi.mocked(getProductsByCategory).mockResolvedValue([products[0]!, { ...products[1]!, price: null }]);
 
     render(await CollectionPage({ params: Promise.resolve({ slug: category.slug }) }));
     fireEvent.change(screen.getByRole('spinbutton', { name: /Maximum price/ }), { target: { value: '999999' } });
+
+    expect(screen.getByRole('link', { name: 'Plain Chain' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Oxidised Band' })).not.toBeInTheDocument();
+  });
+
+  test('shows "From", the normal price struck through, the weight and the photo on a card', async () => {
+    vi.mocked(getCategoryBySlug).mockResolvedValue(category);
+    vi.mocked(getProductsByCategory).mockResolvedValue([
+      { ...products[0]!, price: { paise: 199000, wasPaise: 250000, from: true }, photo: photo() },
+    ]);
+
+    const { container } = render(await CollectionPage({ params: Promise.resolve({ slug: category.slug }) }));
+
+    expect(container.querySelector('article')).toHaveTextContent('From ₹1,990');
+    expect(container.querySelector('article s')).toHaveTextContent('Was ₹2,500');
+    expect(screen.getByText('12.5 g · Plain')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'A plain chain on a dark cloth' })).toHaveAttribute('srcset', expect.stringContaining('400w'));
+  });
+
+  test('leaves the weight out when the product does not show it', async () => {
+    vi.mocked(getCategoryBySlug).mockResolvedValue(category);
+    vi.mocked(getProductsByCategory).mockResolvedValue([products[1]!]);
+
+const { container } = render(await CollectionPage({ params: Promise.resolve({ slug: category.slug }) }));
+
+    expect(container.querySelector('article')).toHaveTextContent(/Oxidised/);
+    expect(container.querySelector('article')).not.toHaveTextContent(/\d g/);
+  });
+
+  test('filters on the price now', async () => {
+    vi.mocked(getCategoryBySlug).mockResolvedValue(category);
+    vi.mocked(getProductsByCategory).mockResolvedValue([
+      { ...products[0]!, price: { paise: 150000, wasPaise: 250000, from: false } },
+      products[1]!,
+    ]);
+
+    render(await CollectionPage({ params: Promise.resolve({ slug: category.slug }) }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: /Maximum price/ }), { target: { value: '1600' } });
 
     expect(screen.getByRole('link', { name: 'Plain Chain' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Oxidised Band' })).not.toBeInTheDocument();

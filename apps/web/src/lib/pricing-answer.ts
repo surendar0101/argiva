@@ -1,5 +1,5 @@
 /** Turns a pricing service's answer into what the form shows: which box, and whether to offer a reload. */
-import type { BatchDecisionState, PricingFormState, PublishState } from '../components/admin/form-state';
+import type { BatchDecisionState, PricingFormState, PublishState } from './form-state';
 import type { FormProblem } from './pricing-form';
 import type { PricingRefusal, PricingRefusalReason, SaveResult } from '../server/admin/pricing-shared';
 
@@ -16,6 +16,8 @@ const FIELDS: Partial<Record<PricingRefusalReason, string>> = {
   invalid_gst_rate: 'gstRate',
   invalid_gst_number: 'gstNumber',
   gst_number_required: 'gstNumber',
+  whatsapp_number_required: 'whatsappNumber',
+  invalid_whatsapp_number: 'whatsappNumber',
 };
 
 /** The screen is out of step with what is saved. */

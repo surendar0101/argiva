@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { generateCompositionLabel } from '@argiva/domain';
 import { ProductCard } from '@argiva/ui';
 import { FilterBar } from '../../../../components/catalog/filter-bar';
+import { cardProps } from '../../../../lib/card-props';
 import type { CatalogFilters, CatalogProduct } from '../../../../lib/catalog';
 import styles from './collection-results.module.css';
 
@@ -20,7 +21,7 @@ export function CollectionResults({ products }: { products: CatalogProduct[] }) 
 
   const purities = [...new Set(products.map((product) => product.purity))];
   const finishes = [...new Set(products.map((product) => product.finish))];
-  const prices = products.flatMap((product) => (product.pricePaise === null ? [] : [product.pricePaise]));
+  const prices = products.flatMap((product) => (product.price === null ? [] : [product.price.paise]));
   const availableFilters = {
     purities,
     finishes,
@@ -32,7 +33,7 @@ export function CollectionResults({ products }: { products: CatalogProduct[] }) 
     if (activeFilters.purity && product.purity !== activeFilters.purity) return false;
     if (activeFilters.finish && product.finish !== activeFilters.finish) return false;
     const { minPricePaise, maxPricePaise } = activeFilters;
-    const price = product.pricePaise;
+    const price = product.price?.paise ?? null;
     if (minPricePaise !== undefined && (price === null || price < minPricePaise)) return false;
     if (maxPricePaise !== undefined && (price === null || price > maxPricePaise)) return false;
     return true;
@@ -54,8 +55,7 @@ export function CollectionResults({ products }: { products: CatalogProduct[] }) 
               <ProductCard
                 href={`/products/${product.slug}`}
                 name={product.name}
-                pricePaise={product.pricePaise}
-                weightGrams={product.weightGrams}
+                {...cardProps(product)}
                 finish={getFinishLabel(product.finish)}
                 purity={{
                   label: generateCompositionLabel({

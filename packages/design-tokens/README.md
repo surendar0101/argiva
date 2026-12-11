@@ -17,7 +17,8 @@ UI code uses `--argiva-color-*`, `--argiva-component-*` and the base variables, 
 
 | id | Look | Default |
 |---|---|---|
-| `quiet-luxury` | Oxidised silver, mist, indigo; hallmark purity badge; ghungroo divider only on Our Story and Anklets | Yes |
+| `quiet-luxury` | Oxidised silver, mist, indigo; hallmark purity badge; ghungroo divider only on Our Story and Anklets | Yes (admin) |
+| `chandni` | Moonlit blue and silver; Bellefair and Figtree. The shop wears it (`SHOP_LOOK_ID`) | No |
 | `warm-craft` | Indigo cloth, khadi, marigold; arched hero; ghungroo dividers everywhere | No |
 | `modern-bold` | Black and white, rose-gold accent; condensed poster type | No |
 

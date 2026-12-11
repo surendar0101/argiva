@@ -20,6 +20,31 @@
   font-weight: var(--argiva-font-weight-strong);
 }
 
+.price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--argiva-space-1) var(--argiva-space-3);
+}
+
+.was {
+  color: var(--argiva-color-text-muted);
+  font-size: var(--argiva-font-size-md);
+  font-weight: normal;
+}
+
+/* Read aloud, not shown. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .priceUnavailable {
   margin: 0;
   padding-block: var(--argiva-space-3);

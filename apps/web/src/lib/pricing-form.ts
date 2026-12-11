@@ -24,8 +24,10 @@ import {
   PLAIN_TEXT,
 } from './pricing-limits';
 import { formatPercent, formatRupees, parsePercent, parseRupees } from './rupees';
+import { checkWhatsapp } from './whatsapp-check';
 import type { CategoryDraft } from '../server/admin/categories';
 import type { SettingsInput } from '../server/admin/settings';
+import type { WhatsappInput } from '../server/shop-settings';
 import type { TemplateDraft } from '../server/admin/templates';
 
 /** `field` is the name of the box; `reload` means the screen is out of step and should be reloaded. */
@@ -169,5 +171,18 @@ export function readSettingsForm(data: FormData): Read<SettingsInput> {
       gstNumber: gstNumber || null,
       expectedVersion: readVersion(data),
     };
+  });
+}
+
+/** Ask on WhatsApp: Yes or No, and the number as typed (the service reads it again). */
+export function readWhatsappForm(data: FormData): Read<WhatsappInput> {
+  return reading(() => {
+    const answer = text(data, 'whatsappEnabled');
+    if (answer !== 'yes' && answer !== 'no') stop('Choose Yes or No.', 'whatsappEnabled');
+    const enabled = answer === 'yes';
+    const number = text(data, 'whatsappNumber');
+    const checked = checkWhatsapp(enabled, number);
+    if (!checked.ok) stop(checked.message, 'whatsappNumber');
+    return { enabled, number, expectedVersion: readVersion(data) };
   });
 }

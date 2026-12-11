@@ -445,6 +445,7 @@ Go to **Settings → Environments → New environment**. Create `staging` and `p
 | `GOOGLE_CLIENT_SECRET_NAME` (optional, with the one above) | `argiva-staging-google-client-secret` | `argiva-production-google-client-secret` |
 | `TRUSTED_PROXY_RANGES` (optional, [6.5](#65-address-ranges-of-a-proxy-in-front-optional-later)) | leave unset | leave unset |
 | `EDGE_SHARED_SECRET_NAME` (optional, only with the Cloudflare forwarder) | `argiva-staging-edge-secret` | `argiva-production-edge-secret` |
+| `SHOP_LOOK_ID` (optional, [how looks work](looks.md)) | leave unset | leave unset |
 
 `EDGE_SHARED_SECRET_NAME` is the **name** of a Secret Manager secret, never its value (letters, digits, hyphens and underscores, up to 255). When set, the deploy gives the site that secret, and the site then refuses any request that does not carry it. The deploy's smoke test reads the value to send it, so the deploy service account (`GCP_DEPLOY_SA`) needs **Secret Manager Secret Accessor on this one secret** (grant it on the secret, not on the project). The value is masked in the deploy log and is given to the smoke test step only. The full Cloudflare setup is in [section 10](#10-domain-and-cloudflare).
 
@@ -687,7 +688,7 @@ Product photos are stored in Cloudflare R2. Until you do this section, deploys w
 1. Create a Cloudflare account at cloudflare.com, then open **R2 Object Storage** in the dashboard and enable it (this is where a payment method may be requested).
 2. **Create bucket.** Name it, for example, `argiva-photos` (staging) or `argiva-photos-production`. Lowercase letters, digits and hyphens only.
 3. Location: choose the **Asia-Pacific** hint. Trade-off: it keeps photos closer to visitors and to the Mumbai (asia-south1) server, and it is only a hint; Cloudflare may place the data elsewhere. You cannot change a bucket's location later.
-4. Leave **public access off** (no `r2.dev` address, no custom domain). Trade-off: the site reads photos through its own server, which is a little slower than public links but means only signed-in staff can see photos (nobody else can, published or not, until stage 4), and no one can list your bucket.
+4. Leave **public access off** (no `r2.dev` address, no custom domain). Trade-off: the site reads photos through its own server, which is a little slower than public links but means shoppers see photos of published products only, staff see the rest, and no one can list your bucket.
 
 ### 9.2 An access key limited to this bucket
 

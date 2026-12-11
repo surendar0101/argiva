@@ -100,6 +100,8 @@ export interface PracticeProducts {
   revision: number;
   rounding: RoundingRule;
   gst: GstSetting;
+  /** Ask on WhatsApp, practised. Practice saved before it existed reads as off with no number. */
+  whatsapp: { enabled: boolean; number: string };
   categories: ShopCategory[];
   silver: PracticeSilver[];
   sizeLists: PracticeSizeList[];

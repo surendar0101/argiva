@@ -38,7 +38,7 @@ function reply(status: number, extra: Record<string, string> = {}, body: BodyIni
 }
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-const VARIANT = new RegExp(`^(photos/${UUID}/${UUID})/([1-9][0-9]{0,4})\\.webp$`);
+export const VARIANT = new RegExp(`^(photos/${UUID}/${UUID})/([1-9][0-9]{0,4})\\.webp$`);
 
 /**
  * One stored size of a recorded photo, for signed-in staff only. Only the server's own copy is

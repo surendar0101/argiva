@@ -39,6 +39,8 @@ export type AuditAction =
   | 'category.saved'
   | 'template.saved'
   | 'settings.saved'
+  // The shop's WhatsApp link (shop-settings.ts)
+  | 'whatsapp.saved'
   // Size, occasion and style lists, and products (lists.ts, products.ts)
   | 'list.saved'
   | 'product.saved'

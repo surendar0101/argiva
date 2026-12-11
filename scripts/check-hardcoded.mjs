@@ -11,6 +11,8 @@ const RULES = [
   ['price', /(?:₹\s?\d|\bRs\.?\s?\d|\bINR\s?\d)/g],
 ];
 const SCHEMA_VOCABULARY_URL = /^https:\/\/schema\.org(?:\/|$)/i;
+// WhatsApp's click-to-chat address: the number and message after it come from settings.
+const WHATSAPP_CHAT_URL = /^https:\/\/wa\.me(?:\/|$)/i;
 
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.next']);
 const EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.mjs']);
@@ -21,7 +23,7 @@ export function findHardcoded(text) {
     if (content.includes('allow-hardcoded')) return;
     for (const [kind, pattern] of RULES) {
       for (const m of content.matchAll(pattern)) {
-        if (kind === 'url' && SCHEMA_VOCABULARY_URL.test(m[0])) continue;
+        if (kind === 'url' && (SCHEMA_VOCABULARY_URL.test(m[0]) || WHATSAPP_CHAT_URL.test(m[0]))) continue;
         findings.push({ line: index + 1, kind, match: m[0] });
       }
     }

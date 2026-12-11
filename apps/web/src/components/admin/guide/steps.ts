@@ -84,8 +84,8 @@ export function guideSteps({ role, categoryDone, roundingDone, productDone, phot
       needs: 'products.edit',
       title: 'Add photos to a product',
       text: can(role, 'products.manage')
-        ? `On step 2 of a product, add up to ${MAX_PHOTOS} photos and describe each. The first is the main one. Photos are kept for staff only.`
-        : `On step 2 of a draft product, add up to ${MAX_PHOTOS} photos and describe each. The first is the main one. Photos are kept for staff only, and once the product is published only the Owner or a Manager can change them.`,
+        ? `On step 2 of a product, add up to ${MAX_PHOTOS} photos and describe each. The first is the main one. Photos stay private until the product is published.`
+        : `On step 2 of a draft product, add up to ${MAX_PHOTOS} photos and describe each. The first is the main one. Photos stay private until the product is published, and once the product is published only the Owner or a Manager can change them.`,
       href: '/admin/products',
       linkLabel: 'Open products',
       done: photoDone === true,
@@ -94,7 +94,7 @@ export function guideSteps({ role, categoryDone, roundingDone, productDone, phot
       id: 'publish',
       needs: 'products.manage',
       title: 'Publish a product',
-      text: 'On step 5, once nothing is missing, press Publish. It stays hidden from shoppers until stage 4, when the shop switches to these products.',
+      text: 'On step 5, once nothing is missing, press Publish. The product then appears in the shop.',
       href: '/admin/products',
       linkLabel: 'Open products',
       done: publishDone === true,

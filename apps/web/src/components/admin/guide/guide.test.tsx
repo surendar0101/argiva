@@ -93,8 +93,8 @@ describe('the steps for each role', () => {
   it('tells editors photos are for drafts and Owner and Managers that they publish', () => {
     const text = (role: GuideData['role'], id: string) => guideSteps(data(role)).find((step) => step.id === id)!.text;
     expect(text('catalog_editor', 'photos')).toMatch(/draft.*only the Owner or a Manager can change them/);
-    expect(text('manager', 'photos')).toMatch(/staff only/);
-    expect(text('owner', 'publish')).toMatch(/nothing is missing.*until stage 4/);
+    expect(text('manager', 'photos')).toMatch(/private until the product is published/);
+    expect(text('owner', 'publish')).toMatch(/nothing is missing.*appears in the shop/);
   });
 });
 

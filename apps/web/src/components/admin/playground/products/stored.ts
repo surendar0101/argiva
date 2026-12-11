@@ -154,6 +154,13 @@ const offerRequest = z
   .strictObject({ id, type: offerType, targetId: id, baseVersion: count, before: offerValues, offer: offerValues, createdAt: when })
   .refine((one) => (one.before === null || checkOffer(one.type, one.before, EARLIEST) === null) && (one.offer === null || checkOffer(one.type, one.offer, EARLIEST) === null));
 
+const whatsappSchema = z.strictObject({ enabled: z.boolean(), number: z.string().max(20) });
+/** Missing or damaged reads as off with no number. */
+const lenientWhatsapp = z.unknown().optional().transform((value) => {
+  const read = whatsappSchema.safeParse(value);
+  return read.success ? read.data : { enabled: false, number: '' };
+});
+
 /** Missing, or damaged in part or whole: the damaged part is simply not there, so practice never breaks over an offer. */
 const lenient = <T>(schema: z.ZodType<T>) =>
   z.unknown().optional().transform((value): T[] =>
@@ -227,6 +234,7 @@ const practice = z.strictObject({
   revision: count,
   rounding: roundingSchema,
   gst: gstSchema,
+  whatsapp: lenientWhatsapp,
   categories: z.array(z.strictObject({ id, name: z.string().min(1).max(MAX_NAME_LENGTH), active: z.boolean() })).max(MAX_PRACTICE_CHOICES),
   silver: z.array(silverSchema).max(MAX_PRACTICE_CHOICES),
   sizeLists: z

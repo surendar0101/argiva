@@ -58,6 +58,7 @@ export function sampleProducts(): PracticeProducts {
   return {
     revision: 0,
     ...settings(),
+    whatsapp: { enabled: false, number: '' },
     categories: [
       { id: id(1), name: 'Practice toe rings', active: true },
       { id: id(2), name: 'Practice kadas', active: true },

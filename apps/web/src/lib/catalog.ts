@@ -1,10 +1,36 @@
-import { getDb, categories, products, productVariants, silverRates } from '@argiva/db';
-import { calculateVariantPrice, type FinishType, type PurityGrade } from '@argiva/domain';
-import { eq, and, desc, ilike, or } from 'drizzle-orm';
+import {
+  catalogOffers,
+  catalogPhotos,
+  catalogPieces,
+  catalogProducts,
+  catalogProductSizes,
+  categories,
+  getDb,
+  silverCategories,
+  sizeValues,
+} from '@argiva/db';
+import {
+  indiaDate,
+  offerFromColumns,
+  shopOptions,
+  shopPrice,
+  type FinishType,
+  type Offer,
+  type PurityGrade,
+  type ShopOption,
+  type ShopPrice,
+  type ShopRow,
+} from '@argiva/domain';
+import { and, asc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { savedPriceOf } from '../server/admin/product-reads';
+import { shopPhoto, type ShopPhoto } from './shop-photos';
+
+type Database = ReturnType<typeof getDb>;
 
 export interface CatalogFilters {
   purity?: PurityGrade;
   finish?: FinishType;
+  /** Compared with the price now (`price.paise`). */
   minPricePaise?: number;
   maxPricePaise?: number;
 }
@@ -18,129 +44,205 @@ export interface Category {
 
 export interface CatalogProduct {
   id: string;
-  variantId: string;
   name: string;
+  /** The product code in lower case. */
   slug: string;
-  pricePaise: number | null;
+  price: ShopPrice | null;
+  options: ShopOption[];
   purity: PurityGrade;
   purityVerified: boolean;
   finish: FinishType;
-  weightGrams: number;
+  /** Only when the product shows weight and every option weighs the same. */
+  weightCentigrams: number | null;
+  soldAsPair: boolean;
+  /** The first and second photo of the product itself. */
+  photo: ShopPhoto | null;
+  worn: ShopPhoto | null;
 }
 
-export interface ProductDetail {
-  id: string;
-  name: string;
-  slug: string;
+export interface ProductDetail extends CatalogProduct {
   description: string;
-  searchTitle: string | null;
-  metaDescription: string | null;
   careInstructions: string | null;
   returnEligibility: string | null;
+  dimensions: string | null;
+  searchTitle: string | null;
+  metaDescription: string | null;
   category: Pick<Category, 'name' | 'slug'>;
-  pricingUnavailable: boolean;
-  variants: Array<{
-    id: string;
-    sku: string;
-    name: string;
-    purity: PurityGrade;
-    purityVerified: boolean;
-    finish: FinishType;
-    weightGrams: number;
-    dimensions: string | null;
-    pricingMode: 'fixed' | 'silver_rate';
-    pricePaise: number | null;
-    stockQuantity: number;
-    isPair: boolean;
-  }>;
+  photos: ShopPhoto[];
 }
 
-interface CatalogVariantRow {
-  id: string;
-  productId: string;
-  productName: string;
-  productSlug: string;
-  purity: PurityGrade;
-  purityVerified: boolean;
-  finish: FinishType;
-  weightGrams: string;
-  pricingMode: 'fixed' | 'silver_rate';
-  fixedPricePaise: number | null;
-  makingChargesPaise: number;
+type ProductRow = typeof catalogProducts.$inferSelect;
+type SizeRow = typeof catalogProductSizes.$inferSelect;
+type PieceRow = typeof catalogPieces.$inferSelect;
+type OfferRow = typeof catalogOffers.$inferSelect;
+type PhotoRow = typeof catalogPhotos.$inferSelect;
+
+interface ListedProduct {
+  product: ProductRow;
+  categoryName: string;
+  categorySlug: string;
+  silver: { purity: PurityGrade; purityVerified: boolean; finish: FinishType } | null;
 }
 
-/** The selling price in paise, or null when it cannot be known. Never an invented amount. */
-function priceOrNull(
-  variant: Pick<
-    CatalogVariantRow,
-    'pricingMode' | 'fixedPricePaise' | 'makingChargesPaise' | 'weightGrams' | 'purity' | 'purityVerified'
-  >,
-  currentRatePaise: number | undefined,
-): number | null {
-  if (variant.pricingMode === 'silver_rate') {
-    if (currentRatePaise === undefined || currentRatePaise <= 0) return null;
-  } else {
-    const fixed = variant.fixedPricePaise;
-    if (fixed === null || !Number.isInteger(fixed) || fixed <= 0) return null;
-  }
-
-  return calculateVariantPrice(
-    {
-      pricingMode: variant.pricingMode,
-      fixedPricePaise: variant.fixedPricePaise,
-      makingChargesPaise: variant.makingChargesPaise,
-      weightGrams: Number(variant.weightGrams),
-      purity: variant.purity,
-      purityVerified: variant.purityVerified,
-    },
-    currentRatePaise === undefined ? undefined : { ratePerGramPaise: currentRatePaise },
-  ).finalPricePaise;
+interface ProductParts {
+  sizes: { size: SizeRow; label: string | null }[];
+  pieces: PieceRow[];
+  /** The offers on this product, its sizes and its pieces. */
+  offers: OfferRow[];
+  /** Own photos in order. */
+  photos: PhotoRow[];
 }
 
-function toCatalogProducts(
-  variants: CatalogVariantRow[],
-  currentRatePaise: number | undefined,
-  filters?: CatalogFilters,
-): CatalogProduct[] {
-  const productMap = new Map<string, CatalogProduct>();
+/** The code in the address: lower case in the address, upper case in the database. */
+export const codeOfSlug = (slug: string): string | null => (/^[A-Za-z0-9-]+$/.test(slug) ? slug.toUpperCase() : null);
 
-  for (const variant of variants) {
-    const pricePaise = priceOrNull(variant, currentRatePaise);
-
-    if (filters?.purity && variant.purity !== filters.purity) continue;
-    if (filters?.finish && variant.finish !== filters.finish) continue;
-    if (filters?.minPricePaise !== undefined && (pricePaise === null || pricePaise < filters.minPricePaise)) {
-      continue;
-    }
-    if (filters?.maxPricePaise !== undefined && (pricePaise === null || pricePaise > filters.maxPricePaise)) {
-      continue;
-    }
-
-    const product: CatalogProduct = {
-      id: variant.productId,
-      variantId: variant.id,
-      name: variant.productName,
-      slug: variant.productSlug,
-      pricePaise,
-      purity: variant.purity,
-      purityVerified: variant.purityVerified,
-      finish: variant.finish,
-      weightGrams: Number(variant.weightGrams),
-    };
-    const existing = productMap.get(product.id);
-    const isCheaper =
-      product.pricePaise !== null &&
-      (existing === undefined || existing.pricePaise === null || product.pricePaise < existing.pricePaise);
-    if (!existing || isCheaper) {
-      productMap.set(product.id, product);
-    }
-  }
-
-  return Array.from(productMap.values());
+/** One product as the shop shows it, from the rows read for it. Pure. */
+export function assembleProduct(listed: ListedProduct, parts: ProductParts, today: string): CatalogProduct {
+  const { product, silver } = listed;
+  const offerOf = (key: 'productId' | 'sizeId' | 'pieceId', id: string): Offer | null => {
+    const row = parts.offers.find((offer) => offer[key] === id);
+    return row ? offerFromColumns(row) : null;
+  };
+  const row: ShopRow = {
+    tracking: product.tracking,
+    showWeight: product.shownFields.weight,
+    offer: offerOf('productId', product.id),
+    sizes: parts.sizes.map(({ size, label }) => ({
+      id: size.id,
+      label,
+      quantity: size.quantity,
+      weightCentigrams: size.weightCentigrams,
+      price: savedPriceOf(size),
+      offer: offerOf('sizeId', size.id),
+    })),
+    pieces: parts.pieces.map((piece) => ({
+      id: piece.id,
+      sizeId: piece.sizeId,
+      code: piece.code,
+      state: piece.state,
+      weightCentigrams: piece.weightCentigrams,
+      price: savedPriceOf(piece),
+      offer: offerOf('pieceId', piece.id),
+    })),
+  };
+  const options = shopOptions(row, today);
+  const weights = new Set(options.map((option) => option.weightCentigrams));
+  const [weight] = [...weights];
+  const [photo, worn] = parts.photos;
+  return {
+    id: product.id,
+    name: product.name,
+    slug: product.code.toLowerCase(),
+    price: shopPrice(options),
+    options,
+    purity: silver?.purity ?? product.purity!,
+    purityVerified: silver?.purityVerified ?? product.purityVerified ?? false,
+    finish: silver?.finish ?? product.finish!,
+    weightCentigrams: weights.size === 1 && weight !== null && weight !== undefined ? weight : null,
+    soldAsPair: product.soldAsPair,
+    photo: photo ? shopPhoto(photo) : null,
+    worn: worn ? shopPhoto(worn) : null,
+  };
 }
 
-function makeSearchPattern(value: string): string {
+function matches(product: CatalogProduct, filters: CatalogFilters | undefined): boolean {
+  if (!filters) return true;
+  if (filters.purity && product.purity !== filters.purity) return false;
+  if (filters.finish && product.finish !== filters.finish) return false;
+  const price = product.price?.paise ?? null;
+  if (filters.minPricePaise !== undefined && (price === null || price < filters.minPricePaise)) return false;
+  if (filters.maxPricePaise !== undefined && (price === null || price > filters.maxPricePaise)) return false;
+  return true;
+}
+
+export function makeSearchPattern(value: string): string {
   return `%${value.replace(/[\\%_]/g, '\\$&')}%`;
+}
+
+/** Published products in an active category, in name order. One wait. */
+async function listPublished(db: Database, extra: SQL | undefined): Promise<ListedProduct[]> {
+  const rows = await db
+    .select({
+      product: catalogProducts,
+      categoryName: categories.name,
+      categorySlug: categories.slug,
+      silverPurity: silverCategories.purity,
+      silverVerified: silverCategories.purityVerified,
+      silverFinish: silverCategories.finish,
+    })
+    .from(catalogProducts)
+    .innerJoin(categories, eq(categories.id, catalogProducts.categoryId))
+    .leftJoin(silverCategories, eq(silverCategories.id, catalogProducts.silverCategoryId))
+    .where(and(eq(catalogProducts.state, 'published'), eq(categories.isActive, true), extra))
+    .orderBy(sql`lower(${catalogProducts.name})`, asc(catalogProducts.code));
+  return rows.map((row) => ({
+    product: row.product,
+    categoryName: row.categoryName,
+    categorySlug: row.categorySlug,
+    silver:
+      row.silverPurity === null || row.silverFinish === null
+        ? null
+        : { purity: row.silverPurity, purityVerified: row.silverVerified ?? false, finish: row.silverFinish },
+  }));
+}
+
+/** Everything the listed products are made of, in four queries sent together: one wait. */
+async function readParts(db: Database, ids: string[]): Promise<Map<string, ProductParts>> {
+  const parts = new Map<string, ProductParts>(ids.map((id) => [id, { sizes: [], pieces: [], offers: [], photos: [] }]));
+  if (ids.length === 0) return parts;
+  const sizeIds = db.select({ id: catalogProductSizes.id }).from(catalogProductSizes).where(inArray(catalogProductSizes.productId, ids));
+  const pieceIds = db.select({ id: catalogPieces.id }).from(catalogPieces).where(inArray(catalogPieces.productId, ids));
+  const [sizes, pieces, offers, photos] = await Promise.all([
+    db
+      .select({ size: catalogProductSizes, label: sizeValues.label })
+      .from(catalogProductSizes)
+      .leftJoin(sizeValues, eq(sizeValues.id, catalogProductSizes.sizeValueId))
+      .where(inArray(catalogProductSizes.productId, ids))
+      .orderBy(asc(sizeValues.position), asc(catalogProductSizes.id)),
+    db
+      .select()
+      .from(catalogPieces)
+      .where(and(inArray(catalogPieces.productId, ids), eq(catalogPieces.state, 'available')))
+      // Shorter codes first, so CODE-10 follows CODE-9.
+      .orderBy(sql`length(${catalogPieces.code})`, asc(catalogPieces.code)),
+    db
+      .select()
+      .from(catalogOffers)
+      .where(
+        or(
+          inArray(catalogOffers.productId, ids),
+          inArray(catalogOffers.sizeId, sizeIds),
+          inArray(catalogOffers.pieceId, pieceIds),
+        ),
+      ),
+    db
+      .select()
+      .from(catalogPhotos)
+      .where(and(inArray(catalogPhotos.productId, ids), isNull(catalogPhotos.pieceId)))
+      .orderBy(asc(catalogPhotos.position), asc(catalogPhotos.createdAt)),
+  ]);
+  for (const entry of sizes) parts.get(entry.size.productId)?.sizes.push(entry);
+  for (const piece of pieces) parts.get(piece.productId)?.pieces.push(piece);
+  for (const photo of photos) parts.get(photo.productId)?.photos.push(photo);
+  // An offer belongs to one product, size or piece; give it to the product that owns it.
+  const productOfSize = new Map(sizes.map(({ size }) => [size.id, size.productId]));
+  const productOfPiece = new Map(pieces.map((piece) => [piece.id, piece.productId]));
+  for (const offer of offers) {
+    const owner =
+      offer.productId ?? (offer.sizeId ? productOfSize.get(offer.sizeId) : offer.pieceId ? productOfPiece.get(offer.pieceId) : undefined);
+    if (owner) parts.get(owner)?.offers.push(offer);
+  }
+  return parts;
+}
+
+async function shopProducts(db: Database, extra: SQL | undefined): Promise<CatalogProduct[]> {
+  const listed = await listPublished(db, extra);
+  const parts = await readParts(
+    db,
+    listed.map(({ product }) => product.id),
+  );
+  const today = indiaDate(new Date());
+  return listed.map((one) => assembleProduct(one, parts.get(one.product.id)!, today));
 }
 
 export async function getCategories(): Promise<Category[]> {
@@ -175,203 +277,64 @@ export async function getCategoryBySlug(slug: string): Promise<Category | null> 
   return result[0] || null;
 }
 
-export async function getProductBySlug(slug: string): Promise<ProductDetail | null> {
-  const db = getDb();
-  const [product] = await db
-    .select({
-      id: products.id,
-      name: products.name,
-      slug: products.slug,
-      description: products.description,
-      searchTitle: products.searchTitle,
-      metaDescription: products.metaDescription,
-      careInstructions: products.careInstructions,
-      returnEligibility: products.returnEligibility,
-      categoryName: categories.name,
-      categorySlug: categories.slug,
-    })
-    .from(products)
-    .innerJoin(categories, eq(products.categoryId, categories.id))
-    .where(and(
-      eq(products.slug, slug),
-      eq(products.status, 'published'),
-      eq(categories.isActive, true),
-    ))
-    .limit(1);
-
-  if (!product) {
-    return null;
-  }
-
-  const [latestRate] = await db
-    .select({ ratePerGramPaise: silverRates.ratePerGramPaise })
-    .from(silverRates)
-    .where(eq(silverRates.status, 'approved'))
-    .orderBy(desc(silverRates.effectiveDate))
-    .limit(1);
-
-  const variants = await db
-    .select({
-      id: productVariants.id,
-      sku: productVariants.sku,
-      name: productVariants.name,
-      purity: productVariants.purity,
-      purityVerified: productVariants.purityVerified,
-      finish: productVariants.finish,
-      weightGrams: productVariants.weightGrams,
-      dimensions: productVariants.dimensions,
-      pricingMode: productVariants.pricingMode,
-      fixedPricePaise: productVariants.fixedPricePaise,
-      makingChargesPaise: productVariants.makingChargesPaise,
-      stockQuantity: productVariants.stockQuantity,
-      isPair: productVariants.isPair,
-    })
-    .from(productVariants)
-    .where(and(
-      eq(productVariants.productId, product.id),
-      eq(productVariants.isActive, true),
-    ))
-    .orderBy(productVariants.displayOrder);
-
-  const currentRatePaise = latestRate?.ratePerGramPaise;
-  const pricedVariants = variants.map((variant) => {
-    const pricePaise = priceOrNull(variant, currentRatePaise);
-
-    return {
-      id: variant.id,
-      sku: variant.sku,
-      name: variant.name,
-      purity: variant.purity,
-      purityVerified: variant.purityVerified,
-      finish: variant.finish,
-      weightGrams: Number(variant.weightGrams),
-      dimensions: variant.dimensions,
-      pricingMode: variant.pricingMode,
-      pricePaise,
-      stockQuantity: variant.stockQuantity,
-      isPair: variant.isPair,
-    };
-  });
-
+export async function getProductBySlug(slug: string, db: Database = getDb()): Promise<ProductDetail | null> {
+  const code = codeOfSlug(slug);
+  if (code === null) return null;
+  const [listed] = await listPublished(db, eq(catalogProducts.code, code));
+  if (!listed) return null;
+  const parts = (await readParts(db, [listed.product.id])).get(listed.product.id)!;
+  const { product } = listed;
   return {
-    id: product.id,
-    name: product.name,
-    slug: product.slug,
-    description: product.description,
-    searchTitle: product.searchTitle,
-    metaDescription: product.metaDescription,
+    ...assembleProduct(listed, parts, indiaDate(new Date())),
+    description: product.description ?? '',
     careInstructions: product.careInstructions,
     returnEligibility: product.returnEligibility,
-    category: { name: product.categoryName, slug: product.categorySlug },
-    pricingUnavailable: pricedVariants.some((variant) => variant.pricePaise === null),
-    variants: pricedVariants,
+    dimensions: product.dimensions,
+    searchTitle: product.searchTitle,
+    metaDescription: product.searchDescription,
+    category: { name: listed.categoryName, slug: listed.categorySlug },
+    photos: parts.photos.map(shopPhoto),
   };
 }
 
-export async function getPublishedProductSlugs(): Promise<string[]> {
-  const result = await getDb()
-    .select({ slug: products.slug })
-    .from(products)
-    .innerJoin(categories, eq(products.categoryId, categories.id))
-    .where(and(eq(products.status, 'published'), eq(categories.isActive, true)))
-    .orderBy(products.slug);
-
-  return result.map(({ slug }) => slug);
+export async function getPublishedProductSlugs(db: Database = getDb()): Promise<string[]> {
+  const result = await db
+    .select({ code: catalogProducts.code })
+    .from(catalogProducts)
+    .innerJoin(categories, eq(catalogProducts.categoryId, categories.id))
+    .where(and(eq(catalogProducts.state, 'published'), eq(categories.isActive, true)))
+    .orderBy(catalogProducts.code);
+  return result.map(({ code }) => code.toLowerCase());
 }
 
 export async function getProductsByCategory(
   categoryId: string,
-  filters?: CatalogFilters
+  filters?: CatalogFilters,
+  db: Database = getDb(),
 ): Promise<CatalogProduct[]> {
-  const db = getDb();
-  
-  // Get the most recent approved silver rate
-  const latestRateResult = await db
-    .select({ ratePerGramPaise: silverRates.ratePerGramPaise })
-    .from(silverRates)
-    .where(eq(silverRates.status, 'approved'))
-    .orderBy(desc(silverRates.effectiveDate))
-    .limit(1);
-  
-  const currentRatePaise = latestRateResult[0]?.ratePerGramPaise;
-  
-  // Get all variants for products in this category
-  const variants = await db
-    .select({
-      id: productVariants.id,
-      productId: productVariants.productId,
-      productName: products.name,
-      productSlug: products.slug,
-      purity: productVariants.purity,
-      finish: productVariants.finish,
-      weightGrams: productVariants.weightGrams,
-      pricingMode: productVariants.pricingMode,
-      fixedPricePaise: productVariants.fixedPricePaise,
-      makingChargesPaise: productVariants.makingChargesPaise,
-      purityVerified: productVariants.purityVerified,
-    })
-    .from(productVariants)
-    .innerJoin(products, eq(productVariants.productId, products.id))
-    .where(
-      and(
-        eq(products.categoryId, categoryId),
-        eq(products.status, 'published'),
-        eq(productVariants.isActive, true)
-      )
-    );
-
-  return toCatalogProducts(variants, currentRatePaise, filters);
+  const products = await shopProducts(db, eq(catalogProducts.categoryId, categoryId));
+  return products.filter((product) => matches(product, filters));
 }
 
-export async function getSearchProducts(searchTerm: string): Promise<CatalogProduct[]> {
+export async function getSearchProducts(searchTerm: string, db: Database = getDb()): Promise<CatalogProduct[]> {
   const query = searchTerm.trim();
-  if (!query) {
-    return [];
-  }
-
-  const db = getDb();
-  const [latestRate] = await db
-    .select({ ratePerGramPaise: silverRates.ratePerGramPaise })
-    .from(silverRates)
-    .where(eq(silverRates.status, 'approved'))
-    .orderBy(desc(silverRates.effectiveDate))
-    .limit(1);
+  if (!query) return [];
 
   const pattern = makeSearchPattern(query);
   const finishPattern = makeSearchPattern(query.replace(/[\s-]+/g, '_'));
   const purityQuery = query.replace(/%+\s*$/, '').trim();
-  const searchConditions = [
-    ilike(products.name, pattern),
-    ilike(products.description, pattern),
-    ilike(categories.name, pattern),
-    ilike(productVariants.name, pattern),
-    ilike(productVariants.sku, pattern),
-    ilike(productVariants.finish, finishPattern),
-    ...(purityQuery ? [ilike(productVariants.purity, makeSearchPattern(purityQuery))] : []),
-  ];
-  const variants = await db
-    .select({
-      id: productVariants.id,
-      productId: products.id,
-      productName: products.name,
-      productSlug: products.slug,
-      purity: productVariants.purity,
-      purityVerified: productVariants.purityVerified,
-      finish: productVariants.finish,
-      weightGrams: productVariants.weightGrams,
-      pricingMode: productVariants.pricingMode,
-      fixedPricePaise: productVariants.fixedPricePaise,
-      makingChargesPaise: productVariants.makingChargesPaise,
-    })
-    .from(productVariants)
-    .innerJoin(products, eq(productVariants.productId, products.id))
-    .innerJoin(categories, eq(products.categoryId, categories.id))
-    .where(and(
-      eq(products.status, 'published'),
-      eq(productVariants.isActive, true),
-      eq(categories.isActive, true),
-      or(...searchConditions),
-    ));
-
-  return toCatalogProducts(variants, latestRate?.ratePerGramPaise);
+  // Calculator products take purity and finish from their silver category.
+  const finish = sql`coalesce(${silverCategories.finish}, ${catalogProducts.finish})`;
+  const purity = sql`coalesce(${silverCategories.purity}, ${catalogProducts.purity})`;
+  return shopProducts(
+    db,
+    or(
+      ilike(catalogProducts.name, pattern),
+      ilike(catalogProducts.description, pattern),
+      ilike(categories.name, pattern),
+      ilike(catalogProducts.code, pattern),
+      ilike(finish, finishPattern),
+      purityQuery ? ilike(purity, makeSearchPattern(purityQuery)) : undefined,
+    ),
+  );
 }

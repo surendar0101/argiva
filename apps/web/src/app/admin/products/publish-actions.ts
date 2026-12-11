@@ -22,7 +22,7 @@ async function change(data: FormData, run: typeof publishProduct, done: string):
 }
 
 export async function publishProductAction(data: FormData): Promise<PricingFormState> {
-  return change(data, publishProduct, 'Published. Shoppers will not see it until stage 4.');
+  return change(data, publishProduct, 'Published. It is now in the shop.');
 }
 
 export async function unpublishProductAction(data: FormData): Promise<PricingFormState> {

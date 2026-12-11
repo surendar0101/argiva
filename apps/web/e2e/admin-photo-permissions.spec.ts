@@ -112,7 +112,7 @@ test('a Catalog Editor cannot change a published product, however the request is
   // Really published, by the Owner's own button.
   await page.goto(`${path}/check`, { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByText('Published. Shoppers will not see it until stage 4.')).toBeVisible();
+  await expect(page.getByText('Published. It is now in the shop.')).toBeVisible();
   expect(await stateOf()).toBe('published');
 
   // What the Editor sees: the photos, and no way to change them.

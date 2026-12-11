@@ -65,7 +65,7 @@ test('the Owner makes a size list, then a piece-rate product kept by piece, with
   await expect(page.getByRole('button', { name: `Put TR-${tag.toUpperCase()}-1 back` })).toBeVisible();
 
   await page.getByRole('link', { name: '5 Check and publish' }).click();
-  await expect(page.getByText(/Shoppers will not see it until stage 4/)).toBeVisible();
+  await expect(page.getByText(/Once published, it appears in the shop/)).toBeVisible();
   await page.getByRole('button', { name: 'Copy this product' }).click();
   await expect(heading(page, `Toe ring ${tag} (copy)`)).toBeVisible();
 
@@ -139,7 +139,7 @@ async function suggestionFor(page: Page, target: string): Promise<number> {
 
 async function expectChecked(page: Page) {
   await openStep(page, '5 Check and publish');
-  await expect(page.getByText(/Shoppers will not see it until stage 4/)).toBeVisible();
+  await expect(page.getByText(/Once published, it appears in the shop/)).toBeVisible();
 }
 
 /** A silver category of this test's own, so that a calculator product has a rate and a charge. */

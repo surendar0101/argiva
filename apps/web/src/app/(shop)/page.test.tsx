@@ -1,10 +1,15 @@
 import { render, screen, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { getCategories } from '../../lib/catalog';
+import { getWhatsapp } from '../../server/shop-settings';
 import HomePage from './page';
 
 vi.mock('../../lib/catalog', () => ({
   getCategories: vi.fn(),
+}));
+
+vi.mock('../../server/shop-settings', () => ({
+  getWhatsapp: vi.fn(),
 }));
 
 const categories = [
@@ -24,6 +29,7 @@ const categories = [
 describe('HomePage', () => {
   beforeEach(() => {
     vi.mocked(getCategories).mockResolvedValue(categories);
+    vi.mocked(getWhatsapp).mockResolvedValue(null);
   });
 
   afterEach(() => {
@@ -65,6 +71,20 @@ describe('HomePage', () => {
     expect(screen.getByText(/The ARGIVA Promise/i)).toBeInTheDocument();
     expect(screen.getByText(/Rooted in Legacy/i)).toBeInTheDocument();
     expect(screen.getByText(/Made for Modern Living/i)).toBeInTheDocument();
+  });
+
+  test('says only to browse and buy securely while WhatsApp is off', async () => {
+    const { container } = render(await HomePage());
+    expect(screen.getByText('Browse online and complete your purchase securely.')).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/WhatsApp/);
+  });
+
+  test('mentions WhatsApp in the promise when it is on', async () => {
+    vi.mocked(getWhatsapp).mockResolvedValue({ number: '919876543210' });
+    render(await HomePage());
+    expect(
+      screen.getByText('Browse online, complete your purchase securely or connect with us on WhatsApp for assistance.'),
+    ).toBeInTheDocument();
   });
 
   test('renders call-to-action button', async () => {

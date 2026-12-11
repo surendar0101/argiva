@@ -2,6 +2,8 @@ import { getConfig } from '@argiva/config';
 import Link from 'next/link';
 import { getCategories } from '../../lib/catalog';
 import { DETAILS_COMING_SOON } from '../../lib/placeholders';
+import { getWhatsapp } from '../../server/shop-settings';
+import { AskOnWhatsapp, GENERAL_QUESTION } from '../shop/ask-on-whatsapp';
 import styles from './site-footer.module.css';
 
 const POLICY_LINKS = [
@@ -16,7 +18,7 @@ const POLICY_LINKS = [
 ];
 
 export async function SiteFooter() {
-  const categories = await getCategories();
+  const [categories, whatsapp] = await Promise.all([getCategories(), getWhatsapp()]);
   const instagramUrl = getConfig().instagramUrl;
 
   return (
@@ -103,8 +105,7 @@ export async function SiteFooter() {
               ) : (
                 <span className={styles.socialLink}>Instagram: @argiva_silvers</span>
               )}
-              {/* TODO(owner): official WhatsApp click-to-chat URL. */}
-              <span className={styles.socialLink}>WhatsApp: {DETAILS_COMING_SOON}</span>
+              <AskOnWhatsapp number={whatsapp?.number} message={GENERAL_QUESTION} className={styles.socialLink} />
             </div>
             {/* TODO(owner): grievance officer name, email and phone. */}
             <p className={styles.grievance}>

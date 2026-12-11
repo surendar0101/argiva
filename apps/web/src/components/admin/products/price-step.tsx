@@ -201,7 +201,7 @@ export function PriceStep({
       {offers ? (
         <>
           <p className={styles.hint}>
-            Shoppers do not see offers yet: the shop shows them from stage 4. Here you see the price in use and the offer price customers will see.
+            Shoppers see an offer while it runs, with the normal price struck through. Here you see the price in use and the offer price customers will see.
             {mayPrice ? ` ${manager ? 'An offer you send goes to the Owner for approval.' : 'An offer you save is used at once.'}` : ''}
           </p>
           <h2>Offer for the whole product</h2>

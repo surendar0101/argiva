@@ -1,0 +1,11 @@
+/* body takes the admin's look, so the shop repeats these from its own look's tokens. */
+.look {
+  min-height: 100vh;
+  background: var(--argiva-color-surface-page);
+  color: var(--argiva-color-text-primary);
+  font-family: var(--argiva-font-family-body);
+  font-weight: var(--argiva-font-weight-body);
+  line-height: var(--argiva-font-line-height-body);
+  /* The display face has one weight; a faked bold smears it into faded, hollow letters. */
+  font-synthesis-weight: none;
+}

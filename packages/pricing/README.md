@@ -260,4 +260,4 @@ The tests need no database or network.
 - The admin in `apps/web` uses this package to check saved charges, in the playground (including `comparePrices` for the practice publish list) and for the Help page examples. It also uses it to suggest and save the prices of products, sizes and pieces ([ADR 0018](../../docs/adr/0018-product-and-stock-model.md)). Publishing real price changes with the comparison is a later stage.
 - Why it works this way: [ADR 0016](../../docs/adr/0016-pricing-module-and-approval.md) and the [stage 1 design](../../docs/superpowers/specs/2026-11-27-stage1-pricing-signin-design.md).
 - The caller loads rates and settings, passes them in, and saves anything that needs saving. Permissions and approvals are the caller's job.
-- The shop does not use this package yet. Its older pricing code in [`@argiva/domain`](../domain/README.md) follows different rules and stays until stage 4.
+- The shop shows prices saved by the admin, which this package worked out. The older pricing code in [`@argiva/domain`](../domain/README.md) is unused and goes before the shop opens.

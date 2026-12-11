@@ -1,6 +1,6 @@
 /**
  * Products written straight into the test database, complete enough to publish. Their photos are
- * rows only: tests that need a picture on screen upload one.
+ * small real files too, so that a product published here does not leave the shop with broken pictures.
  */
 import {
   catalogPhotos,
@@ -11,7 +11,27 @@ import {
   silverCategories,
 } from '@argiva/db';
 import { randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+import { variantWidths } from '../src/lib/photo-files';
 import type { TestDatabase } from './test-people';
+
+/** Where the test server keeps what it stores (see `STORAGE_LOCAL_DIR` in start-server.mjs). */
+const UPLOADS = fileURLToPath(new URL('../.next/standalone/apps/web/.data/uploads/', import.meta.url));
+
+/** Every stored size of a photo: a plain picture, as wide as the stored size says. */
+async function writePhotoFiles(keyPrefix: string, width: number, height: number): Promise<void> {
+  for (const stored of variantWidths(width)) {
+    const file = `${UPLOADS}${keyPrefix}/${stored}.webp`;
+    await mkdir(dirname(file), { recursive: true });
+    const body = await sharp({ create: { width: stored, height: Math.round((height * stored) / width), channels: 3, background: { r: 128, g: 128, b: 128 } } })
+      .webp()
+      .toBuffer();
+    await writeFile(file, body);
+  }
+}
 
 export interface SeedKind {
   tracking: 'piece' | 'count';
@@ -97,12 +117,14 @@ export async function seedProduct(db: TestDatabase, options: SeedOptions) {
       : [];
   const photoRows = [];
   for (let position = 0; position < photos; position += 1) {
+    const keyPrefix = `photos/${product!.id}/${randomUUID()}`;
+    await writePhotoFiles(keyPrefix, 900, 600);
     const [row] = await db
       .insert(catalogPhotos)
       .values({
         productId: product!.id,
         position,
-        keyPrefix: `photos/${product!.id}/${randomUUID()}`,
+        keyPrefix,
         width: 900,
         height: 600,
         alt: `${product!.name}, photo ${position + 1}`,

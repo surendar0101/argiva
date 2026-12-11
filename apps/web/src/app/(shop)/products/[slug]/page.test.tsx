@@ -2,33 +2,46 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { CartProvider, useCart } from '../../../../components/cart/cart-context';
+import { option, photo, productDetail } from '../../../../../test/shop-fixtures';
 import { getProductBySlug } from '../../../../lib/catalog';
+import { getWhatsapp } from '../../../../server/shop-settings';
 import ProductPage, { generateMetadata } from './page';
 
 vi.mock('../../../../lib/catalog', () => ({
   getProductBySlug: vi.fn(),
 }));
 
+const requests = vi.hoisted(() => [] as Map<string, unknown>[]);
+
+// Outside a server render `cache` does nothing; a page asks for the product twice (metadata, then the page).
+vi.mock('react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react')>();
+  return {
+    ...actual,
+    cache: <A extends unknown[], R>(fn: (...args: A) => R) => {
+      const seen = new Map<string, R>();
+      requests.push(seen);
+      return (...args: A): R => {
+        const key = JSON.stringify(args);
+        if (!seen.has(key)) seen.set(key, fn(...args));
+        return seen.get(key) as R;
+      };
+    },
+  };
+});
+
+vi.mock('../../../../server/shop-settings', () => ({
+  getWhatsapp: vi.fn(),
+}));
+
 vi.mock('@argiva/config', () => ({
   getConfig: () => ({ baseUrl: 'https://argiva.test' }),
 }));
 
-const firstVariant = {
-  id: 'variant-chain-20',
-  sku: 'CHN-CRB-925',
-  name: '20 inch Chain',
-  purity: '92.5' as const,
-  purityVerified: true,
-  finish: 'plain' as const,
-  weightGrams: 18.2,
-  dimensions: null,
-  pricingMode: 'silver_rate' as const,
-  pricePaise: 210825,
-  stockQuantity: 20,
-  isPair: false,
-};
+const twenty = option({ id: 'size:chain-20', label: '20 inch', pricePaise: 210825, weightCentigrams: 1820, maxQuantity: 20 });
+const twentyFour = option({ id: 'size:chain-24', label: '24 inch', pricePaise: 179900, weightCentigrams: 2800, maxQuantity: 8 });
 
-const product = {
+const product = productDetail({
   id: 'product-chain',
   name: 'Classic Curb Silver Chain',
   slug: 'classic-curb-silver-chain',
@@ -38,25 +51,11 @@ const product = {
   careInstructions: 'Clean gently with a soft microfibre cloth.',
   returnEligibility: 'Replacement only for reported transit damage within 2 days with unboxing video.',
   category: { name: 'Chains & Pendants', slug: 'chains-and-pendants' },
-  pricingUnavailable: false,
-  variants: [
-    firstVariant,
-    {
-      id: 'variant-chain-24',
-      sku: 'CHN-CRB-800',
-      name: 'Size 2.4',
-      purity: '80' as const,
-      purityVerified: true,
-      finish: 'rose_gold' as const,
-      weightGrams: 28,
-      dimensions: '2.4',
-      pricingMode: 'fixed' as const,
-      pricePaise: 179900,
-      stockQuantity: 8,
-      isPair: false,
-    },
-  ],
-};
+  purity: '92.5',
+  purityVerified: true,
+  finish: 'plain',
+  options: [twenty, twentyFour],
+});
 
 function CartCount() {
   const { totalCount } = useCart();
@@ -90,10 +89,43 @@ async function renderProductPage() {
 describe('ProductPage', () => {
   beforeEach(() => {
     localStorage.clear();
+    // A new request: nothing remembered.
+    for (const seen of requests) seen.clear();
+    vi.mocked(getProductBySlug).mockReset();
     vi.mocked(getProductBySlug).mockResolvedValue(product);
+    vi.mocked(getWhatsapp).mockResolvedValue(null);
   });
 
   afterEach(cleanup);
+
+  test('reads the product once for the page and its metadata', async () => {
+    await generateMetadata({ params: Promise.resolve({ slug: product.slug }) });
+    await ProductPage({ params: Promise.resolve({ slug: product.slug }) });
+    expect(getProductBySlug).toHaveBeenCalledTimes(1);
+  });
+
+  test('offers Ask on WhatsApp with the product in the message when it is on', async () => {
+    vi.mocked(getWhatsapp).mockResolvedValue({ number: '919876543210' });
+    await renderProductPage();
+    const link = screen.getByRole('link', { name: 'Ask on WhatsApp' });
+    const message = `Hi ARGIVA, I have a question about ${product.name} (${product.slug.toUpperCase()}).`;
+    expect(link).toHaveAttribute('href', `https://wa.me/919876543210?text=${encodeURIComponent(message)}`);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  test('shows nothing about WhatsApp when it is off', async () => {
+    const { container } = await renderProductPage();
+    expect(screen.queryByRole('link', { name: /WhatsApp/ })).not.toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/WhatsApp/);
+  });
+
+  test('still shows the product, without the link, when the setting cannot be read', async () => {
+    // getWhatsapp never throws: it answers null and logs.
+    vi.mocked(getWhatsapp).mockResolvedValue(null);
+    await renderProductPage();
+    expect(screen.getByRole('heading', { level: 1, name: product.name })).toBeInTheDocument();
+  });
 
   test('uses authored product SEO fields for page metadata', async () => {
     const metadata = await generateMetadata({
@@ -143,82 +175,119 @@ describe('ProductPage', () => {
 
     expect(screen.getByRole('heading', { name: product.name, level: 1 })).toBeInTheDocument();
     expect(screen.getByText(product.description)).toBeInTheDocument();
-    expect(screen.getByText(product.careInstructions)).toBeInTheDocument();
-    expect(screen.getByText(product.returnEligibility)).toBeInTheDocument();
+    expect(screen.getByText(product.careInstructions!)).toBeInTheDocument();
+    expect(screen.getByText(product.returnEligibility!)).toBeInTheDocument();
     expect(screen.getByText(/records a video of the product packaging process/i)).toBeInTheDocument();
     expect(screen.getByText('925 sterling silver')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: `${product.name} photograph coming soon` })).toBeInTheDocument();
   });
 
-  test('updates price and product facts when a different variant is selected', async () => {
+  test('updates price and weight when a different size is selected', async () => {
     const user = userEvent.setup();
     await renderProductPage();
 
     expect(screen.getByRole('group', { name: 'Purchase' })).toHaveTextContent('₹2,108.25');
-    await user.click(screen.getByRole('radio', { name: /Size 2.4/ }));
+    expect(screen.getByText('Weight').parentElement).toHaveTextContent('18.2 g');
+    await user.click(screen.getByRole('radio', { name: /24 inch/ }));
 
     expect(screen.getByRole('group', { name: 'Purchase' })).toHaveTextContent('₹1,799');
-    expect(screen.getByText('28 g')).toBeInTheDocument();
-    expect(screen.getAllByText('80% silver with other metals (rose-gold finish)').length).toBeGreaterThan(0);
+    expect(screen.getByText('Weight').parentElement).toHaveTextContent('28 g');
   });
 
-  test('adds the selected variant to the cart', async () => {
+  test('shows every photo, and the word Sample on a sample photo', async () => {
+    vi.mocked(getProductBySlug).mockResolvedValueOnce({
+      ...product,
+      photos: [photo({ alt: 'Front' }), photo({ alt: 'Worn', src: '/photos/p/b/1200.webp', sample: true })],
+    });
+    await renderProductPage();
+
+    expect(screen.getByRole('img', { name: 'Front' })).toHaveAttribute('loading', 'eager');
+    expect(screen.getByRole('img', { name: 'Worn' })).toBeInTheDocument();
+    expect(screen.getAllByText('Sample')).toHaveLength(1);
+    expect(screen.queryByText('Photograph coming soon')).not.toBeInTheDocument();
+  });
+
+  test('shows the normal price struck through while an offer runs', async () => {
+    vi.mocked(getProductBySlug).mockResolvedValueOnce({
+      ...product,
+      options: [{ ...twenty, pricePaise: 190000, wasPaise: 210825 }],
+    });
+    const { container } = await renderProductPage();
+
+    expect(container.querySelector('s')).toHaveTextContent('Was ₹2,108.25');
+    expect(screen.getByRole('group', { name: 'Purchase' })).toHaveTextContent('₹1,900');
+  });
+
+  test('adds the selected option to the bag with its limit and the small photo', async () => {
     const user = userEvent.setup();
+    vi.mocked(getProductBySlug).mockResolvedValueOnce({
+      ...product,
+      photo: photo(),
+      options: [{ ...twentyFour, id: 'piece:chain-1', maxQuantity: 1 }],
+    });
     await renderProductPage();
 
     await user.click(screen.getByRole('button', { name: 'Add to Cart' }));
 
     expect(await screen.findByText('Cart count: 1')).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('argiva-cart')!)).toEqual([
+      {
+        variantId: 'piece:chain-1',
+        productName: product.name,
+        variantName: '24 inch',
+        pricePaise: 179900,
+        quantity: 1,
+        imageUrl: '/photos/p/a/400.webp',
+        maxQuantity: 1,
+      },
+    ]);
   });
 
-  test('explains unavailable silver-rate pricing and prevents adding it to the cart', async () => {
+  test('says the price is unavailable and prevents adding an unpriced option', async () => {
     vi.mocked(getProductBySlug).mockResolvedValueOnce({
       ...product,
-      pricingUnavailable: true,
-      variants: [{ ...firstVariant, pricePaise: null }],
-    });
-
-    await renderProductPage();
-
-    expect(screen.getByRole('status')).toHaveTextContent(/current silver rate could not be confirmed/i);
-    expect(screen.getByRole('button', { name: 'Add to Cart' })).toBeDisabled();
-  });
-
-  test('does not blame the silver rate when a fixed price is missing', async () => {
-    vi.mocked(getProductBySlug).mockResolvedValueOnce({
-      ...product,
-      pricingUnavailable: true,
-      variants: [{ ...firstVariant, pricingMode: 'fixed', pricePaise: null }],
+      price: null,
+      options: [{ ...twenty, pricePaise: null }],
     });
 
     await renderProductPage();
 
     expect(screen.getByRole('status')).toHaveTextContent('Price unavailable');
-    expect(screen.queryByText(/silver rate/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add to Cart' })).toBeDisabled();
   });
 
-  test('shows product availability instead of a silver-rate message when there are no active variants', async () => {
+  test('marks a sold-out size and starts on one that can be added', async () => {
     vi.mocked(getProductBySlug).mockResolvedValueOnce({
       ...product,
-      variants: [],
+      options: [{ ...twenty, maxQuantity: 0 }, twentyFour],
     });
 
     await renderProductPage();
 
-    expect(screen.getByText('No active variants are currently available.')).toBeInTheDocument();
-    expect(screen.queryByText(/current silver rate could not be confirmed/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add to Cart' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: /20 inch/ })).toHaveAccessibleName(/Sold out/);
+    expect(screen.getByRole('radio', { name: /24 inch/ })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Add to Cart' })).toBeEnabled();
   });
 
-  test('prevents adding an out-of-stock variant to the cart', async () => {
+  test('opens with a disabled button when no size can be added', async () => {
     vi.mocked(getProductBySlug).mockResolvedValueOnce({
       ...product,
-      variants: [{ ...firstVariant, stockQuantity: 0 }],
+      options: [{ ...twenty, maxQuantity: 0 }, { ...twentyFour, maxQuantity: 0 }],
     });
 
     await renderProductPage();
 
-    expect(screen.getByRole('button', { name: 'Out of Stock' })).toBeDisabled();
+    expect(screen.getByRole('heading', { name: product.name, level: 1 })).toBeInTheDocument();
+    expect(screen.getAllByText('Sold out').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Sold out' })).toBeDisabled();
+  });
+
+  test('shows availability instead of a price message when there are no sizes', async () => {
+    vi.mocked(getProductBySlug).mockResolvedValueOnce({ ...product, price: null, options: [] });
+
+    await renderProductPage();
+
+    expect(screen.getByText('No sizes are available right now.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add to Cart' })).toBeDisabled();
   });
 });

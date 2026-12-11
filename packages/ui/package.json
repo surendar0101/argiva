@@ -21,6 +21,8 @@
     "@argiva/design-tokens": "workspace:*",
     "@fontsource-variable/anybody": "^5.3.0",
     "@fontsource/atkinson-hyperlegible": "^5.3.0",
+    "@fontsource/bellefair": "^5.3.0",
+    "@fontsource/figtree": "^5.3.0",
     "@fontsource/hanken-grotesk": "^5.3.0",
     "@fontsource/marcellus": "^5.3.0",
     "@fontsource/mukta": "^5.3.0",
