@@ -16,6 +16,24 @@ const COUNT: SeedKind = { tracking: 'count', method: 'calculator' };
 const PIECE: SeedKind = { tracking: 'piece', method: 'calculator' };
 
 const published: { db: TestDatabase; id: string }[] = [];
+/**
+ * Swipes a finger leftwards across the first photo: touch down, move in small steps, lift.
+ * Real touch events, because Chromium on Linux (CI) ignores Input.synthesizeScrollGesture with
+ * touch input altogether: the strip never moves there, while it does on macOS.
+ */
+async function swipeLeft(page: import('@playwright/test').Page): Promise<void> {
+  const box = (await page.getByRole('button', { name: /^Zoom / }).first().boundingBox())!;
+  const y = box.y + box.height / 2;
+  const client = await page.context().newCDPSession(page);
+  const at = (x: number) => [{ x, y }];
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(box.x + box.width * 0.85) });
+  for (let step = 1; step <= 20; step += 1) {
+    await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(box.x + box.width * (0.85 - (0.8 * step) / 20)) });
+  }
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await client.detach();
+}
+
 test.afterEach(async () => {
   for (const { db, id } of published.splice(0)) await retireSeed(db, id);
 });
@@ -111,15 +129,7 @@ test.describe('on a phone', () => {
     const { url } = await makeProduct(db, COUNT, { photos: 3 });
     await page.goto(url, { waitUntil: 'networkidle' });
     await expect(page.getByText('1 of 3', { exact: true })).toBeVisible();
-    const client = await page.context().newCDPSession(page);
-    const strip = (await page.getByRole('button', { name: /^Zoom / }).first().boundingBox())!;
-    await client.send('Input.synthesizeScrollGesture', {
-      x: strip.x + strip.width / 2,
-      y: strip.y + strip.height / 2,
-      xDistance: -280,
-      gestureSourceType: 'touch',
-      speed: 800,
-    });
+    await swipeLeft(page);
     await expect(page.getByText('2 of 3', { exact: true })).toBeVisible();
   });
 
@@ -340,9 +350,7 @@ test.describe('reduced motion', () => {
     await page.goto(url, { waitUntil: 'networkidle' });
     expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
     if (info.project.name === 'phone') {
-      const client = await page.context().newCDPSession(page);
-      const box = (await page.getByRole('button', { name: /^Zoom / }).first().boundingBox())!;
-      await client.send('Input.synthesizeScrollGesture', { x: box.x + box.width / 2, y: box.y + box.height / 2, xDistance: -280, gestureSourceType: 'touch', speed: 800 });
+      await swipeLeft(page);
     } else {
       await page.getByRole('button', { name: 'Show photo 2 of 3' }).click();
     }

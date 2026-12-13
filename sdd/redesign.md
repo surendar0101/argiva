@@ -169,3 +169,11 @@ Next: final opus review, one fix round, clean-copy run, then the owner commits.
 - Fix wave: a piece-only choice now says "Choose a piece" everywhere (bar, legend, sheet); no empty "What's in it" list; no duplicate finish or dimensions; one Size guide row per size; three tests that could not fail were replaced; a fixed wait became a poll; new 390 px test for a long collection name.
 - Browser run after the fixes (scratchpad copy): 305 passed, 14 skipped, 0 failed.
 - Clean-copy run: see `.superpowers/sdd/2026-12-12-redesign-3-product-page/clean-copy-report.md` (local, not committed).
+
+### Part 3, CI e2e failure on PR 16 (2026-12-13): root cause and fix
+
+- **Symptom:** CI run 49121787233, job e2e: two phone tests failed, "swiping the strip moves to photo 2 and the counter follows" and "reduced motion: nothing animates and the strip still scrolls". The counter stayed "1 of 3". Both passed on macOS.
+- **Evidence:** reproduced in a Linux container (node 22 bookworm, Playwright 1.65.1, Chrome Headless Shell 159, CI-style Postgres). Instrumented run: page hydrated, strip `scrollLeft` 0 before the swipe, 0 just after and 0 after 1.5 s (macOS: 0, then 290, then snapped to 351). On a plain HTML page with none of our code, Linux Chromium ignored `Input.synthesizeScrollGesture` with touch input in every direction and device setting; mouse gestures, the mouse wheel and raw `Input.dispatchTouchEvent` touches scrolled on both systems.
+- **Root cause:** the tests used a touch gesture command that CI's Linux browser does not carry out. The shop was not at fault (the strip is plain CSS scroll-snap, and the counter followed every real scroll).
+- **Fix:** `swipeLeft` in `e2e/product.spec.ts` sends real touch events (down, 20 moves, up) and replaces both gesture calls.
+- **Why it slipped through:** every browser run before handing over was on macOS. From now on the browser suite is also run on Linux (Docker, same image family and Playwright version as CI) before commit steps go to the owner.

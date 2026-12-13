@@ -22,7 +22,7 @@
     "Work faster without lowering quality: batch questions and owner steps, decide conventional things, don't wait for 'go' between agreed stages (owner, 2026-12-10)."
   ],
   "currentPhase": "redesign",
-  "currentStep": "Redesign Part 3 built and verified, uncommitted on branch redesign-part-3. Waiting for the owner to review, commit and open the PR. Then: refresh the code map (.ua/) for Parts 1-3.",
+  "currentStep": "Part 3 PR 16: CI e2e failed (2 phone swipe tests). Root cause found: Linux Chromium ignores synthesized touch scroll gestures; tests now swipe with real touch events. Verifying the full browser suite on Linux before giving the owner commit steps.",
   "awaitingOwner": [
     "Review and commit Part 3 (branch redesign-part-3, nothing committed by me). Optional: stop leftover test servers on ports 3200, 3206, 3207 (pids 14756, 20296, 22419) from my helper runs; they block a repeat browser run in a clean copy.",
     "Check search on the staging shop after the PR 14 deploy (the database must allow pg_trgm); tell me the error if the deploy fails.",
@@ -797,6 +797,11 @@
       "date": "2026-12-12",
       "decision": "Pull Docker base images (node, postgres) from public.ecr.aws/docker/library, not Docker Hub, in the Dockerfile, docker-compose.yml and CI. Drop the '# syntax=docker/dockerfile:1' line, which also pulled from Docker Hub. Retry 'docker compose up' 3 times in CI.",
       "why": "CI run 48865015349 on PR #15 failed because Docker Hub's sign-in service returned 500. The earlier main failure (48860576067) was the flaky search test that ce29f71 fixes."
+    },
+    "linuxBrowserCheck": {
+      "date": "2026-12-13",
+      "rule": "Before giving commit steps, run the browser suite on Linux in Docker (node:22-bookworm from public.ecr.aws, Playwright as pinned, throwaway Postgres sharing the network so 127.0.0.1 is local), as CI does.",
+      "why": "PR 16 e2e failed on CI Linux only; macOS-only checks missed it."
     }
   },
   "openItems": [
