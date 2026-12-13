@@ -21,7 +21,9 @@ import {
   getCategories,
   getShopProducts,
   getProductBySlug,
+  getProductPage,
   getProductsByCategory,
+  RELATED_LIMIT,
   getPublishedProductSlugs,
   getSitemapProducts,
   getSearchProducts,
@@ -550,6 +552,162 @@ describe('waits for the database', () => {
       queries.length = 0;
       await getProductBySlug(`nobody-${unique()}`.toLowerCase(), counting as never);
       expect(queries.length).toBeLessThanOrEqual(1);
+    } finally {
+      await client.end();
+    }
+  });
+});
+
+describe('the product page read', () => {
+  const inCollection = async (name: string, slug: string) => (await addCategory(`${name} ${unique()}`, `${slug}-${unique()}`)).id;
+
+  it('answers null for an unknown, malformed, draft or retired-collection address', async () => {
+    const draft = await f.withSize(f.draft({ name: `Draft page ${unique()}`, tracking: 'count' }), priceColumns);
+    const categoryId = await inCollection('Retired page', 'retired-page');
+    const { product } = await listed({ name: `Retired ${unique()}`, categoryId });
+    expect(await getProductPage(product.code)).not.toBeNull();
+    await db.update(categories).set({ isActive: false }).where(eq(categories.id, categoryId));
+    for (const slug of [`nobody-${unique()}`.toLowerCase(), '..%2f', 'a'.repeat(200), "'; drop table", '', draft.product.code, product.code]) {
+      expect(await getProductPage(slug)).toBeNull();
+    }
+    await db.update(categories).set({ isActive: true }).where(eq(categories.id, categoryId));
+    expect(await getProductPage(product.code)).not.toBeNull();
+  });
+
+  it('gives the piece, its same-collection neighbours (not itself), addable first then newest, at most four', async () => {
+    const categoryId = await inCollection('Related', 'related');
+    const elsewhere = await listed({ name: `Elsewhere ${unique()}` });
+    const main = await listed({ name: `Main ${unique()}`, categoryId });
+    const made: { id: string; code: string }[] = [];
+    // Oldest first: a sold-out one, then five addable ones, then a draft that must never appear.
+    const soldOut = await listed({ name: `Sold out ${unique()}`, categoryId }, priceColumns, 0);
+    made.push(soldOut.product);
+    for (let index = 0; index < 5; index += 1) made.push((await listed({ name: `Near ${index} ${unique()}`, categoryId })).product);
+    const draft = await f.withSize(f.draft({ name: `Draft near ${unique()}`, tracking: 'count', categoryId }), priceColumns);
+    const times = [...made, main.product];
+    for (const [index, one] of times.entries()) {
+      await db.update(catalogProducts).set({ publishedAt: new Date(Date.UTC(2026, 0, 1 + index)) }).where(eq(catalogProducts.id, one.id));
+    }
+    const page = await getProductPage(main.product.code.toLowerCase());
+    expect(page!.product).toMatchObject({ id: main.product.id, slug: main.product.code.toLowerCase() });
+    expect(page!.product.description).toBe('A plain band.');
+    expect(RELATED_LIMIT).toBe(4);
+    const ids = page!.related.map((one) => one.id);
+    expect(ids).toHaveLength(4);
+    expect(ids).not.toContain(main.product.id);
+    expect(ids).not.toContain(elsewhere.product.id);
+    expect(ids).not.toContain(draft.product.id);
+    expect(ids).not.toContain(soldOut.product.id);
+    // The newest four addable ones, newest first.
+    expect(ids).toEqual([made[5]!.id, made[4]!.id, made[3]!.id, made[2]!.id]);
+    expect(page!.collections.map((one) => one.slug)).toEqual((await getCategories()).map((one) => one.slug));
+  });
+
+  it('puts a sold-out neighbour after the addable ones and leaves the list empty for a collection of one', async () => {
+    const categoryId = await inCollection('Pair', 'pair');
+    const main = await listed({ name: `Pair main ${unique()}`, categoryId });
+    expect((await getProductPage(main.product.code))!.related).toEqual([]);
+    const soldOut = await listed({ name: `Pair out ${unique()}`, categoryId }, priceColumns, 0);
+    const newer = await listed({ name: `Pair in ${unique()}`, categoryId });
+    await db.update(catalogProducts).set({ publishedAt: new Date(Date.UTC(2026, 5, 1)) }).where(eq(catalogProducts.id, soldOut.product.id));
+    await db.update(catalogProducts).set({ publishedAt: new Date(Date.UTC(2026, 1, 1)) }).where(eq(catalogProducts.id, newer.product.id));
+    expect((await getProductPage(main.product.code))!.related.map((one) => one.id)).toEqual([newer.product.id, soldOut.product.id]);
+  });
+
+  it('reads the same piece getProductBySlug does', async () => {
+    const { product } = await listed({ name: `Same ${unique()}`, careInstructions: 'Keep dry.' });
+    await addPhoto(product.id, 0);
+    expect((await getProductPage(product.code))!.product).toEqual(await getProductBySlug(product.code));
+  });
+
+  it('keeps an older addable piece in the list behind many newer sold-out ones', async () => {
+    const categoryId = await inCollection('Crowded', 'crowded');
+    const main = await listed({ name: `Crowd main ${unique()}`, categoryId });
+    const older = await listed({ name: `Crowd old ${unique()}`, categoryId });
+    await db.update(catalogProducts).set({ publishedAt: new Date(Date.UTC(2025, 0, 1)) }).where(eq(catalogProducts.id, older.product.id));
+    for (let index = 0; index < 10; index += 1) {
+      const out = await listed({ name: `Crowd out ${index} ${unique()}`, categoryId }, priceColumns, 0);
+      await db.update(catalogProducts).set({ publishedAt: new Date(Date.UTC(2026, 0, 1 + index)) }).where(eq(catalogProducts.id, out.product.id));
+    }
+    const related = (await getProductPage(main.product.code))!.related;
+    expect(related).toHaveLength(RELATED_LIMIT);
+    expect(related[0]!.id).toBe(older.product.id);
+  });
+
+  it('runs the parts read only after both listing reads finish, and not at all for a missing piece', async () => {
+    const events: string[] = [];
+    let count = 0;
+    const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    type Call = (...args: unknown[]) => unknown;
+    const trace = <T extends object>(builder: T): T =>
+      new Proxy(builder, {
+        get(target, prop, receiver: unknown) {
+          if (prop === 'then') {
+            return (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => {
+              const n = ++count;
+              events.push(`start${n}`);
+              const run = Reflect.get(target, 'then') as Call;
+              return sleep(25)
+                .then(() => new Promise((done, fail) => void run.call(target, done, fail)))
+                .then((value) => {
+                  events.push(`finish${n}`);
+                  return value;
+                })
+                .then(resolve, reject);
+            };
+          }
+          const value: unknown = Reflect.get(target, prop, target);
+          if (typeof value !== 'function') return value;
+          return (...args: unknown[]): unknown => {
+            const out: unknown = (value as Call).apply(target, args);
+            return out === target ? receiver : out !== null && typeof out === 'object' ? trace(out) : out;
+          };
+        },
+      });
+    const traced = new Proxy(db, {
+      get: (target, prop, receiver: unknown): unknown =>
+        prop === 'select' ? (...args: unknown[]) => trace((target.select as Call).apply(target, args) as object) : (Reflect.get(target, prop, receiver) as unknown),
+    });
+    const categoryId = await inCollection('Sequence', 'sequence');
+    const main = await listed({ name: `Seq main ${unique()}`, categoryId });
+    await listed({ name: `Seq more ${unique()}`, categoryId });
+    await getProductPage(main.product.code, traced);
+    const starts = (list: string[]) => list.filter((event) => event.startsWith('start')).length;
+    // Two listing reads together, both done, and only then the five parts reads together.
+    expect(events.slice(0, 4).sort()).toEqual(['finish1', 'finish2', 'start1', 'start2']);
+    expect(events.slice(0, 2)).toEqual(['start1', 'start2']);
+    expect(events.slice(4, 9)).toEqual(['start3', 'start4', 'start5', 'start6', 'start7']);
+    expect(starts(events)).toBe(7);
+    events.length = 0;
+    count = 0;
+    expect(await getProductPage(`nobody-${unique()}`.toLowerCase(), traced as never)).toBeNull();
+    expect(starts(events)).toBe(2);
+    expect(events.slice(0, 2)).toEqual(['start1', 'start2']);
+  });
+
+  it('waits twice for a found piece and once for a missing one, however many neighbours', async () => {
+    const queries: string[] = [];
+    const [{ drizzle }, { default: postgres }] = await Promise.all([import('drizzle-orm/postgres-js'), import('postgres')]);
+    const client = postgres(databaseUrl('argiva_it_e2e'), { max: 4, onnotice: () => {} });
+    const counting = drizzle(client, { logger: { logQuery: (query) => void queries.push(query) } });
+    try {
+      const categoryId = await inCollection('Waits', 'waits');
+      const main = await listed({ name: `Waits main ${unique()}`, categoryId });
+      const run = async () => {
+        queries.length = 0;
+        await getProductPage(main.product.code, counting as never);
+        return queries.length;
+      };
+      const alone = await run();
+      for (let index = 0; index < 6; index += 1) await listed({ name: `Waits more ${unique()}`, categoryId });
+      const crowded = await run();
+      expect(crowded).toBe(alone);
+      // Wait 1: the piece and its neighbours. Wait 2: the five part queries for all of them together.
+      expect(crowded).toBe(2 + 5);
+      queries.length = 0;
+      expect(await getProductPage(`nobody-${unique()}`.toLowerCase(), counting as never)).toBeNull();
+      // Only wait 1 ran (the code is looked up with its neighbours together).
+      expect(queries.length).toBeLessThanOrEqual(2);
     } finally {
       await client.end();
     }

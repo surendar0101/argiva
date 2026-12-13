@@ -1105,3 +1105,41 @@ Search matches names, descriptions, collections, product codes, finish and silve
 - Search has no special index. This suits a few hundred products.
 - The suggestions address has no limit on how often it is called.
 - Not tried on a real phone: how the search panel fits above the keyboard. The phone's Back button does not close the panel.
+
+## 18. The product page
+
+Why it works this way: [ADR 0024](adr/0024-product-page.md).
+
+### Where its words come from
+
+The words that are not the owner's own come from [brand-content.md](brand-content.md), copied into `apps/web/src/product-copy.ts` (`productCopy`). A test checks each line against that file, so a change to the wording starts in `brand-content.md`, then the copy file, then a deploy. A piece's own care text and returns text, written in the admin, replace the brand text for that piece. Silver is described only by the composition label rules (section 5 of the brand file). **Returns** shows the "(proposed)" text of section 7 and links to the full policy page. TODO(owner): confirm the returns wording before the shop opens.
+
+### Ask on WhatsApp
+
+The link on the product page follows the admin switch described in [section 16](#ask-on-whatsapp). To hide it, set **Settings, Ask on WhatsApp** to **No**.
+
+### The size guide
+
+A piece shows a **Size guide** block only when we hold facts for it: the weight stored for each size, or the piece's dimensions. With neither, the block is left out. There is no general chart. TODO(owner): send the real size facts (for example bangle and anklet sizes in cm), then a developer can add them.
+
+### "Only one like this"
+
+The label shows when the piece is one of a kind (tracked by piece) and exactly one is available to buy. A size tracked by count never shows it, and neither does a sold-out piece.
+
+### Adding to the bag
+
+**Add to bag** (the bar fixed at the foot of a phone screen, and beside the details from 60rem) shows a message and changes the bag count. It stays on the page. The bag drawer opens only when the shopper taps the bell. A piece with several sizes starts with none chosen and the bar says **Choose a size** (or **Choose a piece** when every option is a one-of-a-kind piece), which opens the size sheet. A piece that cannot be bought says **Sold out** or **Price unavailable** instead. Tell the owner if they would rather the bag open after Add (the default is to stay on the page).
+
+### The bar's height
+
+The bar's height is one value, `--argiva-buy-bar-height` (5.1rem plus the phone's bottom safe area, 0 from 60rem), set in `components/product/sticky-mobile-cta.module.css`. The message toast, the page foot, the scroll padding and a focused summary all use it, so nothing hides behind the bar. It was measured at 81.4 px against 81.6 px reserved. **If the bar's size changes (padding, text size, button size), measure it again** and update the value: the browser test in `e2e/product.spec.ts` (focus not hidden by the bar) fails when they drift apart.
+
+### Photos and previews
+
+The photo strip lets the browser pick from the stored 400, 1200 and 2000 px sizes, and the first photo is preloaded (see [imagery](design/imagery.md#sizes-the-shop-loads)). The 2000 px copy loads only when a shopper taps to zoom.
+
+**Sample photos never reach a link preview or search results on the live site.** When `APP_ENV` is `production`, the preview image and the structured data use only photos that are not samples, and a product whose photos are all samples (or that has none) is marked `noindex`. Staging and local runs may use samples because staging is already `noindex`. Known mismatch: a product with one real photo and one sample photo is indexable, but is left out of the production sitemap. Change the photos so none is a sample to fix it.
+
+### Known limits
+
+- The simulated slow-phone speed test gave 2.7 s for the largest paint on a piece with a heavy sample photo (target 2.5 s); with the slowdown actually applied it was 2.2 s. Measure again on staging with real photos.

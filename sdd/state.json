@@ -22,14 +22,18 @@
     "Work faster without lowering quality: batch questions and owner steps, decide conventional things, don't wait for 'go' between agreed stages (owner, 2026-12-10)."
   ],
   "currentPhase": "redesign",
-  "currentStep": "Redesign part 3 plan written (12 tasks): docs/superpowers/plans/2026-12-12-redesign-3-product-page.md. Waiting for the owner to approve it.",
+  "currentStep": "Part 3 PR 16: CI e2e failed (2 phone swipe tests). Root cause found: Linux Chromium ignores synthesized touch scroll gestures; tests now swipe with real touch events. Verifying the full browser suite on Linux before giving the owner commit steps.",
   "awaitingOwner": [
-    "Approve the Part 3 plan (product page), and answer if wanted: returns wording, size guide facts, stay-on-page after Add (defaults set).",
+    "Review and commit Part 3 (branch redesign-part-3, nothing committed by me). Optional: stop leftover test servers on ports 3200, 3206, 3207 (pids 14756, 20296, 22419) from my helper runs; they block a repeat browser run in a clean copy.",
     "Check search on the staging shop after the PR 14 deploy (the database must allow pg_trgm); tell me the error if the deploy fails.",
     "Owner will test staging and the admin later (create first Owner: docs/setup.md section 8).",
     "Optional (does not block): trim sdd/state.json (about 55 KB, read every session) by moving finished history into the sdd logs. Recommended: yes.",
     "Decide (does not block): should a signed-in session also end after a maximum time (for example 12 hours), even when active? Today it ends only after 30 minutes idle. Recommended: yes, 12 hours.",
-    "Optional: move any roadmap items marked 'placement proposed' (docs/plans/README.md)."
+    "Optional: move any roadmap items marked 'placement proposed' (docs/plans/README.md).",
+    "Confirm the returns wording on the product page (brand-content section 7 is proposed; shown as written until you confirm).",
+    "Send size guide facts (for example bangle and anklet sizes in cm); the size guide shows only weights and dimensions we hold.",
+    "Tell me if you would rather the bag open after Add to bag (default: the shopper stays on the page and sees a message).",
+    "Re-measure product page speed on staging with real photos (simulated largest paint was 2.7 s on a heavy sample photo)."
   ],
   "phase1": {
     "plan": "docs/plans/2026-10-31-phase-1-design-system.md",
@@ -196,7 +200,9 @@
     "[todo] Check the staging deploy of PR 13 succeeded (CI run 48750626418)",
     "[todo] Before the shop opens (owner, free): Google Search Console with the sitemap; Google Business Profile for the family shop",
     "[todo] Redesign Part 3: product page SEO (photos in structured data, photo descriptions, speed)",
-    "[todo] Redesign Part 3: on approval, build the 12 tasks (subagent-driven, sonnet; opus for the final review)"
+    "[todo] Redesign Part 3: final opus review, one sonnet fix round, clean-copy run (install, build, lint, typecheck, unit, integration, browser, Docker build); then owner commits; then code map for Parts 1 to 3 together",
+    "[done] 2026-12-13: Redesign Part 3 built (12 tasks), Opus review: Ship, fix wave done, clean-copy run: build, lint, typecheck, integration, Docker pass; browser 305 pass (copy on other ports)",
+    "[todo] After the owner commits Part 3: refresh the code map (.ua/) for Parts 1-3 together"
   ],
   "phases": [
     {
@@ -791,6 +797,11 @@
       "date": "2026-12-12",
       "decision": "Pull Docker base images (node, postgres) from public.ecr.aws/docker/library, not Docker Hub, in the Dockerfile, docker-compose.yml and CI. Drop the '# syntax=docker/dockerfile:1' line, which also pulled from Docker Hub. Retry 'docker compose up' 3 times in CI.",
       "why": "CI run 48865015349 on PR #15 failed because Docker Hub's sign-in service returned 500. The earlier main failure (48860576067) was the flaky search test that ce29f71 fixes."
+    },
+    "linuxBrowserCheck": {
+      "date": "2026-12-13",
+      "rule": "Before giving commit steps, run the browser suite on Linux in Docker (node:22-bookworm from public.ecr.aws, Playwright as pinned, throwaway Postgres sharing the network so 127.0.0.1 is local), as CI does.",
+      "why": "PR 16 e2e failed on CI Linux only; macOS-only checks missed it."
     }
   },
   "openItems": [
@@ -1052,5 +1063,40 @@
       "tasksTotal": 9,
       "workspace": ".superpowers/sdd/2026-12-11-redesign-2-home-listing-search/"
     }
+  },
+  "redesignPart3": {
+    "plan": "docs/superpowers/plans/2026-12-12-redesign-3-product-page.md",
+    "branch": "redesign-part-3 (uncommitted)",
+    "status": "built, checked and documented; final opus review, one fix round and the clean-copy run are pending",
+    "tasksDone": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12.1,
+      12.2,
+      12.3,
+      12.4
+    ],
+    "workspace": ".superpowers/sdd/2026-12-12-redesign-3-product-page/",
+    "adr": "docs/adr/0024-product-page.md",
+    "runbook": "docs/runbook.md#18-the-product-page",
+    "log": "sdd/redesign.md",
+    "measured": "taps 1 or 2; Lighthouse phone performance 96-100, accessibility 98-99, CLS 0; largest paint 1.9-2.4 s (one choice) and 2.7 s simulated / 2.2 s applied (sizes, heavy sample photo); INP under 65 ms; waits 2 found, 1 missing",
+    "knownGaps": [
+      "Simulated largest paint 2.7 s on the anklet sample photo: re-measure on staging with real photos",
+      "A product with real and sample photos is indexable but absent from the production sitemap",
+      "Tab-order test 'unnamed stop' flake under load, cause not pinned",
+      "No browser test yet for a long collection name at 390 px",
+      "Full browser suite not re-run after the breadcrumb and heading fixes; clean-copy run pending",
+      "Code map (.ua/) deferred until Parts 1 to 3 are committed"
+    ]
   }
 }

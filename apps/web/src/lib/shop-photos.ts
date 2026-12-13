@@ -36,3 +36,20 @@ export function shopPhoto(row: { keyPrefix: string; width: number; height: numbe
 export function thumbSrc(photo: ShopPhoto): string {
   return photo.srcSet.split(',')[0]!.trim().split(' ')[0]!;
 }
+
+/** What a screen reader says: the owner's words when written, else the piece and the photo's place. */
+export function photoAlt(name: string, photo: { alt: string }, index: number, total: number): string {
+  const written = photo.alt.trim().replace(/^(image|picture|photo|photograph) of(\s+|$)/i, '').trim();
+  return written === '' ? `${name}, photo ${index + 1} of ${total}` : written;
+}
+
+/** The widest stored size, for zooming; `src` when no sizes are listed. */
+export function zoomSrc(photo: ShopPhoto): string {
+  let best = { url: photo.src, width: 0 };
+  for (const entry of photo.srcSet.split(',')) {
+    const [url, descriptor] = entry.trim().split(/\s+/);
+    const width = Number.parseInt(descriptor ?? '', 10);
+    if (url && Number.isFinite(width) && width > best.width) best = { url, width };
+  }
+  return best.url;
+}

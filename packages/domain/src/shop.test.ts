@@ -2,7 +2,9 @@ import type { PriceInput } from '@argiva/pricing';
 import { describe, expect, it } from 'vitest';
 import type { Offer } from './offers';
 import { savedPriceFrom, type SavedPrice } from './products';
-import { canAdd, quickAdd, shopOptions, shopPrice, type ShopOption, type ShopRow } from './shop';
+import {
+  buyBarState, canAdd, chooseLabel, isPieceOption, onlyOneLikeThis, priceForDisplay, priceToShow, quickAdd, shopOptions, shopPrice, startingChoice, type ShopOption, type ShopRow,
+} from './shop';
 
 const saved = (typed: number): SavedPrice => {
   const input: PriceInput = {
@@ -158,5 +160,83 @@ describe('quickAdd', () => {
   it('asks to choose when two or more can be added, listing sold-out ones too', () => {
     const options = [opt({ id: 'size:a' }), opt({ id: 'size:b', maxQuantity: 0 }), opt({ id: 'size:c' })];
     expect(quickAdd(options)).toEqual({ kind: 'choose', options });
+  });
+});
+
+const oPiece = (id: string, maxQuantity: number, over: Partial<ShopOption> = {}): ShopOption =>
+  opt({ id: `piece:${id}`, maxQuantity, ...over });
+const oSize = (id: string, maxQuantity: number, over: Partial<ShopOption> = {}): ShopOption =>
+  opt({ id: `size:${id}`, maxQuantity, ...over });
+
+describe('onlyOneLikeThis', () => {
+  it('is true only for a sold-by-piece product with exactly one addable option', () => {
+    expect(onlyOneLikeThis([oPiece('a', 1), oPiece('b', 0)])).toBe(true);
+    expect(onlyOneLikeThis([oPiece('a', 1), oPiece('b', 1)])).toBe(false);
+    expect(onlyOneLikeThis([oPiece('a', 0)])).toBe(false);
+    expect(onlyOneLikeThis([oSize('s', 1)])).toBe(false);
+    expect(onlyOneLikeThis([oPiece('a', 1, { pricePaise: null })])).toBe(false);
+    expect(onlyOneLikeThis([oPiece('a', 1), oSize('s', 0)])).toBe(true);
+    expect(onlyOneLikeThis([oPiece('a', 1), oSize('s', 3)])).toBe(false);
+    expect(onlyOneLikeThis([])).toBe(false);
+  });
+});
+
+describe('startingChoice', () => {
+  it('chooses only when there is exactly one addable option', () => {
+    expect(startingChoice([oSize('s', 5)])?.id).toBe('size:s');
+    expect(startingChoice([oSize('s', 5), oSize('m', 5)])).toBeNull();
+    expect(startingChoice([oSize('s', 0), oSize('m', 5)])?.id).toBe('size:m');
+    expect(startingChoice([])).toBeNull();
+  });
+});
+
+describe('chooseLabel', () => {
+  const piece = (id: string): ShopOption => ({ ...oSize('s', 1), id: `piece:${id}` });
+  it('asks for a piece when every option is a piece, else a size', () => {
+    expect(chooseLabel([piece('a'), piece('b')])).toBe('Choose a piece');
+    expect(chooseLabel([oSize('s', 1), oSize('m', 1)])).toBe('Choose a size');
+    expect(chooseLabel([oSize('s', 1), piece('a')])).toBe('Choose a size');
+    expect(chooseLabel([])).toBe('Choose a size');
+  });
+  it('is what the bar says when it asks', () => {
+    expect(buyBarState([piece('a'), piece('b')], null)).toEqual({ label: 'Choose a piece', action: 'choose' });
+  });
+});
+
+describe('buyBarState', () => {
+  it('says what the bar does', () => {
+    expect(buyBarState([oSize('s', 5), oSize('m', 5)], null)).toEqual({ label: 'Choose a size', action: 'choose' });
+    expect(buyBarState([oSize('s', 0)], null)).toEqual({ label: 'Sold out', action: 'none' });
+    expect(buyBarState([oSize('s', 5, { pricePaise: null })], null)).toEqual({ label: 'Price unavailable', action: 'none' });
+    expect(buyBarState([oSize('s', 5)], null)).toEqual({ label: 'Add to bag', action: 'add' });
+    expect(buyBarState([oSize('s', 5), oSize('m', 5)], oSize('m', 5))).toEqual({ label: 'Add to bag', action: 'add' });
+    expect(buyBarState([], null).action).toBe('none');
+  });
+  it('never adds a chosen option that cannot be added', () => {
+    const soldOut = oSize('s', 0);
+    expect(buyBarState([soldOut, oSize('m', 5), oSize('l', 5)], soldOut).action).toBe('choose');
+  });
+});
+
+describe('priceToShow', () => {
+  it('shows the chosen price, else "from" across addable options, else nothing', () => {
+    const a = oSize('s', 5, { pricePaise: 100 });
+    const b = oSize('m', 5, { pricePaise: 200, wasPaise: 250 });
+    expect(priceToShow([a, b], null)).toEqual({ paise: 100, wasPaise: null, from: true });
+    expect(priceToShow([a, b], b)).toEqual({ paise: 200, wasPaise: 250, from: false });
+    expect(priceToShow([oSize('s', 0)], null)).toBeNull();
+    expect(priceToShow([], null)).toBeNull();
+  });
+});
+
+describe('priceForDisplay', () => {
+  it('keeps the known price when sold out, and is null only when nothing is priced', () => {
+    expect(priceForDisplay([oSize('s', 0, { pricePaise: 100 })], null)).toEqual({ paise: 100, wasPaise: null, from: false });
+    expect(priceForDisplay([oSize('s', 5, { pricePaise: null })], null)).toBeNull();
+    expect(priceForDisplay([oSize('s', 5, { pricePaise: 100 }), oSize('m', 5, { pricePaise: 200 })], null)).toMatchObject({ from: true });
+  });
+  it('knows a piece option', () => {
+    expect(isPieceOption(oSize('s', 1))).toBe(false);
+    expect(isPieceOption({ ...oSize('s', 1), id: 'piece:a' })).toBe(true);
   });
 });

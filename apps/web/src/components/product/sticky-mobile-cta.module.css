@@ -1,3 +1,6 @@
+/* Phone: fixed to the bottom on a solid surface. The page reserves the same height at its foot
+   at the page foot so nothing shifts, and scroll-padding keeps a focused field clear (WCAG 2.4.11).
+   --argiva-buy-bar-height is the one height: the toast, scroll-padding and the page foot all use it. */
 .purchase {
   position: fixed;
   z-index: 10;
@@ -14,11 +17,41 @@
   background: var(--argiva-color-surface-page);
 }
 
-@media (min-width: 54rem) {
+:global(html):has(.purchase) {
+  --argiva-buy-bar-height: calc(5.1rem + env(safe-area-inset-bottom));
+
+  scroll-padding-bottom: var(--argiva-buy-bar-height);
+}
+
+:global(html):has(.purchase) :global(body) {
+  padding-bottom: var(--argiva-buy-bar-height);
+}
+
+.price {
+  margin: 0;
+  color: var(--argiva-color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.from {
+  color: var(--argiva-color-text-muted);
+  font-size: var(--argiva-font-size-sm);
+}
+
+.button {
+  min-height: var(--argiva-size-tap-min);
+}
+
+@media (min-width: 60rem) {
   .purchase {
-    position: static;
-    grid-template-columns: auto minmax(0, 1fr);
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
     padding: var(--argiva-space-3) 0;
     border-top: 0;
+  }
+
+  :global(html):has(.purchase) {
+    --argiva-buy-bar-height: 0px;
   }
 }

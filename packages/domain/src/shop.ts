@@ -132,3 +132,53 @@ export function shopPrice(options: readonly ShopOption[]): ShopPrice | null {
   const from = addable.some((option) => option.pricePaise !== lowest.pricePaise);
   return { paise: lowest.pricePaise as number, wasPaise: lowest.wasPaise, from };
 }
+
+/** True only when exactly one option canAdd and it is a piece ('piece:'); non-addable options, such as a sold-out size placeholder, are ignored. */
+export function onlyOneLikeThis(options: readonly ShopOption[]): boolean {
+  const addable = options.filter(canAdd);
+  return addable.length === 1 && isPieceOption(addable[0] as ShopOption);
+}
+
+/** True for one individual piece (as opposed to a size). */
+export const isPieceOption = (option: ShopOption): boolean => option.id.startsWith('piece:');
+
+/** The question to ask the shopper: "Choose a piece" when every option is one individual piece, else "Choose a size". */
+export const chooseLabel = (options: readonly ShopOption[]): 'Choose a piece' | 'Choose a size' =>
+  options.length > 0 && options.every(isPieceOption) ? 'Choose a piece' : 'Choose a size';
+
+/** What the page starts with: the option already chosen, or none when the shopper must pick. */
+export function startingChoice(options: readonly ShopOption[]): ShopOption | null {
+  const result = quickAdd(options);
+  return result.kind === 'one' ? result.option : null;
+}
+
+/** The bar's label and whether it works. A chosen option that cannot be added is ignored. */
+export function buyBarState(
+  options: readonly ShopOption[],
+  chosen: ShopOption | null,
+): { label: string; action: 'add' | 'choose' | 'none' } {
+  if (chosen !== null && canAdd(chosen)) return { label: 'Add to bag', action: 'add' };
+  const result = quickAdd(options);
+  if (result.kind === 'one') return { label: 'Add to bag', action: 'add' };
+  if (result.kind === 'choose') return { label: chooseLabel(options), action: 'choose' };
+  if (options.some((option) => option.maxQuantity > 0 && option.pricePaise === null)) {
+    return { label: 'Price unavailable', action: 'none' };
+  }
+  return { label: 'Sold out', action: 'none' };
+}
+
+/** The price line: a chosen option's price, else "from" across the addable ones, else null. */
+export function priceToShow(options: readonly ShopOption[], chosen: ShopOption | null): ShopPrice | null {
+  if (chosen !== null && chosen.pricePaise !== null) {
+    return { paise: chosen.pricePaise, wasPaise: chosen.wasPaise, from: false };
+  }
+  return options.some(canAdd) ? shopPrice(options) : null;
+}
+
+/**
+ * The price line for a page: as priceToShow, but when nothing can be added it still tells the
+ * lowest known price (never "from"). Null only when no option has a price.
+ */
+export function priceForDisplay(options: readonly ShopOption[], chosen: ShopOption | null): ShopPrice | null {
+  return priceToShow(options, chosen) ?? shopPrice(options);
+}

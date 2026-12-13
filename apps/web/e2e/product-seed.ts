@@ -9,7 +9,10 @@ import {
   catalogProductSizes,
   categories,
   silverCategories,
+  sizeLists,
+  sizeValues,
 } from '@argiva/db';
+import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -26,8 +29,11 @@ async function writePhotoFiles(keyPrefix: string, width: number, height: number)
   for (const stored of variantWidths(width)) {
     const file = `${UPLOADS}${keyPrefix}/${stored}.webp`;
     await mkdir(dirname(file), { recursive: true });
-    const body = await sharp({ create: { width: stored, height: Math.round((height * stored) / width), channels: 3, background: { r: 128, g: 128, b: 128 } } })
-      .webp()
+    // Blotchy, not flat: the browser ignores a flat picture when it picks the largest paint.
+    const noise = Buffer.from(Array.from({ length: 24 * 30 }, () => 90 + Math.floor(Math.random() * 90)));
+    const body = await sharp(noise, { raw: { width: 24, height: 30, channels: 1 } })
+      .resize(stored, Math.round((height * stored) / width), { kernel: 'cubic' })
+      .webp({ quality: 50 })
       .toBuffer();
     await writeFile(file, body);
   }
@@ -69,10 +75,12 @@ export interface SeedOptions extends SeedKind {
   withoutCare?: boolean;
   /** Priced and in stock; a draft with no price yet if false. */
   priced?: boolean;
+  /** Show the weight on the shop page (the shop leaves it out unless the owner turns it on). */
+  showWeight?: boolean;
 }
 
 export async function seedProduct(db: TestDatabase, options: SeedOptions) {
-  const { tag, tracking, method, createdBy, photos = 0, withoutCare = false, priced = true } = options;
+  const { tag, tracking, method, createdBy, photos = 0, withoutCare = false, priced = true, showWeight = false } = options;
   const [category] = await db.select().from(categories).limit(1);
   const silver =
     method === 'calculator'
@@ -95,6 +103,7 @@ export async function seedProduct(db: TestDatabase, options: SeedOptions) {
       ...(silver ? { silverCategoryId: silver.id } : { purity: '92.5' as const, finish: 'plain' as const }),
       description: 'A product for the browser tests.',
       careInstructions: withoutCare ? null : 'Keep dry.',
+      shownFields: { weight: showWeight, perPair: false, breakdownLineIds: [] },
     })
     .returning();
   const [size] = await db
@@ -134,4 +143,30 @@ export async function seedProduct(db: TestDatabase, options: SeedOptions) {
     photoRows.push(row!);
   }
   return { product: product!, size: size!, pieces, photos: photoRows };
+}
+
+/** Shows the product in the shop. */
+export async function publishSeed(db: TestDatabase, productId: string, personId: string): Promise<void> {
+  await db.update(catalogProducts).set({ state: 'published', publishedAt: new Date(), publishedBy: personId }).where(eq(catalogProducts.id, productId));
+}
+
+/** Takes it out again, so a seeded product does not stay on the lists other tests read. */
+export async function retireSeed(db: TestDatabase, productId: string): Promise<void> {
+  await db.update(catalogProducts).set({ state: 'draft', publishedAt: null, publishedBy: null }).where(eq(catalogProducts.id, productId));
+}
+
+/** Gives a product by count several named sizes (the seeded size becomes the first), each priced and in stock like it. */
+export async function addSeedSizes(db: TestDatabase, seeded: Awaited<ReturnType<typeof seedProduct>>, labels: readonly string[]): Promise<void> {
+  const [list] = await db.insert(sizeLists).values({ name: `Seed sizes ${seeded.product.code}` }).returning();
+  const values = await db
+    .insert(sizeValues)
+    .values(labels.map((label, position) => ({ listId: list!.id, label, position })))
+    .returning();
+  await db.update(catalogProductSizes).set({ sizeValueId: values[0]!.id }).where(eq(catalogProductSizes.id, seeded.size.id));
+  const { quantity, weightCentigrams, priceBeforeGstPaise, priceFinalPaise, priceHandSet, priceInput } = seeded.size;
+  for (const value of values.slice(1)) {
+    await db
+      .insert(catalogProductSizes)
+      .values({ productId: seeded.product.id, sizeValueId: value.id, quantity, weightCentigrams, priceBeforeGstPaise, priceFinalPaise, priceHandSet, priceInput });
+  }
 }

@@ -1,11 +1,11 @@
 /* Always in the accessibility tree (no visibility or display toggle), so readers hear the first message.
    Sits in the page, under the bag drawer's backdrop, so it never covers the drawer's buttons.
-   On a phone it clears the fixed buy bar on a product page. */
+   It clears the fixed buy bar through --argiva-buy-bar-height (0 when no bar, or from 60rem). */
 .toast {
   position: fixed;
   z-index: 40;
   left: 50%;
-  bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  bottom: calc(var(--argiva-buy-bar-height, 0px) + var(--argiva-space-5));
   width: max-content;
   max-width: calc(100vw - 2rem);
   padding: var(--argiva-space-3) var(--argiva-space-5);
@@ -24,12 +24,6 @@
 .toast[data-on='true'] {
   transform: translate(-50%, 0);
   opacity: 1;
-}
-
-@media (min-width: 54rem) {
-  .toast {
-    bottom: var(--argiva-space-5);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

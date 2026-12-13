@@ -1,0 +1,105 @@
+.details {
+  display: grid;
+  border-block-start: 1px solid var(--argiva-color-border-default);
+}
+
+.block {
+  border-block-end: 1px solid var(--argiva-color-border-default);
+}
+
+.summary {
+  /* A focused summary is never hidden under the fixed buy bar (WCAG 2.4.11). */
+  scroll-margin-block-end: var(--argiva-buy-bar-height, 0px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--argiva-space-3);
+  min-height: var(--argiva-size-tap-min);
+  padding-block: var(--argiva-space-2);
+  color: var(--argiva-color-text-primary);
+  cursor: pointer;
+  font-weight: var(--argiva-font-weight-strong);
+  list-style: none;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary::after {
+  content: '+';
+  color: var(--argiva-color-text-muted);
+  font-size: var(--argiva-font-size-lg);
+}
+
+.block[open] > .summary::after {
+  content: '\2212';
+}
+
+.summary:focus-visible {
+  outline: 2px solid var(--argiva-color-focus-default);
+  outline-offset: 2px;
+}
+
+.body {
+  display: grid;
+  gap: var(--argiva-space-3);
+  padding-block-end: var(--argiva-space-4);
+  color: var(--argiva-color-text-primary);
+  line-height: var(--argiva-font-line-height-body);
+}
+
+.body p,
+.body ul,
+.body dl {
+  margin: 0;
+}
+
+.list {
+  padding-inline-start: var(--argiva-space-4);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--argiva-space-1) var(--argiva-space-4);
+}
+
+.facts dt {
+  color: var(--argiva-color-text-muted);
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--argiva-color-text-primary);
+}
+
+.subheading {
+  margin: 0;
+  color: var(--argiva-color-text-primary);
+  font-size: var(--argiva-font-size-md);
+  font-weight: var(--argiva-font-weight-strong);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--argiva-size-tap-min);
+  color: var(--argiva-color-text-primary);
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--argiva-color-focus-default);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .summary::after {
+    transition: opacity 0.15s ease;
+  }
+}
+
+.row {
+  display: contents;
+}

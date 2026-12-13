@@ -7,11 +7,8 @@ const PHONE = { width: 390, height: 844 };
 /** Set to a folder to keep the screenshots of the task. */
 const SHOTS = process.env.TASK5_SHOTS;
 
-// One shared setting: the two device projects must not turn it on and off under each other.
-test.describe.configure({ mode: 'serial' });
-
-test('the Owner switches Ask on WhatsApp on and off, and the shop follows', async ({ page, db, openBrowser }, info) => {
-  test.skip(info.project.name !== 'desktop', 'one shared setting: run once');
+// One shared setting: this runs in its own project, after the device projects (see playwright.config.ts).
+test('the Owner switches Ask on WhatsApp on and off, and the shop follows', async ({ page, db, openBrowser }) => {
   test.slow();
   await db.delete(shopSettings);
   const owner = await addOwnPerson(db, 'owner');

@@ -1,0 +1,87 @@
+.zoom {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--argiva-color-surface-raised);
+  color: var(--argiva-color-text-primary);
+}
+
+.zoom::backdrop {
+  background: color-mix(in srgb, var(--argiva-color-sky-top) 70%, transparent);
+}
+
+.frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.pan {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+.pan:focus-visible,
+.close:focus-visible,
+.step:focus-visible {
+  outline: 3px solid var(--argiva-color-focus-default);
+  outline-offset: -3px;
+}
+
+/* About twice the screen, so there is something to pan to. */
+.image {
+  display: block;
+  width: 200vw;
+  max-width: none;
+  height: auto;
+}
+
+.close,
+.step {
+  position: absolute;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--argiva-color-border-default);
+  border-radius: var(--argiva-radius-control);
+  background: var(--argiva-color-surface-raised);
+  color: var(--argiva-color-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.close {
+  top: var(--argiva-space-3);
+  right: var(--argiva-space-3);
+  padding: 0 var(--argiva-space-5);
+}
+
+.step {
+  top: 50%;
+  font-size: 1.75rem;
+  line-height: 1;
+  transform: translateY(-50%);
+}
+
+.prev {
+  left: var(--argiva-space-3);
+}
+
+.next {
+  right: var(--argiva-space-3);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

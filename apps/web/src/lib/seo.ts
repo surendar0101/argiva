@@ -1,6 +1,8 @@
+import { canAdd, generateCompositionLabel } from '@argiva/domain';
 import type { Metadata } from 'next';
 import type { CatalogProduct, ProductDetail } from './catalog';
 import { formatRupees } from './rupees';
+import { photoAlt } from './shop-photos';
 
 export const SITE_NAME = 'ARGIVA Silvers';
 export const TAGLINE = 'Modern Silver. Timeless Stories.';
@@ -60,39 +62,58 @@ export function buildPageMetadata({ title, description, path, image = SHARE_IMAG
   };
 }
 
-/** A shared link on the live site never shows a sample picture: the first real one, else the shop's own. */
+/** A shared link on the live site never shows a sample picture: the first real one, else the shop's own. A piece with no real photo is kept out of search there. */
 export function buildProductMetadata(product: ProductDetail, isProduction: boolean): Metadata {
   const words = product.metaDescription?.trim() || product.description;
   const { price } = product;
   const photo = product.photos.find((one) => !(isProduction && one.sample));
+  const holdsSample = isProduction && !photo;
 
-  return buildPageMetadata({
-    title: product.searchTitle?.trim() || product.name,
-    description: price ? `${price.from ? 'From ' : ''}${formatRupees(price.paise)}. ${words}` : words,
-    path: productPath(product.slug),
-    ...(photo ? { image: { url: photo.src, width: photo.width, height: photo.height, alt: photo.alt } } : {}),
-  });
+  return {
+    ...buildPageMetadata({
+      title: product.searchTitle?.trim() || product.name,
+      description: price ? `${price.from ? 'From ' : ''}${formatRupees(price.paise)}. ${words}` : words,
+      path: productPath(product.slug),
+      ...(photo ? { image: { url: photo.src, width: photo.width, height: photo.height, alt: photo.alt } } : {}),
+    }),
+    twitter: { card: 'summary_large_image' },
+    ...(holdsSample ? { robots: { index: false, follow: false } } : {}),
+  };
 }
 
-export function buildProductJsonLd(product: ProductDetail, baseUrl: string): Record<string, unknown> {
+export function buildProductJsonLd(product: ProductDetail, baseUrl: string, isProduction: boolean): Record<string, unknown> {
   const url = absoluteUrl(productPath(product.slug), baseUrl);
-  const offers = product.options.flatMap((option) => {
-    if (option.pricePaise === null) {
-      return [];
-    }
+  const priced = product.options.filter((option) => option.pricePaise !== null);
+  const offers = priced.map((option) => ({
+    '@type': 'Offer',
+    url,
+    priceCurrency: 'INR',
+    price: formatPaise(option.pricePaise!),
+    availability: canAdd(option) ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+    itemCondition: 'https://schema.org/NewCondition',
+  }));
+  const prices = priced.map((option) => option.pricePaise!);
+  const offer =
+    offers.length === 0
+      ? null
+      : offers.length === 1
+        ? offers[0]!
+        : {
+            '@type': 'AggregateOffer',
+            priceCurrency: 'INR',
+            lowPrice: formatPaise(Math.min(...prices)),
+            highPrice: formatPaise(Math.max(...prices)),
+            offerCount: offers.length,
+            offers,
+          };
 
-    return [{
-      '@type': 'Offer',
-      url,
-      priceCurrency: 'INR',
-      price: formatPaise(option.pricePaise),
-      availability: option.maxQuantity > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-      itemCondition: 'https://schema.org/NewCondition',
-    }];
-  });
-
-  // A sample picture is not of the piece, so search engines are never given one.
-  const images = product.photos.filter((photo) => !photo.sample).map((photo) => absoluteUrl(photo.src, baseUrl));
+  // A sample picture is not of the piece: the live site gives search engines none. Elsewhere samples are allowed.
+  const shown = product.photos.filter((photo) => !(isProduction && photo.sample));
+  const images = shown.map((photo, index) => ({
+    '@type': 'ImageObject',
+    url: absoluteUrl(photo.src, baseUrl),
+    caption: photoAlt(product.name, photo, index, shown.length),
+  }));
 
   return {
     '@context': 'https://schema.org',
@@ -100,9 +121,11 @@ export function buildProductJsonLd(product: ProductDetail, baseUrl: string): Rec
     name: product.name,
     description: product.description,
     url,
+    sku: product.slug.toUpperCase(),
+    material: generateCompositionLabel({ purity: product.purity, purityVerified: product.purityVerified, finish: product.finish }),
     brand: { '@type': 'Brand', name: SITE_NAME },
     ...(images.length > 0 ? { image: images } : {}),
-    ...(offers.length > 0 ? { offers } : {}),
+    ...(offer ? { offers: offer } : {}),
   };
 }
 
