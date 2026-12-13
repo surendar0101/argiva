@@ -110,3 +110,62 @@ Plan approved by the owner. One agent per task, each reviewed.
 - CI run 48865015349 (PR #15) failed before any test ran: Docker Hub's sign-in service returned 500 while pulling `postgres:17-alpine`.
 - Fix: `node` and `postgres` now come from `public.ecr.aws/docker/library/` (the same official images) in the Dockerfile, docker-compose.yml and ci.yml. Removed `# syntax=docker/dockerfile:1`, which also pulled from Docker Hub. CI retries `docker compose up` 3 times. Runbook updated.
 - Checked locally: both images pull from the mirror, the image builds, compose and ci.yml parse.
+
+## 2026-12-12, Part 3 (product page) built
+
+Plan: docs/superpowers/plans/2026-12-12-redesign-3-product-page.md, branch redesign-part-3 (uncommitted). Owner said "Proceed with part 3". One agent per task, each reviewed. Tasks 1 to 11 done; Task 12 steps 1 to 4 done.
+
+What was built:
+- Rules in `packages/domain`: `onlyOneLikeThis`, `startingChoice`, `buyBarState`, `priceToShow`, `priceForDisplay`, `isPieceOption`.
+- `getProductPage`: the piece, up to four same-collection neighbours and all their parts in two database waits (one for a missing piece).
+- Photo strip with a counter, thumbnails on a computer, native `<dialog>` zoom (2000 px copy, loaded only after the first tap), first photo preloaded.
+- Summary, size choice, buy bar (one add rule through `useAddToBag`), details (what's in it, size guide, care, returns, packing), "goes well with", brand foot band; structured data and previews that leave out sample photos in production. Words in `apps/web/src/product-copy.ts`.
+- ADR 0024; runbook section 18; imagery, looks, README and domain README updated.
+
+Decisions and rulings (from the task ledger):
+- `onlyOneLikeThis` is true only when exactly one option can be added and it is a single piece; a sold-out size placeholder is ignored.
+- Neighbour pool is the newest 8 of the collection; addable ones first within it, at most 4 shown.
+- A piece with several sizes starts with no size chosen; "Choose a size" opens the size sheet. A chosen size that sells out clears the choice rather than switching.
+- After Add: toast and bag count; the drawer opens only from the bell. (A bell exists in `shop-header.tsx`.)
+- Production: noindex only when a product has no real photo; structured data and the preview image use real photos only. A product with both real and sample photos is indexable but left out of the production sitemap (known mismatch).
+- `restOfMetals` writes "80% silver; the remainder is other metals." because brand-content has only the phrase, not a percentage sentence. First details block is open on all screens.
+- One bar-height token, `--argiva-buy-bar-height`, measured and set to 5.1rem (81.6 px against 81.4 px real; was an estimate of 5.5rem). The sticky details column has a maximum height so the buy button stays reachable on short screens.
+- Task 11 found and fixed a real fault: Tab could leave the zoom dialog. Task 12 found and fixed two: breadcrumbs could not wrap, so a long collection name ("Anklets — Our Heritage Collection") made the page 413 px wide at 390 px and cut off the buy bar; and "About this piece" was an h3 under the h1 (now h2).
+
+Measured numbers (Task 12, 200 sample products, production build in a scratch copy, test database):
+
+| Check | Result | Target |
+|---|---|---|
+| Taps, Instagram link to bag, one-choice piece | 1 | 1 |
+| Taps, Instagram link to bag, piece with sizes | 2 | 2 |
+| Taps, home to product | 2 (plus typing) | 2 |
+| Lighthouse phone, one-choice piece (3 runs, simulated slow 4G) | performance 98 to 100, accessibility 98, best practices 96, largest paint 1.9 to 2.4 s, CLS 0, TBT 50 to 90 ms | 90 or more, under 2.5 s, under 0.1 |
+| Lighthouse phone, piece with sizes (3 runs, simulated) | performance 96, accessibility 99, best practices 96, largest paint 2.7 s, CLS 0 | same (largest paint over) |
+| Lighthouse with slowdown applied | one-choice: performance 99, largest paint 1.6 s; sizes: performance 98, largest paint 2.2 s; CLS 0 | under 2.5 s |
+| Repo speed test (4x CPU, 1.6 Mbit, 150 ms) | largest paint 740 ms, CLS 0.0000; zoom code not sent until tap | under 2.5 s, under 0.1 |
+| Slowest interaction (4x CPU) | Add 48 ms; choose size 64 ms; pick size 48 ms | under 200 ms |
+| Database waits, found piece | 2 (7 queries however many neighbours) | at most 2 |
+| Database waits, missing piece | 1 | at most 2 |
+| Other looks | `warm-craft` whole: 0 leftover Chandni colours; footer text 4.5:1 or better on all four looks | no leftover colour |
+| Accessibility | axe clean on four kinds of piece under reduced and normal motion; no sideways scroll; focus not hidden by the buy bar; no P0 or P1 from the Impeccable check | WCAG 2.2 AA |
+| Browser suite (Task 11, scratch copy, all four projects) | 309 passed, 14 skipped, 4 failed (3 admin timeouts under load, pass alone; 1 Tab-order flake) | |
+| Domain tests | 266 pass, no screen code | |
+
+Known gaps:
+- Simulated Lighthouse largest paint is 2.7 s on the anklet piece (heavy sample photo, about 101 KB); 2.2 s with the slowdown applied. Measure again on staging with real photos.
+- A product with real and sample photos is indexable but absent from the production sitemap.
+- The "unnamed Tab stop between the size choice and the buy bar" in the Tab-order test appeared once under load and passed 3 of 3 re-runs; the cause is not pinned (the test now names the element if it recurs).
+- Closed by the fix wave: a browser test for a long collection name at 390 px now exists.
+- The full browser suite was not re-run after the breadcrumb and heading fixes; the final clean-copy run (install, build, lint, typecheck, unit, integration, browser, Docker build) is pending, as is the final opus review.
+- Advisories not from this part: a hallmark badge's letter spacing and a footer line ending in one word. The zoom arrows use a 1.75rem size outside the type ramp (the Part 2 size sheet does the same).
+- Brand-content section 7 (returns) is "(proposed)" and is shown as written until the owner confirms it.
+- The code map (`.ua/`) is deferred until Parts 1 to 3 are committed.
+
+Next: final opus review, one fix round, clean-copy run, then the owner commits.
+
+### Part 3, final review and fix wave (2026-12-13)
+
+- Final review (Opus): **Ship**, nothing Critical. The "unnamed Tab stop" flake was the Ask on WhatsApp link, shown while admin-whatsapp.spec.ts had the number switched on in parallel; not an accessibility bug. Fixed by giving that spec its own Playwright project (`shared-setting`, runs after phone and desktop) and teaching the Tab-order test about the link.
+- Fix wave: a piece-only choice now says "Choose a piece" everywhere (bar, legend, sheet); no empty "What's in it" list; no duplicate finish or dimensions; one Size guide row per size; three tests that could not fail were replaced; a fixed wait became a poll; new 390 px test for a long collection name.
+- Browser run after the fixes (scratchpad copy): 305 passed, 14 skipped, 0 failed.
+- Clean-copy run: see `.superpowers/sdd/2026-12-12-redesign-3-product-page/clean-copy-report.md` (local, not committed).

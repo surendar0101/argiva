@@ -110,7 +110,8 @@ test('a product without a confirmed price is listed but cannot be bought', async
 
   await product(page, 'Test Rate Anklet').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Test Rate Anklet' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Add to bag' })).toBeDisabled();
+  await expect(page.getByRole('group', { name: 'Purchase' }).getByRole('button', { name: 'Price unavailable' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Add to bag' })).toHaveCount(0);
 });
 
 test('search finds products, including unpriced ones', async ({ page }) => {
@@ -139,4 +140,14 @@ test.describe('without JavaScript', () => {
     await page.getByRole('button', { name: 'Filter and sort' }).click();
     await expect(page.getByRole('dialog', { name: 'Filter and sort' })).toBeVisible();
   });
+});
+
+test('a product page offers the other pieces of its collection, and a tile there opens that piece', async ({ page }) => {
+  await page.goto('/products/test-fixed-chain', { waitUntil: 'networkidle' });
+  const other = page.getByRole('link', { name: 'Test Second Chain', exact: true });
+  await other.scrollIntoViewIfNeeded();
+  await expect(other).toBeVisible();
+  await other.click();
+  await expect(page).toHaveURL(/\/products\/test-second-chain$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Test Second Chain' })).toBeVisible();
 });

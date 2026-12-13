@@ -33,7 +33,9 @@ Tokens a festival look sets, beside the colours it already has:
 
 `pnpm tokens:build` refuses a look with no `opening` or no sky colours.
 
-A look applies to the home page, the listings, search and the other shop pages. Part 2 was checked with `warm-craft` as well as `chandni`: the pages stayed whole and readable.
+The product page is look-neutral: it names no look and uses only tokens. Its closing "foot" band (a short brand line, collection links and Instagram) uses the sky colours (`color.sky.top` and `color.sky.middle`) with inverse text, so a festival look that sets the sky colours changes the foot too. It was checked under `warm-craft` as well as `chandni`, with no leftover Chandni colour and inverse text at 4.5:1 or better on all four built looks.
+
+A look applies to the home page, the listings, search and the other shop pages. Parts 2 and 3 were checked with `warm-craft` as well as `chandni`: the pages stayed whole and readable.
 
 Cannot change: spacing and motion (shared by every look), page structure, copy, pricing, or anything in the admin. Layout and behaviour are the same under every look.
 

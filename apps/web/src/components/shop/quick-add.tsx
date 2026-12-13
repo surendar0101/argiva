@@ -1,11 +1,10 @@
 'use client';
 
-import { canAdd, quickAdd, type ShopOption } from '@argiva/domain';
+import { quickAdd, type ShopOption } from '@argiva/domain';
 import { useEffect, useRef, useState } from 'react';
-import { useCart } from '../cart/cart-context';
 import styles from './quick-add.module.css';
 import { SizeSheet } from './size-sheet';
-import { useToast } from './toast';
+import { useAddToBag } from './use-add-to-bag';
 
 export interface QuickAddProduct {
   slug: string;
@@ -13,34 +12,6 @@ export interface QuickAddProduct {
   /** The bag's small picture; empty when the product has none. */
   imageUrl: string;
   options: ShopOption[];
-}
-
-/** What a shopper is told after tapping +, and whether the bag changed. */
-function useAddToBag(product: QuickAddProduct) {
-  const { items, addItem } = useCart();
-  const { say } = useToast();
-  return (option: ShopOption) => {
-    if (!canAdd(option)) return;
-    const inBag = items.find((item) => item.variantId === option.id)?.quantity ?? 0;
-    if (inBag >= option.maxQuantity) {
-      say(
-        option.maxQuantity === 1
-          ? `${product.name} is already in your bag`
-          : `All ${option.maxQuantity} of ${product.name} are already in your bag`,
-      );
-      return;
-    }
-    addItem({
-      variantId: option.id,
-      productName: product.name,
-      variantName: option.label,
-      pricePaise: option.pricePaise as number,
-      quantity: 1,
-      imageUrl: product.imageUrl,
-      maxQuantity: option.maxQuantity,
-    });
-    say(`${product.name} added to your bag`);
-  };
 }
 
 /**

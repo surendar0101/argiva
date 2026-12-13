@@ -90,3 +90,29 @@ test('pages name their own address, preview picture and words without JavaScript
   }
   await context.close();
 });
+
+test('a product page names itself, its price, its details and its data without JavaScript', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(`${baseURL}/products/test-fixed-chain`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Test Fixed Chain');
+  await expect(page.getByRole('group', { name: 'Test Fixed Chain summary' })).toContainText('₹1,500');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${baseURL}/products/test-fixed-chain`);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', /Test Fixed Chain/);
+  const data = await page.locator('script[type="application/ld+json"]').allTextContents();
+  expect(data.some((text) => text.includes('"@type":"Product"'))).toBe(true);
+  expect(data.some((text) => text.includes('"@type":"BreadcrumbList"'))).toBe(true);
+  // The details are in the page itself, open or shut.
+  expect(await page.locator('details').count()).toBeGreaterThan(0);
+  await context.close();
+});
+
+test('a piece with no price says so and offers nothing to add; an unknown piece is a 404 page', async ({ page }) => {
+  await expectHealthyPage(page, '/products/test-rate-anklet');
+  await expect(page.getByRole('group', { name: 'Test Rate Anklet summary' })).toContainText('Price unavailable');
+  await expect(page.getByRole('group', { name: 'Purchase' }).getByRole('button')).toBeDisabled();
+
+  const response = await page.goto('/products/no-such-piece');
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});

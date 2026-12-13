@@ -6,7 +6,8 @@
 
 .placeholder {
   display: grid;
-  aspect-ratio: 4 / 5;
+  /* Square on a phone, so the name, price and silver content fit above the buy bar. */
+  aspect-ratio: 1;
   place-items: center;
   padding: var(--argiva-space-5);
   background: var(--argiva-component-card-media-bg);
@@ -15,16 +16,75 @@
   text-align: center;
 }
 
-.photo {
+.stage {
   position: relative;
-  margin: 0;
-  background: var(--argiva-component-card-media-bg);
+  min-width: 0;
 }
 
-.photo img {
+/* One slide at a time (square on a phone, 4:5 on a computer); swiping snaps. Height is reserved by aspect-ratio. */
+.strip {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.strip::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .strip {
+    scroll-behavior: smooth;
+  }
+}
+
+.slide {
+  position: relative;
+  flex: 0 0 100%;
+  aspect-ratio: 1;
+  background: var(--argiva-component-card-media-bg);
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+
+.zoomButton {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.zoomButton:focus-visible,
+.thumb:focus-visible {
+  outline: 3px solid var(--argiva-color-focus-default);
+  outline-offset: -3px;
+}
+
+.zoomButton img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.counter {
+  position: absolute;
+  right: var(--argiva-space-3);
+  bottom: var(--argiva-space-3);
+  margin: 0;
+  padding: var(--argiva-space-1) var(--argiva-space-3);
+  background: var(--argiva-color-surface-raised);
+  color: var(--argiva-color-text-primary);
+  font-size: var(--argiva-font-size-sm);
+  pointer-events: none;
 }
 
 .sample {
@@ -35,4 +95,50 @@
   background: var(--argiva-color-surface-raised);
   color: var(--argiva-color-text-primary);
   font-size: var(--argiva-font-size-sm);
+  pointer-events: none;
+}
+
+/* Thumbnails are for a computer; a phone swipes. */
+.thumbs {
+  display: none;
+}
+
+@media (min-width: 60rem) {
+  .placeholder,
+  .slide {
+    aspect-ratio: 4 / 5;
+  }
+
+  .gallery {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .thumbs {
+    display: flex;
+    flex-direction: column;
+    gap: var(--argiva-space-2);
+    order: -1;
+  }
+
+  .thumb {
+    width: 64px;
+    min-height: 44px;
+    padding: 0;
+    border: 2px solid transparent;
+    background: var(--argiva-component-card-media-bg);
+    cursor: pointer;
+  }
+
+  .thumb[aria-current='true'] {
+    border-color: var(--argiva-color-border-strong);
+  }
+
+  .thumb img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+  }
 }

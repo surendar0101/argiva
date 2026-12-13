@@ -16,6 +16,8 @@ How to read the commands:
 
 **Search (redesign part 2) uses a database add-on, `pg_trgm`.** The next deploy switches it on by itself; you do nothing. We have **not yet checked that the hosted database allows it**: the first staging deploy will show. If that deploy fails while preparing the database, see [runbook section 17](runbook.md#17-home-page-words-and-pictures-search-and-known-limits). Production needs it too.
 
+**The product page (redesign part 3) needs nothing new from you:** no account, secret, setting or database change. The wording that still needs your confirmation (the proposed returns text) and the size facts it could show are listed in [runbook section 18](runbook.md#18-the-product-page).
+
 **Products, stock and prices (stage 2a), and price changes, offers and history (stage 3), need no new setup from you:** no new account, secret or GitHub setting. The next deploy adds the new database tables by itself. Photos (stage 2b) need a Cloudflare R2 account: see [section 9](#9-photo-storage-cloudflare-r2-optional). Without it the site deploys as before, with photo uploading off. Showing the site at your own domain (**not yet tried against a real Cloudflare account**) is [section 10](#10-domain-and-cloudflare).
 
 > **Before the admin sign-in work reaches `main`:** if your Google Cloud and GitHub setup already exists, do [section 6, steps 6.1 to 6.3](#6-admin-sign-in-before-the-merge) first. Until then every deploy stops.

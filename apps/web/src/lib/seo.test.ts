@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { generateCompositionLabel } from '@argiva/domain';
 import sitemap from '../app/sitemap';
 import robots, { dynamic as robotsDynamic } from '../app/robots';
 import { option, photo, productDetail } from '../../test/shop-fixtures';
@@ -119,10 +120,48 @@ describe('SEO helpers', () => {
     expect(buildItemListJsonLd([items[0]!], mockState.baseUrl, true)).toBeNull();
   });
 
-  test('product JSON-LD carries real photos only, never a sample', () => {
-    const photos = [photo({ sample: true }), photo({ src: '/photos/p/real/1200.webp' })];
-    expect(buildProductJsonLd({ ...product, photos }, mockState.baseUrl)).toHaveProperty('image', ['https://argiva.test/photos/p/real/1200.webp']);
-    expect(buildProductJsonLd({ ...product, photos: [photos[0]!] }, mockState.baseUrl)).not.toHaveProperty('image');
+  test('product JSON-LD in production lists real photos only, as described images; elsewhere all', () => {
+    const photos = [photo({ sample: true }), photo({ src: '/photos/p/real/1200.webp', alt: 'A real chain' })];
+    expect(buildProductJsonLd({ ...product, photos }, mockState.baseUrl, true)).toHaveProperty('image', [
+      { '@type': 'ImageObject', url: 'https://argiva.test/photos/p/real/1200.webp', caption: 'A real chain' },
+    ]);
+    expect(buildProductJsonLd({ ...product, photos: [photos[0]!] }, mockState.baseUrl, true)).not.toHaveProperty('image');
+    const all = buildProductJsonLd({ ...product, photos }, mockState.baseUrl, false).image as Array<{ url: string }>;
+    expect(all.map((one) => one.url)).toEqual(['https://argiva.test/photos/p/a/1200.webp', 'https://argiva.test/photos/p/real/1200.webp']);
+  });
+
+  test('product JSON-LD has the code as sku and the silver label as material', () => {
+    const data = buildProductJsonLd({ ...product, slug: 'arg-001' }, mockState.baseUrl, true);
+    expect(data).toMatchObject({ sku: 'ARG-001', material: generateCompositionLabel({ purity: '92.5', purityVerified: true, finish: 'plain' }) });
+  });
+
+  test('product JSON-LD never carries ratings, reviews, hallmarks, ids, returns or delivery', () => {
+    const forbidden = /^(aggregateRating|review|reviews|rating|gtin\d*|hasMerchantReturnPolicy|shippingDetails|deliveryLeadTime|hasHallmark|priceValidUntil)$/;
+    const keys: string[] = [];
+    const walk = (value: unknown): void => {
+      if (Array.isArray(value)) value.forEach(walk);
+      else if (value && typeof value === 'object') {
+        for (const [key, inner] of Object.entries(value)) {
+          keys.push(key);
+          walk(inner);
+        }
+      }
+    };
+    walk(buildProductJsonLd({ ...product, photos: [photo()] }, mockState.baseUrl, false));
+    expect(keys.filter((key) => forbidden.test(key))).toEqual([]);
+  });
+
+  test('one priced size gives one Offer; InStock only when addable', () => {
+    const one = productDetail({ options: [option({ pricePaise: 5000, maxQuantity: 0 }), option({ id: 'size:b', pricePaise: null })] });
+    expect(buildProductJsonLd(one, mockState.baseUrl, true).offers).toMatchObject({
+      '@type': 'Offer', price: '50.00', availability: 'https://schema.org/OutOfStock',
+    });
+  });
+
+  test('several priced sizes give an AggregateOffer with low, high and count', () => {
+    const offers = buildProductJsonLd(product, mockState.baseUrl, true).offers as Record<string, unknown>;
+    expect(offers).toMatchObject({ '@type': 'AggregateOffer', priceCurrency: 'INR', lowPrice: '123.45', highPrice: '150.00', offerCount: 2 });
+    expect(offers.offers).toHaveLength(2);
   });
 
   test('builds an item list of the pieces on a page, with no ratings', () => {
@@ -152,36 +191,50 @@ describe('SEO helpers', () => {
       options: product.options.map((one) => ({ ...one, pricePaise: null })),
     };
 
-    expect(buildProductJsonLd(unavailableProduct, mockState.baseUrl)).not.toHaveProperty('offers');
+    expect(buildProductJsonLd(unavailableProduct, mockState.baseUrl, true)).not.toHaveProperty('offers');
   });
 
   test('builds Product JSON-LD with INR offers only for options with a known price', () => {
-    expect(buildProductJsonLd(product, mockState.baseUrl)).toEqual({
+    const data = buildProductJsonLd(product, mockState.baseUrl, true);
+    expect(data).toMatchObject({
       '@context': 'https://schema.org',
       '@type': 'Product',
       name: product.name,
       description: product.description,
       url: 'https://argiva.test/products/classic-curb-silver-chain',
       brand: { '@type': 'Brand', name: 'ARGIVA Silvers' },
-      offers: [
-        {
-          '@type': 'Offer',
-          url: 'https://argiva.test/products/classic-curb-silver-chain',
-          priceCurrency: 'INR',
-          price: '123.45',
-          availability: 'https://schema.org/InStock',
-          itemCondition: 'https://schema.org/NewCondition',
-        },
-        {
-          '@type': 'Offer',
-          url: 'https://argiva.test/products/classic-curb-silver-chain',
-          priceCurrency: 'INR',
-          price: '150.00',
-          availability: 'https://schema.org/OutOfStock',
-          itemCondition: 'https://schema.org/NewCondition',
-        },
-      ],
     });
+    const { offers } = data as { offers: { offers: Array<Record<string, unknown>> } };
+    expect(offers.offers).toEqual([
+      { '@type': 'Offer', url: 'https://argiva.test/products/classic-curb-silver-chain', priceCurrency: 'INR', price: '123.45', availability: 'https://schema.org/InStock', itemCondition: 'https://schema.org/NewCondition' },
+      { '@type': 'Offer', url: 'https://argiva.test/products/classic-curb-silver-chain', priceCurrency: 'INR', price: '150.00', availability: 'https://schema.org/OutOfStock', itemCondition: 'https://schema.org/NewCondition' },
+    ]);
+  });
+
+  test("a product's preview has twitter large card, 1200 px alt, and from-price for several sizes", () => {
+    const shown = { ...product, price: { paise: 210000, wasPaise: null, from: true }, photos: [photo({ sample: true }), photo({ src: '/photos/p/b/1200.webp' })] };
+    const meta = buildProductMetadata(shown, true);
+    expect(meta.openGraph).toMatchObject({ images: [{ url: '/photos/p/b/1200.webp', width: 1200, height: 1500, alt: 'A plain chain on a dark cloth' }] });
+    expect(meta.description).toMatch(/^From ₹2,100\./);
+    expect(meta.twitter).toMatchObject({ card: 'summary_large_image' });
+    expect(meta.alternates).toMatchObject({ canonical: '/products/classic-curb-silver-chain' });
+  });
+
+  test('a product with no real photo is noindex in production, indexable elsewhere', () => {
+    const sample = { ...product, photos: [photo({ sample: true })] };
+    expect(buildProductMetadata(sample, true).robots).toMatchObject({ index: false, follow: false });
+    expect(buildProductMetadata(sample, false).robots).toBeUndefined();
+    expect(buildProductMetadata({ ...product, photos: [photo()] }, true).robots).toBeUndefined();
+    expect(buildProductMetadata({ ...product, photos: [] }, true).robots).toMatchObject({ index: false });
+  });
+
+  test('a mixed product is indexable in production, shares its first real photo and lists only real photos', () => {
+    const mixed = { ...product, sample: true, photos: [photo({ sample: true }), photo({ src: '/photos/p/real/1200.webp' })] };
+    const meta = buildProductMetadata(mixed, true);
+    expect(meta.robots).toBeUndefined();
+    expect(meta.openGraph).toMatchObject({ images: [{ url: '/photos/p/real/1200.webp' }] });
+    const images = buildProductJsonLd(mixed, mockState.baseUrl, true).image as Array<{ url: string }>;
+    expect(images.map((one) => one.url)).toEqual(['https://argiva.test/photos/p/real/1200.webp']);
   });
 
   test('builds Organization JSON-LD using the configured site URL and approved Instagram account', () => {

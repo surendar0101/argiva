@@ -2,10 +2,11 @@ import { getConfig } from '@argiva/config';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { cache } from 'react';
+import { BrandFoot } from '../../../../components/product/brand-foot';
+import { GoesWellWith } from '../../../../components/product/goes-well-with';
 import { ProductDetailClient } from '../../../../components/product/product-detail-client';
 import { ProductGallery } from '../../../../components/product/product-gallery';
-import { getProductBySlug } from '../../../../lib/catalog';
+import { getProductPage } from '../../../../lib/catalog';
 import {
   buildBreadcrumbJsonLd,
   buildProductJsonLd,
@@ -15,35 +16,35 @@ import {
 import { getWhatsapp } from '../../../../server/shop-settings';
 import styles from './page.module.css';
 
-/** The page and its metadata both ask for the product: the database is read once per request. */
-const readProduct = cache(getProductBySlug);
-
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
 }
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const product = await readProduct(slug);
+  // getProductPage is cached per request, so the page below does not read the database again.
+  const data = await getProductPage(slug);
 
-  if (!product) {
+  if (!data) {
     return { robots: { index: false, follow: false } };
   }
 
-  return buildProductMetadata(product, getConfig().appEnv === 'production');
+  return buildProductMetadata(data.product, getConfig().appEnv === 'production');
 }
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const { slug } = await params;
   // Started together, so the page waits for the slower of the two, not both.
-  const [product, whatsapp] = await Promise.all([readProduct(slug), getWhatsapp()]);
+  const [data, whatsapp] = await Promise.all([getProductPage(slug), getWhatsapp()]);
 
-  if (!product) {
+  if (!data) {
     notFound();
   }
 
+  const { product, related, collections } = data;
+
   const baseUrl = getConfig().baseUrl;
-  const productJsonLd = buildProductJsonLd(product, baseUrl);
+  const productJsonLd = buildProductJsonLd(product, baseUrl, getConfig().appEnv === 'production');
   const breadcrumbJsonLd = buildBreadcrumbJsonLd(
     [
       { name: 'Home', path: '/' },
@@ -73,36 +74,13 @@ export default async function ProductPage({ params }: ProductPageProps) {
         </ol>
       </nav>
 
-      <div className={styles.productLayout}>
-        <ProductGallery name={product.name} photos={product.photos} />
-        <ProductDetailClient product={product} whatsappNumber={whatsapp?.number ?? null} />
-      </div>
-
-      <div className={styles.information}>
-        <section>
-          <h2>About this piece</h2>
-          <p>{product.description}</p>
-        </section>
-        {product.careInstructions && (
-          <section>
-            <h2>Care instructions</h2>
-            <p>{product.careInstructions}</p>
-          </section>
-        )}
-        {product.returnEligibility && (
-          <section>
-            <h2>Return eligibility</h2>
-            <p>{product.returnEligibility}</p>
-          </section>
-        )}
-        <section className={styles.packaging}>
-          <h2>Packaging video</h2>
-          <p>
-            For transparency, ARGIVA records a video of the product packaging process and shares it
-            with the customer along with the online invoice.
-          </p>
-        </section>
-      </div>
+      <ProductDetailClient
+        product={product}
+        whatsappNumber={whatsapp?.number ?? null}
+        gallery={<ProductGallery name={product.name} photos={product.photos} />}
+      />
+      <GoesWellWith pieces={related} />
+      <BrandFoot collections={collections} />
     </main>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { canAdd, type ShopOption } from '@argiva/domain';
+import { canAdd, chooseLabel, type ShopOption } from '@argiva/domain';
 import { formatInr } from '@argiva/ui';
 import { useEffect, useId, useRef } from 'react';
 import styles from './size-sheet.module.css';
@@ -60,7 +60,7 @@ export function SizeSheet({ name, imageUrl, options, onChoose, onClose }: SizeSh
             {sharedPrice !== null && sharedPrice !== undefined ? <p className={styles.price}>{formatInr(sharedPrice)}</p> : null}
           </div>
         </div>
-        <p className={styles.question}>Choose a size</p>
+        <p className={styles.question}>{chooseLabel(options)}</p>
         <ul className={styles.sizes}>
           {options.map((option) => {
             const unavailable = !canAdd(option);

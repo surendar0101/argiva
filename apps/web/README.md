@@ -11,7 +11,7 @@ The ARGIVA Silvers website (the shop and the staff admin), built with Next.js 16
 | `/collections/[slug]` | A collection with filter and sort, 24 products at a time. The choices are in the address |
 | `/shop` | All silver, with the same filters plus collection; also where the price shelves and gift finder lead |
 | `/links` | One page for a social profile: newest pieces, collections, WhatsApp and Instagram |
-| `/products/[slug]` | Published product details and photos, choosing a size or piece, and add-to-cart. The address is the product code in lower case |
+| `/products/[slug]` | A published piece: swipe-and-zoom photos, price, choosing a size or piece, a buy bar, details (what's in it, size guide, care, returns), "goes well with" pieces from the same collection and a closing brand band. The address is the product code in lower case. A missing, draft or retired-collection piece answers 404 |
 | `/search?q=…` | Search across published products, forgiving spelling slips; never indexed by search engines |
 | `/search-suggestions?q=…` | JSON for the search panel: up to 6 products and 3 collections. GET only, not cached, 2 to 60 characters |
 | `/photos/<product>/<photo>/<width>.webp` | One stored size of a photo, only while its product is published in an active category; anything else is the same 404 |
@@ -74,9 +74,11 @@ The cart drawer is a native modal dialog: Escape or the backdrop closes it, and 
 | `src/shop-content.ts` | The home page's headline, lead collection, price shelves, suggested searches and pictures ([runbook](../../docs/runbook.md#17-home-page-words-and-pictures-search-and-known-limits)). `scripts/share-image.mjs` redraws the share image. |
 | `src/lib/shop-view.ts`, `src/components/catalog/` | Filters, sorting and paging read from the address; the listing, filter sheet and "Show more". |
 | `src/components/layout/shop-header.tsx`, `search-slot.tsx`, `src/components/shop/search-panel.tsx` | The header and the search panel, loaded when first needed. |
+| `src/app/(shop)/products/[slug]/`, `src/components/product/` | The product page and its parts: `product-gallery.tsx` (photo strip, preload), `photo-zoom.tsx` (zoom dialog, loaded on first tap), `product-summary.tsx`, `variant-selector.tsx`, `product-detail-client.tsx` (the size choice and buy bar state), `sticky-mobile-cta.tsx` (the buy bar), `product-details.tsx`, `goes-well-with.tsx`, `brand-foot.tsx`. Wording is in `src/product-copy.ts` ([runbook](../../docs/runbook.md#18-the-product-page), [ADR 0024](../../docs/adr/0024-product-page.md)). |
+| `src/components/shop/use-add-to-bag.ts` | The one add-to-bag path (tile, size sheet and buy bar), using the rules in `@argiva/domain` `shop.ts`. |
 | `src/components/shop/product-tile.tsx`, `quick-add.tsx`, `size-sheet.tsx`, `toast.tsx` | Product tile with "+" to add, asking the size when there is more than one. |
 | `src/lib/recent-searches.ts` | Recent searches, kept on the shopper's device only. |
-| `src/lib/catalog.ts` | Server-side queries for active categories and published products (`catalog_*` tables), including search and product details. At most two waits for the database each. Prices and availability come from `@argiva/domain` `shop.ts`; screens only show them. |
+| `src/lib/catalog.ts` | Server-side queries for active categories and published products (`catalog_*` tables), including search and product details. At most two waits for the database each; `getProductPage` reads a piece, its neighbours and all their parts in two waits (one for a missing piece). Prices and availability come from `@argiva/domain` `shop.ts`; screens only show them. |
 | `src/server/photos/public-photo.ts`, `src/lib/shop-photos.ts` | Photos for shoppers, and their addresses. |
 | `src/server/shop-settings.ts`, `src/components/shop/ask-on-whatsapp.tsx` | The WhatsApp switch and its link. |
 | `src/components/layout/shop-look.tsx` | Dresses shop pages in `SHOP_LOOK_ID` ([looks](../../docs/looks.md)). |

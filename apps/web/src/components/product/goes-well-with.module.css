@@ -1,0 +1,32 @@
+.section {
+  margin-top: var(--argiva-space-7);
+}
+
+.heading {
+  margin: 0 0 var(--argiva-space-4);
+  color: var(--argiva-color-text-primary);
+  font-family: var(--argiva-font-family-display);
+  font-size: var(--argiva-font-size-xl);
+  font-weight: var(--argiva-font-weight-display);
+}
+
+/* Two across on a phone, four on a wide screen. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--argiva-space-6) var(--argiva-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  min-width: 0;
+}
+
+@media (min-width: 80rem) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--argiva-space-6) var(--argiva-space-4);
+  }
+}

@@ -1,3 +1,37 @@
+.layout {
+  display: grid;
+  align-items: start;
+  gap: var(--argiva-space-6);
+}
+
+.more {
+  min-width: 0;
+}
+
+@media (min-width: 60rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: var(--argiva-space-7);
+  }
+
+  /* The gallery spans the rows the summary and the details use, so the details sit in the right column's flow. */
+  .details {
+    position: sticky;
+    top: var(--argiva-space-5);
+    /* On a short window a long size list scrolls inside the column (the buy bar stays at its foot),
+       instead of its lower part being out of reach below the fold. The small padding keeps focus rings from being cut. */
+    max-height: calc(100svh - 2 * var(--argiva-space-5));
+    margin-inline: calc(-1 * var(--argiva-space-1));
+    padding-inline: var(--argiva-space-1);
+    overflow-y: auto;
+  }
+
+  .more {
+    grid-column: 1 / -1;
+    max-width: 48rem;
+  }
+}
+
 .details {
   display: grid;
   align-content: start;
@@ -5,47 +39,13 @@
   min-width: 0;
 }
 
-.title {
+.onlyOne {
   margin: 0;
-  color: var(--argiva-color-text-primary);
-  font: var(--argiva-font-weight-display) var(--argiva-font-size-2xl) /
-    var(--argiva-font-line-height-tight) var(--argiva-font-family-display);
-}
-
-.price {
-  margin: 0;
-  color: var(--argiva-color-text-primary);
-  font-size: var(--argiva-font-size-xl);
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--argiva-font-weight-strong);
-}
-
-.price {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--argiva-space-1) var(--argiva-space-3);
-}
-
-.was {
   color: var(--argiva-color-text-muted);
-  font-size: var(--argiva-font-size-md);
-  font-weight: normal;
+  font-size: var(--argiva-font-size-sm);
 }
 
-/* Read aloud, not shown. */
-.hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.priceUnavailable {
+.unavailable {
   margin: 0;
   padding-block: var(--argiva-space-3);
   border-block: 1px solid var(--argiva-color-border-default);
@@ -70,10 +70,4 @@
   margin: 0;
   color: var(--argiva-color-text-primary);
   font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 53.999rem) {
-  .details {
-    padding-bottom: var(--argiva-space-8);
-  }
 }

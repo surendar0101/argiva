@@ -12,6 +12,7 @@ import {
   sizeValues,
 } from '@argiva/db';
 import {
+  canAdd,
   indiaDate,
   offerFromColumns,
   shopOptions,
@@ -291,15 +292,11 @@ export async function getCategoryBySlug(slug: string): Promise<Category | null> 
   return result[0] || null;
 }
 
-export async function getProductBySlug(slug: string, db: Database = getDb()): Promise<ProductDetail | null> {
-  const code = codeOfSlug(slug);
-  if (code === null) return null;
-  const [listed] = await listPublished(db, eq(catalogProducts.code, code));
-  if (!listed) return null;
-  const parts = (await readParts(db, [listed.product.id])).get(listed.product.id)!;
+/** The page's piece from the rows read for it. Pure. */
+function assembleDetail(listed: ListedProduct, parts: ProductParts, today: string): ProductDetail {
   const { product } = listed;
   return {
-    ...assembleProduct(listed, parts, indiaDate(new Date())),
+    ...assembleProduct(listed, parts, today),
     description: product.description ?? '',
     careInstructions: product.careInstructions,
     returnEligibility: product.returnEligibility,
@@ -310,6 +307,63 @@ export async function getProductBySlug(slug: string, db: Database = getDb()): Pr
     photos: parts.photos.map(shopPhoto),
   };
 }
+
+export async function getProductBySlug(slug: string, db: Database = getDb()): Promise<ProductDetail | null> {
+  const code = codeOfSlug(slug);
+  if (code === null) return null;
+  const [listed] = await listPublished(db, eq(catalogProducts.code, code));
+  if (!listed) return null;
+  const parts = (await readParts(db, [listed.product.id])).get(listed.product.id)!;
+  return assembleDetail(listed, parts, indiaDate(new Date()));
+}
+
+export interface ProductPageData {
+  product: ProductDetail;
+  related: CatalogProduct[];
+  collections: Category[];
+}
+
+/** How many other pieces of the collection the page offers. */
+export const RELATED_LIMIT = 4;
+
+/**
+ * The piece, up to four other published pieces of its collection (addable ones first, then newest) and
+ * the active collections. Null when missing, unpublished or in a retired collection. Two waits: the
+ * listings together, then every part of every piece together; a missing piece stops after the first.
+ */
+export const getProductPage = cache(async (slug: string, db: Database = getDb()): Promise<ProductPageData | null> => {
+  const code = codeOfSlug(slug);
+  if (code === null) return null;
+  const sameCollection = db.select({ id: catalogProducts.categoryId }).from(catalogProducts).where(eq(catalogProducts.code, code));
+  const [[listed], neighbours, collections] = await Promise.all([
+    listPublished(db, eq(catalogProducts.code, code)),
+    // A little over the limit, so addable ones can move ahead of sold-out ones.
+    listPublished(
+      db,
+      and(inArray(catalogProducts.categoryId, sameCollection), sql`${catalogProducts.code} <> ${code}`),
+      [
+        // What can be bought first, so sold-out newer pieces never push it out of the limit.
+        sql`(exists (select 1 from ${catalogProductSizes} where ${catalogProductSizes.productId} = ${catalogProducts.id} and ${catalogProductSizes.quantity} > 0) or exists (select 1 from ${catalogPieces} where ${catalogPieces.productId} = ${catalogProducts.id} and ${catalogPieces.state} = 'available')) desc`,
+        sql`${catalogProducts.publishedAt} desc nulls last`,
+        asc(catalogProducts.code),
+      ],
+      RELATED_LIMIT * 2,
+    ),
+    getCategories(),
+  ]);
+  if (!listed) return null;
+  const parts = await readParts(db, [listed.product.id, ...neighbours.map(({ product }) => product.id)]);
+  const today = indiaDate(new Date());
+  const related = neighbours.map((one) => assembleProduct(one, parts.get(one.product.id)!, today));
+  const addable = (one: CatalogProduct) => one.options.some(canAdd);
+  // The query already put stock first; this settles price too. Array sort is stable, so newest first holds.
+  related.sort((a, b) => Number(addable(b)) - Number(addable(a)));
+  return {
+    product: assembleDetail(listed, parts.get(listed.product.id)!, today),
+    related: related.slice(0, RELATED_LIMIT),
+    collections,
+  };
+});
 
 /** Every published piece with its last change, and whether any of its photos is a sample. One wait. */
 export async function getSitemapProducts(db: Database = getDb()): Promise<{ slug: string; updatedAt: Date; sample: boolean }[]> {

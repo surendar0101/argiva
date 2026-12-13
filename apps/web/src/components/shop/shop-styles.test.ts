@@ -32,3 +32,13 @@ describe('the collection breadcrumb links', () => {
     expect(rule).toContain('min-width: var(--argiva-size-tap-min);');
   });
 });
+
+describe('the product page breadcrumbs', () => {
+  // The collection "Anklets — Our Heritage Collection" is wider than a 390 px phone with Home and
+  // Collections beside it; a trail that cannot wrap makes the whole page scroll sideways.
+  test('wrap, so a long collection name never widens the page', () => {
+    const rule = /\.breadcrumbs ol \{[^}]*\}/.exec(read('../../app/(shop)/products/[slug]/page.module.css'))![0];
+    expect(rule).toContain('flex-wrap: wrap;');
+    expect(rule).not.toContain('flex-wrap: nowrap;');
+  });
+});

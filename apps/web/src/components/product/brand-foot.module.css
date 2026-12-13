@@ -1,0 +1,60 @@
+/* Night into a little dawn: the same sky as the bar and the footer. */
+.foot {
+  --argiva-color-focus-default: var(--argiva-color-focus-inverse);
+  margin-top: var(--argiva-space-7);
+  padding: var(--argiva-space-7) var(--argiva-space-gutter);
+  border-radius: var(--argiva-radius-control);
+  background: linear-gradient(var(--argiva-color-sky-top), var(--argiva-color-sky-middle));
+  color: var(--argiva-color-text-inverse);
+  text-align: center;
+}
+
+.tagline {
+  margin: 0 0 var(--argiva-space-3);
+  color: var(--argiva-color-text-inverse);
+  font-family: var(--argiva-font-family-display);
+  font-size: var(--argiva-font-size-xl);
+  font-weight: var(--argiva-font-weight-display);
+}
+
+.line {
+  max-width: 36rem;
+  margin: 0 auto var(--argiva-space-4);
+  color: var(--argiva-color-text-inverse);
+  font-size: var(--argiva-font-size-sm);
+  line-height: 1.6;
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--argiva-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--argiva-size-tap-min);
+  color: var(--argiva-color-text-inverse);
+  font-size: var(--argiva-font-size-sm);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.link:focus-visible {
+  outline: 3px solid var(--argiva-color-focus-default);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .link {
+    transition: opacity 0.15s;
+  }
+  .link:hover {
+    opacity: 0.85;
+  }
+}
