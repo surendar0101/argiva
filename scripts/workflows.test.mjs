@@ -569,3 +569,28 @@ test('the edge secret value reaches only the smoke step, and is never written ou
   const echoed = smoke.split('\n').filter((line) => !line.includes('::add-mask::'));
   assert.ok(!echoed.some((line) => /\$\{?EDGE_SHARED_SECRET\b/.test(line) && /echo|printf|>>/.test(line)), 'the value is echoed');
 });
+
+// AWS's mirror limits downloads per address, and GitHub's shared runners can use the limit up.
+test('CI starts the app from the second image mirror when the first refuses', () => {
+  const docker = [
+    'docker() {',
+    '  echo "docker from ${IMAGE_MIRROR:-unset}: $*"',
+    '  case "${IMAGE_MIRROR:-}" in mirror.gcr.io/library) return 0 ;; *) return 1 ;; esac',
+    '}',
+    'sleep() { :; }',
+  ].join('\n');
+  const step = stepScript('ci.yml', 'Start the app and database');
+  const run = (stub) => spawnSync('bash', ['-e', '-c', `${stub}\n${step}`], { encoding: 'utf8' });
+  const result = run(docker);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assertInOrder(result.stdout, ['docker from public.ecr.aws/docker/library:', 'docker from mirror.gcr.io/library:']);
+  // It still fails when neither mirror works.
+  assert.notEqual(run('docker() { return 1; }\nsleep() { :; }').status, 0);
+});
+
+test('docker-compose.yml takes both images from the chosen mirror', () => {
+  const compose = readFileSync(new URL('../docker-compose.yml', import.meta.url), 'utf8');
+  const mirror = '${IMAGE_MIRROR:-public.ecr.aws/docker/library}';
+  assert.ok(compose.includes(`image: ${mirror}/postgres:17-alpine`));
+  assert.ok(compose.includes(`NODE_IMAGE: ${mirror}/node:22-alpine`));
+});
