@@ -78,6 +78,8 @@ export interface ListRow {
   needsPrice: boolean;
   /** The lowest price waiting for the Owner; null for a role that may not set prices. */
   waitingPaise: number | null;
+  /** This person asked for one of the waiting prices; false for a role that may not set prices. */
+  waitingMine: boolean;
   /** The Owner sent back this person's own price, and nothing has replaced it since. */
   sentBack: boolean;
   /** The normal prices of what is for sale. */
@@ -489,7 +491,7 @@ export async function listProductPage(
       const own = archived ? [] : requests.filter((request) => pricedAt.has(request.targetId!));
       const asked = own.flatMap((request) => {
         const price = request.status === 'pending' ? requestedPrice(request.after) : null;
-        return price ? [price.finalPaise] : [];
+        return price ? [{ finalPaise: price.finalPaise, by: request.requestedBy }] : [];
       });
       const sentBack =
         changeMode(actorRole) === 'request' &&
@@ -510,7 +512,8 @@ export async function listProductPage(
           ownSizes.map(({ size }) => size.priceInput !== null),
           pieceStates,
         ),
-        waitingPaise: asked.length ? Math.min(...asked) : null,
+        waitingPaise: asked.length ? Math.min(...asked.map((one) => one.finalPaise)) : null,
+        waitingMine: asked.some((one) => one.by === viewer.id),
         sentBack,
         price: prices.length ? { fromPaise: Math.min(...prices), toPaise: Math.max(...prices) } : null,
         offer: archived ? null : offerOfRow(items, today),

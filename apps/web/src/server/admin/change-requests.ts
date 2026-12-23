@@ -24,6 +24,7 @@ import {
 import { applyOffer, offerRequestState, offerTargetName, previousOffer, requestedOffer } from './offers';
 import { findTarget, type PriceTargetType } from './price-target';
 import { applyPrice, priceRequestState } from './prices';
+import { touchProduct } from './product-writes';
 import { readSavedPrice, requestedPrice } from './saved-price';
 import { templateKind, type TemplateDraft } from './templates';
 
@@ -357,6 +358,7 @@ async function decideOne(
       requestId: request.id,
       requestedBy: request.requestedBy,
     });
+    await touchProduct(tx, state.loaded.product.id, actorId);
     await audit('change_request.approved', state.loaded.id);
     return { ok: true, status: 'approved', targetType, targetId: state.loaded.id, version };
   }
@@ -370,6 +372,7 @@ async function decideOne(
       requestId: request.id,
       requestedBy: request.requestedBy,
     });
+    await touchProduct(tx, state.loaded.product.id, actorId);
     await audit('change_request.approved', state.loaded.id);
     return { ok: true, status: 'approved', targetType, targetId: state.loaded.id, version };
   }

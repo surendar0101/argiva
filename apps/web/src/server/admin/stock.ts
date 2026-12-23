@@ -26,7 +26,7 @@ import {
   type PricingResult,
 } from './pricing-shared';
 import { findRow } from './product-reads';
-import { bumpProduct, NO_PRICE, removeSizes, supersedePriceRequests } from './product-writes';
+import { bumpProduct, NO_PRICE, removeSizes, supersedePriceRequests, touchProduct } from './product-writes';
 
 /**
  * A product's ticked sizes, the quantity of each and the overall low-stock limit. Ticking sizes is a
@@ -225,6 +225,7 @@ export async function setQuantity(
       .where(and(eq(catalogProductSizes.id, sizeId), eq(catalogProductSizes.version, expectedVersion)))
       .returning({ version: catalogProductSizes.version });
     if (!updated) stop('stale');
+    await touchProduct(tx, size.productId, actor.id);
     await recordAudit(tx, {
       userId: actor.id,
       action: 'stock.quantity_changed',

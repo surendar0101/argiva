@@ -1,17 +1,21 @@
 // One-time tokens (once.ts) and who last changed a product. Runs against the throwaway Postgres
 // (pnpm test:integration).
-import { adminOnce, catalogPhotos } from '@argiva/db';
-import { inArray, sql } from 'drizzle-orm';
+import { adminOnce, catalogPhotos, catalogProducts } from '@argiva/db';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { catalogFixtures, db, ok, priceColumns } from '../../../test/catalog-fixtures';
 import type { AuditTransaction } from './audit';
+import { decideRequest, decideRequests } from './change-requests';
+import { saveOffer } from './offers';
 import { once } from './once';
 import { setPhotoAlt } from './photos';
-import { addPieces } from './pieces';
+import { addPieces, movePiece, updatePiece } from './pieces';
+import { publishPrices } from './price-review';
+import { savePrice } from './prices';
 import { inTransaction, stop } from './pricing-shared';
-import { updateProduct } from './products';
+import { copyProduct, createProduct, updateProduct } from './products';
 import { publishProduct } from './publishing';
-import { saveSizes } from './stock';
+import { saveSizes, setQuantity } from './stock';
 
 const f = catalogFixtures('once');
 beforeAll(() => f.setUp());
@@ -86,6 +90,31 @@ describe('once', () => {
     expect(done).toBe(0);
   });
 
+  it('takes only answers that come back from JSON as they went in, and no refusal', () => {
+    // Never run: the type checker is what is tested.
+    const types = (tx: AuditTransaction, maybe: { note: string | undefined }, either: { ok: boolean }) => {
+      // @ts-expect-error a Date comes back as text
+      void once(tx, input(), () => Promise.resolve({ at: new Date() }));
+      // @ts-expect-error a Date deeper down too
+      void once(tx, input(), () => Promise.resolve({ rows: [{ at: new Date() }] }));
+      // @ts-expect-error JSON cannot hold a bigint
+      void once(tx, input(), () => Promise.resolve({ paise: 1n }));
+      // @ts-expect-error an undefined field is dropped
+      void once(tx, input(), () => Promise.resolve({ note: undefined }));
+      // @ts-expect-error nor may a field that is sometimes undefined be required
+      void once(tx, input(), () => Promise.resolve(maybe));
+      // @ts-expect-error a function is dropped
+      void once(tx, input(), () => Promise.resolve({ run: () => 1 }));
+      // @ts-expect-error a returned refusal would be kept as the answer
+      void once(tx, input(), () => Promise.resolve({ ok: false as const }));
+      // @ts-expect-error nor an answer that may be one
+      void once(tx, input(), () => Promise.resolve(either));
+      const plain: { ok: true; id: string; note?: string; rows: { n: number | null }[] } = { ok: true, id: '', rows: [] };
+      void once(tx, input(), () => Promise.resolve(plain)).then((answer) => answer.rows);
+    };
+    expect(types).toBeTypeOf('function');
+  });
+
   it('refuses a token that is not a UUID', async () => {
     let done = 0;
     expect(await run(input('again'), () => Promise.resolve({ made: (done += 1) }))).toMatchObject({ ok: false, reason: 'invalid_details' });
@@ -119,9 +148,13 @@ describe('once', () => {
 describe('who last changed a product', () => {
   const updatedBy = async (id: string) => (await f.product(id)).updatedBy;
 
-  it('is empty on a new product, and is set by a details save', async () => {
+  it('is set on a new product and on a copy, and by a details save', async () => {
     const product = await f.make();
-    expect(await updatedBy(product.id)).toBeNull();
+    expect(await updatedBy(product.id)).toBe(f.owner.id);
+    const made = ok(await createProduct(f.manager, f.draft()));
+    expect(await updatedBy(made.id)).toBe(f.manager.id);
+    const copy = ok(await copyProduct(f.editor, product.id));
+    expect(await updatedBy(copy.id)).toBe(f.editor.id);
     ok(await updateProduct(f.editor, { ...product, name: 'Toe ring, wide' }));
     expect(await updatedBy(product.id)).toBe(f.editor.id);
   });
@@ -146,5 +179,120 @@ describe('who last changed a product', () => {
     expect(await updatedBy(product.id)).toBe(f.editor.id);
     ok(await publishProduct(f.manager, { id: product.id, expectedVersion: changed.version }));
     expect(await updatedBy(product.id)).toBe(f.manager.id);
+  });
+});
+
+/** What a price, offer or stock change of one product leaves on the product itself. */
+describe('a change to one size, piece or offer', () => {
+  const LONG_AGO = new Date('2000-01-01T00:00:00Z');
+  const forget = (id: string) => db.update(catalogProducts).set({ updatedBy: null, updatedAt: LONG_AGO }).where(eq(catalogProducts.id, id));
+
+  /** Forgets who changed the product, runs `change`, and checks who it names; the version must stay. */
+  async function names(id: string, who: { id: string } | null, change: () => Promise<unknown>) {
+    await forget(id);
+    const before = (await f.product(id)).version;
+    await change();
+    const after = await f.product(id);
+    expect(after.updatedBy).toBe(who?.id ?? null);
+    if (who) expect(after.updatedAt.getTime()).toBeGreaterThan(LONG_AGO.getTime());
+    else expect(after.updatedAt).toEqual(LONG_AGO);
+    expect(after.version).toBe(before);
+  }
+  const counted = (quantity = 3) => f.withSize(f.draft({ tracking: 'count' }), { quantity });
+  const price = (id: string, expectedVersion: number, typedPricePaise: number) => ({
+    target: { type: 'size' as const, id },
+    expectedVersion,
+    typedPricePaise,
+  });
+  const offerOn = (id: string, expectedVersion: number, percentBasisPoints: number | null) => ({
+    target: { type: 'product' as const, id },
+    expectedVersion,
+    offer: percentBasisPoints === null ? null : { percentBasisPoints, startsOn: null, endsOn: null },
+  });
+  async function requested(saved: ReturnType<typeof savePrice>) {
+    const result = ok(await saved);
+    if (result.status !== 'requested') throw new Error(result.status);
+    return result.requestId;
+  }
+
+  it('records a price the Owner saves, and nothing for one refused or unchanged', async () => {
+    const { product, size } = await counted();
+    await names(product.id, f.owner, async () => ok(await savePrice(f.owner, price(size.id, size.priceVersion, 10000))));
+    await names(product.id, null, async () =>
+      expect(await savePrice(f.owner, price(size.id, size.priceVersion + 1, 10000))).toMatchObject({ reason: 'nothing_changed' }),
+    );
+    await names(product.id, null, async () =>
+      expect(await savePrice(f.owner, price(size.id, size.priceVersion, 20000))).toMatchObject({ reason: 'stale' }),
+    );
+  });
+
+  it('records the approver of a price, and nothing when it is asked for, withdrawn or rejected', async () => {
+    const { product, size } = await counted();
+    ok(await savePrice(f.owner, price(size.id, 1, 10000)));
+    const version = (await f.size(size.id)).priceVersion;
+    await names(product.id, null, () => requested(savePrice(f.manager, price(size.id, version, 20000))));
+    await names(product.id, null, async () =>
+      expect(ok(await savePrice(f.manager, price(size.id, version, 10000))).status).toBe('withdrawn'),
+    );
+    const rejected = await requested(savePrice(f.manager, price(size.id, version, 20000)));
+    await names(product.id, null, async () => ok(await decideRequest(f.owner, rejected, 'reject')));
+    const approved = await requested(savePrice(f.manager, price(size.id, version, 20000)));
+    await names(product.id, f.owner, async () => ok(await decideRequest(f.owner, approved, 'approve')));
+  });
+
+  it('records an offer saved, ended or approved, and nothing when it is only asked for', async () => {
+    const { product } = await f.withSize(f.draft({ tracking: 'count' }), { ...priceColumns, quantity: 3 });
+    await names(product.id, f.owner, async () => ok(await saveOffer(f.owner, offerOn(product.id, 0, 1000))));
+    await names(product.id, null, async () =>
+      expect(await saveOffer(f.owner, offerOn(product.id, 1, 1000))).toMatchObject({ reason: 'nothing_changed' }),
+    );
+    await names(product.id, f.owner, async () => ok(await saveOffer(f.owner, offerOn(product.id, 1, null))));
+    let asked = '';
+    await names(product.id, null, async () => (asked = await requested(saveOffer(f.manager, offerOn(product.id, 2, 500)))));
+    const second = await f.addPerson('owner');
+    await names(product.id, second, async () => expect(ok(await decideRequests(second, [asked], 'approve')).done).toBe(1));
+  });
+
+  it('records a quantity change, and nothing for one refused or unchanged', async () => {
+    const { product, size } = await counted(3);
+    const set = (quantity: number, expectedVersion: number) => setQuantity(f.editor, { sizeId: size.id, expectedVersion, quantity });
+    await names(product.id, f.editor, async () => ok(await set(4, size.version)));
+    await names(product.id, null, async () => expect(await set(4, size.version + 1)).toMatchObject({ reason: 'nothing_changed' }));
+    await names(product.id, null, async () => expect(await set(5, size.version)).toMatchObject({ reason: 'stale' }));
+  });
+
+  it('records a piece moved or changed', async () => {
+    const { product, size } = await f.withSize();
+    const piece = await f.addPiece(product.id, size.id);
+    await names(product.id, f.editor, async () => ok(await movePiece(f.editor, { pieceId: piece.id, expectedVersion: 1, to: 'sold' })));
+    await names(product.id, null, async () =>
+      expect(await movePiece(f.editor, { pieceId: piece.id, expectedVersion: 1, to: 'sold' })).toMatchObject({ reason: 'stale' }),
+    );
+    await names(product.id, f.manager, async () =>
+      ok(await updatePiece(f.manager, { pieceId: piece.id, expectedVersion: 2, weightCentigrams: 250 })),
+    );
+    await names(product.id, null, async () =>
+      expect(await updatePiece(f.manager, { pieceId: piece.id, expectedVersion: 3, weightCentigrams: 250 })).toMatchObject({
+        reason: 'nothing_changed',
+      }),
+    );
+  });
+
+  it('records nothing when prices are published from the price review, which changes many products at once', async () => {
+    const { product, size } = await counted();
+    ok(await savePrice(f.owner, price(size.id, 1, 10000)));
+    const first = await f.size(size.id);
+    ok(await savePrice(f.owner, price(size.id, first.priceVersion, 20000)));
+    await names(product.id, null, async () => {
+      const published = await publishPrices(f.owner, [
+        {
+          target: { type: 'size', id: size.id },
+          expectedVersion: first.priceVersion + 1,
+          expectedFinalPaise: first.priceFinalPaise!,
+          typedPricePaise: 10000,
+        },
+      ]);
+      expect(ok(published).done).toBe(1);
+    });
   });
 });

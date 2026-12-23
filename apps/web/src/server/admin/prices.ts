@@ -42,7 +42,7 @@ import {
   type SaveResult,
 } from './pricing-shared';
 import { findRow } from './product-reads';
-import { supersedePriceRequests } from './product-writes';
+import { supersedePriceRequests, touchProduct } from './product-writes';
 import { requestedPrice } from './saved-price';
 
 /**
@@ -320,7 +320,10 @@ export async function savePriceIn(
     return withdrawOwnRequest(tx, REQUEST_TYPE[loaded.type], loaded.id, saver.id);
   }
   if (mode === 'apply') {
-    return { ok: true, status: 'applied', id: loaded.id, version: await applyPrice(tx, loaded, price, saver.id) };
+    const version = await applyPrice(tx, loaded, price, saver.id);
+    // With `seen`, many products are being repriced at once (see `touchProduct`).
+    if (!seen) await touchProduct(tx, loaded.product.id, saver.id);
+    return { ok: true, status: 'applied', id: loaded.id, version };
   }
   // Asking again for what the person already asked for changes nothing: their first request stays.
   const own = await tx

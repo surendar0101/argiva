@@ -4,7 +4,7 @@ import type { AuditTransaction } from './audit';
 import { auditSuperseded, stop } from './pricing-shared';
 import type { Row } from './product-reads';
 
-/** Writes that products.ts, stock.ts and pieces.ts share. Each runs in the caller's transaction. */
+/** Writes to products and their parts that several files share. Each runs in the caller's transaction. */
 
 /** Goes up one version, only from the version that was read, and records who made the change. */
 export async function bumpProduct(
@@ -20,6 +20,19 @@ export async function bumpProduct(
     .returning({ version: catalogProducts.version });
   if (!updated) stop('stale');
   return updated.version;
+}
+
+/**
+ * Records who last changed a product, and when, after a change to one of its prices, offers,
+ * quantities or pieces that leaves the product row alone. The version stays, so nobody's open form
+ * becomes out of date. The caller holds the pricing lock, as for every other write to the row.
+ *
+ * Changes that reprice many products at once (a silver rate, charges, GST or settings, publishing a
+ * price review) do not call this: it would put them all at the top of the list and bury what people
+ * were working on.
+ */
+export async function touchProduct(tx: AuditTransaction, productId: string, actorId: string): Promise<void> {
+  await tx.update(catalogProducts).set({ updatedAt: sql`now()`, updatedBy: actorId }).where(eq(catalogProducts.id, productId));
 }
 
 /** Sets aside the requests (prices or offers) still waiting for these sizes, pieces or products, and records that. */

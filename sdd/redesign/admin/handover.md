@@ -20,8 +20,6 @@ It only reads the log. Keep the table it prints and put the figures in [runbook 
 ### 2. Push and open the pull request
 
 ```sh
-git switch admin-1-foundation
-git status          # expect: nothing to commit
 git push -u origin admin-1-foundation
 ```
 
@@ -60,9 +58,10 @@ Branch: `admin-1b-authenticator-reset`, built on Part 1. Merge Part 1 first.
 ### Push and open the pull request
 
 ```sh
-git switch admin-1b-authenticator-reset
 git push -u origin admin-1b-authenticator-reset
 ```
+
+There is no `git switch` here on purpose: the next part is being built in the same folder, and pushing works from any branch.
 
 Open a pull request into `main`, wait for the checks, then **Create a merge commit**.
 

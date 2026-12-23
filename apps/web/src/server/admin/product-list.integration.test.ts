@@ -448,6 +448,7 @@ describe('what a row says', () => {
       missing: ['photo', 'description', 'care'],
       state: 'draft',
       waitingPaise: null,
+      waitingMine: false,
       sentBack: false,
       changedBy: f.manager.name,
       photo: null,
@@ -494,9 +495,18 @@ describe('waiting prices and roles', () => {
       expect(row.waitingPaise).toBeGreaterThanOrEqual(20000);
       expect(row.price!.fromPaise).toBeLessThan(row.waitingPaise!);
       expect(row.sentBack).toBe(false);
+      expect(row.waitingMine).toBe(viewer === f.manager);
       expect((await rowsOf({ chip: 'waiting' }, viewer)).map((one) => one.id)).toEqual([product.id]);
       expect((await counts({}, viewer)).waiting).toBe(1);
     }
+  });
+
+  it('says a waiting price is the viewer’s own only to the person who asked', async () => {
+    const { product, other } = await asked();
+    const second = await f.addPerson('manager');
+    expect((await rowFor(product.id, f.manager)).waitingMine).toBe(true);
+    for (const viewer of [f.owner, second, f.editor]) expect((await rowFor(product.id, viewer)).waitingMine).toBe(false);
+    expect((await rowFor(other.id, f.manager)).waitingMine).toBe(false);
   });
 
   it('gives an Editor no waiting price, nothing sent back, no waiting count, and the plain list for that chip', async () => {
@@ -506,7 +516,7 @@ describe('waiting prices and roles', () => {
       const chip = await page({ chip: 'waiting' }, f.editor);
       expect(chip.rows.map((row) => row.id).sort()).toEqual([product.id, other.id].sort());
       expect(chip.total).toBe(2);
-      for (const row of chip.rows) expect(row).toMatchObject({ waitingPaise: null, sentBack: false });
+      for (const row of chip.rows) expect(row).toMatchObject({ waitingPaise: null, waitingMine: false, sentBack: false });
       const counted = await counts({}, f.editor);
       expect(counted).not.toHaveProperty('waiting');
       expect(counted.all).toBe(2);

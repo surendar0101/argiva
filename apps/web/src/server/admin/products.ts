@@ -106,10 +106,14 @@ function columns(details: ProductDetails) {
   return own;
 }
 
-async function insertProduct(tx: AuditTransaction, details: ProductDetails): Promise<{ id: string; version: number }> {
+async function insertProduct(
+  tx: AuditTransaction,
+  details: ProductDetails,
+  actorId: string,
+): Promise<{ id: string; version: number }> {
   const [row] = await tx
     .insert(catalogProducts)
-    .values(columns(details))
+    .values({ ...columns(details), updatedBy: actorId })
     .returning({ id: catalogProducts.id, version: catalogProducts.version });
   await writeTags(tx, row!.id, details);
   return row!;
@@ -145,7 +149,7 @@ export async function createProduct(viewer: Viewer, input: ProductDraft, deps: P
     const wanted = can(actor.role, 'products.price') ? parsed.details : { ...parsed.details, lineOverrides: [] };
     const details = await checkReferences(tx, wanted, null);
     await checkCodeFree(tx, details.code, null);
-    const created = await insertProduct(tx, details);
+    const created = await insertProduct(tx, details, actor.id);
     await recordAudit(tx, {
       userId: actor.id,
       action: 'product.saved',
@@ -322,7 +326,7 @@ export async function copyProduct(
       if (!silver!.active) stop('invalid_silver_category', COPY_SILVER_DEACTIVATED);
     }
     const code = await freeCode(tx, category!.name);
-    const created = await insertProduct(tx, { ...source, code, name: copyName(source.name, MAX_NAME_LENGTH) });
+    const created = await insertProduct(tx, { ...source, code, name: copyName(source.name, MAX_NAME_LENGTH) }, actor.id);
     const sizes = await tx
       .select({ sizeValueId: catalogProductSizes.sizeValueId, weightCentigrams: catalogProductSizes.weightCentigrams })
       .from(catalogProductSizes)

@@ -37,7 +37,7 @@ import {
 } from './pricing-shared';
 import { checkOverrides } from './product-draft';
 import { findRow, type Row } from './product-reads';
-import { bumpProduct, NO_PRICE, supersedePriceRequests } from './product-writes';
+import { bumpProduct, NO_PRICE, supersedePriceRequests, touchProduct } from './product-writes';
 
 /**
  * The pieces of a product tracked by piece: adding them, moving them between states and changing one.
@@ -233,6 +233,7 @@ export async function movePiece(viewer: Viewer, input: MovePieceInput, deps: Pri
       state: to,
       ...(taken ? { ...taken, priceVersion: sql`${catalogPieces.priceVersion} + 1` } : {}),
     });
+    await touchProduct(tx, piece.productId, actor.id);
     await recordAudit(tx, {
       userId: actor.id,
       action: 'stock.piece_changed',
@@ -296,6 +297,7 @@ export async function updatePiece(viewer: Viewer, input: UpdatePieceInput, deps:
       state,
       ...(priceCleared ? { ...NO_PRICE, priceVersion: sql`${catalogPieces.priceVersion} + 1` } : {}),
     });
+    await touchProduct(tx, piece.productId, actor.id);
     await recordAudit(tx, {
       userId: actor.id,
       action: 'stock.piece_changed',

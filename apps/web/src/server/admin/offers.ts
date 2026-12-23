@@ -46,7 +46,7 @@ import {
   type SaveResult,
 } from './pricing-shared';
 import { findRow, type Row } from './product-reads';
-import { supersedePriceRequests } from './product-writes';
+import { supersedePriceRequests, touchProduct } from './product-writes';
 import { readFor } from './read';
 
 /**
@@ -358,7 +358,9 @@ export async function saveOffer(viewer: Viewer, input: SaveOfferInput, deps: Pri
       if (refusal) refusalStop(refusal);
     }
     if (mode === 'apply') {
-      return { ok: true, status: 'applied', id: loaded.id, version: await applyOffer(tx, loaded, current, wanted, actor.id) };
+      const version = await applyOffer(tx, loaded, current, wanted, actor.id);
+      await touchProduct(tx, loaded.product.id, actor.id);
+      return { ok: true, status: 'applied', id: loaded.id, version };
     }
     // Asking again for what the person already asked for changes nothing: their first request stays.
     const own = await tx
