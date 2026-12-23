@@ -11,6 +11,7 @@ import { SizeListForm } from './list-forms';
 import { AddPiecesForm, PieceMoves } from './piece-forms';
 import { PriceForm } from './price-form';
 import { PriceStep } from './price-step';
+import { ProductActionButtons } from './product-action-buttons';
 import { SizesForm } from './sizes-form';
 
 vi.mock('../navigate', () => ({ reloadPage: vi.fn() }));
@@ -304,5 +305,18 @@ describe('a size list', () => {
     await screen.findByText('Saved.');
     expect(screen.getByLabelText('Name of the list')).toHaveValue('');
     expect(screen.queryByLabelText('Size 1')).not.toBeInTheDocument();
+  });
+});
+
+describe('the copy button', () => {
+  it('sends the same token when tapped again, so only one copy is made', async () => {
+    const copy = action({ status: 'error', message: 'No answer.' });
+    render(<ProductActionButtons product={product} role="catalog_editor" copy={copy} archive={action()} restore={action()} />);
+    await click('Copy this product');
+    await click('Copy this product');
+    await waitFor(() => expect(copy).toHaveBeenCalledTimes(2));
+    const [first, second] = copy.mock.calls.map(([data]) => data.get('token'));
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second).toBe(first);
   });
 });

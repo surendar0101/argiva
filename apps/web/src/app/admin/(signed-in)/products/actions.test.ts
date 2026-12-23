@@ -7,6 +7,8 @@ import {
   copyProductAction,
   movePieceAction,
   restoreProductAction,
+  saveFieldAction,
+  undoArchiveAction,
   saveChargesAction,
   saveDetailsAction,
   saveOfferAction,
@@ -20,6 +22,9 @@ import {
 
 const m = vi.hoisted(() => ({
   openAdminAction: vi.fn(),
+  openAdminSave: vi.fn(),
+  saveProductField: vi.fn(),
+  undoArchive: vi.fn(),
   revalidatePath: vi.fn(),
   redirect: vi.fn(),
   createProduct: vi.fn(),
@@ -40,7 +45,8 @@ const m = vi.hoisted(() => ({
   saveSizeList: vi.fn(),
   saveTag: vi.fn(),
 }));
-vi.mock('../../../../server/admin/open-admin', () => ({ openAdminAction: m.openAdminAction }));
+vi.mock('../../../../server/admin/open-admin', () => ({ openAdminAction: m.openAdminAction, openAdminSave: m.openAdminSave }));
+vi.mock('../../../../server/admin/product-fields', () => ({ saveProductField: m.saveProductField }));
 vi.mock('next/cache', () => ({ revalidatePath: m.revalidatePath }));
 vi.mock('next/navigation', () => ({ redirect: m.redirect }));
 vi.mock('../../../../server/admin/products', () => ({
@@ -49,6 +55,7 @@ vi.mock('../../../../server/admin/products', () => ({
   copyProduct: m.copyProduct,
   archiveProduct: m.archiveProduct,
   restoreProduct: m.restoreProduct,
+  undoArchive: m.undoArchive,
   suggestProductCode: m.suggestProductCode,
 }));
 vi.mock('../../../../server/admin/product-reads', () => ({ getProduct: m.getProduct }));
@@ -96,6 +103,7 @@ const cases = [
   ['copyProductAction', () => copyProductAction(form(target)), 'products.edit'],
   ['archiveProductAction', () => archiveProductAction(form(target)), 'products.manage'],
   ['restoreProductAction', () => restoreProductAction(form(target)), 'products.manage'],
+  ['undoArchiveAction', () => undoArchiveAction(form(target)), 'products.manage'],
   ['saveSizeListAction', () => saveSizeListAction(form({ name: 'Ring' })), 'lists.manage'],
   ['saveTagAction', () => saveTagAction(form({ kind: 'style', name: 'Temple' })), 'lists.manage'],
   ['saveLowStockLimitAction', () => saveLowStockLimitAction(form({ limit: '2' })), 'lists.manage'],
@@ -193,8 +201,8 @@ describe('pieces and prices', () => {
   });
 
   it('copies into a new draft and opens it', async () => {
-    await copyProductAction(form(target));
-    expect(m.copyProduct).toHaveBeenCalledWith(viewer, 'p1');
+    await copyProductAction(form({ ...target, token: 't1' }));
+    expect(m.copyProduct).toHaveBeenCalledWith(viewer, 'p1', 't1');
     expect(m.redirect).toHaveBeenCalledWith('/admin/products/new');
   });
 });
@@ -273,5 +281,43 @@ describe('a Catalog Editor and saved prices', () => {
     service().mockResolvedValue({ ok: false, reason, message: 'Plain words.' });
     expect(await run()).toEqual({ status: 'error', message: 'Plain words.' });
     expect(m.revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe('saveFieldAction', () => {
+  const input = { productId: 'p1', field: 'name' as const, base: 'a', value: 'b', token: 't', seenVersion: 1 };
+
+  it.each([{ status: 'signed_out' }, { status: 'refused', message: 'Your role does not allow this.' }])(
+    'answers $status from the gate and saves nothing',
+    async (answer) => {
+      m.openAdminSave.mockResolvedValue({ allowed: false, answer });
+      expect(await saveFieldAction(input)).toEqual(answer);
+      expect(m.saveProductField).not.toHaveBeenCalled();
+      expect(m.redirect).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    [{ status: 'saved', version: 2, savedAt: 'now', others: [] }, 1],
+    [{ status: 'conflict', theirs: 'c', by: null, at: null }, 0],
+  ])('passes on the answer, redrawing only after a save', async (answer, redraws) => {
+    m.openAdminSave.mockResolvedValue({ allowed: true, viewer });
+    m.saveProductField.mockResolvedValue(answer);
+    expect(await saveFieldAction(input)).toEqual(answer);
+    expect(m.openAdminSave).toHaveBeenCalledWith('products.edit');
+    expect(m.saveProductField).toHaveBeenCalledWith(viewer, input);
+    expect(m.revalidatePath).toHaveBeenCalledTimes(redraws);
+  });
+});
+
+describe('undoArchiveAction', () => {
+  it.each([
+    ['published', 'Put back. It is live again.'],
+    ['draft', 'Put back as a draft.'],
+  ])('says where a product put back %s is', async (state, message) => {
+    m.openAdminAction.mockResolvedValue({ allowed: true, viewer });
+    m.undoArchive.mockResolvedValue({ ok: true, id: 'p1', version: 3, state });
+    expect(await undoArchiveAction(form(target))).toMatchObject({ status: 'saved', message });
+    expect(m.undoArchive).toHaveBeenCalledWith(viewer, { id: 'p1', expectedVersion: 2 });
   });
 });

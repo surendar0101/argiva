@@ -11,10 +11,12 @@ import {
   isId,
   mayAttempt,
   refuse,
+  Refused,
   requireActor,
   stop,
   takePricingLock,
   type PricingDeps,
+  type PricingRefusal,
   type PricingResult,
 } from './pricing-shared';
 import { detailsOf, findRow, type Row } from './product-reads';
@@ -39,26 +41,32 @@ async function publishViewOf(tx: AuditTransaction, row: Row): Promise<PublishVie
   return { ...(await detailsOf(tx, row)), photos, sizes, pieces };
 }
 
-/** A deactivated category unpublishes nothing, but nothing new is published with one. */
-async function checkCategoriesActive(tx: AuditTransaction, row: Row): Promise<void> {
+/**
+ * Why a product may not go live, or null when it may. Publish and Undo of Archive both ask this. A
+ * deactivated category unpublishes nothing, but nothing new goes live with one. On the live site,
+ * nothing with a sample photo (its own or a piece's) goes live.
+ */
+export async function goLiveProblem(tx: AuditTransaction, row: Row, deps: PricingDeps): Promise<PricingRefusal | null> {
   const [category] = await tx.select({ active: categories.isActive }).from(categories).where(eq(categories.id, row.categoryId));
-  if (!category!.active) stop('invalid_category', PUBLISH_CATEGORY_DEACTIVATED);
-  if (!row.silverCategoryId) return;
-  const [silver] = await tx
-    .select({ active: silverCategories.active })
-    .from(silverCategories)
-    .where(eq(silverCategories.id, row.silverCategoryId));
-  if (!silver!.active) stop('invalid_silver_category', PUBLISH_SILVER_DEACTIVATED);
-}
-
-/** On the live site, a product with a sample photo (its own or a piece's) is not published. */
-async function checkNoSamplePhotos(tx: AuditTransaction, row: Row): Promise<void> {
-  const [sample] = await tx
-    .select({ id: catalogPhotos.id })
-    .from(catalogPhotos)
-    .where(and(eq(catalogPhotos.productId, row.id), eq(catalogPhotos.sample, true)))
-    .limit(1);
-  if (sample) stop('sample_photo');
+  if (!category!.active) return refuse('invalid_category', PUBLISH_CATEGORY_DEACTIVATED);
+  if (row.silverCategoryId) {
+    const [silver] = await tx
+      .select({ active: silverCategories.active })
+      .from(silverCategories)
+      .where(eq(silverCategories.id, row.silverCategoryId));
+    if (!silver!.active) return refuse('invalid_silver_category', PUBLISH_SILVER_DEACTIVATED);
+  }
+  const missing = missingForPublishing(await publishViewOf(tx, row));
+  if (missing.length) return refuse('not_ready', notReadyMessage(missing));
+  if (deps.production ?? getConfig().appEnv === 'production') {
+    const [sample] = await tx
+      .select({ id: catalogPhotos.id })
+      .from(catalogPhotos)
+      .where(and(eq(catalogPhotos.productId, row.id), eq(catalogPhotos.sample, true)))
+      .limit(1);
+    if (sample) return refuse('sample_photo');
+  }
+  return null;
 }
 
 async function setPublished(viewer: Viewer, target: ProductTarget, publish: boolean, deps: PricingDeps): Promise<Saved> {
@@ -75,10 +83,8 @@ async function setPublished(viewer: Viewer, target: ProductTarget, publish: bool
     if (row.version !== expectedVersion) stop('stale');
     if ((row.state === 'published') === publish) stop('nothing_changed');
     if (publish) {
-      await checkCategoriesActive(tx, row);
-      const missing = missingForPublishing(await publishViewOf(tx, row));
-      if (missing.length) stop('not_ready', notReadyMessage(missing));
-      if (deps.production ?? getConfig().appEnv === 'production') await checkNoSamplePhotos(tx, row);
+      const problem = await goLiveProblem(tx, row, deps);
+      if (problem) throw new Refused(problem);
     }
     const changes = {
       state: publish ? ('published' as const) : ('draft' as const),

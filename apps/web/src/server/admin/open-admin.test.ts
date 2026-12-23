@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminAccessError } from '../auth/guard';
-import { leaveSignIn, openAdminAction, openAdminFrame, openAdminPage, openAdminSessionAction, pathFor, requireStep } from './open-admin';
+import { leaveSignIn, openAdminAction, openAdminFrame, openAdminPage, openAdminSave, openAdminSessionAction, pathFor, requireStep } from './open-admin';
 
 const guard = vi.hoisted(() => ({ requireAdmin: vi.fn(), requireAdminSession: vi.fn(), getAdminAccess: vi.fn() }));
 vi.mock('../auth/guard', async (original) => ({ ...(await original<typeof import('../auth/guard')>()), ...guard }));
@@ -151,5 +151,31 @@ describe('leaveSignIn', () => {
   it('moves a signed-in person on', async () => {
     guard.getAdminAccess.mockResolvedValue({ outcome: 'enter_code', viewer: null, sessionToken: 't' });
     await expect(leaveSignIn()).rejects.toThrow('REDIRECT /admin/code');
+  });
+});
+
+describe('openAdminSave', () => {
+  it('asks for the save’s own permission and returns the viewer', async () => {
+    guard.requireAdmin.mockResolvedValue(viewer);
+    await expect(openAdminSave('products.edit')).resolves.toEqual({ allowed: true, viewer });
+    expect(guard.requireAdmin).toHaveBeenCalledWith('products.edit');
+  });
+
+  it('answers that the sign-in ended, without a redirect', async () => {
+    guard.requireAdmin.mockRejectedValue(new AdminAccessError('sign_in'));
+    await expect(openAdminSave('products.edit')).resolves.toEqual({ allowed: false, answer: { status: 'signed_out' } });
+  });
+
+  it.each(['change_password', 'enrol_code', 'enter_code', 'forbidden'] as const)('refuses a %s visitor, without a redirect', async (outcome) => {
+    guard.requireAdmin.mockRejectedValue(new AdminAccessError(outcome));
+    await expect(openAdminSave('products.edit')).resolves.toEqual({
+      allowed: false,
+      answer: { status: 'refused', message: 'Your role does not allow this.' },
+    });
+  });
+
+  it('does not hide other errors', async () => {
+    guard.requireAdmin.mockRejectedValue(new Error('database down'));
+    await expect(openAdminSave('products.edit')).rejects.toThrow('database down');
   });
 });

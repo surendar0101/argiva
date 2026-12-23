@@ -1,5 +1,5 @@
 import { catalogProducts, catalogProductSizes, changeRequests, type ChangeTargetType } from '@argiva/db';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { AuditTransaction } from './audit';
 import { auditSuperseded, stop } from './pricing-shared';
 import type { Row } from './product-reads';
@@ -10,7 +10,8 @@ import type { Row } from './product-reads';
 export async function bumpProduct(
   tx: AuditTransaction,
   row: Row,
-  changes: Partial<typeof catalogProducts.$inferInsert>,
+  // `archivedAt` may be the database's own clock.
+  changes: Omit<Partial<typeof catalogProducts.$inferInsert>, 'archivedAt'> & { archivedAt?: SQL | null },
   actorId: string,
 ): Promise<number> {
   const [updated] = await tx

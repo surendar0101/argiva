@@ -491,7 +491,7 @@ describe('offers and other changes', () => {
     const { product, size } = await priced();
     ok(await save(f.owner, productTarget(product.id), percent(1000)));
     ok(await save(f.owner, sizeTarget(size.id), typed(70000)));
-    const copy = ok(await copyProduct(f.owner, product.id));
+    const copy = ok(await copyProduct(f.owner, product.id, crypto.randomUUID()));
     expect(ok(await listOffers(f.owner, copy.id, deps)).product).toEqual({ version: 0, offer: null });
     expect(await row('productId', copy.id)).toBeUndefined();
   });

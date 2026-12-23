@@ -355,7 +355,10 @@ const DESCRIBERS: Record<AuditAction, Describer> = {
     ),
   'product.copied': plain((c) => `made a copy of ${id(c.d.copiedFrom) ? nameOf(c.entry, c.d.copiedFrom) : 'a product'} as ${c.target}.`),
   'product.archived': plain((c) => `archived ${c.target}.`),
-  'product.restored': plain((c) => `restored ${c.target} as a draft.`),
+  // An Undo of Archive records where it put the product; an ordinary restore is always to a draft.
+  'product.restored': plain((c) =>
+    c.d.state === 'published' ? `put ${c.target} back on the shop, undoing the archive.` : `restored ${c.target} as a draft.`,
+  ),
   'product.published': plain((c) => `published ${c.target}.`),
   'product.unpublished': plain((c) => `unpublished ${c.target}.`),
 

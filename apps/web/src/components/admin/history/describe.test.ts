@@ -47,6 +47,14 @@ describe('every audit action has a sentence', () => {
     for (const change of changes) expect(`${change.label}${change.from}${change.to}`).not.toMatch(/undefined|\[object/);
   });
 
+  it('says where a restored product went', () => {
+    expect(describeEntry(entry('product.restored', { previousState: 'archived' })).sentence).toBe('Priya restored Silver Kada as a draft.');
+    expect(describeEntry(entry('product.restored', { previousState: 'archived', state: 'draft' })).sentence).toBe('Priya restored Silver Kada as a draft.');
+    expect(describeEntry(entry('product.restored', { previousState: 'archived', state: 'published' })).sentence).toBe(
+      'Priya put Silver Kada back on the shop, undoing the archive.',
+    );
+  });
+
   it('says who did it, naming a person, never an id, when their name is known', () => {
     expect(describeEntry(entry('product.published')).sentence).toBe('Priya published Silver Kada.');
   });

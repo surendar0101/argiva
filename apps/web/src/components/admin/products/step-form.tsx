@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@argiva/ui';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { AdminForm } from '../admin-form';
 import styles from '../admin.module.css';
 import type { PricingFormState } from '../form-state';
@@ -39,6 +39,8 @@ export interface ActionButton {
   label: string;
   action: FormAction;
   fields: Record<string, string | number>;
+  /** Sends a `token` too, the same one for every tap on this button for this thing, so it is done once. */
+  once?: boolean;
 }
 
 /**
@@ -46,9 +48,16 @@ export interface ActionButton {
  * with what the thing now is.
  */
 export function ActionButtons({ buttons }: { buttons: ActionButton[] }) {
+  const tokens = useRef(new Map<string, string>());
   const { state, pending, run } = useAdminAction((button: ActionButton) => {
     const data = new FormData();
     for (const [name, value] of Object.entries(button.fields)) data.set(name, String(value));
+    if (button.once) {
+      const key = JSON.stringify(button.fields);
+      const token = tokens.current.get(key) ?? crypto.randomUUID();
+      tokens.current.set(key, token);
+      data.set('token', token);
+    }
     return button.action(data);
   });
   const hydrated = useHydrated();

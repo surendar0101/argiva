@@ -49,6 +49,7 @@ export const MESSAGES = {
   sizes_in_use: 'The size list cannot change while a size has pieces, stock or a price.',
   archived: 'This product is archived. Restore it before changing it.',
   not_ready: 'This product is not ready to publish.',
+  undo_expired: 'It is too late to undo. Restore it as a draft instead.',
   needed_while_published: 'A published product must keep what publishing needs. Unpublish it first, then make this change.',
   invalid_sizes: "Choose sizes from this product's size list, each once. A product without a size list has one size.",
   size_in_use: 'A size with pieces or stock cannot be removed.',
@@ -161,6 +162,10 @@ export const neededWhilePublishedMessage = (lost: readonly PublishItem[]) => {
   const named = lost.map((item) => PUBLISH_ITEM_NAMES[item].replace(/^a /, 'its ')).join(' and ');
   return `A published product must keep ${named}. Unpublish it first, then make this change.`;
 };
+
+/** The same rule as a field save says it: the screen keeps what was typed beside these words. */
+export const liveProductNeedsMessage = (lost: readonly PublishItem[]) =>
+  `A live product needs ${lost.map((item) => PUBLISH_ITEM_NAMES[item]).join(' and ')}.`;
 
 /** `label` is the size's, or null or missing for the one size. */
 const named = (label: string | null | undefined) => (label ? `Size ${label}` : 'The one size');

@@ -153,7 +153,7 @@ describe('who last changed a product', () => {
     expect(await updatedBy(product.id)).toBe(f.owner.id);
     const made = ok(await createProduct(f.manager, f.draft()));
     expect(await updatedBy(made.id)).toBe(f.manager.id);
-    const copy = ok(await copyProduct(f.editor, product.id));
+    const copy = ok(await copyProduct(f.editor, product.id, crypto.randomUUID()));
     expect(await updatedBy(copy.id)).toBe(f.editor.id);
     ok(await updateProduct(f.editor, { ...product, name: 'Toe ring, wide' }));
     expect(await updatedBy(product.id)).toBe(f.editor.id);

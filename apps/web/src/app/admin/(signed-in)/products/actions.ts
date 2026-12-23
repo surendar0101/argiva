@@ -20,11 +20,12 @@ import {
 import { PIECE_STATE_LABELS } from '../../../../lib/product-labels';
 import type { Viewer } from '../../../../server/auth/guard';
 import { saveOffer } from '../../../../server/admin/offers';
-import { openAdminAction } from '../../../../server/admin/open-admin';
+import { openAdminAction, openAdminSave } from '../../../../server/admin/open-admin';
 import { addPieces, movePiece, updatePiece } from '../../../../server/admin/pieces';
 import { savePrice } from '../../../../server/admin/prices';
+import { saveProductField, type FieldAnswer, type FieldSave } from '../../../../server/admin/product-fields';
 import { getProduct } from '../../../../server/admin/product-reads';
-import { archiveProduct, copyProduct, createProduct, restoreProduct, suggestProductCode, updateProduct } from '../../../../server/admin/products';
+import { archiveProduct, copyProduct, createProduct, restoreProduct, suggestProductCode, undoArchive, updateProduct } from '../../../../server/admin/products';
 import { saveSizes, setQuantity } from '../../../../server/admin/stock';
 
 /*
@@ -191,7 +192,7 @@ export async function saveOfferAction(data: FormData): Promise<PricingFormState>
 
 export async function copyProductAction(data: FormData): Promise<PricingFormState> {
   return gated('products.edit', async (viewer): Promise<PricingFormState> => {
-    const result = await copyProduct(viewer, text(data, 'id'));
+    const result = await copyProduct(viewer, text(data, 'id'), text(data, 'token'));
     if (!result.ok) return refusedAt(result);
     redraw();
     redirect(`/admin/products/${result.id}`);
@@ -210,5 +211,25 @@ export async function restoreProductAction(data: FormData): Promise<PricingFormS
   return gated('products.manage', async (viewer): Promise<PricingFormState> => {
     const result = await restoreProduct(viewer, { id: text(data, 'id'), expectedVersion: version(data) });
     return result.ok ? saved('Restored as a draft.') : refusedAt(result);
+  });
+}
+
+/** One field, saved as the person types. It answers instead of redirecting (see `openAdminSave`). */
+export async function saveFieldAction(input: FieldSave): Promise<FieldAnswer> {
+  const gate = await openAdminSave('products.edit');
+  if (!gate.allowed) return gate.answer;
+  const answer = await saveProductField(gate.viewer, input);
+  if (answer.status === 'saved') redraw();
+  return answer;
+}
+
+export async function undoArchiveAction(data: FormData): Promise<PricingFormState> {
+  return gated('products.manage', async (viewer): Promise<PricingFormState> => {
+    const result = await undoArchive(viewer, { id: text(data, 'id'), expectedVersion: version(data) });
+    if (!result.ok) return refusedAt(result);
+    return saved(result.state === 'published' ? 'Put back. It is live again.' : 'Put back as a draft.', {
+      id: result.id,
+      version: result.version,
+    });
   });
 }

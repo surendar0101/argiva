@@ -155,7 +155,7 @@ describe('copying a product whose category is deactivated', () => {
     await db.update(silverCategories).set({ active: false }).where(eq(silverCategories.id, id));
     const count = () => db.$count(catalogProducts);
     const before = await count();
-    expect(await copyProduct(f.editor, calculator.id)).toEqual({
+    expect(await copyProduct(f.editor, calculator.id, crypto.randomUUID())).toEqual({
       ok: false,
       reason: 'invalid_silver_category',
       message:
@@ -163,7 +163,7 @@ describe('copying a product whose category is deactivated', () => {
     });
     const plain = await f.make();
     await db.update(categories).set({ isActive: false }).where(eq(categories.id, f.categoryId));
-    expect(await copyProduct(f.owner, plain.id)).toEqual({
+    expect(await copyProduct(f.owner, plain.id, crypto.randomUUID())).toEqual({
       ok: false,
       reason: 'invalid_category',
       message: 'This product’s shop category is deactivated, so it cannot be copied. Add a new product in an active category.',

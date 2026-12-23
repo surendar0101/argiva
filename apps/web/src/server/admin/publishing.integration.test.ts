@@ -264,7 +264,7 @@ describe('a published product', () => {
 
   it('copies as an unpublished draft', async () => {
     const live = await published();
-    const copied = ok(await copyProduct(f.editor, live.product.id));
+    const copied = ok(await copyProduct(f.editor, live.product.id, crypto.randomUUID()));
     expect(await record(copied.id)).toMatchObject({ state: 'draft', publishedAt: null, publishedBy: null });
   });
 });

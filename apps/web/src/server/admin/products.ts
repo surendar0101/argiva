@@ -21,6 +21,7 @@ import {
   structureLocked,
   type PricingMethod,
   type ProductState,
+  type PublishItem,
   type PublishView,
   type Tracking,
 } from '@argiva/domain';
@@ -50,7 +51,9 @@ import {
 } from './pricing-shared';
 import { removeSizeOffers } from './offers';
 import { checkReferences, parseDraft, type ProductDetails, type ProductDraft } from './product-draft';
-import { detailsOf, findRow } from './product-reads';
+import { detailsOf, findRow, type Row } from './product-reads';
+import { once } from './once';
+import { goLiveProblem } from './publishing';
 import { bumpProduct, removeSizes, supersedePriceRequests } from './product-writes';
 
 /**
@@ -182,44 +185,64 @@ export async function updateProduct(
     if (!mayEditDetails(actor.role, row.state)) stop('forbidden');
     if (row.version !== expectedVersion) stop('stale');
     const current = await detailsOf(tx, row);
-    const pieceCount = await tx.$count(catalogPieces, eq(catalogPieces.productId, id));
-    const sizes = await tx.select().from(catalogProductSizes).where(eq(catalogProductSizes.productId, id));
-    const sizesInUse = sizes.some((size) => isSizeInUse({ quantity: size.quantity, priced: size.priceInput !== null }));
-    const restructured = current.tracking !== parsed.details.tracking || current.method !== parsed.details.method;
-    if (restructured && structureLocked(row.state, pieceCount, sizesInUse)) stop('structure_locked');
-    let wanted = parsed.details;
-    if (!can(actor.role, 'products.price')) {
-      const rows = await tx.select({ changes: catalogPieces.lineOverrides }).from(catalogPieces).where(eq(catalogPieces.productId, id));
-      if (losesCharges(current, wanted, rows.map((item) => item.changes))) stop('charges_locked', CHARGES_LOCKED_BY_CHANGES);
-      wanted = { ...wanted, lineOverrides: current.lineOverrides };
-    }
-    const details = await checkReferences(tx, wanted, current);
-    if (canonical(current) === canonical(details)) stop('nothing_changed');
-    if (row.state === 'published') {
-      const lost = lostForPublishing(detailsView(current), detailsView(details));
-      if (lost.length) stop('needed_while_published', neededWhilePublishedMessage(lost));
-    }
-    await checkPieceChargesKept(tx, id, current, details);
-    await checkCodeFree(tx, details.code, id);
-    let removedSizes = 0;
-    // Size rows belong to one size list (or to "one size"), so changing the list removes them.
-    if (current.sizeListId !== details.sizeListId) {
-      if (pieceCount > 0 || sizesInUse) stop('sizes_in_use');
-      removedSizes = sizes.length;
-      await removeSizes(tx, sizes.map((size) => size.id), actor.id);
-    }
-    if (restructured) await restructure(tx, id, { state: row.state, method: details.method, tracking: details.tracking }, actor.id);
-    const version = await bumpProduct(tx, row, columns(details), actor.id);
-    await writeTags(tx, id, details);
-    await recordAudit(tx, {
-      userId: actor.id,
-      action: 'product.saved',
-      entityType: 'product',
-      entityId: id,
-      details: { created: false, version, removedSizes, from: canonical(current), to: canonical(details) },
-    });
+    const version = await applyDetails(tx, actor, row, current, parsed.details, neededWhilePublishedMessage);
+    if (version === null) stop('nothing_changed');
     return { ok: true, id, version };
   });
+}
+
+/**
+ * Everything a change of details is checked for, and the write of it: for a full save here and a
+ * field save (product-fields.ts), so the two cannot differ. The caller holds the pricing lock and
+ * has checked that this person may edit the product as it is. `next` is as `parseDraft` gives it.
+ * Returns the new version, or null when nothing would change and nothing was written.
+ */
+export async function applyDetails(
+  tx: AuditTransaction,
+  actor: { id: string; role: string },
+  row: Row,
+  current: ProductDetails,
+  next: ProductDetails,
+  neededMessage: (lost: PublishItem[]) => string,
+): Promise<number | null> {
+  const id = row.id;
+  const pieceCount = await tx.$count(catalogPieces, eq(catalogPieces.productId, id));
+  const sizes = await tx.select().from(catalogProductSizes).where(eq(catalogProductSizes.productId, id));
+  const sizesInUse = sizes.some((size) => isSizeInUse({ quantity: size.quantity, priced: size.priceInput !== null }));
+  const restructured = current.tracking !== next.tracking || current.method !== next.method;
+  if (restructured && structureLocked(row.state, pieceCount, sizesInUse)) stop('structure_locked');
+  let wanted = next;
+  if (!can(actor.role, 'products.price')) {
+    const rows = await tx.select({ changes: catalogPieces.lineOverrides }).from(catalogPieces).where(eq(catalogPieces.productId, id));
+    if (losesCharges(current, wanted, rows.map((item) => item.changes))) stop('charges_locked', CHARGES_LOCKED_BY_CHANGES);
+    wanted = { ...wanted, lineOverrides: current.lineOverrides };
+  }
+  const details = await checkReferences(tx, wanted, current);
+  if (canonical(current) === canonical(details)) return null;
+  if (row.state === 'published') {
+    const lost = lostForPublishing(detailsView(current), detailsView(details));
+    if (lost.length) stop('needed_while_published', neededMessage(lost));
+  }
+  await checkPieceChargesKept(tx, id, current, details);
+  await checkCodeFree(tx, details.code, id);
+  let removedSizes = 0;
+  // Size rows belong to one size list (or to "one size"), so changing the list removes them.
+  if (current.sizeListId !== details.sizeListId) {
+    if (pieceCount > 0 || sizesInUse) stop('sizes_in_use');
+    removedSizes = sizes.length;
+    await removeSizes(tx, sizes.map((size) => size.id), actor.id);
+  }
+  if (restructured) await restructure(tx, id, { state: row.state, method: details.method, tracking: details.tracking }, actor.id);
+  const version = await bumpProduct(tx, row, columns(details), actor.id);
+  await writeTags(tx, id, details);
+  await recordAudit(tx, {
+    userId: actor.id,
+    action: 'product.saved',
+    entityType: 'product',
+    entityId: id,
+    details: { created: false, version, removedSizes, from: canonical(current), to: canonical(details) },
+  });
+  return version;
 }
 
 /** The ids of a product's sizes and pieces. */
@@ -296,12 +319,14 @@ export async function suggestProductCode(
 
 /**
  * A new draft with the same details, silver, sizes (with their weights) and charge changes, under a
- * new code. Prices, quantities and pieces are not copied. Refused while its shop or silver category
+ * new code. `token` is new for each copy the person asks for: a double tap, or a retry, sends it
+ * again and gets the first copy (once.ts). Prices, quantities and pieces are not copied. Refused while its shop or silver category
  * is deactivated.
  */
 export async function copyProduct(
   viewer: Viewer,
   id: string,
+  token: string,
   deps: PricingDeps = defaultDeps(),
 ): Promise<PricingResult<{ id: string; version: number; code: string }>> {
   type Copied = PricingResult<{ id: string; version: number; code: string }>;
@@ -310,38 +335,41 @@ export async function copyProduct(
   return inTransaction<Copied>(deps, async (tx) => {
     const actor = await requireActor(tx, viewer, 'products.edit');
     await takePricingLock(tx);
-    const row = await findRow(tx, id);
-    const source = await detailsOf(tx, row);
-    const [category] = await tx
-      .select({ name: categories.name, active: categories.isActive })
-      .from(categories)
-      .where(eq(categories.id, source.categoryId));
-    // A copy is a new product, which may not take up anything deactivated.
-    if (!category!.active) stop('invalid_category', COPY_CATEGORY_DEACTIVATED);
-    if (source.silverCategoryId) {
-      const [silver] = await tx
-        .select({ active: silverCategories.active })
-        .from(silverCategories)
-        .where(eq(silverCategories.id, source.silverCategoryId));
-      if (!silver!.active) stop('invalid_silver_category', COPY_SILVER_DEACTIVATED);
-    }
-    const code = await freeCode(tx, category!.name);
-    const created = await insertProduct(tx, { ...source, code, name: copyName(source.name, MAX_NAME_LENGTH) }, actor.id);
-    const sizes = await tx
-      .select({ sizeValueId: catalogProductSizes.sizeValueId, weightCentigrams: catalogProductSizes.weightCentigrams })
-      .from(catalogProductSizes)
-      .where(eq(catalogProductSizes.productId, id));
-    if (sizes.length) {
-      await tx.insert(catalogProductSizes).values(sizes.map((size) => ({ ...size, productId: created.id })));
-    }
-    await recordAudit(tx, {
-      userId: actor.id,
-      action: 'product.copied',
-      entityType: 'product',
-      entityId: created.id,
-      details: { copiedFrom: id, version: created.version },
+    const made = await once(tx, { token, userId: actor.id, action: `product.copy:${id}` }, async () => {
+      const row = await findRow(tx, id);
+      const source = await detailsOf(tx, row);
+      const [category] = await tx
+        .select({ name: categories.name, active: categories.isActive })
+        .from(categories)
+        .where(eq(categories.id, source.categoryId));
+      // A copy is a new product, which may not take up anything deactivated.
+      if (!category!.active) stop('invalid_category', COPY_CATEGORY_DEACTIVATED);
+      if (source.silverCategoryId) {
+        const [silver] = await tx
+          .select({ active: silverCategories.active })
+          .from(silverCategories)
+          .where(eq(silverCategories.id, source.silverCategoryId));
+        if (!silver!.active) stop('invalid_silver_category', COPY_SILVER_DEACTIVATED);
+      }
+      const code = await freeCode(tx, category!.name);
+      const created = await insertProduct(tx, { ...source, code, name: copyName(source.name, MAX_NAME_LENGTH) }, actor.id);
+      const sizes = await tx
+        .select({ sizeValueId: catalogProductSizes.sizeValueId, weightCentigrams: catalogProductSizes.weightCentigrams })
+        .from(catalogProductSizes)
+        .where(eq(catalogProductSizes.productId, id));
+      if (sizes.length) {
+        await tx.insert(catalogProductSizes).values(sizes.map((size) => ({ ...size, productId: created.id })));
+      }
+      await recordAudit(tx, {
+        userId: actor.id,
+        action: 'product.copied',
+        entityType: 'product',
+        entityId: created.id,
+        details: { copiedFrom: id, version: created.version },
+      });
+      return { ...created, code };
     });
-    return { ok: true, ...created, code };
+    return { ok: true, ...made };
   });
 }
 
@@ -366,7 +394,14 @@ async function setArchived(viewer: Viewer, target: ProductTarget, archive: boole
     const version = await bumpProduct(
       tx,
       row,
-      { state: archive ? 'archived' : 'draft', publishedAt: null, publishedBy: null },
+      {
+        state: archive ? 'archived' : 'draft',
+        publishedAt: null,
+        publishedBy: null,
+        // What an Undo needs. The clock is read now, not when a long wait for the lock began.
+        archivedFrom: row.state === 'archived' ? null : row.state,
+        archivedAt: archive ? sql`clock_timestamp()` : null,
+      },
       actor.id,
     );
     await recordAudit(tx, {
@@ -386,4 +421,55 @@ export function archiveProduct(viewer: Viewer, target: ProductTarget, deps: Pric
 
 export function restoreProduct(viewer: Viewer, target: ProductTarget, deps: PricingDeps = defaultDeps()): Promise<Saved> {
   return setArchived(viewer, target, false, deps);
+}
+
+/** How long after archiving an Undo is taken. The screen offers it for less, to allow for slow phones. */
+const UNDO_ARCHIVE_SECONDS = 60;
+
+/**
+ * Puts a product just archived back as it was: live only if Publish would take it now, otherwise a
+ * draft. Prices and offers set aside by archiving stay set aside. After the time, `restoreProduct`
+ * brings it back as a draft.
+ */
+export async function undoArchive(
+  viewer: Viewer,
+  target: ProductTarget,
+  deps: PricingDeps = defaultDeps(),
+): Promise<PricingResult<{ id: string; version: number; state: 'draft' | 'published' }>> {
+  type Undone = PricingResult<{ id: string; version: number; state: 'draft' | 'published' }>;
+  // Those who may archive may publish: both are `products.manage`.
+  if (!mayAttempt(viewer, 'products.manage')) return refuse('forbidden');
+  if (!target || typeof target !== 'object') return refuse('invalid_details');
+  const { id, expectedVersion } = target;
+  if (!isId(id)) return refuse('not_found');
+  if (!Number.isSafeInteger(expectedVersion)) return refuse('invalid_details');
+  return inTransaction<Undone>(deps, async (tx) => {
+    const actor = await requireActor(tx, viewer, 'products.manage');
+    await takePricingLock(tx);
+    const row = await findRow(tx, id);
+    if (row.version !== expectedVersion) stop('stale');
+    if (row.state !== 'archived') stop('nothing_changed');
+    // By the database's clock, the one that wrote `archived_at`.
+    const [time] = await tx
+      .select({ inTime: sql<boolean | null>`${catalogProducts.archivedAt} >= clock_timestamp() - make_interval(secs => ${UNDO_ARCHIVE_SECONDS})` })
+      .from(catalogProducts)
+      .where(eq(catalogProducts.id, id));
+    if (!time!.inTime || !row.archivedFrom) stop('undo_expired');
+    const live = row.archivedFrom === 'published' && !(await goLiveProblem(tx, row, deps));
+    const state = live ? ('published' as const) : ('draft' as const);
+    const version = await bumpProduct(
+      tx,
+      row,
+      { state, publishedAt: live ? new Date() : null, publishedBy: live ? actor.id : null, archivedFrom: null, archivedAt: null },
+      actor.id,
+    );
+    await recordAudit(tx, {
+      userId: actor.id,
+      action: 'product.restored',
+      entityType: 'product',
+      entityId: id,
+      details: { version, previousState: row.state, state },
+    });
+    return { ok: true, id, version, state };
+  });
 }

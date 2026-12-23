@@ -16,6 +16,7 @@ import {
  * - a page behind sign-in starts with `openAdminPage(action)`;
  * - a server action behind sign-in starts with `openAdminAction(action)`, or with
  *   `openAdminSessionAction(action)` where the service checks the session again (photo uploads);
+ * - a save the screen makes by itself starts with `openAdminSave(action)`, which never redirects;
  * - the change-password, set-up and code steps start with `requireStep(step)`;
  * - the sign-in page starts with `leaveSignIn()`.
  */
@@ -82,6 +83,24 @@ export async function openAdminAction(action: AdminAction): Promise<AdminActionG
     return { allowed: true, viewer: await requireAdmin(action) };
   } catch (error) {
     return refusedAction(error);
+  }
+}
+
+export type AdminSaveGate =
+  | { allowed: true; viewer: Viewer }
+  | { allowed: false; answer: { status: 'signed_out' } | { status: 'refused'; message: string } };
+
+/**
+ * For a save made while the person types: a redirect would throw away what is on the screen, so an
+ * ended sign-in is answered. The checks are those of `openAdminAction`.
+ */
+export async function openAdminSave(action: AdminAction): Promise<AdminSaveGate> {
+  try {
+    return { allowed: true, viewer: await requireAdmin(action) };
+  } catch (error) {
+    if (!(error instanceof AdminAccessError)) throw error;
+    if (error.outcome === 'sign_in') return { allowed: false, answer: { status: 'signed_out' } };
+    return { allowed: false, answer: { status: 'refused', message: FORBIDDEN_MESSAGE } };
   }
 }
 
