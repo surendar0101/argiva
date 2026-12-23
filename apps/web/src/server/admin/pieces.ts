@@ -156,7 +156,7 @@ export async function addPieces(viewer: Viewer, input: AddPiecesInput, deps: Pri
         weightCentigrams,
       })),
     );
-    const version = await bumpProduct(tx, product, { nextPieceNumber: next });
+    const version = await bumpProduct(tx, product, { nextPieceNumber: next }, actor.id);
     await recordAudit(tx, {
       userId: actor.id,
       action: 'stock.pieces_added',

@@ -6,15 +6,16 @@ import type { Row } from './product-reads';
 
 /** Writes that products.ts, stock.ts and pieces.ts share. Each runs in the caller's transaction. */
 
-/** Goes up one version, only from the version that was read. */
+/** Goes up one version, only from the version that was read, and records who made the change. */
 export async function bumpProduct(
   tx: AuditTransaction,
   row: Row,
-  changes: Partial<typeof catalogProducts.$inferInsert> = {},
+  changes: Partial<typeof catalogProducts.$inferInsert>,
+  actorId: string,
 ): Promise<number> {
   const [updated] = await tx
     .update(catalogProducts)
-    .set({ ...changes, version: sql`${catalogProducts.version} + 1`, updatedAt: sql`now()` })
+    .set({ ...changes, version: sql`${catalogProducts.version} + 1`, updatedAt: sql`now()`, updatedBy: actorId })
     .where(and(eq(catalogProducts.id, row.id), eq(catalogProducts.version, row.version)))
     .returning({ version: catalogProducts.version });
   if (!updated) stop('stale');

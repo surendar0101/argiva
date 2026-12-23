@@ -176,7 +176,7 @@ export async function saveSizes(
         if (calculator) cleared.push(current);
       }
     }
-    const version = await bumpProduct(tx, row);
+    const version = await bumpProduct(tx, row, {}, actor.id);
     await recordAudit(tx, {
       userId: actor.id,
       action: 'stock.sizes_saved',

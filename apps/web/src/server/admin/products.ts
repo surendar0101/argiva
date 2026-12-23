@@ -205,7 +205,7 @@ export async function updateProduct(
       await removeSizes(tx, sizes.map((size) => size.id), actor.id);
     }
     if (restructured) await restructure(tx, id, { state: row.state, method: details.method, tracking: details.tracking }, actor.id);
-    const version = await bumpProduct(tx, row, columns(details));
+    const version = await bumpProduct(tx, row, columns(details), actor.id);
     await writeTags(tx, id, details);
     await recordAudit(tx, {
       userId: actor.id,
@@ -359,7 +359,12 @@ async function setArchived(viewer: Viewer, target: ProductTarget, archive: boole
       await supersedeProductPrices(tx, id, actor.id);
       await supersedeProductOffers(tx, id, actor.id);
     }
-    const version = await bumpProduct(tx, row, { state: archive ? 'archived' : 'draft', publishedAt: null, publishedBy: null });
+    const version = await bumpProduct(
+      tx,
+      row,
+      { state: archive ? 'archived' : 'draft', publishedAt: null, publishedBy: null },
+      actor.id,
+    );
     await recordAudit(tx, {
       userId: actor.id,
       action: archive ? 'product.archived' : 'product.restored',

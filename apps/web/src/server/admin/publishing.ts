@@ -80,11 +80,12 @@ async function setPublished(viewer: Viewer, target: ProductTarget, publish: bool
       if (missing.length) stop('not_ready', notReadyMessage(missing));
       if (deps.production ?? getConfig().appEnv === 'production') await checkNoSamplePhotos(tx, row);
     }
-    const version = await bumpProduct(tx, row, {
-      state: publish ? 'published' : 'draft',
+    const changes = {
+      state: publish ? ('published' as const) : ('draft' as const),
       publishedAt: publish ? new Date() : null,
       publishedBy: publish ? actor.id : null,
-    });
+    };
+    const version = await bumpProduct(tx, row, changes, actor.id);
     await recordAudit(tx, {
       userId: actor.id,
       action: publish ? 'product.published' : 'product.unpublished',

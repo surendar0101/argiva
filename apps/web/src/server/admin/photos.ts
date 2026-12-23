@@ -105,7 +105,7 @@ export async function reorderPhotos(viewer: Viewer, input: ReorderInput, deps: P
     if (!same || !photoIds.every((id) => current.includes(id))) stop('stale');
     if (photoIds.every((id, index) => current[index] === id)) stop('nothing_changed');
     await renumber(tx, photoIds);
-    const version = await bumpProduct(tx, product);
+    const version = await bumpProduct(tx, product, {}, actor.id);
     await recordAudit(tx, {
       userId: actor.id,
       action: 'photo.reordered',
@@ -145,7 +145,7 @@ export async function removePhoto(viewer: Viewer, input: PhotoTarget, deps: Phot
       .returning({ key: catalogPhotoUploads.key });
     await tx.delete(catalogPhotos).where(eq(catalogPhotos.id, photo.id));
     await renumber(tx, await slotIds(tx, photo.productId, photo.pieceId));
-    const version = await bumpProduct(tx, product);
+    const version = await bumpProduct(tx, product, {}, actor.id);
     await recordAudit(tx, {
       userId: actor.id,
       action: 'photo.removed',
@@ -178,7 +178,7 @@ export async function setPhotoAlt(
     const { actor, photo, product } = await editablePhoto(tx, viewer, input.photoId, input.expectedVersion);
     if (photo.alt === alt) stop('nothing_changed');
     await tx.update(catalogPhotos).set({ alt }).where(eq(catalogPhotos.id, photo.id));
-    const version = await bumpProduct(tx, product);
+    const version = await bumpProduct(tx, product, {}, actor.id);
     await recordAudit(tx, {
       userId: actor.id,
       action: 'photo.alt_changed',
