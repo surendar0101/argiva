@@ -219,17 +219,22 @@ describe('the owner command', () => {
     expect(actions).toEqual(['owner_command.password_reset']);
   });
 
-  it('reset-code: removes an Owner authenticator and ends their sessions', async () => {
+  it('reset-code: removes an Owner authenticator, gives a new temporary password and ends their sessions', async () => {
     const [person] = await db.insert(users).values({ email: email('code'), name: 'Code Owner', role: 'owner' }).returning();
+    await db.insert(accounts).values({ userId: person!.id, providerId: 'credential', accountId: person!.id, password: await hashPassword('old password here') });
     await db.insert(twoFactors).values({ userId: person!.id, secret: 'unused', backupCodes: 'unused', verified: true });
     await db.insert(sessions).values({ token: `cmd-code-${counter}`, userId: person!.id, expiresAt: new Date(Date.now() + 60_000) });
     const result = owner(['reset-code', '--email', person!.email]);
     expect(result.status, result.output).toBe(0);
-    expect(result.stdout).not.toMatch(/password/i);
+    const password = passwordIn(result.stdout)!;
+    expect(result.stdout.split(password)).toHaveLength(2); // printed exactly once
+    expect(await verifyPassword({ hash: (await hashOf(person!.id))!, password })).toBe(true);
+    expect((await userByEmail(person!.email))!).toMatchObject({ mustChangePassword: true });
     expect(await db.select().from(twoFactors).where(eq(twoFactors.userId, person!.id))).toHaveLength(0);
     expect(await db.select().from(sessions).where(eq(sessions.userId, person!.id))).toHaveLength(0);
-    const actions = (await db.select().from(auditLogs).where(eq(auditLogs.entityId, person!.id))).map((e) => e.action);
-    expect(actions).toEqual(['owner_command.authenticator_reset']);
+    const entries = await db.select().from(auditLogs).where(eq(auditLogs.entityId, person!.id));
+    expect(entries.map((e) => e.action)).toEqual(['owner_command.authenticator_reset']);
+    expect(entries[0]!.details).toEqual({ via: 'owner_command', withTemporary: true });
   });
 
   it('resets work on Owner accounts only, and refuse unknown emails', async () => {

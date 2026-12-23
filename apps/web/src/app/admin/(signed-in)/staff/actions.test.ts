@@ -100,8 +100,14 @@ describe('staff actions', () => {
     expect(m.resetPassword).not.toHaveBeenCalled();
   });
 
-  it('resets an authenticator', async () => {
-    expect(await resetAuthenticatorAction(form({ userId: 'u2' }))).toMatchObject({ status: 'success' });
+  it('resets an authenticator and returns the new temporary password with the person’s name', async () => {
+    expect(await resetAuthenticatorAction(form({ userId: 'u2', name: 'Ravi' }))).toEqual({ status: 'password', name: 'Ravi', temporaryPassword: 'temp-pass' });
     expect(m.resetAuthenticator).toHaveBeenCalledWith(viewer, { userId: 'u2' });
+  });
+
+  it('will not reset the Owner’s own authenticator, which would sign them out before they saw the password', async () => {
+    expect(await resetAuthenticatorAction(form({ userId: viewer.id }))).toMatchObject({ status: 'error' });
+    expect(await resetAuthenticatorAction(form({ userId: viewer.id.toUpperCase() }))).toMatchObject({ status: 'error' });
+    expect(m.resetAuthenticator).not.toHaveBeenCalled();
   });
 });

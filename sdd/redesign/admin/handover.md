@@ -37,7 +37,7 @@ Good to know:
 
 - Your name, your role and **Sign out** are now behind your initials (**You**).
 - Home is **Today**, Staff is **People**, Playground is **Practice**, Lists is **Size lists and tags**. Old links still open.
-- **Reset authenticator** still leaves the old password working. Until the next change is live: **Reset password** first, then **Reset authenticator**.
+- **Reset authenticator** still leaves the old password working. Until Part 1b (below) is live: **Reset password** first, then **Reset authenticator**.
 
 ### 4. After a day of use
 
@@ -47,3 +47,30 @@ Good to know:
 ### If something is wrong
 
 Nothing in the database changed in this part, so going back is safe: revert the merge on GitHub, or [roll back](../../../docs/runbook.md#7-rollback) the staging service.
+
+## Part 1b: Reset authenticator also replaces the password
+
+Branch: `admin-1b-authenticator-reset`, built on Part 1. Merge Part 1 first.
+
+### What changed
+
+- **People, Reset authenticator** now stops the old password too and shows you a temporary one, once. Before, anyone who knew the old password could have set up their own phone.
+- You can no longer reset your **own** authenticator on that screen, because you would be signed out before you could read the new password. Another Owner does it, or you run the Owner command with `reset-code`, which prints the temporary password. Moving to a new phone by yourself comes in Part 5.
+
+### Push and open the pull request
+
+```sh
+git switch admin-1b-authenticator-reset
+git push -u origin admin-1b-authenticator-reset
+```
+
+Open a pull request into `main`, wait for the checks, then **Create a merge commit**.
+
+### Try it on staging
+
+1. Add a test person in **People** as a **Manager** (a Catalog Editor is never asked for the app) and sign in as them in a private window, up to a working authenticator.
+2. As the Owner, use **Reset authenticator** on them. A temporary password appears.
+3. In the private window, the old password is refused. The temporary one works, asks for a new password, then for the app.
+4. Deactivate the test person.
+
+Nothing in the database changed, so reverting the merge is safe.

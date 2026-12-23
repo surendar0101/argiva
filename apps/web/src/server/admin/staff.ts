@@ -303,22 +303,33 @@ export async function applyPasswordReset(tx: AuditTransaction, userId: string, h
 }
 
 /**
- * Removes a person's authenticator (and its wrong-code count) and ends their sessions; they set up
- * a new one at next sign-in. Their backup codes go with it.
+ * Removes a person's authenticator (with its wrong-code count and backup codes), gives them a new
+ * temporary password (returned once) and ends their sessions. They set up a new authenticator at
+ * next sign-in.
  */
-export async function resetAuthenticator(viewer: Viewer, input: { userId: string }, deps: StaffDeps = defaultDeps()): Promise<StaffResult> {
+export async function resetAuthenticator(
+  viewer: Viewer,
+  input: { userId: string },
+  deps: StaffDeps = defaultDeps(),
+): Promise<StaffResult<{ temporaryPassword: string }>> {
   if (!can(viewer.role, 'staff.manage')) return refuse('forbidden');
+  const temporaryPassword = newTemporaryPassword();
+  const hash = await hashTemporaryPassword(temporaryPassword);
   return asOwner(viewer, input.userId, deps, async (tx, { actor, target }) => {
-    await applyAuthenticatorReset(tx, target!.id);
-    await audit(tx, actor.id, 'staff.authenticator_reset', target!.id);
-    return { ok: true };
+    await applyAuthenticatorReset(tx, target!.id, hash);
+    await audit(tx, actor.id, 'staff.authenticator_reset', target!.id, { withTemporary: true });
+    return { ok: true, temporaryPassword };
   });
 }
 
-/** The reset itself, on a transaction that already holds the person's `users` row. */
-export async function applyAuthenticatorReset(tx: AuditTransaction, userId: string): Promise<void> {
+/**
+ * The reset itself, on a transaction that already holds the person's `users` row. The password
+ * always goes too: without an authenticator it is the only protection, so whoever knew the old one
+ * could set up their own phone.
+ */
+export async function applyAuthenticatorReset(tx: AuditTransaction, userId: string, hash: string): Promise<void> {
   // Never set to true (Task 6 ruling 1); false here undoes any stray library flag.
   await tx.update(users).set({ twoFactorEnabled: false, updatedAt: new Date() }).where(eq(users.id, userId));
   await tx.delete(twoFactors).where(eq(twoFactors.userId, userId));
-  await tx.delete(sessions).where(eq(sessions.userId, userId));
+  await applyPasswordReset(tx, userId, hash);
 }

@@ -9,7 +9,7 @@ export default async function ChangePasswordPage() {
   await requireStep('change_password');
   return (
     <StepShell title="Choose a new password" signedIn>
-      <p>You signed in with a temporary password. Choose your own before you go on.</p>
+      <p>You signed in with a temporary password. Choose your own before you go on. Pick one you have never used here.</p>
       <ChangePasswordForm action={changePasswordAction} />
     </StepShell>
   );

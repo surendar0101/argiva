@@ -593,7 +593,7 @@ The admin is at `<APP_BASE_URL>/admin`. Why it works this way: [ADR 0017](adr/00
 ### Signing in and being signed out
 
 1. Email and password, or Google if configured.
-2. First time, or after a password reset: choose a new password (12 to 128 characters).
+2. First time, or after a password or authenticator reset: choose a new password (12 to 128 characters).
 3. Owner and Manager: first time, set up an authenticator app and save ten backup codes; afterwards, enter the 6-digit code (or a backup code, which works once).
 
 - A person is **signed out after 30 minutes without activity** (accurate to about a minute). Opening admin pages and saving count as activity. Typing in a form, or working in Practice, does not, so unsaved work can be lost.
@@ -621,7 +621,7 @@ All counted in the database, so they apply across all running copies of the site
 
 | What | Limit | What happens | Ends |
 | --- | --- | --- | --- |
-| Wrong passwords for one person (sign-in, authenticator set-up and password change together) | 10 in a row | Password checks refused for **15 minutes**, even with the right password | After 15 minutes, or a password reset |
+| Wrong passwords for one person (sign-in, authenticator set-up and password change together) | 10 in a row | Password checks refused for **15 minutes**, even with the right password | After 15 minutes, or a password or authenticator reset |
 | Wrong authenticator or backup codes for one person | 10 in a row | Code step refused for **15 minutes** | After 15 minutes, or an authenticator reset |
 | Sign-in attempts from one network address | 3 in 10 seconds | "Too many tries" | After a few seconds |
 | Code entries by one person | 5 a minute | "Too many tries" | After a minute |
@@ -635,17 +635,18 @@ Anyone who knows a staff email can lock that person's password for 15 minutes by
 | Problem | What to do |
 | --- | --- |
 | Someone forgot their password, or wants it changed | An Owner: **People → Reset password**. They are signed out and get a temporary password |
-| An Owner needs their own password reset | Another Owner does it, or run the [Owner command](#the-owner-command) with `reset-password`. You cannot reset your own on the People screen |
+| An Owner needs their own password reset | Another Owner does it, or run the [Owner command](#the-owner-command) with `reset-password`. You cannot reset your own password or authenticator on the People screen |
 | Someone lost their phone but has backup codes | On the code screen, use a backup code |
-| Phone lost and no backup codes, or **all backup codes used** | An Owner: **People → Reset authenticator** (read the warning below). They set it up again and get new codes. There is no way to make new backup codes only |
-| The only Owner lost their phone and codes | Owner command with `reset-code` |
-| A password or phone may be in the wrong hands | **Reset password** first, then **Reset authenticator** (each signs them out), or deactivate them |
+| Phone lost and no backup codes, or **all backup codes used** | An Owner: **People → Reset authenticator**. They get a temporary password from you, choose a new one, set up the app again and get new codes. There is no way to make new backup codes only |
+| The only Owner lost their phone and codes | Owner command with `reset-code`. It prints a temporary password once |
+| The only Owner wants to move to a new phone | Same: Owner command with `reset-code` |
+| A password or phone may be in the wrong hands | **Reset authenticator**: it replaces the password too and signs them out. For a Catalog Editor use **Reset password** instead: they are never asked to set the app up again, so removing it only takes protection away. Or deactivate them. If they sign in with Google, they must secure that account too |
 
-**Warning, until this is fixed:** **Reset authenticator** leaves the old password working, and whoever signs in with it sets up the new authenticator. If anyone else may know the password, **Reset password** first, then **Reset authenticator**.
+**Reset authenticator also replaces the password.** Without an authenticator the password is the only protection, so the old one stops working and you get a temporary one, shown once. Call the person first to be sure the request is really theirs, and give them the password in person or by phone. **Ask them to choose a password they have never used here:** the site cannot yet refuse an old one, and a stolen old password would work again.
 
 **Changing your own password** is only offered at the forced step, after a temporary password. At any other time, ask another Owner to reset it, or use the Owner command.
 
-Before the first authenticator code is confirmed, the password is the only protection: whoever signs in first sets up the authenticator. If someone else may have done that, reset both the password and the authenticator.
+Before the first authenticator code is confirmed, the password is the only protection: whoever signs in first sets up the authenticator. If someone else may have done that, use **Reset authenticator**.
 
 ### The Owner command
 
@@ -657,7 +658,7 @@ New temporary password for an Owner:
 npx --loglevel=error pnpm@12.16.1 owner-account reset-password --email <OWNER_EMAIL>
 ```
 
-Remove an Owner's authenticator, so they can set up a new one:
+Remove an Owner's authenticator, so they can set up a new one. This also replaces their password and prints a temporary one, once:
 
 ```sh
 npx --loglevel=error pnpm@12.16.1 owner-account reset-code --email <OWNER_EMAIL>
@@ -742,9 +743,9 @@ To change it:
    ```
 
 3. Re-run the latest deploy, then [confirm the new version is serving](#confirm-a-new-version-is-serving). Until it is, running copies may still use the old value.
-4. Run `owner-account reset-code` for one Owner.
-5. That Owner signs in, sets up their authenticator, and uses **People → Reset authenticator** for **every** other person who had one, including other Owners.
-6. Each of them signs in with their password and sets up again.
+4. Run `owner-account reset-code` for one Owner. It prints a temporary password once.
+5. That Owner signs in with it, chooses a new password, sets up their authenticator, and uses **People → Reset authenticator** for **every** other person who had one, including other Owners.
+6. Give each of them their temporary password. They sign in with it, choose a new one and set up again.
 
 #### Confirm a new version is serving
 

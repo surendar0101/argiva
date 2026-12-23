@@ -20,7 +20,7 @@ export function TemporaryPassword({ name, password, onDone }: { name: string; pa
       <p className={styles.secret}>{password}</p>
       <p>
         It is shown only once. Give it to them in person or by phone. They must choose their own password when they first
-        sign in with it.
+        sign in with it. Ask them not to use an old one again.
       </p>
       <Button variant="outline" onClick={onDone}>
         Done
