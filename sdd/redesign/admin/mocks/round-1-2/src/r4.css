@@ -1,0 +1,134 @@
+/* Round 4: Products list and Prices. Layout and component rules only. Colours come from the Hallmark tokens, never hex. */
+
+/* ----- Products list ----- */
+.r4n{font-family:var(--font-num);font-variant-numeric:tabular-nums lining-nums;font-weight:700;margin-left:2px}
+.r4find{display:flex;gap:8px;align-items:center}
+.r4find .field{flex:1;min-width:0}
+.r4top{background:var(--bg)}
+.app--computer .r4top{padding-bottom:4px}
+.r4sum{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
+.app--phone .r4sum{padding:2px 0 4px}
+.r4line{font-size:14px;color:var(--ink-soft);font-weight:600;flex:1;min-width:0}
+.r4tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0 8px}
+.r4tools .grow{flex:1}
+.r4act{display:flex;gap:6px;flex-wrap:wrap;padding:2px 0 6px}
+.r4act .chip{display:inline-flex;align-items:center;gap:6px}
+.r4act .chip .ico{width:16px;height:16px}
+.r4selbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;padding:6px 12px;background:var(--surface);border:1.5px solid var(--ink);margin:4px 0}
+.r4tm{flex-basis:100%;font-size:15px}
+.r4tm .link{min-height:44px}
+.r4box{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:1.5px solid var(--ink);border-radius:var(--r-panel);background:var(--field-bg)}
+.r4box.on{background:var(--ink);color:var(--surface)}
+.r4box .ico{width:16px;height:16px}
+.r4tkb{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0;background:transparent;border:0}
+.r4tkb.off{opacity:.45}
+.prow .r4box{margin-right:-2px}
+.prow .r4d,.r4d{font-size:13px;color:var(--ink-soft)}
+.prow .pend{margin-top:0}
+.prow.arch{color:var(--ink-soft)}
+.prow .end .was,.was{color:var(--ink-soft);font-size:13px}
+.r4now{color:var(--ink)}
+.thumb.nophoto{background:transparent;border:1.5px dashed var(--field);font-size:9px}
+.prow .thumb{width:48px;height:48px}
+td.ph{width:56px;padding:0 4px 0 12px}
+td.tk,th.tk{width:52px;padding:0 0 0 4px}
+td.ph .thumb{width:40px;height:40px}
+tr.arch td{color:var(--ink-soft)}
+td .nmc{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}
+td .nmc .nm{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:420px}
+.sub2{font-size:13px;color:var(--ink-soft)}
+.r4off{display:block;font-size:13px;color:var(--ink-soft);font-weight:400}
+.app--computer table td{height:var(--row-table)}
+.app--computer table tbody td{padding-top:4px;padding-bottom:4px}
+td.chg{font-size:14px;color:var(--ink-soft);white-space:nowrap}
+.r4by{display:inline-block;margin-left:4px;font-weight:700}
+.r4pager{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 0 16px}
+.r4err{padding:24px 0;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.r4arch{flex-basis:100%}
+.r4bulk{justify-content:space-between;gap:8px}
+.r4bulk .r4cnt{flex:1;min-width:0;font-size:15px}
+.app--phone .r4bulk .btn{padding:0 10px;font-size:15px}
+.r4opt{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:0 4px;background:none;border:0;border-bottom:1px solid var(--hair);text-align:left;font-size:17px}
+.r4radio{flex:none;width:22px;height:22px;border:1.5px solid var(--ink);border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
+.r4radio.on::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--ink)}
+.sheet.dialog.right.narrow{width:360px}
+
+/* ----- Prices ----- */
+.seg4{display:flex;gap:8px;flex-wrap:wrap;padding:6px 0 8px}
+.seg4 .chip{flex:1;min-width:0;white-space:nowrap}
+.stepbar.s3 ol{grid-template-columns:repeat(3,minmax(0,1fr))}
+.r4intro{padding:4px 0 8px;font-size:15px}
+.r4rates{display:flex;flex-direction:column;gap:8px}
+.r4rate{display:flex;flex-direction:column;gap:6px;padding:10px 12px;background:var(--surface);border:1px solid var(--hair)}
+.r4rate.off{opacity:.8}
+.r4rate .rs{display:flex;flex-direction:column;gap:2px}
+.r4rate .rn{display:flex;flex-direction:column;gap:4px;font-weight:600}
+.r4rate .pre{position:relative;display:block}
+.r4rate .pre>span{position:absolute;left:12px;top:0;line-height:44px;font-weight:600}
+.r4rate .pre input{padding-left:30px}
+.r4rate .ru{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;justify-content:space-between}
+.r4rb{font-weight:600;font-size:15px;min-height:20px}
+.r4big{font-size:15px;font-weight:700}
+.app--computer .r4rate{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);align-items:center;gap:16px}
+.r4auto{padding:6px 12px;margin:4px 0;background:var(--surface);border:1.5px dashed var(--ink);font-weight:600}
+.r4filt{display:flex;gap:8px;flex-wrap:wrap;padding:4px 0}
+.r4filt .field{flex:1;min-width:140px}
+.r4list{background:var(--surface);border-top:1px solid var(--hair);margin-top:4px}
+.r4row{display:flex;align-items:flex-start;gap:6px;padding:6px 8px 6px 0;min-height:72px;border-bottom:1px solid var(--hair)}
+.r4row .mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;padding-top:6px}
+.r4row .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r4mv{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px}
+.r4diff{font-size:14px;color:var(--ink-soft);font-weight:600}
+.r4flag{display:inline-block;font-size:13px;font-weight:700;color:var(--needs);letter-spacing:.02em}
+.r4why{align-self:center;min-width:44px;min-height:44px;flex:none}
+.r4kseg{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0}
+.r4kseg .chip{padding:0 10px;font-size:14px}
+.r4row .pend{margin:0}
+.app--computer .r4row{display:grid;grid-template-columns:52px minmax(0,1.6fr) 90px 90px minmax(150px,1fr) 56px;align-items:center;gap:8px;padding:2px 8px 2px 4px;min-height:56px}
+.app--computer .r4row .mid{padding-top:0}
+.app--computer .r4row .r4c-d{display:flex;flex-direction:column;gap:2px}
+.app--computer .r4row.r4hd{min-height:40px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);border-bottom:1.5px solid var(--ink);position:sticky;top:0;background:var(--surface);z-index:1}
+.r4foot{justify-content:space-between}
+.r4amt{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0}
+.r4amt .r4amtf{width:110px;flex:none}
+.r4seg{display:flex;gap:4px}
+.r4seg .chip{min-width:56px;padding:0 12px}
+.r4rb2{min-height:22px;font-weight:600;font-size:15px;padding:2px 0}
+.r4from{padding:6px 12px;background:var(--surface);border:1.5px solid var(--ink);margin:4px 0;font-weight:600}
+.r4ty{width:100%;max-width:130px;margin-top:2px}
+.app--computer .r4ty{margin-top:0}
+.r4left{padding:4px 0}
+.r4orow{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--hair);flex-wrap:wrap;min-height:64px}
+.r4orow .mid{flex:1;min-width:180px;display:flex;flex-direction:column;gap:2px}
+.r4orow .nm{font-weight:600}
+.r4ost{font-weight:700;font-size:15px}
+.r4ost[data-st=running]{color:var(--live)}
+.r4ost[data-st=upcoming]{color:var(--waiting)}
+.r4ost[data-st=ended]{color:var(--ink-soft)}
+
+/* why? sheet and the sums */
+.r4sr{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--hair)}
+.r4sr.tot,.r4sr.fin{font-weight:700;border-bottom-color:var(--ink)}
+.r4was,.r4hand,.r4off2{padding-top:10px;color:var(--ink-soft)}
+.r4prev{display:flex;flex-direction:column}
+.r4repl{padding-top:8px;font-weight:600}
+.r4pct{position:relative;display:block}
+.r4pct>span{position:absolute;right:12px;top:0;line-height:44px;font-weight:600}
+.r4pct input{padding-left:12px;padding-right:30px}
+.form .r4pct>span,.form .r4pct span{left:auto;right:12px}
+.form .r4pct input{padding-left:12px;padding-right:30px}
+td .r4d,td .pend{display:block}
+.r4batch .btn-row{padding-top:2px}
+.r4bl{margin-bottom:12px}
+.r4bigl .link{min-height:44px}
+.pcr.is-hit{background:var(--sel-bg);box-shadow:inset 4px 0 0 var(--mark)}
+
+.r4linebtn{display:flex;align-items:center;min-height:44px;background:none;border:0;padding:0;text-align:left;font-weight:600;text-decoration:underline;text-underline-offset:3px;color:var(--ink)}
+
+/* B10: three part switches fit at 390 px without crowding */
+
+.frame--phone .seg4{gap:6px}.frame--phone .seg4 .chip{padding-left:6px;padding-right:6px;font-size:14px}
+/* B1: a waiting batch listed on Today (computer side panel) */
+.r4bt{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.r4batch-link{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:44px;padding:8px 12px;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--hair)}
+.r4batch-link .who{color:var(--ink-soft);font-size:13px}

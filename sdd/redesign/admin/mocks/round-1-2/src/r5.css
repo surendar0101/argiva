@@ -1,0 +1,96 @@
+/* Round 5: the other screens. Layout only; every colour is a token from theme-hallmark.css (no hex here). */
+.r5grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.check .r5grow{display:block}
+.r5needs.skel{animation:none;gap:0;padding:0}
+.r5wait{display:flex;align-items:center;gap:14px;min-height:60px;padding:6px 12px;background:var(--surface);border-bottom:1px solid var(--hair);animation:pulse var(--pulse) ease-in-out infinite}
+.r5wait .lbl{flex:1}
+.r5wait .skel-stamp{width:40px;height:34px}
+.r5wait .bar{display:block;height:14px;width:60%;background:var(--skel)}
+.r5cause{display:block;font-size:14px;color:var(--ink-soft);font-weight:400}
+.need .num.r5frac{font-size:20px}
+.r5off{padding:8px 0 0;font-weight:600}
+.r5glance{padding:8px 0}
+.r5rl{padding-top:12px}
+.r5b1{width:44px;height:30px}
+.r5b2{display:block;width:70%}
+.r5chips{padding-top:12px}
+.r5flag{font-weight:600;color:var(--needs)}
+.req s{color:var(--ink-soft)}
+.req.r5struck .req-top{text-decoration:line-through;color:var(--ink-soft)}
+.r5done{font-weight:700;letter-spacing:.06em}
+.r5take{padding:12px 0}
+.r5head{padding:8px 0}
+.r5rows{margin-top:4px}
+.r5row{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:8px 12px;background:var(--surface);border:0;border-bottom:1px solid var(--hair);text-align:left}
+.r5row .r5sub,.r5look .r5sub{font-size:14px;color:var(--ink-soft)}
+.r5row .pend{margin:0}
+.r5end{flex:none;text-align:right;font-size:14px;color:var(--ink-soft)}
+.r5offrow strong,.r5offrow .r5sub{color:var(--ink-soft)}
+.r5needsword{font-size:14px;font-weight:700;color:var(--needs)}
+.r5foot{padding:16px 0}
+.r5slot{padding-top:12px}
+:root[data-future5] [data-future=shopcat]{display:flex!important}
+.sheet.dialog.right.r5side{width:480px}
+.r5charge{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:8px;border-bottom:1px solid var(--hair)}
+.r5charge .field{flex:1 1 90px;width:auto;min-width:0}
+.r5charge .field:first-child{flex-basis:100%}
+.r5charge .icon-btn{flex:none}
+.r5sw{display:flex;align-items:center;gap:8px}
+.r5sw label{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:44px;flex:1}
+.r5sw input{width:22px;height:22px;accent-color:var(--ink)}
+.r5ask{padding:8px 12px;border:1.5px solid var(--ink);border-radius:var(--r-panel)}
+.r5sect{padding:16px 0;border-bottom:1px solid var(--hair);max-width:640px}
+.r5sect h2{font-size:18px;padding-bottom:8px}
+.r5read{font-size:17px}
+.r5look{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid var(--hair)}
+.r5sw5{flex:none;display:flex;border:1.5px solid var(--field)}
+.r5sw5 i{width:14px;height:36px;background:var(--thumb-bg)}
+.r5sw5 i:nth-child(2){background:var(--mark)}
+.r5sw5 i:nth-child(3){background:var(--band-bg)}
+.r5sw5[data-look5=warm] i:nth-child(1){background:var(--sel-bg)}
+.r5sw5[data-look5=bold] i:nth-child(1){background:var(--band-bg)}
+.r5sw5[data-look5=bold] i:nth-child(3){background:var(--vband-bg)}
+.r5pband{padding:8px 12px;background:var(--vband-bg);color:var(--vband-fg);font-weight:600}
+.r5shop{margin:8px 0;padding:16px;background:var(--shop-bg);color:var(--shop-ink);border:1.5px solid var(--field)}
+.r5tile{height:120px;background:var(--shop-thumb-bg);margin:8px 0}
+.r5shop[data-look5=warm] h3{font-style:italic}
+.r5shop[data-look5=bold] h3{text-transform:uppercase;letter-spacing:.2em}
+.r5chips .chip{flex:1 1 auto}
+.frame--phone .r5chips{gap:6px}
+/* Round 5 part B */
+:root[data-future5] [data-future=orders]{display:flex!important}
+.r5titlerow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.r5titlerow .h1{min-width:0}
+.r5titlerow .qbtn{flex:none}
+.r5hbar{display:flex;align-items:center;gap:10px;padding:8px 0}
+.r5jumps .chip{min-height:44px}
+.r5tags{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0 0 8px}
+.r5tags li{padding:6px 12px;border:1.5px solid var(--field);border-radius:var(--r-panel);overflow-wrap:anywhere}
+.r5vals{list-style:none;margin:0;padding:0}
+.r5val{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--hair)}
+.r5val .field{flex:1;width:auto;min-width:0}
+.r5val .icon-btn,.r5val .btn{flex:none}
+.r5val [aria-disabled=true]{opacity:.4}
+.r5addrow{display:flex;align-items:flex-end;gap:8px}
+.r5addrow label{flex:1;min-width:0}
+.r5person{align-items:flex-start}
+.r5you{font-size:14px;font-weight:400;color:var(--ink-soft)}
+.r5roles{display:flex;flex-direction:column;gap:6px}
+.r5role{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:52px}
+.r5role span{font-size:14px;font-weight:400}
+.r5pw{font-size:20px;padding:12px;border:1.5px dashed var(--ink);user-select:all;overflow-wrap:anywhere}
+.r5hf{padding:8px 0 0}
+.r5wrapchips{display:flex;flex-wrap:wrap;gap:6px}
+.r5wrapchips .chip{min-width:44px;min-height:44px}
+.r5dates{display:flex;flex-wrap:wrap;gap:12px;padding-top:8px}
+.r5hist{list-style:none;margin:12px 0 0;padding:0}
+.r5ev{display:flex;align-items:flex-start;gap:10px;min-height:56px;padding:8px 0;border-bottom:1px solid var(--hair)}
+.r5ev .r5grow{align-items:flex-start}
+.r5time{flex:none;width:52px;font-size:13px}
+.r5batch{display:flex;flex-direction:column;font-size:13px}
+.r5search{padding-top:12px;max-width:640px}
+.r5topic{font-size:17px;line-height:1.5}
+.r5refused{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin-top:16px;padding:20px 16px;border:1.5px solid var(--ink);border-radius:var(--r-panel);max-width:480px}
+.r5big{font-size:20px;font-weight:700}
+.actionbar:has(.r5ask){flex-wrap:wrap}
+.actionbar .r5ask{flex-basis:100%}

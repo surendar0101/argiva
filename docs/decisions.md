@@ -44,5 +44,9 @@ Short index of decisions. Details, options and consequences are in [docs/adr/](a
 - 11 December 2026: search forgives spelling slips with PostgreSQL `pg_trgm`, and filters live in the page address ([ADR 0023](adr/0023-search-and-filters.md)).
 - 12 December 2026: the product page reads a piece and its neighbours in two database waits, adds to the bag through one shared rule, and keeps sample photos out of public previews and structured data in production ([ADR 0024](adr/0024-product-page.md)).
 
+## Admin redesign
+- 14 December 2026: the admin redesign comes first; the shop's bag and checkout (redesign Part 4) move later, with payment and delivery. Nothing is moved from staging to production. Admin sign-in: a browser stays trusted for 8 hours after the code, sign-in ends after 8 hours, idle sign-out after 60 minutes.
+- 14 December 2026: the architecture and every critical workflow will be written down once the architecture is mature; until then ADRs, READMEs and the runbook stay current.
+
 ## Open owner items
 Legal name, address and grievance officer contact; flat shipping fee; shipping aggregator; GST rate and number confirmation; how long to keep the audit log and, once the production Cloud Run address is known, putting it in the Worker's production setting (the restriction of direct Cloud Run access is built: ADR 0020); Razorpay account status; support email/phone and WhatsApp number; trademark search.
