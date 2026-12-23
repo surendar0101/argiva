@@ -125,7 +125,7 @@ test('the Owner uploads photos, arranges them and publishes', async ({ page, db 
   await accessible(page);
 
   await page.goto('/admin/products?filter=published');
-  const card = page.getByRole('listitem', { name: product!.name });
+  const card = page.getByRole('row').filter({ hasText: product!.name });
   await expect.poll(() => card.locator('img').evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBe(400);
   await accessible(page);
 

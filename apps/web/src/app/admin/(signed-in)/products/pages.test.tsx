@@ -20,6 +20,8 @@ const m = vi.hoisted(() => ({
   openAdminPage: vi.fn(),
   getProduct: vi.fn(),
   listProducts: vi.fn(),
+  listProductPage: vi.fn(),
+  countProducts: vi.fn(),
   listShopCategories: vi.fn(),
   listCategories: vi.fn(),
   listLists: vi.fn(),
@@ -69,7 +71,11 @@ vi.mock('./photo-actions', () => ({
   savePhotoAltAction: vi.fn(),
 }));
 vi.mock('./publish-actions', () => ({ publishProductAction: vi.fn(), unpublishProductAction: vi.fn() }));
+vi.mock('../../../../server/admin/product-list', () => ({ listProductPage: m.listProductPage, countProducts: m.countProducts, findPiece: vi.fn() }));
+vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ get: () => undefined }) }));
+vi.mock('./list-actions', () => ({ loadMoreAction: vi.fn(), findPieceAction: vi.fn(), countProductsAction: vi.fn() }));
 vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
   notFound: () => {
     throw new Error('NOT FOUND');
   },
@@ -103,6 +109,8 @@ beforeEach(() => {
   found();
   m.photoStorage.mockReturnValue({});
   m.listProducts.mockResolvedValue({ ok: true, products: [] });
+  m.listProductPage.mockResolvedValue({ ok: true, rows: [], next: null, total: 0 });
+  m.countProducts.mockResolvedValue({ ok: true, counts: {} });
   m.listShopCategories.mockResolvedValue({ ok: true, categories: choices.categories });
   m.listCategories.mockResolvedValue({ ok: true, categories: [silver] });
   m.listLists.mockResolvedValue({ ok: true, sizeLists: choices.sizeLists, occasions: choices.occasions, styles: choices.styles });
@@ -150,7 +158,7 @@ describe('product pages', () => {
     render(await page());
     expect(m.openAdminPage).toHaveBeenCalledWith(action);
     expect(screen.getByRole('heading', { level: 1, name: 'You cannot open this page' })).toBeInTheDocument();
-    for (const read of [m.getProduct, m.listProducts, m.listLists, m.listCategories, m.getLowStockLimit]) {
+    for (const read of [m.getProduct, m.listProducts, m.listProductPage, m.countProducts, m.listLists, m.listCategories, m.getLowStockLimit]) {
       expect(read).not.toHaveBeenCalled();
     }
   });
@@ -175,19 +183,21 @@ describe('product pages', () => {
     await expect(DetailsPage(at)).rejects.toThrow('NOT FOUND');
   });
 
-  it('lists products with their code, state and warnings, and searches with a filter', async () => {
-    m.listProducts.mockResolvedValue({
-      ok: true,
-      products: [{ id: 'p1', code: 'K-1', name: 'Kada', categoryName: 'Rings', state: 'draft', tracking: 'piece', method: 'calculator', waitingPrice: true, lowStock: true, onOffer: true }],
-    });
+  it('reads the first page for the address, with the chips and counts for it', async () => {
     await list({ search: 'ka', filter: 'low_stock' });
-    expect(m.listProducts).toHaveBeenCalledWith(expect.anything(), { search: 'ka', filter: 'low_stock' });
-    const card = within(screen.getByRole('listitem', { name: /Kada/ }));
-    expect(card.getByRole('link', { name: 'Kada' })).toHaveAttribute('href', '/admin/products/p1');
-    for (const words of ['K-1', 'Rings', 'Draft', 'Waiting for a price', 'Low stock', 'On offer']) expect(card.getByText(words)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Low stock' })).toHaveAttribute('aria-current', 'true');
-    expect(screen.getByLabelText('Search by name or code')).toHaveValue('ka');
-    expect(screen.getByRole('link', { name: 'Add a product' })).toBeInTheDocument();
+    const asked = { q: 'ka', chip: 'low_stock', sort: 'changed', categoryIds: [], silver: [], noPhoto: false };
+    expect(m.listProductPage).toHaveBeenCalledWith(expect.anything(), asked);
+    expect(m.countProducts).toHaveBeenCalledWith(expect.anything(), asked);
+    expect(screen.getByRole('searchbox', { name: 'Search name or code' })).toHaveValue('ka');
+    expect(screen.getByRole('link', { name: /^Low stock/ })).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('keeps the screen when the products cannot be counted or read', async () => {
+    m.listProductPage.mockResolvedValue({ ok: false, reason: 'unavailable', message: 'Something went wrong.' });
+    m.countProducts.mockRejectedValue(new Error('down'));
+    await list();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load products.');
+    expect(screen.getByRole('searchbox', { name: 'Search name or code' })).toBeInTheDocument();
   });
 
   it('says on Lists which products the low-stock limit can show', async () => {
@@ -199,8 +209,8 @@ describe('product pages', () => {
 
   it('ignores a filter it does not know', async () => {
     await list({ filter: 'everything' });
-    expect(m.listProducts).toHaveBeenCalledWith(expect.anything(), {});
-    expect(screen.getByText(/No products/)).toBeInTheDocument();
+    expect(m.listProductPage).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ chip: 'all' }));
+    expect(screen.getByText('No products yet.')).toBeInTheDocument();
   });
 
   it('shows the five steps, each openable, and the generated label', async () => {
@@ -401,24 +411,6 @@ describe('product pages', () => {
     expect(screen.getByText(/Photo uploads are switched off/)).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Kada' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Add photos')).not.toBeInTheDocument();
-  });
-
-  it('shows the main photo and the published state in the list, and filters by it', async () => {
-    m.listProducts.mockResolvedValue({
-      ok: true,
-      products: [{ id: 'p1', code: 'K-1', name: 'Kada', categoryName: 'Rings', state: 'published', tracking: 'piece', method: 'calculator', waitingPrice: false, lowStock: false, photo: complete.photos[0] }],
-    });
-    const { container } = await list({ filter: 'published' });
-    expect(m.listProducts).toHaveBeenCalledWith(expect.anything(), { filter: 'published' });
-    const card = within(screen.getByRole('listitem', { name: /Kada/ }));
-    expect(card.getByText('Published')).toBeInTheDocument();
-    const image = container.querySelector('img')!;
-    expect(image).toHaveAttribute('src', complete.photos[0]!.src);
-    expect(image).toHaveAttribute('width', '400');
-    expect(image).toHaveAttribute('height', '300');
-    // Beside the name, so it is not read out again.
-    expect(image).toHaveAttribute('alt', '');
-    expect(screen.getByRole('link', { name: 'Published' })).toHaveAttribute('aria-current', 'true');
   });
 
   it('offers a Catalog Editor copy but not archive', async () => {

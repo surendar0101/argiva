@@ -22,6 +22,8 @@ export function Sheet({
   triggerLabel,
   triggerClass,
   current,
+  panelClass,
+  onOpen,
   children,
 }: {
   title: string;
@@ -30,6 +32,9 @@ export function Sheet({
   triggerLabel?: string;
   triggerClass: string | undefined;
   current?: boolean;
+  /** Places the dialog elsewhere than the usual bottom or middle. */
+  panelClass?: string | undefined;
+  onOpen?: () => void;
   children: ReactNode;
 }) {
   const hydrated = useHydrated();
@@ -79,6 +84,7 @@ export function Sheet({
           dialog.current?.showModal();
           closeButton.current?.focus();
           setOpen(true);
+          onOpen?.();
         }}
       >
         {trigger}
@@ -86,7 +92,7 @@ export function Sheet({
       <dialog
         ref={dialog}
         id={id}
-        className={styles.sheet}
+        className={panelClass ? `${styles.sheet} ${panelClass}` : styles.sheet}
         aria-labelledby={`${id}-title`}
         onClose={() => {
           setOpen(false);

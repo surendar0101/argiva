@@ -2,12 +2,22 @@ import { can, changeMode } from '@argiva/domain';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { sizeName, STATE_LABELS, TRACKING_LABELS } from '../../../lib/product-labels';
+import type { ListChip } from '../../../server/admin/product-list';
 import type { ProductFilter, ProductSummary } from '../../../server/admin/product-reads';
 import styles from '../admin.module.css';
 import { LinkPending } from '../frame/waiting';
 
 /** How many of each list Today shows; the rest are on the Products screen. */
 const SHOWN = 5;
+
+/** The chip of the Products screen that holds each list. */
+const CHIP: Record<ProductFilter, ListChip> = {
+  draft: 'draft',
+  published: 'live',
+  waiting_price: 'needs_price',
+  low_stock: 'low_stock',
+  archived: 'archived',
+};
 
 function ProductList({
   title,
@@ -57,7 +67,7 @@ function ProductList({
           </ul>
           {products.length > SHOWN ? (
             <p className={styles.links}>
-              <Link href={`/admin/products?filter=${filter}`}>See all {products.length} {all} in Products<LinkPending /></Link>
+              <Link href={`/admin/products?chip=${CHIP[filter]}`}>See all {products.length} {all} in Products<LinkPending /></Link>
             </p>
           ) : null}
         </>

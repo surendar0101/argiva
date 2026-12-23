@@ -1,0 +1,640 @@
+/* The staff product list. Round 4 sections 2.1 to 2.7 and look spec 4; --admin-* tokens only. Phone
+   first; from 48rem, where the side menu takes over, the rows become a table. */
+
+:global(main):has(> * > .screen) {
+  max-width: 75rem;
+}
+
+.screen {
+  min-width: 0;
+}
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-block: 8px 4px;
+  background: var(--admin-bg);
+}
+
+.find {
+  position: relative;
+  display: flex;
+}
+
+.field {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 40px 0 12px;
+  border: 1.5px solid var(--admin-field);
+  border-radius: var(--admin-r-field);
+  background: var(--admin-field-bg);
+  color: var(--admin-ink);
+  font: inherit;
+}
+
+.field::placeholder {
+  color: var(--admin-ink-soft);
+  opacity: 1;
+}
+
+.spinner {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--admin-hair);
+  border-top-color: var(--admin-ink);
+  border-radius: 50%;
+}
+
+.chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  /* Room for a focus ring, which the scrolling would otherwise cut off. */
+  padding: 8px 6px;
+  margin-inline: -6px;
+  scrollbar-width: none;
+}
+
+.chip,
+.button,
+.primary,
+.choice,
+.summaryButton {
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1.5px solid var(--admin-field);
+  border-radius: var(--admin-r-btn);
+  background: var(--admin-surface);
+  color: var(--admin-ink);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip[aria-current],
+.choice[aria-pressed='true'] {
+  border-color: var(--admin-ink);
+  background: var(--admin-ink);
+  color: var(--admin-surface);
+}
+
+.button {
+  border-color: var(--admin-ink);
+  font-weight: 600;
+}
+
+.primary {
+  border-color: var(--admin-btn-primary-bg);
+  background: var(--admin-btn-primary-bg);
+  color: var(--admin-btn-primary-fg);
+  font-weight: 600;
+}
+
+.chip[aria-disabled],
+.button[aria-disabled] {
+  border-style: dashed;
+  background: var(--admin-btn-disabled-bg);
+  color: var(--admin-btn-disabled-fg);
+  cursor: not-allowed;
+}
+
+.count {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.summaryButton {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.summary {
+  margin-inline-start: auto;
+  color: var(--admin-ink-soft);
+  font-weight: 600;
+}
+
+.active {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-block: 2px 6px;
+}
+
+.still {
+  margin: 0;
+  color: var(--admin-ink-soft);
+}
+
+.band {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border: 1.5px dashed var(--admin-ink);
+  font-weight: 600;
+}
+
+/* Rows. */
+.table {
+  display: block;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--admin-surface);
+}
+
+.table thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.table tbody {
+  display: block;
+}
+
+.table tbody tr {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) minmax(0, auto);
+  grid-template-rows: auto auto 1fr;
+  grid-template-areas:
+    'photo product price'
+    'photo state stock'
+    'photo state stock';
+  column-gap: 12px;
+  row-gap: 2px;
+  min-height: 64px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--admin-hair);
+}
+
+.table td {
+  min-width: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.table td[data-col='photo'] {
+  grid-area: photo;
+  align-self: center;
+}
+
+.table td[data-col='product'] {
+  grid-area: product;
+}
+
+.table td[data-col='state'] {
+  grid-area: state;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.table td[data-col='price'] {
+  grid-area: price;
+  max-width: 9rem;
+  text-align: right;
+}
+
+.table td[data-col='stock'] {
+  grid-area: stock;
+  text-align: right;
+}
+
+.table td[data-col='changed'] {
+  display: none;
+}
+
+.table tbody tr[data-archived] {
+  color: var(--admin-ink-soft);
+}
+
+/* The row last opened: a tint and a bar, so it does not rest on colour alone. */
+.table tbody tr[data-marked] {
+  background: var(--admin-sel-bg);
+  box-shadow: inset 4px 0 0 var(--admin-mark);
+}
+
+/* The name is the link, stretched over its row. */
+.open {
+  display: block;
+  /* 44 px to measure and to hit, without making the row taller. */
+  margin-block: -11px;
+  padding-block: 11px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.table .open:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.table tbody tr:has(.open:focus-visible) {
+  outline: 2px solid var(--admin-focus);
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 6px var(--admin-focus-halo);
+}
+
+.name {
+  display: block;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta,
+.note {
+  font-size: 0.8125rem;
+  color: var(--admin-ink-soft);
+}
+
+.note {
+  display: block;
+  margin: 0;
+}
+
+s.note {
+  display: inline;
+}
+
+.code {
+  font-family: var(--admin-font-mono);
+  font-size: 0.75rem;
+}
+
+.price {
+  font-family: var(--admin-font-num);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 600;
+}
+
+.note .price {
+  font-size: inherit;
+}
+
+.low {
+  color: var(--admin-needs);
+  font-weight: 700;
+}
+
+.by {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--admin-r-panel);
+  object-fit: cover;
+  background: var(--admin-thumb-bg);
+}
+
+.noPhoto {
+  border: 1.5px dashed var(--admin-field);
+  background: transparent;
+  color: var(--admin-ink-soft);
+  font-size: 0.5625rem;
+  line-height: 1.1;
+  text-align: center;
+}
+
+/* The two-layer stamp: the edge in the tone's colour, clipped corners, the same all round. */
+.stamp {
+  --tone: var(--admin-ink-soft);
+  --clip: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+  position: relative;
+  isolation: isolate;
+  display: inline-block;
+  padding: 4px 8px;
+  background: var(--tone);
+  clip-path: var(--clip);
+  color: var(--tone);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.stamp::before {
+  content: '';
+  position: absolute;
+  inset: 1.5px;
+  z-index: -1;
+  background: var(--admin-stamp-bg);
+  clip-path: var(--clip);
+}
+
+.stamp[data-s='live'] {
+  --tone: var(--admin-live);
+}
+
+.stamp[data-s='needs'] {
+  --tone: var(--admin-needs);
+}
+
+.stamp[data-s='waiting'] {
+  --tone: var(--admin-waiting);
+}
+
+.stamp[data-s='problem'] {
+  --tone: var(--admin-problem);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding-block: 24px;
+}
+
+.empty p {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pager {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-block: 14px 16px;
+}
+
+.pager p {
+  margin: 0;
+}
+
+.problem {
+  color: var(--admin-problem);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--admin-ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Sheets. */
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.group {
+  margin: 0;
+  padding: 4px 16px;
+  border: 0;
+}
+
+.group legend {
+  padding: 8px 0 0;
+  font-weight: 700;
+}
+
+.group label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.group input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--admin-ink);
+}
+
+.sheetFoot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--admin-hair);
+  background: var(--admin-raised);
+}
+
+.sheetFoot .primary {
+  flex: 1;
+}
+
+.wideOnly {
+  display: none;
+}
+
+/* A wrapper that is only for hiding takes no box of its own. */
+.phoneOnly {
+  display: contents;
+}
+
+@media (min-width: 48rem) {
+  .phoneOnly {
+    display: none;
+  }
+
+  .wideOnly {
+    display: contents;
+  }
+
+  .summary.wideOnly {
+    display: block;
+  }
+
+  .top {
+    position: static;
+  }
+
+  .find {
+    max-width: 28rem;
+  }
+
+  .chips {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .tools {
+    padding-block: 0 8px;
+  }
+
+  dialog.right {
+    inset: 0 0 0 auto;
+    width: 360px;
+    height: 100%;
+    max-height: 100%;
+    translate: none;
+  }
+
+  .table {
+    display: table;
+  }
+
+  .table thead {
+    position: static;
+    display: table-header-group;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 8px;
+    border-bottom: 1.5px solid var(--admin-ink);
+    background: var(--admin-surface);
+    color: var(--admin-ink-soft);
+    font-size: 0.8125rem;
+    letter-spacing: 0.06em;
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  .table th[data-col='price'],
+  .table th[data-col='stock'] {
+    text-align: right;
+  }
+
+  .table tbody {
+    display: table-row-group;
+  }
+
+  .table tbody tr {
+    display: table-row;
+  }
+
+  /* Each cell again, so that the phone's areas and widths let go. */
+  .table td[data-col] {
+    display: table-cell;
+    height: 56px;
+    max-width: none;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--admin-hair);
+    vertical-align: middle;
+  }
+
+  .table tbody tr[data-marked] {
+    box-shadow: none;
+  }
+
+  .table tbody tr[data-marked] td:first-child {
+    box-shadow: inset 4px 0 0 var(--admin-mark);
+  }
+
+  .table td[data-col='photo'] {
+    width: 40px;
+    padding-inline-start: 12px;
+  }
+
+  .thumb {
+    width: 40px;
+    height: 40px;
+  }
+
+  .table td[data-col='product'] {
+    width: 34%;
+    max-width: 0;
+  }
+
+  .table td[data-col='state'] > * {
+    display: table;
+  }
+
+  .table td[data-col='price'],
+  .table td[data-col='stock'] {
+    text-align: right;
+  }
+
+  .table td[data-col='changed'] {
+    color: var(--admin-ink-soft);
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spinner {
+    animation: turn 800ms linear infinite;
+  }
+
+  @keyframes turn {
+    to {
+      rotate: 1turn;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .stamp {
+    background: CanvasText;
+  }
+
+  .table tbody tr[data-marked] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

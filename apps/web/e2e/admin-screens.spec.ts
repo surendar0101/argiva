@@ -338,7 +338,7 @@ test('the price step with offer forms open, a saved offer, and as a Catalog Edit
   await check(page, product!.name);
 
   await visit(page, '/admin/products', 'Products');
-  await expect(page.getByRole('listitem').filter({ hasText: product!.name }).getByText('On offer')).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: product!.name }).getByText(/On offer|off till/)).toBeVisible();
 
   const reading = await openBrowser();
   await reading.emulateMedia({ reducedMotion: 'reduce' });

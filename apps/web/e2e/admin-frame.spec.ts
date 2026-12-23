@@ -361,7 +361,7 @@ test('a link that changes only the query is marked at once', async ({ page, db }
   );
   await signIn(page, owner);
   for (const [path, name] of [
-    ['/admin/products', 'Draft'],
+    ['/admin/products', /^Drafts/],
     ['/admin/prices', 'Change many'],
     [`/admin/history?person=${owner.id}`, 'Older entries'],
   ] as const) {
@@ -377,7 +377,7 @@ test('after five idle minutes a product card and a back link are marked at once'
   await page.clock.install();
   await signIn(page, owner);
   for (const [path, name] of [
-    [`/admin/products?search=${tag}`, product.name],
+    [`/admin/products?q=${tag}`, product.name],
     [`/admin/products/${product.id}`, 'Back to products'],
   ] as const) {
     await page.goto(path, { waitUntil: 'networkidle' });

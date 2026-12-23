@@ -3,9 +3,10 @@ import styles from './frame.module.css';
 import { SkeletonShown } from './waiting';
 
 const FOUR = [1, 2, 3, 4];
+const ROWS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 const SHAPES = {
-  list: FOUR.map((row) => (
+  list: ROWS.map((row) => (
     <div key={row} className={styles.skeletonRow}>
       <span className={styles.skeletonThumb} />
       <span className={styles.skeletonBar} />

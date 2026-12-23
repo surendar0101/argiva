@@ -755,11 +755,11 @@ describe('products on home', () => {
     await home('owner', many);
     for (const [name, filter, all] of [
       ['Drafts', 'draft', 'See all 7 drafts in Products'],
-      ['Waiting for a price', 'waiting_price', 'See all 7 waiting for a price in Products'],
+      ['Waiting for a price', 'needs_price', 'See all 7 waiting for a price in Products'],
       ['Low stock', 'low_stock', 'See all 7 low on stock in Products'],
     ] as const) {
       expect(links(name)).toHaveLength(6);
-      expect(links(name).at(-1)).toEqual([all, `/admin/products?filter=${filter}`]);
+      expect(links(name).at(-1)).toEqual([all, `/admin/products?chip=${filter}`]);
     }
   });
 
