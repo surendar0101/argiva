@@ -1,7 +1,7 @@
 {
   "$comment": "Single source of truth for resuming ARGIVA work in any agentic editor. Update after every decision or completed task.",
   "project": "ARGIVA Silvers e-commerce platform",
-  "updated": "2026-12-12",
+  "updated": "2026-12-23",
   "sources": {
     "prompt": ".github/prompts/scaffold-argiva.prompt.md",
     "brandContent": "docs/brand-content.md",
@@ -19,16 +19,21 @@
     "Every new admin feature can be tried in the practice playground, in the same release (owner, 2026-12-08).",
     "During builds, save progress after every step (state.json, stage log, ledger, RESUME.md) so work can resume if credits run out (owner, 2026-12-08).",
     "Free tiers only for the whole system; nothing paid unless the business booms (owner, 2026-12-10). Domain renewal and per-sale payment fees are the only known exceptions.",
-    "Work faster without lowering quality: batch questions and owner steps, decide conventional things, don't wait for 'go' between agreed stages (owner, 2026-12-10)."
+    "Work faster without lowering quality: batch questions and owner steps, decide conventional things, don't wait for 'go' between agreed stages (owner, 2026-12-10).",
+    "Record the architecture and every critical workflow in docs as they are built, so someone new can understand the code without the agent; keep them current through every phase (owner, 2026-12-14)."
   ],
   "currentPhase": "redesign",
-  "currentStep": "Part 3 PR 16: CI e2e failed (2 phone swipe tests). Root cause found: Linux Chromium ignores synthesized touch scroll gestures; tests now swipe with real touch events. Verifying the full browser suite on Linux before giving the owner commit steps.",
+  "currentStep": "2026-12-23: Round 6 done: full walk 4097 ok, 0 FAIL (528 s); private link updated (version 1798033281-9c38). Round 8 proposal written (sdd/redesign/admin/round-8/structure.md); waiting for the owner on E1 (approach) and E2 (build order). Next: design document joining Rounds 1 to 8 with a reviewer check, then the detailed plan for Part 1 Foundation; Round 7 sign-in mock during Part 1.",
   "awaitingOwner": [
-    "Review and commit Part 3 (branch redesign-part-3, nothing committed by me). Optional: stop leftover test servers on ports 3200, 3206, 3207 (pids 14756, 20296, 22419) from my helper runs; they block a repeat browser run in a clean copy.",
+    "Round 8 decisions (sdd/redesign/admin/round-8/structure.md): E1 approach, recommended B (modules in the same app, old screens replaced part by part); E2 order, recommended Foundation, Products, Prices, Today and the rest, Sign-in (sign-in must be done before the shop opens).",
+    "Try the private link (https://claude.ai/artifact/GU2EENoMmtfXrCVBHb9qJG): do clicks change the screen now? Then open a product and tap Preview (Round 6 part A).",
+    "Optional: try the Round 5 mock (Today, Approvals, Categories, Size lists, People, History, Settings, Help) at https://claude.ai/artifact/GU2EENoMmtfXrCVBHb9qJG with the corrected test script in mocks/round-5/spec.md section 11.",
+    "Optional: try the Round 4 mock (products list, prices) at https://claude.ai/artifact/GU2EENoMmtfXrCVBHb9qJG with the test script in sdd/redesign/admin/mocks/round-4/spec.md section 10. Optional: say if all prices (offers too) should not use one owner-set rounding step (default nearest rupee).",
+    "None blocking. Optional: ask for a change to any of D2-D7 (decisions.round3Decisions).",
+    "Check the staging deploy after the Part 3 merge (PR 16). Optional: stop leftover test servers on ports 3200, 3206, 3207 (pids 14756, 20296, 22419).",
     "Check search on the staging shop after the PR 14 deploy (the database must allow pg_trgm); tell me the error if the deploy fails.",
     "Owner will test staging and the admin later (create first Owner: docs/setup.md section 8).",
     "Optional (does not block): trim sdd/state.json (about 55 KB, read every session) by moving finished history into the sdd logs. Recommended: yes.",
-    "Decide (does not block): should a signed-in session also end after a maximum time (for example 12 hours), even when active? Today it ends only after 30 minutes idle. Recommended: yes, 12 hours.",
     "Optional: move any roadmap items marked 'placement proposed' (docs/plans/README.md).",
     "Confirm the returns wording on the product page (brand-content section 7 is proposed; shown as written until you confirm).",
     "Send size guide facts (for example bangle and anklet sizes in cm); the size guide shows only weights and dimensions we hold.",
@@ -105,7 +110,8 @@
       6
     ],
     "doneWhen": "Drizzle schema, pure domain logic, seed data, full documentation, and workspace tests pass",
-    "status": "done"
+    "status": "done",
+    "remaining": []
   },
   "phase4": {
     "plan": "docs/plans/2026-11-12-phase-4-storefront.md",
@@ -120,7 +126,7 @@
       6,
       7
     ],
-    "status": "in-progress",
+    "status": "done",
     "notes": [
       "Task 3 verification: web suite 42/42, shared UI suite 44/44; homepage, collection index and detail rendered in browser with dynamic category slugs.",
       "Web typecheck still has three strict-indexing errors in apps/web/src/components/cart/cart-context.test.tsx (lines 36, 69, 94); product-route errors from the new fixture were fixed, leaving only these known cart-test diagnostics.",
@@ -179,9 +185,18 @@
       "Filters: 3 of 7 built (price, composition, finish)",
       "Homepage: three brand sections and the 'Discover Our Story' button missing",
       "No product photography; no real product data and no way to enter it before Phase 6 admin"
-    ]
+    ],
+    "closedNote": "2026-12-13: closed as done through Stage 2, Stage 3 and the redesign. Owner delegated the two leftovers: hero 'Discover Our Story' button dropped (the Our Story teaser with 'Get to know ARGIVA' covers it); style filter deferred until products are tagged with styles (styles tables exist). Stock reservation, damage claims and re-polishing move to Phase 5; permission tables to Phase 6; pricing formula was built in Stage 1."
   },
   "nextActions": [
+    "[todo, admin build] From the Round 6 review: C1 shop tile must use offerPrice() and shopPrice() (offer taken before GST; the mock is approximate with GST on); C2 one-size Offer price: use it or remove the field, a Manager's goes through Approvals; C3 tile in offer batch sheet; C4 show the date of a later offer in why?.",
+    "[done 2026-12-23] Round 6 part A built (sonnet): piece-price requests reach the Owner; product preview. Walk twice: 3726 ok, 1 FAIL each (1-skeleton parity, suspected timing, not proven). Next: owner's click problem on the private link (if they say go), 1-skeleton check, part B, Opus review, update artifact from 1798020783-889f. Open: mock product page and lists still show waiting prices to an Editor (S6).",
+    "[done 2026-12-23] Round 5: Opus re-check ready (walk completed 3334 ok, 0 FAIL); artifact updated (version 1798020783-889f). Fixed: Manager price request now carries its size (approving size 8 had changed size 7), more Practice leaks, signed-out saves on Prices and Products. Open: piece-price requests never reach the Owner (being fixed in Round 6 part A); low items in review-round5.md.",
+    "[started 2026-12-23] Round 6 build part A (sonnet): piece-price request fix, then the product preview (r6.js, r6.css, walk-r6.mjs). Then part B: shop tile in why?/offer sheets, Shop look preview, correct look names (the shop wears Chandni; four looks). Then Opus review, update artifact slug 7d3eeb25-923e-44d1-ba33-df69cfd4e389 from version 1798020783-889f.",
+    "[done 2026-12-23] Row 8c: Round 4 fix pass + Opus re-check (agent walk 2126 ok, 0 FAIL); artifact updated (version 1797991639-07d1). Controller walks on this Mac timed out at random steps under load (Docker VM ~45% CPU, load 6-9); no check failed. Next: Round 5 spec (Opus): Today, Approvals, Categories and silver types, Settings, orders placeholder.",
+    "[done 2026-12-23] Row 8a: Option 1 fix pass built (sonnet), Opus re-check ready (4 small fixes; walk 1272 ok, 0 FAIL), artifact updated (version 1797964249-8e51). 3 small wording items left for the Round 4 build: partial table-save toast, Save stock bar under toast on phone, conflict 'Keep mine' note (mocks/round-3/review-round3.md re-check section).",
+    "[done 2026-12-23] Row 8b: Round 4 mock built, Opus review ready (12 small fixes; walk 1962 ok, 0 FAIL); artifact updated (version 1797969481-664b). Next: owner tries spec section 10 script; then fix pass for review-round4.md B1-B10 (agent decided B1: Approve all gets the publish confirm sheet + one-time token and counts in the badge; B2 approve in chunks of 200).",
+    "[started 2026-12-14] Round 0 audit as 3 read-only sonnet subagents (A loopholes, B UX, C speed) writing to sdd/redesign/admin/audit/; then merge into audit/README.md for the owner. Ledger: sdd/redesign/admin/RESUME.md",
     "Owner commits stage 2b (branch stage-2b-photos) and merges after CI",
     "Then: update code map (.ua/) and delete .superpowers/sdd/2026-12-08-stage2b-photos-publishing/",
     "Owner: create Cloudflare R2 (setup.md section 9) and confirm a real upload on staging",
@@ -196,13 +211,19 @@
     "[done] 2026-12-10: Stage 3 built and merged (PR 11)",
     "[todo] On staging: time publishing about 200 prices (review item M7)",
     "[done] 2026-12-11: Redesign Part 2 built and checked (clean copy: unit, 965 integration, 264 browser, Docker build)",
-    "[todo] Code map (.ua/): needs a FULL rebuild (344 files changed since 2026-12-09; about 30+ agent runs). Run `/understand --full` when usage allows, after Part 3 if possible, so the shop is mapped once",
     "[todo] Check the staging deploy of PR 13 succeeded (CI run 48750626418)",
     "[todo] Before the shop opens (owner, free): Google Search Console with the sitemap; Google Business Profile for the family shop",
     "[todo] Redesign Part 3: product page SEO (photos in structured data, photo descriptions, speed)",
     "[todo] Redesign Part 3: final opus review, one sonnet fix round, clean-copy run (install, build, lint, typecheck, unit, integration, browser, Docker build); then owner commits; then code map for Parts 1 to 3 together",
     "[done] 2026-12-13: Redesign Part 3 built (12 tasks), Opus review: Ship, fix wave done, clean-copy run: build, lint, typecheck, integration, Docker pass; browser 305 pass (copy on other ports)",
-    "[todo] After the owner commits Part 3: refresh the code map (.ua/) for Parts 1-3 together"
+    "[todo] Admin redesign and data promotion: owner answers insight questions -> brainstorm -> spec -> plan (subagent-driven). Start with a measured audit (speed per screen, text per screen, heuristic walk, permission gaps).",
+    "[todo] Admin redesign: measured audit of every admin screen (time, DB trips, words, heuristic walk phone+desktop, error/empty states), then spec with parts: speed groundwork, modular admin shell + look, screens (Home, products/add flow, prices, rest), preview as customer, sign-in comfort; Opus review for sign-in.",
+    "[moved later] Redesign Part 4 (bag, checkout, practice order): planned with payment and delivery, after the admin redesign (owner, 2026-12-14).",
+    "[open, later] Architecture and workflow guide (docs/architecture/): write once the architecture is mature and working (owner, 2026-12-14); until then keep ADRs, READMEs and runbook current.",
+    "[done] 2026-12-14: Redesign Part 3 merged to main by the owner (PR 16).",
+    "[done] 2026-12-14: code map (.ua/) rebuilt in full for the whole shop (836 files, 1898 nodes, 4253 edges, 14 layers, 14-step tour) at commit cc0f154. Lean run: no code lessons, no cluster names, no LLM graph review. Many function summaries are short or inferred from names.",
+    "[todo, admin build; product code, not changed] Catalog Editors receive waiting prices and offers today: getProduct (apps/web/src/server/admin/product-reads.ts) and listOffers (offers.ts) return them to anyone with products.view, and the Price step shows them. Rounds 3 and 4 say Editors must not see them. Confirmed by reading the code 2026-12-23. Fix with a test per role (round-6/spec.md S6); planned with the admin build unless the owner wants it sooner.",
+    "[todo, admin build] The server must check on every write: sign-in, real or practice shop, the exact size or piece, and the old price (Round 5 re-check found mock bugs in each of these)."
   ],
   "phases": [
     {
@@ -223,7 +244,7 @@
     },
     {
       "id": "phase-4-storefront",
-      "status": "in-progress"
+      "status": "done"
     },
     {
       "id": "phase-5-checkout-payments",
@@ -479,7 +500,8 @@
       "finance": [
         "auto invoices, GST-ready once registered",
         "CSV export of orders/sales"
-      ]
+      ],
+      "priceApprovalSuperseded": "Superseded by decisions.pricingRound1.approval (2026-11-26): Owner changes go live at once with history; Manager changes wait for the Owner. Noted 2026-12-22 by the Round 4 spec review."
     },
     "legal": {
       "entity": "Sole proprietorship; TODO(owner): legal name",
@@ -802,6 +824,112 @@
       "date": "2026-12-13",
       "rule": "Before giving commit steps, run the browser suite on Linux in Docker (node:22-bookworm from public.ecr.aws, Playwright as pinned, throwaway Postgres sharing the network so 127.0.0.1 is local), as CI does.",
       "why": "PR 16 e2e failed on CI Linux only; macOS-only checks missed it."
+    },
+    "phase4Closed": {
+      "date": "2026-12-13",
+      "decision": "Phase 4 closed. Drop hero 'Discover Our Story' (teaser covers it); defer style filter until real products carry style tags.",
+      "why": "Owner asked me to judge; neither adds value today."
+    },
+    "adminRedesignRequest": {
+      "date": "2026-12-14",
+      "statement": "Owner: revisit every aspect of the admin; maximum optimisation of UX, responsiveness, look and feel; too much text today, follow KISS or a widely used UX method; speed up the backend too. Also wants staging changes (at least the product catalogue) promotable to production once tested."
+    },
+    "adminRedesignPointers": {
+      "date": "2026-12-14",
+      "look": "Owner: the admin need not follow the shop's styling. Priorities: intuitive, KISS, responsive. Make it one of a kind and not AI-slop; use the design skills (frontend-design, Impeccable, critique, accessibility) as a senior staff UX engineer. Supersedes adminRedesignAnswers.look ('same styling family as the shop'). Agent proposal pending: separate admin tokens, shared logic.",
+      "logging": "Owner: every step logged so work resumes hassle-free after any outage. Protocol in sdd/redesign/admin/brainstorm-plan.md section 6; ledger in sdd/redesign/admin/RESUME.md."
+    },
+    "adminBrainstormApproved": {
+      "date": "2026-12-14",
+      "decision": "Owner approved the admin brainstorm plan. Addition: cover all loopholes in the admin (plan section 8 checklist, applied in every round)."
+    },
+    "opusForCriticalDesign": {
+      "date": "2026-12-14",
+      "decision": "Owner: for critical decisions while designing the admin UI mockups, use the best model (Opus, passed as model: opus). Extends the AGENTS.md rule (Opus only for the stage's final review and sign-in/payment) for admin design decisions: information architecture, look directions, product-flow choice. Building and mechanical work stay on Sonnet."
+    },
+    "mockDefaultsPendingOwner": {
+      "date": "2026-12-14",
+      "note": "Agent defaults from the Opus critique of the Hallmark mock, to confirm with the owner when mocks are shown: (1) stamp shows only what customers see; a pending price on a live product is a second line 'New price waiting', old price stays live until approved; (2) 'Approve all' opens a summary sheet with one confirm; (3) Today uses stamped count boxes plus a notched title rule."
+    },
+    "lookDecision": {
+      "date": "2026-12-15",
+      "decision": "Owner: NOT A. Merge B and C into one look with a matching light and dark mode (same counterpart in both). Take B's status badge (hallmark stamp), B's font size and placement, C's fonts (Schibsted Grotesk + Martian Mono), C's clean icons and C's preview. Layout (menu, Today, approvals, Quick add) accepted for now, to be improved later. The three mockDefaultsPendingOwner defaults accepted ('This is okay for now').",
+      "next": "Opus look-spec, sonnet build of the merged look with light/dark toggle, then Round 3 (product add/edit flow)."
+    },
+    "futureRfid": {
+      "date": "2026-12-14",
+      "decision": "Owner: in future we may integrate RFID (written 'RFI') for product scan and add; keep room and plan features accordingly. Agent: room only, nothing built now. Plan section 9 of sdd/redesign/admin/brainstorm-plan.md: tag id per piece beside the code, one find-by-code-or-tag lookup, scan slot hidden in top bar and Quick add, Count stock mode in the module contract, separate tag table, audit logged. Confirm assumption (RFID) and tag/reader choice when picked up."
+    },
+    "round3Finding": {
+      "date": "2026-12-19",
+      "finding": "Opus: the earlier claim that Quick add publishes after 5 entries is wrong: code (apps/web publishing.ts:34-44) also requires silver, description and care. Spec offers D2a (Quick add also asks Silver, Description, Care; Care pre-filled from the last product in the category; mock default) or D2b (Quick add saves a draft; publish on the product page). Owner decides D1-D7 in mocks/round-3/spec.md after seeing the mocks. Server work needed later (B1-B6): per-field conflict check, undo-archive of a live product, one-time token for copy/save-and-publish, 'sign-in ended' answer instead of redirect."
+    },
+    "round3Decisions": {
+      "date": "2026-12-22",
+      "decision": "Owner chose Option 1 (Quick add + one product page with autosave). D2-D7 delegated to the agent, changeable later: D2a; D3 pre-fill Care only, Silver a required highlighted choice (purity is a customer-facing claim); D4 undo archive restores live; D5 photo guide first camera use then link; D6 per-field conflicts; D7 Editors stock only on live products. Preview shop area stays light in dark mode (owner: 'anything is fine'). Full table in sdd/redesign/admin/mocks/round-3/spec.md (Owner decisions 2026-12-22).",
+      "next": "Fix pass on the 12 bigger issues in mocks/round-3/review-round3.md for Option 1 (and apply D3: Silver not pre-filled), keep Option 2 archived; then Round 4 (product list and bulk prices)."
+    },
+    "adminAuditClosing": {
+      "date": "2026-12-14",
+      "decision": "Owner accepted all four proposals: (1) A1 + medium security items are must-fix; speed fixes 1-5 and loading screens in foundation; UX list shapes Rounds 1 and 3. (2) Speed targets 1 s usable / 0.1 s reaction kept until measured. (3) Staging measurement after the mocks, feeds Round 8. (4) A5, A6, A9 go to Round 7 with Opus review."
+    },
+    "noStagingPromotion": {
+      "date": "2026-12-14",
+      "decision": "No staging-to-production data promotion (owner: may cause havoc). Staging stays for testing code; production content is entered in production via Draft -> Publish."
+    },
+    "adminRedesignAnswers": {
+      "date": "2026-12-14",
+      "pains": "All: slow pages, too many steps to add a product, too much reading, phone layout, too much scrolling, dated look; wants a modern, fast, interactive dashboard on every device",
+      "look": "Same styling family as the shop, with emphasis on UX, responsiveness and a better-looking dashboard",
+      "architecture": "Leave room for analytics and later additions; core robust, pluggable, modular, maintainable",
+      "previewAsCustomer": "yes",
+      "signIn": "Approved 2026-12-14: trusted browser 8 h (no code on the same browser), sign-in ends at 8 h even if active, idle sign-out 60 min, 'forget this browser' on sign-out, trust cleared on password or role change"
+    },
+    "adminRedesignProcess": {
+      "date": "2026-12-14",
+      "rule": "Owner: brainstorm plan first for review; clickable mock artifacts before any code; loop at brainstorm level to catch deviations; owner reviews the brainstorm plan before any build plan is written. No conclusions without owner agreement."
+    },
+    "workOrder2026-12-14": {
+      "date": "2026-12-14",
+      "decision": "Admin redesign first, then everything else. Redesign Part 4 (bag, checkout, practice order) moves later, to be planned with payment and delivery.",
+      "why": "Owner wants the admin scrutinised and usable for entering the catalogue first; cart, checkout, payment and delivery are later phases."
+    },
+    "architectureDocs": {
+      "date": "2026-12-14",
+      "rule": "Owner: the agent wrote all the code, so record the architecture and all critical workflows in as many docs as needed, maintained to the end of all phases.",
+      "plan": "Write a baseline guide (docs/architecture/: overview, module map, and one page per critical workflow such as sign-in and access checks, product to publish, prices and approvals, photos, shop page reads, deploy) and update it in every phase's documentation task.",
+      "timing": "Owner 2026-12-14: keep it open; write the guide later, once the architecture is mature and everything works. Not part of Round 0."
+    },
+    "round4Decisions": {
+      "date": "2026-12-23",
+      "source": "owner: 'go with yours' (accepted all agent recommendations in mocks/round-4/spec.md)",
+      "D1": "Bulk offers from the products list: yes",
+      "D2": "Manager's silver-rate change goes to the Owner as one request together with the prices it changes",
+      "D3": "Over 200 prices are sent in batches of 200 automatically",
+      "D4": "Products list default order: Recently changed",
+      "D5": "Catalog Editors see prices read-only in the list"
+    },
+    "staleNotes": [
+      "2026-12-23 (Round 5 spec review): decisions.admin.roles lists Fulfilment and Support, but the first version has Owner, Manager, Catalog Editor (signInRound1.roles). decisions.admin.security '30 min idle sign-out' is superseded by the sign-in proposal the owner approved 2026-12-14 (see sdd/redesign.md). 'Orders placeholder' dropped from Round 5 by plan scope."
+    ],
+    "round5Decisions": {
+      "date": "2026-12-23",
+      "source": "owner: 'go with yours' (accepted all recommendations in mocks/round-5/spec.md)",
+      "D1": "Shop categories: read-only list for now",
+      "D2": "Getting-started guide: the earlier 5 steps (size list, silver type, product, price, publish)",
+      "D3": "Owner-only Shop look section in Settings: yes",
+      "D4": "New people get a temporary password shown once; email invites later",
+      "D5": "No Undo after approving a price",
+      "singleApproveConfirm": "Agent decision 2026-12-23, told to the owner: approving a single request gets a short confirm (nothing goes live without one). D5 (no Undo) unchanged."
+    },
+    "round6Decisions": {
+      "date": "2026-12-23",
+      "source": "owner: 'go with yours' (accepted all recommendations in mocks/round-6/spec.md)",
+      "D1": "Owner and Manager can switch waiting prices on in a preview, off at first; never Editors",
+      "D2": "Unpublished rate changes and offers show as a small shop tile inside the why? and offer sheets",
+      "D3": "'In a list' view: yes",
+      "D4": "No link for people without a sign-in",
+      "D5": "Shop look preview shows home, one collection and one product, with live products"
     }
   },
   "openItems": [

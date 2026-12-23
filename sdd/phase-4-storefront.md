@@ -213,3 +213,7 @@ Decisions and review outcomes:
 - 2026-11-27: owner chose build order B. Verified Better Auth docs: authenticator challenge does not cover Google sign-in by default and there is no idle-timeout option. Wrote [requirements overview](../docs/superpowers/specs/2026-11-27-admin-pricing-overview.md) and [stage 1 design](../docs/superpowers/specs/2026-11-27-stage1-pricing-signin-design.md); builder check done inline. Awaiting approval. Stabilisation still has no pull request.
 - 2026-11-27: owner approved the stage 1 design. Writing the plan.
 - 2026-11-27: wrote [the stage 1 plan](../docs/superpowers/plans/2026-11-27-stage1-pricing-signin.md). No pull request exists for stabilisation yet. Awaiting review and execution choice.
+
+## 2026-12-13: Phase 4 closed
+
+Audited the 2026-11-25 "remaining" list against the code. Data model, photos, offers, filters and pricing are done (Stages 1-3, redesign). Owner left the two leftovers to the agent: the hero "Discover Our Story" button is dropped because the home page Our Story teaser ("Get to know ARGIVA" to /our-story) covers it; the style filter waits until products carry style tags. Moved to later phases: stock reservation, damage claims and re-polishing (Phase 5); permission tables (Phase 6).

@@ -62,12 +62,12 @@ It replaces Stage 4 and comes before steps 5 to 8. [Design](../superpowers/specs
 
 | Part | What gets built | State |
 |---|---|---|
-| 1. Groundwork | Products and photos from admin in the shop, a swappable look, WhatsApp switch, samples ([plan](../superpowers/plans/2026-12-11-redesign-1-groundwork.md)) | Built, awaiting the owner's commit |
-| 2. Home, collections, search | The moonlight look | Next |
-| 3. Product page | Photos, sizes, buy bar | |
-| 4. Bag, checkout | Up to a practice order; payment coming soon | |
+| 1. Groundwork | Products and photos from admin in the shop, a swappable look, WhatsApp switch, samples ([plan](../superpowers/plans/2026-12-11-redesign-1-groundwork.md)) | Built and merged |
+| 2. Home, collections, search | The moonlight look ([plan](../superpowers/plans/2026-12-11-redesign-2-home-listing-search.md)) | Built and merged |
+| 3. Product page | Photos, sizes, buy bar ([plan](../superpowers/plans/2026-12-12-redesign-3-product-page.md)) | Built and merged (PR 16) |
+| 4. Bag, checkout | Up to a practice order; payment coming soon | **Moved later** (owner, 2026-12-14): planned together with payment and delivery |
 
-Then, in order: admin redesign and speed; payment and orders (steps 5 and 6a); tracking (step 7); the rest.
+**Order from 2026-12-14 (owner):** first the **admin redesign and speed**, so products can be entered comfortably ([brainstorm plan](../../sdd/redesign/admin/brainstorm-plan.md): mocks and owner review before any code). Then everything else: bag and checkout (Part 4), payment and orders (steps 5 and 6a), delivery and tracking (step 7), the rest.
 
 **Before opening**, besides step 8: let Cloudflare keep copies of `/photos/`, and remove the old product tables and old pricing code.
 

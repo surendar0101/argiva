@@ -1,0 +1,138 @@
+/* "Hallmark", light and dark (B and C merged, owner decision 2026-12-15). See ../look-spec.md.
+   Layout and sizes are B's. Colours come only from the two [data-mode] blocks below: component rules contain no hex values.
+   The two modes are exact counterparts: same layout, shapes, words. Only the palette changes. No gradients except the hard-stop Practice hatch. */
+
+/* ---------- Tokens that do not change with the mode ---------- */
+:root[data-look="h"]{
+  --font-body:'Schibsted Grotesk','Rupee Fallback',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-num:var(--font-body);
+  --font-mono:'Martian Mono','Rupee Fallback',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  --r-panel:2px; --r-btn:2px; --r-field:2px;
+  --row-phone:44px; --row-table:40px;
+  --motion-sheet:160ms; --motion-stamp:120ms; --pulse:1.2s;
+  --stamp-clip:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px);
+  --stamp-clip-in:polygon(3px 0,calc(100% - 3px) 0,100% 3px,100% calc(100% - 3px),calc(100% - 3px) 100%,3px 100%,0 calc(100% - 3px),0 3px);
+  --mark-clip:polygon(0 0,100% 0,calc(100% - 3px) 100%,0 100%);
+  --mark-clip-v:polygon(0 0,100% 0,100% calc(100% - 3px),0 100%);
+  background:var(--stage-bg);
+}
+
+/* ---------- Light: the silversmith's bench ---------- */
+:root[data-look="h"][data-mode="light"]{
+  color-scheme:light;
+  --bg:#F1F1EE; --surface:#FFFFFF; --raised:#FFFFFF; --ink:#17191A; --ink-soft:#53585B;
+  --field:#7A7F82; --field-bg:#FFFFFF; --hair:#D3D4CF;
+  --mark:#A0740A; --glow:#FFD24D; --sel-bg:#FFF1C2; --focus:#17191A; --focus-halo:#FFD24D;
+  --live:#1E6B3A; --draft-text:#53585B; --draft-border:#7A7F82; --needs:#8A4B00; --waiting:#1F4E9A; --problem:#B3261E;
+  --stamp-bg:var(--surface);
+  --hatch-a:#F1F1EE; --hatch-b:#E6E3D6;
+  --band-bg:#17191A; --band-fg:#FFD24D; --vband-bg:#FFD24D; --vband-fg:#17191A;
+  --toast-bg:#17191A; --toast-fg:#FFFFFF; --toast-action:#FFD24D; --toast-border:#17191A;
+  --skel:#E3E4E0;
+  --btn-primary-bg:#17191A; --btn-primary-fg:#FFFFFF; --btn-disabled-bg:#FFFFFF; --btn-disabled-fg:#53585B;
+  --badge-bg:#17191A; --badge-fg:#FFFFFF; --badge-warn-fg:#FFFFFF;
+  --thumb-bg:#E3E4E0; --thumb-fg:#53585B;
+  --scrim:rgba(23,25,26,.45); --shadow-sheet:0 -8px 8px rgba(23,25,26,.12); --shadow-dialog:0 8px 8px rgba(23,25,26,.12);
+  --shop-bg:#EEF1F8; --shop-ink:#141C3D; --shop-soft:#55608A; --shop-thumb-bg:#DFE4F3; --shop-thumb-fg:#55608A; --shop-raised:#FFFFFF; --shop-line:#C5CCE6; --shop-action:#232F66; --shop-action-fg:#FFFFFF; --shop-inverse:#0E1538; --shop-inverse-fg:#F1F4FF; /* Chandni, the shop's look; the same in both modes */
+  --chrome-bg:#17191A; --chrome-fg:#FFFFFF; --chrome-accent:#FFD24D; --on-accent:#17191A;
+  --stage-bg:#D3D4CF; --bezel:#17191A;
+}
+
+/* ---------- Dark: the touchstone ---------- */
+:root[data-look="h"][data-mode="dark"]{
+  color-scheme:dark;
+  --bg:#121413; --surface:#1C1F1E; --raised:#262A28; --ink:#ECEAE4; --ink-soft:#A5A9A6;
+  --field:#7C837F; --field-bg:#121413; --hair:#343937;
+  --mark:#D9B26A; --glow:#D9B26A; --sel-bg:#2E2A1F; --focus:#ECEAE4; --focus-halo:#8A7238;
+  --live:#6FCF97; --draft-text:#A5A9A6; --draft-border:#7C837F; --needs:#F2B866; --waiting:#8AB4F8; --problem:#FF8A80;
+  --stamp-bg:var(--surface);
+  --hatch-a:#121413; --hatch-b:#241E16;
+  --band-bg:#2B241A; --band-fg:#D9B26A; --vband-bg:#D9B26A; --vband-fg:#121413;
+  --toast-bg:#262A28; --toast-fg:#ECEAE4; --toast-action:#D9B26A; --toast-border:#7C837F;
+  --skel:#262A28;
+  --btn-primary-bg:#ECEAE4; --btn-primary-fg:#121413; --btn-disabled-bg:#1C1F1E; --btn-disabled-fg:#A5A9A6;
+  --badge-bg:#ECEAE4; --badge-fg:#121413; --badge-warn-fg:#121413;
+  --thumb-bg:#262A28; --thumb-fg:#A5A9A6;
+  --scrim:rgba(0,0,0,.6); --shadow-sheet:none; --shadow-dialog:none;
+  --shop-bg:#EEF1F8; --shop-ink:#141C3D; --shop-soft:#55608A; --shop-thumb-bg:#DFE4F3; --shop-thumb-fg:#55608A; --shop-raised:#FFFFFF; --shop-line:#C5CCE6; --shop-action:#232F66; --shop-action-fg:#FFFFFF; --shop-inverse:#0E1538; --shop-inverse-fg:#F1F4FF; /* Chandni, the shop's look; the same in both modes */
+  --chrome-bg:#0A0B0B; --chrome-fg:#ECEAE4; --chrome-accent:#D9B26A; --on-accent:#121413;
+  --stage-bg:#0A0B0B; --bezel:#343937;
+}
+
+/* ---------- The other shop looks (values from packages/design-tokens); Chandni is the default above ---------- */
+:root[data-look="h"] [data-shoplook="quiet"]{--shop-bg:#F8F9F8; --shop-ink:#1D2422; --shop-soft:#4C5753; --shop-thumb-bg:#EEF0EE; --shop-thumb-fg:#4C5753; --shop-raised:#FFFFFF; --shop-line:#D5DAD7; --shop-action:#2F3B5E; --shop-action-fg:#F8F9F8; --shop-inverse:#1D2422; --shop-inverse-fg:#EEF0EE}
+:root[data-look="h"] [data-shoplook="warm"]{--shop-bg:#E6E3DA; --shop-ink:#4E3326; --shop-soft:#6E5446; --shop-thumb-bg:#D8D3C6; --shop-thumb-fg:#4E3326; --shop-raised:#EFEDE7; --shop-line:#D8D3C6; --shop-action:#D99A1E; --shop-action-fg:#182841; --shop-inverse:#22365A; --shop-inverse-fg:#E6E3DA}
+:root[data-look="h"] [data-shoplook="bold"]{--shop-bg:#FAFAFA; --shop-ink:#0E0E0E; --shop-soft:#6B6B6B; --shop-thumb-bg:#EFEFEF; --shop-thumb-fg:#0E0E0E; --shop-raised:#FFFFFF; --shop-line:#DADADA; --shop-action:#9A4F5B; --shop-action-fg:#FAFAFA; --shop-inverse:#0E0E0E; --shop-inverse-fg:#FAFAFA}
+
+/* ---------- Components (no hex below this line) ---------- */
+:root[data-look="h"] .sheet,:root[data-look="h"] .dropdown{--stamp-bg:var(--raised)}
+
+/* Type */
+.h1,.h-title,.sheet-title,.sect h2,.comp h2{font-weight:700}
+.h1{letter-spacing:-0.01em;line-height:1.15}
+.mono{font-size:13px}
+.rail .logo{font-weight:600}
+.cartouche,.num{font-weight:700}
+
+/* Hallmark stamp: tone border (1.5px) with clipped corners, small capitals.
+   Must be inline-block or flex (never inline) so the ::before layer paints inside table cells. */
+.stamp,.cartouche,.avatar{isolation:isolate;position:relative;background:var(--sb,var(--ink-soft));color:var(--st,var(--ink-soft));clip-path:var(--stamp-clip);font-family:var(--font-body);white-space:nowrap}
+.stamp{display:inline-block;line-height:1.2;font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase;padding:4px 8px}
+.prow .stamp{letter-spacing:.04em}
+.stamp::before,.cartouche::before,.avatar::before{content:"";position:absolute;inset:1.5px;background:var(--stamp-bg);clip-path:var(--stamp-clip-in);z-index:-1}
+.avatar{border:0;--sb:var(--ink);--st:var(--ink)}
+/* Avatar in an icon column (rail, More sheet): keep the 28px box but take 22px of row space, so "You" lines up with the other labels */
+.rail-btn .avatar,.menu-item .avatar{margin:0 -3px}
+.cartouche{--sb:var(--ink);--st:var(--ink)}
+.cartouche[data-tone=waiting]{--sb:var(--waiting);--st:var(--waiting)}
+.cartouche[data-tone=needs]{--sb:var(--needs);--st:var(--needs)}
+.cartouche[data-tone=problem]{--sb:var(--problem);--st:var(--problem)}
+.stamp[data-s=live]{--sb:var(--live);--st:var(--live)}
+.stamp[data-s=draft]{--sb:var(--draft-border);--st:var(--draft-text)}
+.stamp[data-s=needs]{--sb:var(--needs);--st:var(--needs)}
+.stamp[data-s=waiting]{--sb:var(--waiting);--st:var(--waiting)}
+.stamp[data-s=problem]{--sb:var(--problem);--st:var(--problem)}
+.stamp.strike{animation:strike var(--motion-stamp) ease-out 1}
+@keyframes strike{from{transform:scale(.94)}to{transform:scale(1)}}
+.skel-stamp{clip-path:var(--stamp-clip)}
+
+/* Notched title rule: ink rule with one clipped notch at the left end (never brass) */
+.rule{position:relative}
+.rule::before{content:"";position:absolute;left:0;top:1.5px;width:8px;height:4px;background:var(--ink);clip-path:polygon(0 0,100% 0,0 100%)}
+
+/* Links */
+.link,.shopstate{color:var(--ink);text-decoration:underline;font-weight:600}
+
+/* Disabled primary: dashed outline, plainly not pressable */
+.btn[aria-disabled=true]{border:1.5px dashed var(--field)}
+
+/* Active marker: brass line with an angled end, drawn in left to right */
+.nav-btn[aria-current=page]{font-weight:700}
+.nav-btn[aria-current=page]::before{background:var(--mark);transform-origin:left center;animation:draw-mark var(--motion-sheet) ease-out 1}
+@keyframes draw-mark{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.rail-btn[aria-current=page]{background:var(--bg);font-weight:600}
+.rail-btn[aria-current=page]::before{background:var(--mark)}
+/* Selected rows: bench-light fill plus a brass edge, so the state is not colour alone */
+tr[aria-selected=true],tr.is-sel,.pick.is-sel{background:var(--sel-bg);color:var(--ink)}
+tr[aria-selected=true] td:first-child,tr.is-sel td:first-child,.pick.is-sel{box-shadow:inset 4px 0 0 var(--mark)}
+
+/* Practice: dark band with a hard-stop hatch strip, hatched page, dashed bezel (base) */
+.band{position:relative}
+/* L5: the Practice bezel is the band's brass in both modes, so a dark Practice frame is clearly visible */
+.frame[data-practice="1"]{border-color:var(--band-fg)}
+.band::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:repeating-linear-gradient(45deg,var(--band-fg) 0 3px,transparent 3px 6px)}
+.frame[data-practice="1"] .app{background:repeating-linear-gradient(45deg,var(--hatch-a) 0 10px,var(--hatch-b) 10px 20px)}
+.band :focus-visible{outline-color:var(--band-fg);box-shadow:none}
+/* Preview band: bright (opposite meaning to Practice) */
+.pband :focus-visible{outline-color:var(--vband-fg);box-shadow:none}
+
+/* Sheets */
+.sheet-grab{background:var(--ink)}
+
+/* Count badges: inverse ink in both modes (brass is only for active or selected) */
+.badge{background:var(--badge-bg);color:var(--badge-fg);border-radius:var(--r-panel)}
+.badge.warn{background:var(--problem);color:var(--badge-warn-fg)}
+.ribbon{background:var(--surface);color:var(--ink-soft);border-bottom:1px solid var(--hair)}
+.toast button:focus-visible{outline-color:var(--toast-fg);box-shadow:none}
+::placeholder{color:var(--ink-soft);opacity:1}
+.pend{color:var(--ink-soft)}

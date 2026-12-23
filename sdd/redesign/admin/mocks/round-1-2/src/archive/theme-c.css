@@ -1,0 +1,150 @@
+/* Direction C "Kasauti": the touchstone. Dark slate, silver text, brass streak for anything active.
+   Hairline panels with 6px radii, 56px rows, 17px body. Palette pairs exactly as design-brief.md section 3. No gradients, no blur, no neon. */
+:root[data-look="c"]{
+  color-scheme:dark;
+  --bg:#121413; --surface:#1C1F1E; --raised:#262A28; --ink:#ECEAE4; --ink-soft:#A5A9A6; --field:#6B726E; --hair:#343937;
+  --light:#D9B26A; --on-light:#121413; --brass:#D9B26A;
+  --live:#6FCF97; --needs:#F2B866; --waiting:#8AB4F8; --problem:#FF8A80; --draft-text:#A5A9A6; --draft-border:#6B726E;
+  --skel:rgba(236,234,228,.07); --hatch-a:#121413; --hatch-b:#121413;
+  --band-bg:#D9B26A; --band-fg:#121413;
+  --btn-primary-bg:#ECEAE4; --btn-primary-fg:#121413;
+  --btn-disabled-bg:#262A28; --btn-disabled-fg:#A5A9A6;
+  --toast-bg:#262A28; --toast-fg:#ECEAE4; --toast-action:#D9B26A;
+  --scrim:rgba(0,0,0,.6);
+  --shadow-sheet:none; --shadow-dialog:none;
+  --chrome-bg:#0A0B0B; --chrome-fg:#ECEAE4; --chrome-accent:#D9B26A; --stage-bg:#0A0B0B;
+  --bezel:#343937;
+  --thumb-bg:#262A28; --thumb-fg:#A5A9A6;
+  --font-body:'Rupee Fallback','Schibsted Grotesk',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-mono:'Rupee Fallback','Martian Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  --font-num:'Rupee Fallback','Schibsted Grotesk',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --head-stretch:100%; --head-weight:700; --compact-stretch:100%;
+  --r-panel:6px; --r-btn:6px; --r-field:6px;
+  --row-phone:56px; --row-table:56px;
+  --motion-sheet:200ms; --motion-stamp:160ms; --pulse:2.4s;
+  --focus:#D9B26A; --focus-halo:#3A3220;
+}
+/* Practice: stone turns warm brown-black (variables scoped to the frame) */
+[data-look="c"] .frame[data-practice="1"]{--bg:#1A1612;--surface:#221D17;--raised:#2B251D;--hair:#3D352B;--thumb-bg:#2B251D}
+[data-look="c"] .frame{font-size:17px}
+[data-look="c"] :is(.h1,.h-title,.sheet-title,.sect h2,.comp h2){font-weight:700}
+[data-look="c"] .h1{font-size:28px}
+[data-look="c"] .mono,[data-look="c"] .num-r,[data-look="c"] .prow .end{font-size:.92em}
+[data-look="c"] .rail .logo,[data-look="c"] .topbar .brand{font-family:var(--font-mono);font-weight:600}
+[data-look="c"] .sub,[data-look="c"] .reason{color:var(--ink-soft)}
+/* Hairline panels, no shadows */
+[data-look="c"] :is(.list,.checklist){border:1px solid var(--hair);border-radius:6px;overflow:hidden;background:var(--surface)}
+[data-look="c"] .list>:last-child,[data-look="c"] .checklist>:last-child{border-bottom:0}
+[data-look="c"] .checklist li:last-child .check{border-bottom:0}
+[data-look="c"] .sect{border:1px solid var(--hair);border-radius:6px;margin-top:12px}
+[data-look="c"] table{background:var(--surface)}
+[data-look="c"] .ready{background:var(--raised);border-top:1px solid var(--hair)}
+[data-look="c"] .actionbar{background:var(--surface);border-top:1px solid var(--hair)}
+[data-look="c"] .req{border:1px solid var(--hair);border-radius:6px;margin-bottom:8px}
+/* Spacious: 56px rows, 40px numerals in Needs you */
+[data-look="c"] .need{min-height:72px;padding:8px 16px}
+[data-look="c"] .need .num{font-size:40px;font-weight:500;line-height:1;min-width:56px;color:var(--ink)}
+[data-look="c"] .need .lbl{font-size:17px}
+[data-look="c"] :is(.check,.pick,.menu-item){min-height:56px}
+[data-look="c"] .prow{min-height:72px;padding:10px 16px}
+[data-look="c"] .prow .nm{font-weight:500}
+[data-look="c"] .need.warn .num,[data-look="c"] .need.warn .lbl{color:var(--problem)}
+[data-look="c"] th{color:var(--ink-soft);border-bottom:1px solid var(--field);letter-spacing:.08em}
+[data-look="c"] tr[aria-selected=true],[data-look="c"] tr.is-sel{background:var(--raised);color:var(--ink)}
+[data-look="c"] tr[aria-selected=true] td:first-child,[data-look="c"] tr.is-sel td:first-child{box-shadow:inset 4px 0 0 var(--brass)}
+/* Status: coloured text with an angled streak before it */
+[data-look="c"] .stamp{display:inline-flex;align-items:center;gap:7px;background:none;color:var(--st,var(--ink-soft));font-weight:700;font-size:14px;line-height:1.45;letter-spacing:.02em;white-space:nowrap}
+[data-look="c"] .stamp::before{content:"";flex:none;width:14px;height:3px;background:currentColor;transform:skewX(-45deg) rotate(-28deg)}
+[data-look="c"] .stamp[data-s=live]{--st:var(--live)}
+[data-look="c"] .stamp[data-s=draft]{--st:var(--draft-text)}
+[data-look="c"] .stamp[data-s=needs]{--st:var(--needs)}
+[data-look="c"] .stamp[data-s=waiting]{--st:var(--waiting)}
+[data-look="c"] .stamp[data-s=problem]{--st:var(--problem)}
+[data-look="c"] .prow .low{font-family:var(--font-body)}
+/* Icons: sharp, thin strokes, always with labels */
+[data-look="c"] :is(.icon-btn,.btn,.nav-btn,.rail-btn,.need,.searchbox) svg{stroke-width:1.25;stroke-linecap:square;stroke-linejoin:miter}
+/* Navigation: the streak draws left to right under the active item */
+[data-look="c"] .nav-btn{font-weight:500}
+[data-look="c"] .nav-btn::before{top:auto;bottom:3px;left:calc(50% - 18px);right:auto;width:36px;height:3px;transform-origin:left center;transform:skewX(-35deg)}
+[data-look="c"] .nav-btn[aria-current=page]::before{background:var(--brass);animation:draw-c var(--motion-stamp) ease-out 1}
+@keyframes draw-c{from{transform:skewX(-35deg) scaleX(0)}to{transform:skewX(-35deg) scaleX(1)}}
+[data-look="c"] .rail-btn[aria-current=page]{background:var(--raised)}
+[data-look="c"] .rail-btn[aria-current=page]::before{background:var(--brass);width:3px}
+[data-look="c"] .badge{background:var(--brass);color:#121413;border-radius:6px}
+[data-look="c"] .badge.warn{background:var(--problem);color:#121413}
+[data-look="c"] .avatar{border-radius:6px;border-color:var(--field)}
+/* Buttons and fields */
+[data-look="c"] .btn{border-color:var(--field)}
+[data-look="c"] .btn.primary{border-color:var(--btn-primary-bg)}
+[data-look="c"] .btn.danger{border-color:var(--problem)}
+[data-look="c"] .btn[aria-disabled=true]{border-color:var(--hair)}
+[data-look="c"] .nav-btn.add{border:0}
+[data-look="c"] .frame--phone :is(.actionbar,.req .btn-row,.sheet-foot) .btn{flex:1}
+[data-look="c"] .frame--phone .btn.primary{width:100%}
+[data-look="c"] .frame--phone .nav-btn.add{width:auto}
+[data-look="c"] :is(.field,.searchbox input){background:var(--bg)}
+[data-look="c"] ::placeholder{color:var(--ink-soft);opacity:1}
+[data-look="c"] .chip{background:var(--surface);border-color:var(--hair)}
+[data-look="c"] .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+[data-look="c"] .link{color:var(--brass)}
+[data-look="c"] .tick{border-color:var(--field)}
+[data-look="c"] .tick.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+[data-look="c"] .ribbon{background:var(--surface);color:var(--ink-soft);border-bottom:1px solid var(--hair)}
+[data-look="c"] .pband{background:var(--brass);color:#121413}
+[data-look="c"] .dropdown{background:var(--raised);border:1px solid var(--field)}
+/* Sheets: raised colour with a brass streak at the top; fade and rise */
+[data-look="c"] .sheet{background:var(--raised);border:1px solid var(--hair);border-bottom:0}
+[data-look="c"] .sheet.dialog{border:1px solid var(--hair);animation:none}
+[data-look="c"] .sheet.static{position:relative;border:1px solid var(--hair);border-radius:6px}
+[data-look="c"] .sheet::before{content:"";position:absolute;top:-1px;left:20px;width:56px;height:3px;background:var(--brass);transform:skewX(-35deg)}
+[data-look="c"] .sheet-grab{display:none}
+[data-look="c"] .sheet-head,[data-look="c"] .sheet-foot{border-color:var(--hair)}
+/* Toast: raised, silver text, brass Undo */
+[data-look="c"] .toast{border:1px solid var(--field);border-radius:6px}
+[data-look="c"] .toast button{color:var(--brass);text-decoration:underline}
+[data-look="c"] .toast button:focus-visible{outline-color:var(--brass)}
+/* Skeleton: dark bars at about 4 to 7% white, slow pulse; stamp placeholder is a streak */
+[data-look="c"] .skel .srow{background:var(--surface);border-bottom:1px solid var(--hair);min-height:72px}
+[data-look="c"] .skel .bar{background:var(--skel);border-radius:3px}
+[data-look="c"] .skel-stamp{width:56px;height:14px;background:var(--skel);transform:skewX(-20deg);border-radius:2px}
+/* Schibsted's tabular figures also widen commas and colons; keep tabular only where numbers are columns */
+[data-look="c"] body{font-variant-numeric:normal}
+[data-look="c"] :is(.mono,.num,.num-r,.end,td.mono,.badge,.thumb){font-variant-numeric:tabular-nums}
+[data-look="c"] .prow .meta .mono{font-size:12px;white-space:nowrap}
+[data-look="c"] .prow .meta{gap:6px}
+[data-look="c"] .btn{font-size:16px;padding:0 12px;white-space:nowrap}
+[data-look="c"] .frame--phone .sheet-foot .btn{padding:0 8px}
+
+/* Hooks added with the Hallmark fixes */
+[data-look="c"] :is(.price,.num-r,.prow .end){font-family:var(--font-num)}
+[data-look="c"] .price{font-variant-numeric:normal;font-feature-settings:"lnum" 1}
+[data-look="c"] :is(.pend,.delta,.chg,.sumrow) .price,[data-look="c"] :is(.pend,.delta,.chg,.sumrow){font-variant-numeric:normal}
+/* Cartouche: a large light numeral with an angled brass-or-status streak under it, no box */
+[data-look="c"] .num.cartouche{position:relative;min-width:0;width:52px;height:42px;font-size:36px;font-weight:500;color:var(--cx,var(--ink));font-variant-numeric:tabular-nums;font-family:var(--font-num)}
+[data-look="c"] .num.cartouche::after{content:"";position:absolute;left:8px;bottom:0;width:30px;height:3px;background:var(--cx,var(--ink-soft));transform:skewX(-35deg)}
+[data-look="c"] .cartouche[data-tone=waiting]{--cx:var(--waiting)}
+[data-look="c"] .cartouche[data-tone=needs]{--cx:var(--needs)}
+[data-look="c"] .cartouche[data-tone=problem]{--cx:var(--problem)}
+[data-look="c"] .cartouche[data-tone=ink]{--cx:var(--ink)}
+/* Title rule: a hairline with a brass streak at the left */
+[data-look="c"] .rule{position:relative;height:1px;background:var(--hair);margin-top:12px}
+[data-look="c"] .rule::before{content:"";position:absolute;left:0;top:-1px;width:56px;height:3px;background:var(--brass);transform:skewX(-35deg);transform-origin:left center}
+[data-look="c"] .pend{color:var(--brass);font-size:14px}
+[data-look="c"] .pend .price{font-size:14px;font-weight:700}
+[data-look="c"] .avatar{width:32px;height:32px;color:var(--brass);border-color:var(--field);font-family:var(--font-mono);font-size:12px;font-weight:600}
+[data-look="c"] .rail .avatar{width:28px;height:28px}
+[data-look="c"] .decided{color:var(--ink-soft);font-size:16px}
+[data-look="c"] .stepper .btn,[data-look="c"] .stepper .field{border-radius:6px;border-color:var(--field)}
+[data-look="c"] .stepper .field{font-family:var(--font-num);font-size:20px}
+[data-look="c"] .sumrow{padding:14px 0;border-bottom:1px solid var(--hair)}
+[data-look="c"] .sumrow:last-child{border-bottom:0}
+[data-look="c"] .btn[aria-disabled=true]{border:1px dashed #7C837F;background:var(--btn-disabled-bg);color:var(--btn-disabled-fg)}
+/* Practice band: brass band with a 6px strip of slanted dark streaks on its bottom edge (hard stops) */
+[data-look="c"] .band{position:relative}
+[data-look="c"] .band::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:repeating-linear-gradient(-35deg,var(--band-fg) 0 3px,transparent 3px 9px)}
+[data-look="c"] .pband .btn{border-color:var(--band-fg)}
+[data-look="c"] .ready .msg .link{text-decoration:underline}
+/* Ready bar stays one line: the phone rule that makes primary buttons full width must not apply here */
+[data-look="c"] .frame--phone .ready .btn,[data-look="c"] .frame--phone .ready .btn.primary{flex:none;width:auto;font-size:15px;padding:0 10px}
+[data-look="c"] .ready{padding:8px 12px}
+[data-look="c"] .ready .msg{font-size:15px;white-space:nowrap;overflow:hidden}

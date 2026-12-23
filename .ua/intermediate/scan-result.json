@@ -1,28 +1,26 @@
 {
   "name": "argiva",
-  "description": "Mobile-first e-commerce platform for ARGIVA Silvers, a family silver jewellery business, built as a TypeScript pnpm monorepo with a Next.js storefront and shared domain, database, config and design-system packages.",
+  "description": "ARGIVA Silvers: a family silver-jewellery e-commerce platform (Next.js storefront and admin, PostgreSQL with Drizzle, pricing and domain packages, Cloudflare edge worker, themed design system).",
   "languages": [
-    "config",
     "css",
     "dockerfile",
-    "html",
     "javascript",
     "json",
     "markdown",
     "sql",
     "typescript",
-    "unknown",
     "yaml"
   ],
   "frameworks": [
-    "Docker",
-    "Docker Compose",
-    "GitHub Actions",
     "Next.js",
     "React",
-    "Vite",
+    "Drizzle ORM",
+    "Better Auth",
     "Vitest",
-    "Drizzle"
+    "Playwright",
+    "Docker",
+    "GitHub Actions",
+    "Cloudflare Workers"
   ],
   "files": [
     {
@@ -34,13 +32,13 @@
     {
       "path": ".env.example",
       "language": "config",
-      "sizeLines": 39,
+      "sizeLines": 41,
       "fileCategory": "config"
     },
     {
       "path": ".github/workflows/ci.yml",
       "language": "yaml",
-      "sizeLines": 113,
+      "sizeLines": 121,
       "fileCategory": "infra"
     },
     {
@@ -58,7 +56,7 @@
     {
       "path": ".github/workflows/deploy.yml",
       "language": "yaml",
-      "sizeLines": 185,
+      "sizeLines": 189,
       "fileCategory": "infra"
     },
     {
@@ -68,15 +66,51 @@
       "fileCategory": "infra"
     },
     {
+      "path": ".github/workflows/site-check.yml",
+      "language": "yaml",
+      "sizeLines": 27,
+      "fileCategory": "infra"
+    },
+    {
+      "path": ".ua/config.json",
+      "language": "json",
+      "sizeLines": 1,
+      "fileCategory": "config"
+    },
+    {
+      "path": ".ua/fingerprints.json",
+      "language": "json",
+      "sizeLines": 36445,
+      "fileCategory": "config"
+    },
+    {
+      "path": ".ua/intermediate/scan-result.json",
+      "language": "json",
+      "sizeLines": 6112,
+      "fileCategory": "config"
+    },
+    {
+      "path": ".ua/knowledge-graph.json",
+      "language": "json",
+      "sizeLines": 55385,
+      "fileCategory": "config"
+    },
+    {
+      "path": ".ua/meta.json",
+      "language": "json",
+      "sizeLines": 6,
+      "fileCategory": "config"
+    },
+    {
       "path": "DESIGN.md",
       "language": "markdown",
-      "sizeLines": 240,
+      "sizeLines": 242,
       "fileCategory": "docs"
     },
     {
       "path": "Dockerfile",
       "language": "dockerfile",
-      "sizeLines": 28,
+      "sizeLines": 29,
       "fileCategory": "infra"
     },
     {
@@ -94,7 +128,7 @@
     {
       "path": "apps/edge/README.md",
       "language": "markdown",
-      "sizeLines": 55,
+      "sizeLines": 62,
       "fileCategory": "docs"
     },
     {
@@ -102,6 +136,18 @@
       "language": "json",
       "sizeLines": 17,
       "fileCategory": "config"
+    },
+    {
+      "path": "apps/edge/src/coming-soon.test.ts",
+      "language": "typescript",
+      "sizeLines": 122,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/edge/src/coming-soon.ts",
+      "language": "typescript",
+      "sizeLines": 88,
+      "fileCategory": "code"
     },
     {
       "path": "apps/edge/src/forward.test.ts",
@@ -130,7 +176,7 @@
     {
       "path": "apps/edge/wrangler.jsonc",
       "language": "jsonc",
-      "sizeLines": 31,
+      "sizeLines": 36,
       "fileCategory": "config"
     },
     {
@@ -190,19 +236,19 @@
     {
       "path": "apps/web/README.md",
       "language": "markdown",
-      "sizeLines": 231,
+      "sizeLines": 249,
       "fileCategory": "docs"
     },
     {
       "path": "apps/web/e2e/accessibility.spec.ts",
       "language": "typescript",
-      "sizeLines": 45,
+      "sizeLines": 86,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/e2e/admin-fixtures.ts",
       "language": "typescript",
-      "sizeLines": 107,
+      "sizeLines": 114,
       "fileCategory": "code"
     },
     {
@@ -215,6 +261,12 @@
       "path": "apps/web/e2e/admin-google.spec.ts",
       "language": "typescript",
       "sizeLines": 69,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/e2e/admin-menu.spec.ts",
+      "language": "typescript",
+      "sizeLines": 86,
       "fileCategory": "code"
     },
     {
@@ -238,7 +290,13 @@
     {
       "path": "apps/web/e2e/admin-playground.spec.ts",
       "language": "typescript",
-      "sizeLines": 202,
+      "sizeLines": 251,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/e2e/admin-prices.spec.ts",
+      "language": "typescript",
+      "sizeLines": 174,
       "fileCategory": "code"
     },
     {
@@ -262,13 +320,13 @@
     {
       "path": "apps/web/e2e/admin-roles.spec.ts",
       "language": "typescript",
-      "sizeLines": 85,
+      "sizeLines": 88,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/e2e/admin-screens.spec.ts",
       "language": "typescript",
-      "sizeLines": 291,
+      "sizeLines": 358,
       "fileCategory": "code"
     },
     {
@@ -278,15 +336,21 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/e2e/admin-whatsapp.spec.ts",
+      "language": "typescript",
+      "sizeLines": 66,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/e2e/cart.spec.ts",
       "language": "typescript",
-      "sizeLines": 56,
+      "sizeLines": 107,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/e2e/catalog.spec.ts",
       "language": "typescript",
-      "sizeLines": 50,
+      "sizeLines": 153,
       "fileCategory": "code"
     },
     {
@@ -326,6 +390,12 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/e2e/home.spec.ts",
+      "language": "typescript",
+      "sizeLines": 71,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/e2e/page-health.ts",
       "language": "typescript",
       "sizeLines": 28,
@@ -334,19 +404,37 @@
     {
       "path": "apps/web/e2e/pages.spec.ts",
       "language": "typescript",
-      "sizeLines": 76,
+      "sizeLines": 118,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/e2e/prepare-database.ts",
       "language": "typescript",
-      "sizeLines": 109,
+      "sizeLines": 122,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/e2e/product-seed.ts",
       "language": "typescript",
-      "sizeLines": 115,
+      "sizeLines": 172,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/e2e/product-speed.spec.ts",
+      "language": "typescript",
+      "sizeLines": 79,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/e2e/product.spec.ts",
+      "language": "typescript",
+      "sizeLines": 406,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/e2e/search.spec.ts",
+      "language": "typescript",
+      "sizeLines": 81,
       "fileCategory": "code"
     },
     {
@@ -358,7 +446,7 @@
     {
       "path": "apps/web/e2e/start-server.mjs",
       "language": "javascript",
-      "sizeLines": 30,
+      "sizeLines": 38,
       "fileCategory": "code"
     },
     {
@@ -388,13 +476,13 @@
     {
       "path": "apps/web/package.json",
       "language": "json",
-      "sizeLines": 51,
+      "sizeLines": 52,
       "fileCategory": "config"
     },
     {
       "path": "apps/web/playwright.config.ts",
       "language": "typescript",
-      "sizeLines": 34,
+      "sizeLines": 40,
       "fileCategory": "code"
     },
     {
@@ -404,9 +492,99 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/public/images/shop/anklet.webp",
+      "language": "webp",
+      "sizeLines": 222,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/public/images/shop/hoops.webp",
+      "language": "webp",
+      "sizeLines": 204,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/public/images/shop/jhumka.webp",
+      "language": "webp",
+      "sizeLines": 262,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/public/images/shop/kada.webp",
+      "language": "webp",
+      "sizeLines": 196,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/public/images/shop/pendant.webp",
+      "language": "webp",
+      "sizeLines": 174,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/public/images/shop/ring.webp",
+      "language": "webp",
+      "sizeLines": 221,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/public/images/shop/walk2.webp",
+      "language": "webp",
+      "sizeLines": 615,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/scripts/owner.ts",
       "language": "typescript",
       "sizeLines": 14,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/scripts/sample-photos/anklet.webp",
+      "language": "webp",
+      "sizeLines": 384,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/scripts/sample-photos/hoops.webp",
+      "language": "webp",
+      "sizeLines": 204,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/scripts/sample-photos/jhumka.webp",
+      "language": "webp",
+      "sizeLines": 262,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/scripts/sample-photos/kada.webp",
+      "language": "webp",
+      "sizeLines": 196,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/scripts/sample-photos/pendant.webp",
+      "language": "webp",
+      "sizeLines": 174,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/scripts/sample-photos/ring.webp",
+      "language": "webp",
+      "sizeLines": 221,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/scripts/sample-shop.ts",
+      "language": "typescript",
+      "sizeLines": 27,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/scripts/share-image.mjs",
+      "language": "javascript",
+      "sizeLines": 32,
       "fileCategory": "code"
     },
     {
@@ -418,61 +596,49 @@
     {
       "path": "apps/web/src/app/(shop)/cart/page.test.tsx",
       "language": "typescript",
-      "sizeLines": 70,
+      "sizeLines": 76,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/(shop)/cart/page.tsx",
       "language": "typescript",
-      "sizeLines": 106,
-      "fileCategory": "code"
-    },
-    {
-      "path": "apps/web/src/app/(shop)/collections/[slug]/collection-results.module.css",
-      "language": "css",
-      "sizeLines": 20,
-      "fileCategory": "markup"
-    },
-    {
-      "path": "apps/web/src/app/(shop)/collections/[slug]/collection-results.tsx",
-      "language": "typescript",
-      "sizeLines": 75,
+      "sizeLines": 107,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/(shop)/collections/[slug]/page.module.css",
       "language": "css",
-      "sizeLines": 50,
+      "sizeLines": 36,
       "fileCategory": "markup"
     },
     {
       "path": "apps/web/src/app/(shop)/collections/[slug]/page.test.tsx",
       "language": "typescript",
-      "sizeLines": 115,
+      "sizeLines": 93,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/(shop)/collections/[slug]/page.tsx",
       "language": "typescript",
-      "sizeLines": 39,
+      "sizeLines": 81,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/(shop)/collections/page.module.css",
       "language": "css",
-      "sizeLines": 64,
+      "sizeLines": 126,
       "fileCategory": "markup"
     },
     {
       "path": "apps/web/src/app/(shop)/collections/page.test.tsx",
       "language": "typescript",
-      "sizeLines": 46,
+      "sizeLines": 63,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/(shop)/collections/page.tsx",
       "language": "typescript",
-      "sizeLines": 33,
+      "sizeLines": 82,
       "fileCategory": "code"
     },
     {
@@ -484,7 +650,7 @@
     {
       "path": "apps/web/src/app/(shop)/contact/page.tsx",
       "language": "typescript",
-      "sizeLines": 78,
+      "sizeLines": 95,
       "fileCategory": "code"
     },
     {
@@ -496,13 +662,25 @@
     {
       "path": "apps/web/src/app/(shop)/faq/page.tsx",
       "language": "typescript",
-      "sizeLines": 77,
+      "sizeLines": 87,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/(shop)/layout.tsx",
       "language": "typescript",
-      "sizeLines": 9,
+      "sizeLines": 15,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/(shop)/links/page.module.css",
+      "language": "css",
+      "sizeLines": 76,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/app/(shop)/links/page.tsx",
+      "language": "typescript",
+      "sizeLines": 75,
       "fileCategory": "code"
     },
     {
@@ -520,73 +698,79 @@
     {
       "path": "apps/web/src/app/(shop)/our-story/page.tsx",
       "language": "typescript",
-      "sizeLines": 75,
+      "sizeLines": 85,
       "fileCategory": "code"
-    },
-    {
-      "path": "apps/web/src/app/(shop)/page.module.css",
-      "language": "css",
-      "sizeLines": 24,
-      "fileCategory": "markup"
     },
     {
       "path": "apps/web/src/app/(shop)/page.test.tsx",
       "language": "typescript",
-      "sizeLines": 74,
+      "sizeLines": 133,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/(shop)/page.tsx",
       "language": "typescript",
-      "sizeLines": 22,
+      "sizeLines": 56,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/(shop)/policies/[slug]/page.tsx",
       "language": "typescript",
-      "sizeLines": 38,
+      "sizeLines": 59,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/(shop)/policies/policies.test.tsx",
       "language": "typescript",
-      "sizeLines": 83,
+      "sizeLines": 98,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/(shop)/products/[slug]/page.module.css",
       "language": "css",
-      "sizeLines": 75,
+      "sizeLines": 52,
       "fileCategory": "markup"
     },
     {
       "path": "apps/web/src/app/(shop)/products/[slug]/page.test.tsx",
       "language": "typescript",
-      "sizeLines": 224,
+      "sizeLines": 333,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/(shop)/products/[slug]/page.tsx",
       "language": "typescript",
-      "sizeLines": 102,
+      "sizeLines": 86,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/(shop)/search/page.module.css",
       "language": "css",
-      "sizeLines": 82,
+      "sizeLines": 127,
       "fileCategory": "markup"
     },
     {
       "path": "apps/web/src/app/(shop)/search/page.test.tsx",
       "language": "typescript",
-      "sizeLines": 68,
+      "sizeLines": 125,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/(shop)/search/page.tsx",
       "language": "typescript",
-      "sizeLines": 77,
+      "sizeLines": 103,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/(shop)/shop/page.test.tsx",
+      "language": "typescript",
+      "sizeLines": 75,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/(shop)/shop/page.tsx",
+      "language": "typescript",
+      "sizeLines": 36,
       "fileCategory": "code"
     },
     {
@@ -610,19 +794,19 @@
     {
       "path": "apps/web/src/app/admin/approvals/actions.ts",
       "language": "typescript",
-      "sizeLines": 61,
+      "sizeLines": 76,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/admin/categories/[id]/page.tsx",
       "language": "typescript",
-      "sizeLines": 67,
+      "sizeLines": 68,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/admin/categories/actions.test.ts",
       "language": "typescript",
-      "sizeLines": 209,
+      "sizeLines": 237,
       "fileCategory": "code"
     },
     {
@@ -634,7 +818,7 @@
     {
       "path": "apps/web/src/app/admin/categories/new/page.tsx",
       "language": "typescript",
-      "sizeLines": 30,
+      "sizeLines": 32,
       "fileCategory": "code"
     },
     {
@@ -718,7 +902,13 @@
     {
       "path": "apps/web/src/app/admin/help/page.tsx",
       "language": "typescript",
-      "sizeLines": 279,
+      "sizeLines": 331,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/admin/history/page.tsx",
+      "language": "typescript",
+      "sizeLines": 69,
       "fileCategory": "code"
     },
     {
@@ -748,13 +938,13 @@
     {
       "path": "apps/web/src/app/admin/page.tsx",
       "language": "typescript",
-      "sizeLines": 64,
+      "sizeLines": 82,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/admin/pages.test.tsx",
       "language": "typescript",
-      "sizeLines": 780,
+      "sizeLines": 893,
       "fileCategory": "code"
     },
     {
@@ -766,7 +956,31 @@
     {
       "path": "apps/web/src/app/admin/playground/page.tsx",
       "language": "typescript",
-      "sizeLines": 41,
+      "sizeLines": 42,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/admin/prices/actions.test.ts",
+      "language": "typescript",
+      "sizeLines": 98,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/admin/prices/actions.ts",
+      "language": "typescript",
+      "sizeLines": 47,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/admin/prices/page.test.tsx",
+      "language": "typescript",
+      "sizeLines": 146,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/admin/prices/page.tsx",
+      "language": "typescript",
+      "sizeLines": 105,
       "fileCategory": "code"
     },
     {
@@ -790,7 +1004,7 @@
     {
       "path": "apps/web/src/app/admin/products/[id]/price/page.tsx",
       "language": "typescript",
-      "sizeLines": 73,
+      "sizeLines": 78,
       "fileCategory": "code"
     },
     {
@@ -802,13 +1016,13 @@
     {
       "path": "apps/web/src/app/admin/products/actions.test.ts",
       "language": "typescript",
-      "sizeLines": 226,
+      "sizeLines": 277,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/admin/products/actions.ts",
       "language": "typescript",
-      "sizeLines": 192,
+      "sizeLines": 214,
       "fileCategory": "code"
     },
     {
@@ -820,13 +1034,13 @@
     {
       "path": "apps/web/src/app/admin/products/page.tsx",
       "language": "typescript",
-      "sizeLines": 95,
+      "sizeLines": 96,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/admin/products/pages.test.tsx",
       "language": "typescript",
-      "sizeLines": 520,
+      "sizeLines": 565,
       "fileCategory": "code"
     },
     {
@@ -850,13 +1064,13 @@
     {
       "path": "apps/web/src/app/admin/settings/actions.ts",
       "language": "typescript",
-      "sizeLines": 20,
+      "sizeLines": 33,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/app/admin/settings/page.tsx",
       "language": "typescript",
-      "sizeLines": 22,
+      "sizeLines": 28,
       "fileCategory": "code"
     },
     {
@@ -910,7 +1124,13 @@
     {
       "path": "apps/web/src/app/not-found.tsx",
       "language": "typescript",
-      "sizeLines": 13,
+      "sizeLines": 18,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/photos/[...key]/route.ts",
+      "language": "typescript",
+      "sizeLines": 10,
       "fileCategory": "code"
     },
     {
@@ -926,9 +1146,27 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/src/app/search-engines.test.tsx",
+      "language": "typescript",
+      "sizeLines": 178,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/search-suggestions/route.test.ts",
+      "language": "typescript",
+      "sizeLines": 71,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/app/search-suggestions/route.ts",
+      "language": "typescript",
+      "sizeLines": 37,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/src/app/sitemap.ts",
       "language": "typescript",
-      "sizeLines": 41,
+      "sizeLines": 46,
       "fileCategory": "code"
     },
     {
@@ -946,19 +1184,19 @@
     {
       "path": "apps/web/src/components/admin/admin-shell.test.tsx",
       "language": "typescript",
-      "sizeLines": 73,
+      "sizeLines": 158,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/admin-shell.tsx",
       "language": "typescript",
-      "sizeLines": 66,
+      "sizeLines": 70,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/admin.module.css",
       "language": "css",
-      "sizeLines": 640,
+      "sizeLines": 721,
       "fileCategory": "markup"
     },
     {
@@ -974,6 +1212,12 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/src/components/admin/disclosure-style.test.ts",
+      "language": "typescript",
+      "sizeLines": 26,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/src/components/admin/enrol-form.tsx",
       "language": "typescript",
       "sizeLines": 82,
@@ -982,7 +1226,7 @@
     {
       "path": "apps/web/src/components/admin/form-state.ts",
       "language": "typescript",
-      "sizeLines": 41,
+      "sizeLines": 1,
       "fileCategory": "code"
     },
     {
@@ -1000,7 +1244,7 @@
     {
       "path": "apps/web/src/components/admin/guide/guide.test.tsx",
       "language": "typescript",
-      "sizeLines": 153,
+      "sizeLines": 179,
       "fileCategory": "code"
     },
     {
@@ -1012,7 +1256,37 @@
     {
       "path": "apps/web/src/components/admin/guide/steps.ts",
       "language": "typescript",
-      "sizeLines": 93,
+      "sizeLines": 104,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/history/describe.test.ts",
+      "language": "typescript",
+      "sizeLines": 336,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/history/describe.ts",
+      "language": "typescript",
+      "sizeLines": 498,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/history/history-list.test.tsx",
+      "language": "typescript",
+      "sizeLines": 78,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/history/history-list.tsx",
+      "language": "typescript",
+      "sizeLines": 108,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/more-menu.tsx",
+      "language": "typescript",
+      "sizeLines": 91,
       "fileCategory": "code"
     },
     {
@@ -1066,7 +1340,7 @@
     {
       "path": "apps/web/src/components/admin/playground/item-card.tsx",
       "language": "typescript",
-      "sizeLines": 172,
+      "sizeLines": 168,
       "fileCategory": "code"
     },
     {
@@ -1078,13 +1352,13 @@
     {
       "path": "apps/web/src/components/admin/playground/playground.test.tsx",
       "language": "typescript",
-      "sizeLines": 399,
+      "sizeLines": 398,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/playground/playground.tsx",
       "language": "typescript",
-      "sizeLines": 446,
+      "sizeLines": 449,
       "fileCategory": "code"
     },
     {
@@ -1114,19 +1388,25 @@
     {
       "path": "apps/web/src/components/admin/playground/products/catalog-actions.ts",
       "language": "typescript",
-      "sizeLines": 253,
+      "sizeLines": 262,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/playground/products/change.ts",
       "language": "typescript",
-      "sizeLines": 87,
+      "sizeLines": 102,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/playground/products/copy-real.ts",
       "language": "typescript",
       "sizeLines": 147,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/offer-actions.ts",
+      "language": "typescript",
+      "sizeLines": 212,
       "fileCategory": "code"
     },
     {
@@ -1150,31 +1430,43 @@
     {
       "path": "apps/web/src/components/admin/playground/products/practice-answers.ts",
       "language": "typescript",
-      "sizeLines": 267,
+      "sizeLines": 305,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/practice-prices.test.ts",
+      "language": "typescript",
+      "sizeLines": 557,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/playground/products/practice-products.test.ts",
       "language": "typescript",
-      "sizeLines": 794,
+      "sizeLines": 811,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/playground/products/practice-products.ts",
       "language": "typescript",
-      "sizeLines": 17,
+      "sizeLines": 20,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/playground/products/price-actions.ts",
       "language": "typescript",
-      "sizeLines": 189,
+      "sizeLines": 329,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/prices-practice.tsx",
+      "language": "typescript",
+      "sizeLines": 106,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/playground/products/pricing.ts",
       "language": "typescript",
-      "sizeLines": 57,
+      "sizeLines": 65,
       "fileCategory": "code"
     },
     {
@@ -1186,25 +1478,31 @@
     {
       "path": "apps/web/src/components/admin/playground/products/product-screens.tsx",
       "language": "typescript",
-      "sizeLines": 173,
+      "sizeLines": 174,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/playground/products/products-practice.test.tsx",
       "language": "typescript",
-      "sizeLines": 533,
+      "sizeLines": 807,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/playground/products/products-practice.tsx",
       "language": "typescript",
-      "sizeLines": 192,
+      "sizeLines": 199,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/playground/products/publish-actions.ts",
       "language": "typescript",
       "sizeLines": 35,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/review.ts",
+      "language": "typescript",
+      "sizeLines": 82,
       "fileCategory": "code"
     },
     {
@@ -1216,13 +1514,13 @@
     {
       "path": "apps/web/src/components/admin/playground/products/samples.ts",
       "language": "typescript",
-      "sizeLines": 148,
+      "sizeLines": 151,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/playground/products/stock-actions.ts",
       "language": "typescript",
-      "sizeLines": 252,
+      "sizeLines": 253,
       "fileCategory": "code"
     },
     {
@@ -1234,7 +1532,7 @@
     {
       "path": "apps/web/src/components/admin/playground/products/stored.ts",
       "language": "typescript",
-      "sizeLines": 227,
+      "sizeLines": 289,
       "fileCategory": "code"
     },
     {
@@ -1252,7 +1550,7 @@
     {
       "path": "apps/web/src/components/admin/playground/products/types.ts",
       "language": "typescript",
-      "sizeLines": 105,
+      "sizeLines": 134,
       "fileCategory": "code"
     },
     {
@@ -1264,13 +1562,19 @@
     {
       "path": "apps/web/src/components/admin/playground/products/values-view.tsx",
       "language": "typescript",
-      "sizeLines": 94,
+      "sizeLines": 99,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/playground/products/views.ts",
       "language": "typescript",
-      "sizeLines": 163,
+      "sizeLines": 264,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/playground/products/whatsapp-action.ts",
+      "language": "typescript",
+      "sizeLines": 15,
       "fileCategory": "code"
     },
     {
@@ -1286,27 +1590,93 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/src/components/admin/prices/bulk-table.test.tsx",
+      "language": "typescript",
+      "sizeLines": 231,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/prices/bulk-table.tsx",
+      "language": "typescript",
+      "sizeLines": 296,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/prices/filters.tsx",
+      "language": "typescript",
+      "sizeLines": 69,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/prices/fixtures.ts",
+      "language": "typescript",
+      "sizeLines": 70,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/prices/price-cells.tsx",
+      "language": "typescript",
+      "sizeLines": 32,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/prices/prices.module.css",
+      "language": "css",
+      "sizeLines": 258,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/admin/prices/publish-panel.tsx",
+      "language": "typescript",
+      "sizeLines": 171,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/prices/review-table.test.tsx",
+      "language": "typescript",
+      "sizeLines": 348,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/prices/review-table.tsx",
+      "language": "typescript",
+      "sizeLines": 194,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/prices/types.ts",
+      "language": "typescript",
+      "sizeLines": 66,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/src/components/admin/pricing/approval-list.test.tsx",
       "language": "typescript",
-      "sizeLines": 212,
+      "sizeLines": 368,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/pricing/approval-list.tsx",
       "language": "typescript",
-      "sizeLines": 205,
+      "sizeLines": 322,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/pricing/approval-view.test.ts",
+      "language": "typescript",
+      "sizeLines": 42,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/pricing/approval-view.ts",
       "language": "typescript",
-      "sizeLines": 33,
+      "sizeLines": 47,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/pricing/category-editor.tsx",
       "language": "typescript",
-      "sizeLines": 84,
+      "sizeLines": 87,
       "fileCategory": "code"
     },
     {
@@ -1318,7 +1688,7 @@
     {
       "path": "apps/web/src/components/admin/pricing/editors.test.tsx",
       "language": "typescript",
-      "sizeLines": 338,
+      "sizeLines": 362,
       "fileCategory": "code"
     },
     {
@@ -1342,13 +1712,13 @@
     {
       "path": "apps/web/src/components/admin/pricing/save-status.tsx",
       "language": "typescript",
-      "sizeLines": 38,
+      "sizeLines": 57,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/admin/pricing/settings-form.tsx",
       "language": "typescript",
-      "sizeLines": 84,
+      "sizeLines": 80,
       "fileCategory": "code"
     },
     {
@@ -1424,6 +1794,24 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/src/components/admin/products/offer-form.tsx",
+      "language": "typescript",
+      "sizeLines": 66,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/offer-views.tsx",
+      "language": "typescript",
+      "sizeLines": 147,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/products/offers.test.tsx",
+      "language": "typescript",
+      "sizeLines": 237,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/src/components/admin/products/open-product.tsx",
       "language": "typescript",
       "sizeLines": 47,
@@ -1480,7 +1868,7 @@
     {
       "path": "apps/web/src/components/admin/products/price-step.tsx",
       "language": "typescript",
-      "sizeLines": 205,
+      "sizeLines": 267,
       "fileCategory": "code"
     },
     {
@@ -1558,7 +1946,7 @@
     {
       "path": "apps/web/src/components/admin/sections.ts",
       "language": "typescript",
-      "sizeLines": 29,
+      "sizeLines": 43,
       "fileCategory": "code"
     },
     {
@@ -1628,6 +2016,18 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/src/components/admin/whatsapp-form.test.tsx",
+      "language": "typescript",
+      "sizeLines": 63,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/admin/whatsapp-form.tsx",
+      "language": "typescript",
+      "sizeLines": 55,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/src/components/cart/cart-context.test.tsx",
       "language": "typescript",
       "sizeLines": 291,
@@ -1636,7 +2036,7 @@
     {
       "path": "apps/web/src/components/cart/cart-context.tsx",
       "language": "typescript",
-      "sizeLines": 203,
+      "sizeLines": 228,
       "fileCategory": "code"
     },
     {
@@ -1654,61 +2054,241 @@
     {
       "path": "apps/web/src/components/cart/cart-drawer.tsx",
       "language": "typescript",
-      "sizeLines": 141,
+      "sizeLines": 142,
       "fileCategory": "code"
     },
     {
-      "path": "apps/web/src/components/catalog/filter-bar.module.css",
+      "path": "apps/web/src/components/cart/cart-limits.test.tsx",
+      "language": "typescript",
+      "sizeLines": 116,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/catalog/applied-filters.test.ts",
+      "language": "typescript",
+      "sizeLines": 22,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/catalog/applied-filters.ts",
+      "language": "typescript",
+      "sizeLines": 58,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/catalog/filter-sheet.module.css",
       "language": "css",
-      "sizeLines": 96,
+      "sizeLines": 231,
       "fileCategory": "markup"
     },
     {
-      "path": "apps/web/src/components/catalog/filter-bar.test.tsx",
+      "path": "apps/web/src/components/catalog/filter-sheet.test.tsx",
       "language": "typescript",
-      "sizeLines": 137,
+      "sizeLines": 138,
       "fileCategory": "code"
     },
     {
-      "path": "apps/web/src/components/catalog/filter-bar.tsx",
+      "path": "apps/web/src/components/catalog/filter-sheet.tsx",
       "language": "typescript",
-      "sizeLines": 132,
+      "sizeLines": 249,
       "fileCategory": "code"
     },
     {
-      "path": "apps/web/src/components/home/collection-grid.module.css",
+      "path": "apps/web/src/components/catalog/listing.module.css",
       "language": "css",
-      "sizeLines": 78,
+      "sizeLines": 126,
       "fileCategory": "markup"
     },
     {
-      "path": "apps/web/src/components/home/collection-grid.tsx",
+      "path": "apps/web/src/components/catalog/listing.test.tsx",
       "language": "typescript",
-      "sizeLines": 32,
+      "sizeLines": 108,
       "fileCategory": "code"
     },
     {
-      "path": "apps/web/src/components/home/heritage-section.module.css",
-      "language": "css",
-      "sizeLines": 47,
-      "fileCategory": "markup"
-    },
-    {
-      "path": "apps/web/src/components/home/heritage-section.tsx",
+      "path": "apps/web/src/components/catalog/listing.tsx",
       "language": "typescript",
-      "sizeLines": 37,
+      "sizeLines": 91,
       "fileCategory": "code"
     },
     {
-      "path": "apps/web/src/components/home/promise-section.module.css",
+      "path": "apps/web/src/components/catalog/show-more.module.css",
       "language": "css",
-      "sizeLines": 41,
+      "sizeLines": 35,
       "fileCategory": "markup"
     },
     {
-      "path": "apps/web/src/components/home/promise-section.tsx",
+      "path": "apps/web/src/components/catalog/show-more.test.tsx",
       "language": "typescript",
-      "sizeLines": 38,
+      "sizeLines": 27,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/catalog/show-more.tsx",
+      "language": "typescript",
+      "sizeLines": 21,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/home/family.module.css",
+      "language": "css",
+      "sizeLines": 33,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/home/family.test.tsx",
+      "language": "typescript",
+      "sizeLines": 11,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/home/family.tsx",
+      "language": "typescript",
+      "sizeLines": 28,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/home/gift-finder.module.css",
+      "language": "css",
+      "sizeLines": 81,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/home/gift-finder.test.tsx",
+      "language": "typescript",
+      "sizeLines": 36,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/home/gift-finder.tsx",
+      "language": "typescript",
+      "sizeLines": 56,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/home/home-button.tsx",
+      "language": "typescript",
+      "sizeLines": 12,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/home/home.module.css",
+      "language": "css",
+      "sizeLines": 76,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/home/new-pieces.module.css",
+      "language": "css",
+      "sizeLines": 50,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/home/new-pieces.test.tsx",
+      "language": "typescript",
+      "sizeLines": 30,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/home/new-pieces.tsx",
+      "language": "typescript",
+      "sizeLines": 31,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/home/opening.module.css",
+      "language": "css",
+      "sizeLines": 298,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/home/opening.test.tsx",
+      "language": "typescript",
+      "sizeLines": 138,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/home/opening.tsx",
+      "language": "typescript",
+      "sizeLines": 140,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/home/packed-on-film.module.css",
+      "language": "css",
+      "sizeLines": 18,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/home/packed-on-film.test.tsx",
+      "language": "typescript",
+      "sizeLines": 10,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/home/packed-on-film.tsx",
+      "language": "typescript",
+      "sizeLines": 16,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/home/price-shelves.module.css",
+      "language": "css",
+      "sizeLines": 53,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/home/price-shelves.test.tsx",
+      "language": "typescript",
+      "sizeLines": 26,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/home/price-shelves.tsx",
+      "language": "typescript",
+      "sizeLines": 30,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/home/silver-guide.module.css",
+      "language": "css",
+      "sizeLines": 70,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/home/silver-guide.test.tsx",
+      "language": "typescript",
+      "sizeLines": 35,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/home/silver-guide.tsx",
+      "language": "typescript",
+      "sizeLines": 34,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/home/worn.module.css",
+      "language": "css",
+      "sizeLines": 63,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/home/worn.test.tsx",
+      "language": "typescript",
+      "sizeLines": 31,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/home/worn.tsx",
+      "language": "typescript",
+      "sizeLines": 33,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/layout/looks-plug-in.test.ts",
+      "language": "typescript",
+      "sizeLines": 29,
       "fileCategory": "code"
     },
     {
@@ -1724,33 +2304,99 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/src/components/layout/search-slot.tsx",
+      "language": "typescript",
+      "sizeLines": 86,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/layout/shop-chrome.module.css",
+      "language": "css",
+      "sizeLines": 18,
+      "fileCategory": "markup"
+    },
+    {
       "path": "apps/web/src/components/layout/shop-chrome.tsx",
       "language": "typescript",
-      "sizeLines": 28,
+      "sizeLines": 44,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/layout/shop-header.module.css",
+      "language": "css",
+      "sizeLines": 235,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/layout/shop-header.test.tsx",
+      "language": "typescript",
+      "sizeLines": 165,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/layout/shop-header.tsx",
+      "language": "typescript",
+      "sizeLines": 182,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/layout/shop-look.module.css",
+      "language": "css",
+      "sizeLines": 11,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/layout/shop-look.test.tsx",
+      "language": "typescript",
+      "sizeLines": 20,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/layout/shop-look.tsx",
+      "language": "typescript",
+      "sizeLines": 16,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/layout/shop-type.test.ts",
+      "language": "typescript",
+      "sizeLines": 23,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/layout/site-footer.module.css",
       "language": "css",
-      "sizeLines": 127,
+      "sizeLines": 165,
       "fileCategory": "markup"
     },
     {
       "path": "apps/web/src/components/layout/site-footer.test.tsx",
       "language": "typescript",
-      "sizeLines": 73,
+      "sizeLines": 155,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/layout/site-footer.tsx",
       "language": "typescript",
-      "sizeLines": 126,
+      "sizeLines": 127,
       "fileCategory": "code"
     },
     {
-      "path": "apps/web/src/components/layout/storefront-header.tsx",
+      "path": "apps/web/src/components/layout/tap-link.module.css",
+      "language": "css",
+      "sizeLines": 24,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/layout/tap-link.test.tsx",
       "language": "typescript",
-      "sizeLines": 33,
+      "sizeLines": 30,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/layout/tap-link.tsx",
+      "language": "typescript",
+      "sizeLines": 24,
       "fileCategory": "code"
     },
     {
@@ -1766,51 +2412,297 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/src/components/product/brand-foot.module.css",
+      "language": "css",
+      "sizeLines": 60,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/product/brand-foot.test.tsx",
+      "language": "typescript",
+      "sizeLines": 63,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/product/brand-foot.tsx",
+      "language": "typescript",
+      "sizeLines": 61,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/product/goes-well-with.module.css",
+      "language": "css",
+      "sizeLines": 32,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/product/goes-well-with.test.tsx",
+      "language": "typescript",
+      "sizeLines": 59,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/product/goes-well-with.tsx",
+      "language": "typescript",
+      "sizeLines": 27,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/product/photo-zoom.module.css",
+      "language": "css",
+      "sizeLines": 87,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/product/photo-zoom.test.tsx",
+      "language": "typescript",
+      "sizeLines": 103,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/product/photo-zoom.tsx",
+      "language": "typescript",
+      "sizeLines": 110,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/src/components/product/product-detail-client.module.css",
       "language": "css",
-      "sizeLines": 54,
+      "sizeLines": 73,
       "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/product/product-detail-client.test.tsx",
+      "language": "typescript",
+      "sizeLines": 182,
+      "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/product/product-detail-client.tsx",
       "language": "typescript",
-      "sizeLines": 96,
+      "sizeLines": 115,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/product/product-details.module.css",
+      "language": "css",
+      "sizeLines": 105,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/product/product-details.test.tsx",
+      "language": "typescript",
+      "sizeLines": 126,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/product/product-details.tsx",
+      "language": "typescript",
+      "sizeLines": 104,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/product/product-gallery-prefetch.test.tsx",
+      "language": "typescript",
+      "sizeLines": 21,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/product/product-gallery.module.css",
       "language": "css",
-      "sizeLines": 14,
+      "sizeLines": 144,
       "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/product/product-gallery.test.tsx",
+      "language": "typescript",
+      "sizeLines": 214,
+      "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/product/product-gallery.tsx",
       "language": "typescript",
-      "sizeLines": 15,
+      "sizeLines": 151,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/product/product-summary.module.css",
+      "language": "css",
+      "sizeLines": 61,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/product/product-summary.test.tsx",
+      "language": "typescript",
+      "sizeLines": 76,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/product/product-summary.tsx",
+      "language": "typescript",
+      "sizeLines": 40,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/product/sticky-mobile-cta.module.css",
       "language": "css",
-      "sizeLines": 24,
+      "sizeLines": 57,
       "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/product/sticky-mobile-cta.test.tsx",
+      "language": "typescript",
+      "sizeLines": 55,
+      "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/product/sticky-mobile-cta.tsx",
       "language": "typescript",
-      "sizeLines": 23,
+      "sizeLines": 29,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/components/product/variant-selector.module.css",
       "language": "css",
-      "sizeLines": 70,
+      "sizeLines": 75,
       "fileCategory": "markup"
     },
     {
       "path": "apps/web/src/components/product/variant-selector.tsx",
       "language": "typescript",
-      "sizeLines": 75,
+      "sizeLines": 58,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/shop/ask-on-whatsapp.module.css",
+      "language": "css",
+      "sizeLines": 14,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/shop/ask-on-whatsapp.test.tsx",
+      "language": "typescript",
+      "sizeLines": 39,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/shop/ask-on-whatsapp.tsx",
+      "language": "typescript",
+      "sizeLines": 43,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/shop/product-tile.test.tsx",
+      "language": "typescript",
+      "sizeLines": 60,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/shop/product-tile.tsx",
+      "language": "typescript",
+      "sizeLines": 60,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/shop/quick-add.module.css",
+      "language": "css",
+      "sizeLines": 34,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/shop/quick-add.test.tsx",
+      "language": "typescript",
+      "sizeLines": 121,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/shop/quick-add.tsx",
+      "language": "typescript",
+      "sizeLines": 68,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/shop/remember-search.tsx",
+      "language": "typescript",
+      "sizeLines": 10,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/shop/search-help.module.css",
+      "language": "css",
+      "sizeLines": 49,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/shop/search-help.tsx",
+      "language": "typescript",
+      "sizeLines": 33,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/shop/search-panel.module.css",
+      "language": "css",
+      "sizeLines": 245,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/shop/search-panel.test.tsx",
+      "language": "typescript",
+      "sizeLines": 217,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/shop/search-panel.tsx",
+      "language": "typescript",
+      "sizeLines": 283,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/shop/shop-styles.test.ts",
+      "language": "typescript",
+      "sizeLines": 44,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/shop/size-sheet.module.css",
+      "language": "css",
+      "sizeLines": 125,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/shop/size-sheet.tsx",
+      "language": "typescript",
+      "sizeLines": 84,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/shop/toast.module.css",
+      "language": "css",
+      "sizeLines": 33,
+      "fileCategory": "markup"
+    },
+    {
+      "path": "apps/web/src/components/shop/toast.test.tsx",
+      "language": "typescript",
+      "sizeLines": 63,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/shop/toast.tsx",
+      "language": "typescript",
+      "sizeLines": 44,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/shop/use-add-to-bag.test.tsx",
+      "language": "typescript",
+      "sizeLines": 60,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/components/shop/use-add-to-bag.ts",
+      "language": "typescript",
+      "sizeLines": 33,
       "fileCategory": "code"
     },
     {
@@ -1832,33 +2724,93 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/src/lib/card-props.test.ts",
+      "language": "typescript",
+      "sizeLines": 57,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/card-props.ts",
+      "language": "typescript",
+      "sizeLines": 46,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/catalog.integration.test.ts",
+      "language": "typescript",
+      "sizeLines": 715,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/src/lib/catalog.test.ts",
       "language": "typescript",
-      "sizeLines": 609,
+      "sizeLines": 122,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/lib/catalog.ts",
       "language": "typescript",
-      "sizeLines": 377,
+      "sizeLines": 499,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/lib/change-view.test.ts",
       "language": "typescript",
-      "sizeLines": 147,
+      "sizeLines": 176,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/lib/change-view.ts",
       "language": "typescript",
-      "sizeLines": 128,
+      "sizeLines": 140,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/collection-copy.test.ts",
+      "language": "typescript",
+      "sizeLines": 11,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/lib/collection-copy.ts",
       "language": "typescript",
-      "sizeLines": 20,
+      "sizeLines": 32,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/form-state.ts",
+      "language": "typescript",
+      "sizeLines": 53,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/history-kinds.ts",
+      "language": "typescript",
+      "sizeLines": 76,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/offer-text.test.ts",
+      "language": "typescript",
+      "sizeLines": 68,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/offer-text.ts",
+      "language": "typescript",
+      "sizeLines": 37,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/opening-pictures.test.ts",
+      "language": "typescript",
+      "sizeLines": 33,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/opening-pictures.ts",
+      "language": "typescript",
+      "sizeLines": 29,
       "fileCategory": "code"
     },
     {
@@ -1894,7 +2846,7 @@
     {
       "path": "apps/web/src/lib/pricing-answer.ts",
       "language": "typescript",
-      "sizeLines": 58,
+      "sizeLines": 92,
       "fileCategory": "code"
     },
     {
@@ -1906,7 +2858,7 @@
     {
       "path": "apps/web/src/lib/pricing-form.ts",
       "language": "typescript",
-      "sizeLines": 173,
+      "sizeLines": 188,
       "fileCategory": "code"
     },
     {
@@ -1918,7 +2870,7 @@
     {
       "path": "apps/web/src/lib/pricing-limits.ts",
       "language": "typescript",
-      "sizeLines": 31,
+      "sizeLines": 32,
       "fileCategory": "code"
     },
     {
@@ -1936,13 +2888,13 @@
     {
       "path": "apps/web/src/lib/product-form.test.ts",
       "language": "typescript",
-      "sizeLines": 230,
+      "sizeLines": 278,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/lib/product-form.ts",
       "language": "typescript",
-      "sizeLines": 231,
+      "sizeLines": 268,
       "fileCategory": "code"
     },
     {
@@ -1982,9 +2934,21 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/src/lib/recent-searches.test.ts",
+      "language": "typescript",
+      "sizeLines": 87,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/recent-searches.ts",
+      "language": "typescript",
+      "sizeLines": 62,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/src/lib/refusal-messages.ts",
       "language": "typescript",
-      "sizeLines": 169,
+      "sizeLines": 196,
       "fileCategory": "code"
     },
     {
@@ -2000,15 +2964,45 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/src/lib/search-suggestions.ts",
+      "language": "typescript",
+      "sizeLines": 7,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/src/lib/seo.test.ts",
       "language": "typescript",
-      "sizeLines": 257,
+      "sizeLines": 362,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/lib/seo.ts",
       "language": "typescript",
-      "sizeLines": 119,
+      "sizeLines": 188,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/shop-photos.test.ts",
+      "language": "typescript",
+      "sizeLines": 62,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/shop-photos.ts",
+      "language": "typescript",
+      "sizeLines": 55,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/shop-view.test.ts",
+      "language": "typescript",
+      "sizeLines": 213,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/lib/shop-view.ts",
+      "language": "typescript",
+      "sizeLines": 186,
       "fileCategory": "code"
     },
     {
@@ -2024,6 +3018,12 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/src/lib/whatsapp-check.ts",
+      "language": "typescript",
+      "sizeLines": 15,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/src/lib/when.ts",
       "language": "typescript",
       "sizeLines": 12,
@@ -2033,6 +3033,18 @@
       "path": "apps/web/src/next-config.test.ts",
       "language": "typescript",
       "sizeLines": 22,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/product-copy.test.ts",
+      "language": "typescript",
+      "sizeLines": 38,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/product-copy.ts",
+      "language": "typescript",
+      "sizeLines": 31,
       "fileCategory": "code"
     },
     {
@@ -2062,13 +3074,13 @@
     {
       "path": "apps/web/src/server/admin/audit.ts",
       "language": "typescript",
-      "sizeLines": 125,
+      "sizeLines": 132,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/server/admin/catalog-schema.integration.test.ts",
       "language": "typescript",
-      "sizeLines": 377,
+      "sizeLines": 442,
       "fileCategory": "code"
     },
     {
@@ -2080,7 +3092,7 @@
     {
       "path": "apps/web/src/server/admin/change-requests.ts",
       "language": "typescript",
-      "sizeLines": 269,
+      "sizeLines": 398,
       "fileCategory": "code"
     },
     {
@@ -2099,6 +3111,18 @@
       "path": "apps/web/src/server/admin/guide.ts",
       "language": "typescript",
       "sizeLines": 94,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/history.integration.test.ts",
+      "language": "typescript",
+      "sizeLines": 353,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/history.ts",
+      "language": "typescript",
+      "sizeLines": 217,
       "fileCategory": "code"
     },
     {
@@ -2123,6 +3147,18 @@
       "path": "apps/web/src/server/admin/live-session.ts",
       "language": "typescript",
       "sizeLines": 49,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/offers.integration.test.ts",
+      "language": "typescript",
+      "sizeLines": 535,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/offers.ts",
+      "language": "typescript",
+      "sizeLines": 525,
       "fileCategory": "code"
     },
     {
@@ -2170,7 +3206,7 @@
     {
       "path": "apps/web/src/server/admin/photos.integration.test.ts",
       "language": "typescript",
-      "sizeLines": 777,
+      "sizeLines": 797,
       "fileCategory": "code"
     },
     {
@@ -2198,6 +3234,18 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/src/server/admin/price-review.integration.test.ts",
+      "language": "typescript",
+      "sizeLines": 510,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/admin/price-review.ts",
+      "language": "typescript",
+      "sizeLines": 306,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/src/server/admin/price-target.ts",
       "language": "typescript",
       "sizeLines": 113,
@@ -2206,13 +3254,13 @@
     {
       "path": "apps/web/src/server/admin/prices.integration.test.ts",
       "language": "typescript",
-      "sizeLines": 489,
+      "sizeLines": 502,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/server/admin/prices.ts",
       "language": "typescript",
-      "sizeLines": 382,
+      "sizeLines": 402,
       "fileCategory": "code"
     },
     {
@@ -2224,7 +3272,7 @@
     {
       "path": "apps/web/src/server/admin/pricing-shared.ts",
       "language": "typescript",
-      "sizeLines": 341,
+      "sizeLines": 381,
       "fileCategory": "code"
     },
     {
@@ -2242,13 +3290,13 @@
     {
       "path": "apps/web/src/server/admin/product-reads.ts",
       "language": "typescript",
-      "sizeLines": 421,
+      "sizeLines": 453,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/server/admin/product-writes.ts",
       "language": "typescript",
-      "sizeLines": 57,
+      "sizeLines": 58,
       "fileCategory": "code"
     },
     {
@@ -2260,19 +3308,19 @@
     {
       "path": "apps/web/src/server/admin/products.ts",
       "language": "typescript",
-      "sizeLines": 354,
+      "sizeLines": 380,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/server/admin/publishing.integration.test.ts",
       "language": "typescript",
-      "sizeLines": 259,
+      "sizeLines": 302,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/src/server/admin/publishing.ts",
       "language": "typescript",
-      "sizeLines": 93,
+      "sizeLines": 105,
       "fileCategory": "code"
     },
     {
@@ -2480,6 +3528,18 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/src/server/photos/public-photo.integration.test.ts",
+      "language": "typescript",
+      "sizeLines": 180,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/photos/public-photo.ts",
+      "language": "typescript",
+      "sizeLines": 68,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/src/server/photos/waiting.test.ts",
       "language": "typescript",
       "sizeLines": 23,
@@ -2489,6 +3549,36 @@
       "path": "apps/web/src/server/photos/waiting.ts",
       "language": "typescript",
       "sizeLines": 19,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/sample-shop.integration.test.ts",
+      "language": "typescript",
+      "sizeLines": 178,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/sample-shop.test.ts",
+      "language": "typescript",
+      "sizeLines": 157,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/sample-shop.ts",
+      "language": "typescript",
+      "sizeLines": 517,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/shop-settings.integration.test.ts",
+      "language": "typescript",
+      "sizeLines": 177,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/server/shop-settings.ts",
+      "language": "typescript",
+      "sizeLines": 124,
       "fileCategory": "code"
     },
     {
@@ -2534,15 +3624,39 @@
       "fileCategory": "code"
     },
     {
+      "path": "apps/web/src/share-image.test.ts",
+      "language": "typescript",
+      "sizeLines": 16,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/shop-content.test.ts",
+      "language": "typescript",
+      "sizeLines": 50,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/src/shop-content.ts",
+      "language": "typescript",
+      "sizeLines": 55,
+      "fileCategory": "code"
+    },
+    {
       "path": "apps/web/test/catalog-fixtures.ts",
       "language": "typescript",
-      "sizeLines": 200,
+      "sizeLines": 202,
       "fileCategory": "code"
     },
     {
       "path": "apps/web/test/integration-database.ts",
       "language": "typescript",
       "sizeLines": 23,
+      "fileCategory": "code"
+    },
+    {
+      "path": "apps/web/test/shop-fixtures.ts",
+      "language": "typescript",
+      "sizeLines": 62,
       "fileCategory": "code"
     },
     {
@@ -2572,13 +3686,13 @@
     {
       "path": "docker-compose.yml",
       "language": "yaml",
-      "sizeLines": 36,
+      "sizeLines": 37,
       "fileCategory": "infra"
     },
     {
       "path": "docs/README.md",
       "language": "markdown",
-      "sizeLines": 95,
+      "sizeLines": 105,
       "fileCategory": "docs"
     },
     {
@@ -2590,13 +3704,13 @@
     {
       "path": "docs/adr/0002-email.md",
       "language": "markdown",
-      "sizeLines": 21,
+      "sizeLines": 24,
       "fileCategory": "docs"
     },
     {
       "path": "docs/adr/0003-cloud-hosting.md",
       "language": "markdown",
-      "sizeLines": 32,
+      "sizeLines": 35,
       "fileCategory": "docs"
     },
     {
@@ -2698,7 +3812,31 @@
     {
       "path": "docs/adr/0020-cloudflare-worker-in-front-of-cloud-run.md",
       "language": "markdown",
-      "sizeLines": 37,
+      "sizeLines": 38,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/adr/0021-price-changes-offers-and-history.md",
+      "language": "markdown",
+      "sizeLines": 36,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/adr/0022-shop-core-and-looks.md",
+      "language": "markdown",
+      "sizeLines": 30,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/adr/0023-search-and-filters.md",
+      "language": "markdown",
+      "sizeLines": 31,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/adr/0024-product-page.md",
+      "language": "markdown",
+      "sizeLines": 30,
       "fileCategory": "docs"
     },
     {
@@ -2722,13 +3860,25 @@
     {
       "path": "docs/decisions.md",
       "language": "markdown",
-      "sizeLines": 39,
+      "sizeLines": 52,
       "fileCategory": "docs"
     },
     {
       "path": "docs/design/imagery.md",
       "language": "markdown",
-      "sizeLines": 33,
+      "sizeLines": 44,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/looks.md",
+      "language": "markdown",
+      "sizeLines": 48,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/photo-guide.md",
+      "language": "markdown",
+      "sizeLines": 75,
       "fileCategory": "docs"
     },
     {
@@ -2758,19 +3908,19 @@
     {
       "path": "docs/plans/README.md",
       "language": "markdown",
-      "sizeLines": 92,
+      "sizeLines": 108,
       "fileCategory": "docs"
     },
     {
       "path": "docs/runbook.md",
       "language": "markdown",
-      "sizeLines": 933,
+      "sizeLines": 1145,
       "fileCategory": "docs"
     },
     {
       "path": "docs/setup.md",
       "language": "markdown",
-      "sizeLines": 881,
+      "sizeLines": 1006,
       "fileCategory": "docs"
     },
     {
@@ -2828,6 +3978,36 @@
       "fileCategory": "docs"
     },
     {
+      "path": "docs/superpowers/plans/2026-12-10-stage3-price-changes.md",
+      "language": "markdown",
+      "sizeLines": 175,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-12-11-redesign-1-groundwork.md",
+      "language": "markdown",
+      "sizeLines": 197,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-12-11-redesign-2-home-listing-search.md",
+      "language": "markdown",
+      "sizeLines": 207,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-12-11-redesign-discovery.md",
+      "language": "markdown",
+      "sizeLines": 159,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-12-12-redesign-3-product-page.md",
+      "language": "markdown",
+      "sizeLines": 258,
+      "fileCategory": "docs"
+    },
+    {
       "path": "docs/superpowers/specs/2026-11-12-storefront-design.md",
       "language": "markdown",
       "sizeLines": 73,
@@ -2870,21 +4050,39 @@
       "fileCategory": "docs"
     },
     {
+      "path": "docs/superpowers/specs/2026-12-10-production-readiness-design.md",
+      "language": "markdown",
+      "sizeLines": 85,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-12-10-stage3-price-changes-design.md",
+      "language": "markdown",
+      "sizeLines": 63,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-12-11-redesign-design.md",
+      "language": "markdown",
+      "sizeLines": 257,
+      "fileCategory": "docs"
+    },
+    {
       "path": "eslint.config.mjs",
       "language": "javascript",
-      "sizeLines": 52,
+      "sizeLines": 65,
       "fileCategory": "code"
     },
     {
       "path": "package.json",
       "language": "json",
-      "sizeLines": 41,
+      "sizeLines": 42,
       "fileCategory": "config"
     },
     {
       "path": "packages/config/README.md",
       "language": "markdown",
-      "sizeLines": 86,
+      "sizeLines": 87,
       "fileCategory": "docs"
     },
     {
@@ -2902,19 +4100,19 @@
     {
       "path": "packages/config/src/load.test.ts",
       "language": "typescript",
-      "sizeLines": 277,
+      "sizeLines": 283,
       "fileCategory": "code"
     },
     {
       "path": "packages/config/src/load.ts",
       "language": "typescript",
-      "sizeLines": 103,
+      "sizeLines": 106,
       "fileCategory": "code"
     },
     {
       "path": "packages/config/src/schema.ts",
       "language": "typescript",
-      "sizeLines": 95,
+      "sizeLines": 98,
       "fileCategory": "code"
     },
     {
@@ -2932,7 +4130,7 @@
     {
       "path": "packages/db/README.md",
       "language": "markdown",
-      "sizeLines": 123,
+      "sizeLines": 128,
       "fileCategory": "docs"
     },
     {
@@ -2978,6 +4176,30 @@
       "fileCategory": "data"
     },
     {
+      "path": "packages/db/drizzle/0006_gray_triton.sql",
+      "language": "sql",
+      "sizeLines": 26,
+      "fileCategory": "data"
+    },
+    {
+      "path": "packages/db/drizzle/0007_boring_misty_knight.sql",
+      "language": "sql",
+      "sizeLines": 0,
+      "fileCategory": "data"
+    },
+    {
+      "path": "packages/db/drizzle/0008_grey_starfox.sql",
+      "language": "sql",
+      "sizeLines": 8,
+      "fileCategory": "data"
+    },
+    {
+      "path": "packages/db/drizzle/0009_search_similarity.sql",
+      "language": "sql",
+      "sizeLines": 2,
+      "fileCategory": "data"
+    },
+    {
       "path": "packages/db/drizzle/meta/0000_snapshot.json",
       "language": "json",
       "sizeLines": 875,
@@ -3014,9 +4236,33 @@
       "fileCategory": "config"
     },
     {
+      "path": "packages/db/drizzle/meta/0006_snapshot.json",
+      "language": "json",
+      "sizeLines": 3460,
+      "fileCategory": "config"
+    },
+    {
+      "path": "packages/db/drizzle/meta/0007_snapshot.json",
+      "language": "json",
+      "sizeLines": 3467,
+      "fileCategory": "config"
+    },
+    {
+      "path": "packages/db/drizzle/meta/0008_snapshot.json",
+      "language": "json",
+      "sizeLines": 3516,
+      "fileCategory": "config"
+    },
+    {
+      "path": "packages/db/drizzle/meta/0009_snapshot.json",
+      "language": "json",
+      "sizeLines": 3516,
+      "fileCategory": "config"
+    },
+    {
       "path": "packages/db/drizzle/meta/_journal.json",
       "language": "json",
-      "sizeLines": 47,
+      "sizeLines": 75,
       "fileCategory": "config"
     },
     {
@@ -3070,13 +4316,13 @@
     {
       "path": "packages/db/src/schema.test.ts",
       "language": "typescript",
-      "sizeLines": 665,
+      "sizeLines": 681,
       "fileCategory": "code"
     },
     {
       "path": "packages/db/src/schema.ts",
       "language": "typescript",
-      "sizeLines": 758,
+      "sizeLines": 832,
       "fileCategory": "code"
     },
     {
@@ -3106,7 +4352,7 @@
     {
       "path": "packages/design-tokens/README.md",
       "language": "markdown",
-      "sizeLines": 53,
+      "sizeLines": 54,
       "fileCategory": "docs"
     },
     {
@@ -3118,13 +4364,13 @@
     {
       "path": "packages/design-tokens/scripts/build.mjs",
       "language": "javascript",
-      "sizeLines": 214,
+      "sizeLines": 216,
       "fileCategory": "code"
     },
     {
       "path": "packages/design-tokens/scripts/lib.mjs",
       "language": "javascript",
-      "sizeLines": 70,
+      "sizeLines": 71,
       "fileCategory": "code"
     },
     {
@@ -3136,7 +4382,7 @@
     {
       "path": "packages/design-tokens/scripts/validate.mjs",
       "language": "javascript",
-      "sizeLines": 109,
+      "sizeLines": 113,
       "fileCategory": "code"
     },
     {
@@ -3152,45 +4398,57 @@
       "fileCategory": "config"
     },
     {
+      "path": "packages/design-tokens/tokens/themes/chandni/theme.json",
+      "language": "json",
+      "sizeLines": 35,
+      "fileCategory": "config"
+    },
+    {
+      "path": "packages/design-tokens/tokens/themes/chandni/tokens.json",
+      "language": "json",
+      "sizeLines": 312,
+      "fileCategory": "config"
+    },
+    {
       "path": "packages/design-tokens/tokens/themes/modern-bold/theme.json",
       "language": "json",
-      "sizeLines": 36,
+      "sizeLines": 37,
       "fileCategory": "config"
     },
     {
       "path": "packages/design-tokens/tokens/themes/modern-bold/tokens.json",
       "language": "json",
-      "sizeLines": 258,
+      "sizeLines": 296,
       "fileCategory": "config"
     },
     {
       "path": "packages/design-tokens/tokens/themes/quiet-luxury/theme.json",
       "language": "json",
-      "sizeLines": 33,
+      "sizeLines": 34,
       "fileCategory": "config"
     },
     {
       "path": "packages/design-tokens/tokens/themes/quiet-luxury/tokens.json",
       "language": "json",
-      "sizeLines": 254,
+      "sizeLines": 292,
       "fileCategory": "config"
     },
     {
       "path": "packages/design-tokens/tokens/themes/warm-craft/theme.json",
       "language": "json",
-      "sizeLines": 32,
+      "sizeLines": 33,
       "fileCategory": "config"
     },
     {
       "path": "packages/design-tokens/tokens/themes/warm-craft/tokens.json",
       "language": "json",
-      "sizeLines": 254,
+      "sizeLines": 292,
       "fileCategory": "config"
     },
     {
       "path": "packages/domain/README.md",
       "language": "markdown",
-      "sizeLines": 98,
+      "sizeLines": 105,
       "fileCategory": "docs"
     },
     {
@@ -3214,7 +4472,19 @@
     {
       "path": "packages/domain/src/index.ts",
       "language": "typescript",
-      "sizeLines": 7,
+      "sizeLines": 11,
+      "fileCategory": "code"
+    },
+    {
+      "path": "packages/domain/src/offers.test.ts",
+      "language": "typescript",
+      "sizeLines": 184,
+      "fileCategory": "code"
+    },
+    {
+      "path": "packages/domain/src/offers.ts",
+      "language": "typescript",
+      "sizeLines": 149,
       "fileCategory": "code"
     },
     {
@@ -3227,6 +4497,18 @@
       "path": "packages/domain/src/permissions.ts",
       "language": "typescript",
       "sizeLines": 76,
+      "fileCategory": "code"
+    },
+    {
+      "path": "packages/domain/src/price-changes.test.ts",
+      "language": "typescript",
+      "sizeLines": 154,
+      "fileCategory": "code"
+    },
+    {
+      "path": "packages/domain/src/price-changes.ts",
+      "language": "typescript",
+      "sizeLines": 64,
       "fileCategory": "code"
     },
     {
@@ -3262,7 +4544,7 @@
     {
       "path": "packages/domain/src/products.ts",
       "language": "typescript",
-      "sizeLines": 180,
+      "sizeLines": 182,
       "fileCategory": "code"
     },
     {
@@ -3290,6 +4572,30 @@
       "fileCategory": "code"
     },
     {
+      "path": "packages/domain/src/shop.test.ts",
+      "language": "typescript",
+      "sizeLines": 242,
+      "fileCategory": "code"
+    },
+    {
+      "path": "packages/domain/src/shop.ts",
+      "language": "typescript",
+      "sizeLines": 184,
+      "fileCategory": "code"
+    },
+    {
+      "path": "packages/domain/src/whatsapp.test.ts",
+      "language": "typescript",
+      "sizeLines": 28,
+      "fileCategory": "code"
+    },
+    {
+      "path": "packages/domain/src/whatsapp.ts",
+      "language": "typescript",
+      "sizeLines": 27,
+      "fileCategory": "code"
+    },
+    {
       "path": "packages/domain/tsconfig.json",
       "language": "json",
       "sizeLines": 9,
@@ -3304,7 +4610,7 @@
     {
       "path": "packages/pricing/README.md",
       "language": "markdown",
-      "sizeLines": 272,
+      "sizeLines": 263,
       "fileCategory": "docs"
     },
     {
@@ -3316,13 +4622,13 @@
     {
       "path": "packages/pricing/src/calculate.test.ts",
       "language": "typescript",
-      "sizeLines": 331,
+      "sizeLines": 361,
       "fileCategory": "code"
     },
     {
       "path": "packages/pricing/src/calculate.ts",
       "language": "typescript",
-      "sizeLines": 223,
+      "sizeLines": 225,
       "fileCategory": "code"
     },
     {
@@ -3382,7 +4688,7 @@
     {
       "path": "packages/ui/package.json",
       "language": "json",
-      "sizeLines": 43,
+      "sizeLines": 45,
       "fileCategory": "config"
     },
     {
@@ -3472,19 +4778,19 @@
     {
       "path": "packages/ui/src/components/ProductCard/ProductCard.module.css",
       "language": "css",
-      "sizeLines": 84,
+      "sizeLines": 190,
       "fileCategory": "markup"
     },
     {
       "path": "packages/ui/src/components/ProductCard/ProductCard.test.tsx",
       "language": "typescript",
-      "sizeLines": 55,
+      "sizeLines": 155,
       "fileCategory": "code"
     },
     {
       "path": "packages/ui/src/components/ProductCard/ProductCard.tsx",
       "language": "typescript",
-      "sizeLines": 47,
+      "sizeLines": 119,
       "fileCategory": "code"
     },
     {
@@ -3556,13 +4862,13 @@
     {
       "path": "packages/ui/src/lib/format.test.ts",
       "language": "typescript",
-      "sizeLines": 14,
+      "sizeLines": 15,
       "fileCategory": "code"
     },
     {
       "path": "packages/ui/src/lib/format.ts",
       "language": "typescript",
-      "sizeLines": 13,
+      "sizeLines": 14,
       "fileCategory": "code"
     },
     {
@@ -3586,7 +4892,7 @@
     {
       "path": "packages/ui/src/styles/fonts.ts",
       "language": "typescript",
-      "sizeLines": 12,
+      "sizeLines": 16,
       "fileCategory": "code"
     },
     {
@@ -3622,7 +4928,7 @@
     {
       "path": "packages/ui/src/types.ts",
       "language": "typescript",
-      "sizeLines": 1,
+      "sizeLines": 9,
       "fileCategory": "code"
     },
     {
@@ -3640,7 +4946,7 @@
     {
       "path": "pnpm-workspace.yaml",
       "language": "yaml",
-      "sizeLines": 7,
+      "sizeLines": 13,
       "fileCategory": "config"
     },
     {
@@ -3658,13 +4964,13 @@
     {
       "path": "scripts/check-hardcoded.mjs",
       "language": "javascript",
-      "sizeLines": 57,
+      "sizeLines": 59,
       "fileCategory": "code"
     },
     {
       "path": "scripts/check-hardcoded.test.mjs",
       "language": "javascript",
-      "sizeLines": 43,
+      "sizeLines": 50,
       "fileCategory": "code"
     },
     {
@@ -3684,6 +4990,18 @@
       "language": "json",
       "sizeLines": 19,
       "fileCategory": "config"
+    },
+    {
+      "path": "scripts/design-tokens.test.mjs",
+      "language": "javascript",
+      "sizeLines": 52,
+      "fileCategory": "code"
+    },
+    {
+      "path": "scripts/edge-config.test.mjs",
+      "language": "javascript",
+      "sizeLines": 22,
+      "fileCategory": "code"
     },
     {
       "path": "scripts/proxy-range-cases.json",
@@ -3706,7 +5024,7 @@
     {
       "path": "scripts/workflows.test.mjs",
       "language": "javascript",
-      "sizeLines": 559,
+      "sizeLines": 571,
       "fileCategory": "code"
     },
     {
@@ -3722,8 +5040,8 @@
       "fileCategory": "config"
     }
   ],
-  "totalFiles": 616,
-  "filteredByIgnore": 589,
+  "totalFiles": 836,
+  "filteredByIgnore": 718,
   "estimatedComplexity": "very-large",
   "importMap": {
     ".dockerignore": [],
@@ -3733,18 +5051,30 @@
     ".github/workflows/deploy-staging.yml": [],
     ".github/workflows/deploy.yml": [],
     ".github/workflows/design-tokens.yml": [],
+    ".github/workflows/site-check.yml": [],
+    ".ua/config.json": [],
+    ".ua/fingerprints.json": [],
+    ".ua/intermediate/scan-result.json": [],
+    ".ua/knowledge-graph.json": [],
+    ".ua/meta.json": [],
     "DESIGN.md": [],
     "Dockerfile": [],
     "PRODUCT.md": [],
     "README.md": [],
     "apps/edge/README.md": [],
     "apps/edge/package.json": [],
+    "apps/edge/src/coming-soon.test.ts": [
+      "apps/edge/src/coming-soon.ts"
+    ],
+    "apps/edge/src/coming-soon.ts": [
+      "apps/edge/src/forward.ts"
+    ],
     "apps/edge/src/forward.test.ts": [
       "apps/edge/src/forward.ts"
     ],
     "apps/edge/src/forward.ts": [],
     "apps/edge/src/index.ts": [
-      "apps/edge/src/forward.ts"
+      "apps/edge/src/coming-soon.ts"
     ],
     "apps/edge/tsconfig.json": [],
     "apps/edge/wrangler.jsonc": [],
@@ -3763,7 +5093,11 @@
     "apps/ui-preview/tsconfig.json": [],
     "apps/ui-preview/vite.config.ts": [],
     "apps/web/README.md": [],
-    "apps/web/e2e/accessibility.spec.ts": [],
+    "apps/web/e2e/accessibility.spec.ts": [
+      "apps/web/e2e/admin-fixtures.ts",
+      "apps/web/e2e/product-seed.ts",
+      "apps/web/e2e/test-people.ts"
+    ],
     "apps/web/e2e/admin-fixtures.ts": [
       "apps/web/e2e/test-people.ts"
     ],
@@ -3775,6 +5109,10 @@
     "apps/web/e2e/admin-google.spec.ts": [
       "apps/web/e2e/admin-fixtures.ts",
       "apps/web/e2e/test-settings.mjs"
+    ],
+    "apps/web/e2e/admin-menu.spec.ts": [
+      "apps/web/e2e/admin-fixtures.ts",
+      "apps/web/e2e/test-people.ts"
     ],
     "apps/web/e2e/admin-photo-permissions.spec.ts": [
       "apps/web/e2e/admin-fixtures.ts",
@@ -3791,6 +5129,10 @@
       "apps/web/e2e/test-people.ts"
     ],
     "apps/web/e2e/admin-playground.spec.ts": [
+      "apps/web/e2e/admin-fixtures.ts",
+      "apps/web/e2e/test-people.ts"
+    ],
+    "apps/web/e2e/admin-prices.spec.ts": [
       "apps/web/e2e/admin-fixtures.ts",
       "apps/web/e2e/test-people.ts"
     ],
@@ -3819,6 +5161,10 @@
       "apps/web/e2e/admin-fixtures.ts",
       "apps/web/e2e/test-people.ts"
     ],
+    "apps/web/e2e/admin-whatsapp.spec.ts": [
+      "apps/web/e2e/admin-fixtures.ts",
+      "apps/web/e2e/test-people.ts"
+    ],
     "apps/web/e2e/cart.spec.ts": [],
     "apps/web/e2e/catalog.spec.ts": [],
     "apps/web/e2e/database-guard.test.ts": [
@@ -3831,6 +5177,7 @@
     "apps/web/e2e/empty-shop.spec.ts": [
       "apps/web/e2e/page-health.ts"
     ],
+    "apps/web/e2e/home.spec.ts": [],
     "apps/web/e2e/page-health.ts": [],
     "apps/web/e2e/pages.spec.ts": [
       "apps/web/e2e/page-health.ts"
@@ -3841,8 +5188,20 @@
       "apps/web/e2e/test-people.ts"
     ],
     "apps/web/e2e/product-seed.ts": [
+      "apps/web/e2e/test-people.ts",
+      "apps/web/src/lib/photo-files.ts"
+    ],
+    "apps/web/e2e/product-speed.spec.ts": [
+      "apps/web/e2e/admin-fixtures.ts",
+      "apps/web/e2e/product-seed.ts",
       "apps/web/e2e/test-people.ts"
     ],
+    "apps/web/e2e/product.spec.ts": [
+      "apps/web/e2e/admin-fixtures.ts",
+      "apps/web/e2e/product-seed.ts",
+      "apps/web/e2e/test-people.ts"
+    ],
+    "apps/web/e2e/search.spec.ts": [],
     "apps/web/e2e/server-log.spec.ts": [
       "apps/web/e2e/admin-fixtures.ts",
       "apps/web/e2e/databases.mjs",
@@ -3869,9 +5228,26 @@
       "apps/web/e2e/test-settings.mjs"
     ],
     "apps/web/public/.gitkeep": [],
+    "apps/web/public/images/shop/anklet.webp": [],
+    "apps/web/public/images/shop/hoops.webp": [],
+    "apps/web/public/images/shop/jhumka.webp": [],
+    "apps/web/public/images/shop/kada.webp": [],
+    "apps/web/public/images/shop/pendant.webp": [],
+    "apps/web/public/images/shop/ring.webp": [],
+    "apps/web/public/images/shop/walk2.webp": [],
     "apps/web/scripts/owner.ts": [
       "apps/web/src/server/admin/owner-command.ts"
     ],
+    "apps/web/scripts/sample-photos/anklet.webp": [],
+    "apps/web/scripts/sample-photos/hoops.webp": [],
+    "apps/web/scripts/sample-photos/jhumka.webp": [],
+    "apps/web/scripts/sample-photos/kada.webp": [],
+    "apps/web/scripts/sample-photos/pendant.webp": [],
+    "apps/web/scripts/sample-photos/ring.webp": [],
+    "apps/web/scripts/sample-shop.ts": [
+      "apps/web/src/server/sample-shop.ts"
+    ],
+    "apps/web/scripts/share-image.mjs": [],
     "apps/web/src/app/(shop)/cart/page.module.css": [],
     "apps/web/src/app/(shop)/cart/page.test.tsx": [
       "apps/web/src/app/(shop)/cart/page.tsx",
@@ -3881,95 +5257,161 @@
       "apps/web/src/app/(shop)/cart/page.module.css",
       "apps/web/src/components/cart/cart-context.tsx"
     ],
-    "apps/web/src/app/(shop)/collections/[slug]/collection-results.module.css": [],
-    "apps/web/src/app/(shop)/collections/[slug]/collection-results.tsx": [
-      "apps/web/src/app/(shop)/collections/[slug]/collection-results.module.css",
-      "apps/web/src/components/catalog/filter-bar.tsx",
-      "apps/web/src/lib/catalog.ts"
-    ],
     "apps/web/src/app/(shop)/collections/[slug]/page.module.css": [],
     "apps/web/src/app/(shop)/collections/[slug]/page.test.tsx": [
       "apps/web/src/app/(shop)/collections/[slug]/page.tsx",
-      "apps/web/src/lib/catalog.ts"
+      "apps/web/src/components/cart/cart-context.tsx",
+      "apps/web/src/components/shop/toast.tsx",
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/test/shop-fixtures.ts"
     ],
     "apps/web/src/app/(shop)/collections/[slug]/page.tsx": [
-      "apps/web/src/app/(shop)/collections/[slug]/collection-results.tsx",
       "apps/web/src/app/(shop)/collections/[slug]/page.module.css",
+      "apps/web/src/components/catalog/listing.tsx",
       "apps/web/src/lib/catalog.ts",
-      "apps/web/src/lib/collection-copy.ts"
+      "apps/web/src/lib/collection-copy.ts",
+      "apps/web/src/lib/seo.ts",
+      "apps/web/src/lib/shop-view.ts"
     ],
     "apps/web/src/app/(shop)/collections/page.module.css": [],
     "apps/web/src/app/(shop)/collections/page.test.tsx": [
       "apps/web/src/app/(shop)/collections/page.tsx",
-      "apps/web/src/lib/catalog.ts"
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/test/shop-fixtures.ts"
     ],
     "apps/web/src/app/(shop)/collections/page.tsx": [
       "apps/web/src/app/(shop)/collections/page.module.css",
       "apps/web/src/lib/catalog.ts",
-      "apps/web/src/lib/collection-copy.ts"
+      "apps/web/src/lib/collection-copy.ts",
+      "apps/web/src/lib/seo.ts",
+      "apps/web/src/lib/shop-view.ts",
+      "apps/web/src/shop-content.ts"
     ],
     "apps/web/src/app/(shop)/contact/page.module.css": [],
     "apps/web/src/app/(shop)/contact/page.tsx": [
       "apps/web/src/app/(shop)/contact/page.module.css",
-      "apps/web/src/lib/placeholders.ts"
+      "apps/web/src/components/shop/ask-on-whatsapp.tsx",
+      "apps/web/src/lib/placeholders.ts",
+      "apps/web/src/lib/seo.ts",
+      "apps/web/src/server/shop-settings.ts"
     ],
     "apps/web/src/app/(shop)/faq/page.module.css": [],
     "apps/web/src/app/(shop)/faq/page.tsx": [
-      "apps/web/src/app/(shop)/faq/page.module.css"
+      "apps/web/src/app/(shop)/faq/page.module.css",
+      "apps/web/src/lib/seo.ts"
     ],
     "apps/web/src/app/(shop)/layout.tsx": [
-      "apps/web/src/components/layout/shop-chrome.tsx"
+      "apps/web/src/components/layout/shop-chrome.tsx",
+      "apps/web/src/components/layout/shop-look.tsx"
+    ],
+    "apps/web/src/app/(shop)/links/page.module.css": [],
+    "apps/web/src/app/(shop)/links/page.tsx": [
+      "apps/web/src/app/(shop)/links/page.module.css",
+      "apps/web/src/components/shop/ask-on-whatsapp.tsx",
+      "apps/web/src/components/shop/product-tile.tsx",
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/collection-copy.ts",
+      "apps/web/src/lib/seo.ts",
+      "apps/web/src/lib/shop-view.ts",
+      "apps/web/src/server/shop-settings.ts"
     ],
     "apps/web/src/app/(shop)/not-found.tsx": [
       "apps/web/src/components/layout/page-not-found.tsx"
     ],
     "apps/web/src/app/(shop)/our-story/page.module.css": [],
     "apps/web/src/app/(shop)/our-story/page.tsx": [
-      "apps/web/src/app/(shop)/our-story/page.module.css"
+      "apps/web/src/app/(shop)/our-story/page.module.css",
+      "apps/web/src/lib/seo.ts"
     ],
-    "apps/web/src/app/(shop)/page.module.css": [],
     "apps/web/src/app/(shop)/page.test.tsx": [
       "apps/web/src/app/(shop)/page.tsx",
-      "apps/web/src/lib/catalog.ts"
+      "apps/web/src/components/cart/cart-context.tsx",
+      "apps/web/src/components/shop/toast.tsx",
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/test/shop-fixtures.ts"
     ],
     "apps/web/src/app/(shop)/page.tsx": [
-      "apps/web/src/components/home/collection-grid.tsx",
-      "apps/web/src/components/home/heritage-section.tsx",
-      "apps/web/src/components/home/promise-section.tsx",
-      "apps/web/src/lib/catalog.ts"
+      "apps/web/src/components/home/family.tsx",
+      "apps/web/src/components/home/gift-finder.tsx",
+      "apps/web/src/components/home/new-pieces.tsx",
+      "apps/web/src/components/home/opening.tsx",
+      "apps/web/src/components/home/packed-on-film.tsx",
+      "apps/web/src/components/home/price-shelves.tsx",
+      "apps/web/src/components/home/silver-guide.tsx",
+      "apps/web/src/components/home/worn.tsx",
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/collection-copy.ts",
+      "apps/web/src/lib/opening-pictures.ts",
+      "apps/web/src/lib/seo.ts",
+      "apps/web/src/lib/shop-view.ts",
+      "apps/web/src/shop-content.ts"
     ],
     "apps/web/src/app/(shop)/policies/[slug]/page.tsx": [
       "apps/web/src/components/policy/policy-layout.tsx",
-      "apps/web/src/lib/policies.ts"
+      "apps/web/src/lib/placeholders.ts",
+      "apps/web/src/lib/policies.ts",
+      "apps/web/src/lib/seo.ts"
     ],
     "apps/web/src/app/(shop)/policies/policies.test.tsx": [
       "apps/web/src/app/(shop)/contact/page.tsx",
       "apps/web/src/app/(shop)/faq/page.tsx",
       "apps/web/src/app/(shop)/our-story/page.tsx",
       "apps/web/src/app/(shop)/policies/[slug]/page.tsx",
-      "apps/web/src/lib/policies.ts"
+      "apps/web/src/lib/policies.ts",
+      "apps/web/src/server/shop-settings.ts"
     ],
     "apps/web/src/app/(shop)/products/[slug]/page.module.css": [],
     "apps/web/src/app/(shop)/products/[slug]/page.test.tsx": [
       "apps/web/src/app/(shop)/products/[slug]/page.tsx",
       "apps/web/src/components/cart/cart-context.tsx",
-      "apps/web/src/lib/catalog.ts"
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/seo.ts",
+      "apps/web/src/server/shop-settings.ts",
+      "apps/web/test/shop-fixtures.ts"
     ],
     "apps/web/src/app/(shop)/products/[slug]/page.tsx": [
       "apps/web/src/app/(shop)/products/[slug]/page.module.css",
+      "apps/web/src/components/product/brand-foot.tsx",
+      "apps/web/src/components/product/goes-well-with.tsx",
       "apps/web/src/components/product/product-detail-client.tsx",
       "apps/web/src/components/product/product-gallery.tsx",
       "apps/web/src/lib/catalog.ts",
-      "apps/web/src/lib/seo.ts"
+      "apps/web/src/lib/seo.ts",
+      "apps/web/src/server/shop-settings.ts"
     ],
     "apps/web/src/app/(shop)/search/page.module.css": [],
     "apps/web/src/app/(shop)/search/page.test.tsx": [
       "apps/web/src/app/(shop)/search/page.tsx",
-      "apps/web/src/lib/catalog.ts"
+      "apps/web/src/components/cart/cart-context.tsx",
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/recent-searches.ts",
+      "apps/web/src/lib/shop-view.ts",
+      "apps/web/src/server/shop-settings.ts",
+      "apps/web/test/shop-fixtures.ts"
     ],
     "apps/web/src/app/(shop)/search/page.tsx": [
       "apps/web/src/app/(shop)/search/page.module.css",
-      "apps/web/src/lib/catalog.ts"
+      "apps/web/src/components/shop/product-tile.tsx",
+      "apps/web/src/components/shop/remember-search.tsx",
+      "apps/web/src/components/shop/search-help.tsx",
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/collection-copy.ts",
+      "apps/web/src/lib/shop-view.ts",
+      "apps/web/src/server/shop-settings.ts",
+      "apps/web/src/shop-content.ts"
+    ],
+    "apps/web/src/app/(shop)/shop/page.test.tsx": [
+      "apps/web/src/app/(shop)/shop/page.tsx",
+      "apps/web/src/components/cart/cart-context.tsx",
+      "apps/web/src/components/shop/toast.tsx",
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/test/shop-fixtures.ts"
+    ],
+    "apps/web/src/app/(shop)/shop/page.tsx": [
+      "apps/web/src/components/catalog/listing.tsx",
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/seo.ts",
+      "apps/web/src/lib/shop-view.ts"
     ],
     "apps/web/src/app/admin/[...missing]/page.tsx": [],
     "apps/web/src/app/admin/actions.test.ts": [
@@ -4124,6 +5566,16 @@
       "apps/web/src/lib/rupees.ts",
       "apps/web/src/server/admin/open-admin.ts"
     ],
+    "apps/web/src/app/admin/history/page.tsx": [
+      "apps/web/src/components/admin/admin-shell.tsx",
+      "apps/web/src/components/admin/history/history-list.tsx",
+      "apps/web/src/components/admin/pricing/unavailable.tsx",
+      "apps/web/src/components/admin/refused.tsx",
+      "apps/web/src/lib/history-kinds.ts",
+      "apps/web/src/server/admin/history.ts",
+      "apps/web/src/server/admin/open-admin.ts",
+      "apps/web/src/server/admin/pricing-shared.ts"
+    ],
     "apps/web/src/app/admin/layout.tsx": [],
     "apps/web/src/app/admin/lists/actions.ts": [
       "apps/web/src/components/admin/form-state.ts",
@@ -4163,6 +5615,7 @@
       "apps/web/src/server/admin/change-requests.ts",
       "apps/web/src/server/admin/guide.ts",
       "apps/web/src/server/admin/open-admin.ts",
+      "apps/web/src/server/admin/price-review.ts",
       "apps/web/src/server/admin/product-reads.ts"
     ],
     "apps/web/src/app/admin/pages.test.tsx": [
@@ -4191,6 +5644,33 @@
       "apps/web/src/components/admin/refused.tsx",
       "apps/web/src/server/admin/categories.ts",
       "apps/web/src/server/admin/open-admin.ts"
+    ],
+    "apps/web/src/app/admin/prices/actions.test.ts": [
+      "apps/web/src/app/admin/prices/actions.ts"
+    ],
+    "apps/web/src/app/admin/prices/actions.ts": [
+      "apps/web/src/components/admin/form-state.ts",
+      "apps/web/src/lib/pricing-answer.ts",
+      "apps/web/src/lib/refusal-messages.ts",
+      "apps/web/src/server/admin/open-admin.ts",
+      "apps/web/src/server/admin/price-review.ts"
+    ],
+    "apps/web/src/app/admin/prices/page.test.tsx": [
+      "apps/web/src/app/admin/prices/page.tsx",
+      "apps/web/src/components/admin/prices/fixtures.ts"
+    ],
+    "apps/web/src/app/admin/prices/page.tsx": [
+      "apps/web/src/app/admin/prices/actions.ts",
+      "apps/web/src/components/admin/admin-shell.tsx",
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/prices/bulk-table.tsx",
+      "apps/web/src/components/admin/prices/review-table.tsx",
+      "apps/web/src/components/admin/pricing/unavailable.tsx",
+      "apps/web/src/components/admin/refused.tsx",
+      "apps/web/src/server/admin/categories.ts",
+      "apps/web/src/server/admin/open-admin.ts",
+      "apps/web/src/server/admin/price-review.ts",
+      "apps/web/src/server/admin/product-reads.ts"
     ],
     "apps/web/src/app/admin/products/[id]/check/page.tsx": [
       "apps/web/src/app/admin/products/publish-actions.ts",
@@ -4232,6 +5712,7 @@
       "apps/web/src/components/admin/refused.tsx",
       "apps/web/src/server/admin/categories.ts",
       "apps/web/src/server/admin/change-requests.ts",
+      "apps/web/src/server/admin/offers.ts",
       "apps/web/src/server/admin/open-admin.ts",
       "apps/web/src/server/admin/prices.ts"
     ],
@@ -4256,6 +5737,7 @@
       "apps/web/src/lib/product-charges.ts",
       "apps/web/src/lib/product-form.ts",
       "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/server/admin/offers.ts",
       "apps/web/src/server/admin/open-admin.ts",
       "apps/web/src/server/admin/pieces.ts",
       "apps/web/src/server/admin/prices.ts",
@@ -4318,15 +5800,18 @@
       "apps/web/src/lib/pricing-answer.ts",
       "apps/web/src/lib/pricing-form.ts",
       "apps/web/src/server/admin/open-admin.ts",
-      "apps/web/src/server/admin/settings.ts"
+      "apps/web/src/server/admin/settings.ts",
+      "apps/web/src/server/shop-settings.ts"
     ],
     "apps/web/src/app/admin/settings/page.tsx": [
       "apps/web/src/app/admin/settings/actions.ts",
       "apps/web/src/components/admin/admin-shell.tsx",
       "apps/web/src/components/admin/pricing/settings-form.tsx",
       "apps/web/src/components/admin/refused.tsx",
+      "apps/web/src/components/admin/whatsapp-form.tsx",
       "apps/web/src/server/admin/open-admin.ts",
-      "apps/web/src/server/admin/settings.ts"
+      "apps/web/src/server/admin/settings.ts",
+      "apps/web/src/server/shop-settings.ts"
     ],
     "apps/web/src/app/admin/sign-in/page.tsx": [
       "apps/web/src/components/admin/admin.module.css",
@@ -4370,12 +5855,43 @@
     ],
     "apps/web/src/app/not-found.tsx": [
       "apps/web/src/components/layout/page-not-found.tsx",
-      "apps/web/src/components/layout/shop-chrome.tsx"
+      "apps/web/src/components/layout/shop-chrome.tsx",
+      "apps/web/src/components/layout/shop-look.tsx"
+    ],
+    "apps/web/src/app/photos/[...key]/route.ts": [
+      "apps/web/src/server/photos/public-photo.ts"
     ],
     "apps/web/src/app/robots.test.ts": [
       "apps/web/src/app/robots.ts"
     ],
     "apps/web/src/app/robots.ts": [],
+    "apps/web/src/app/search-engines.test.tsx": [
+      "apps/web/src/app/(shop)/collections/[slug]/page.tsx",
+      "apps/web/src/app/(shop)/collections/page.tsx",
+      "apps/web/src/app/(shop)/contact/page.tsx",
+      "apps/web/src/app/(shop)/faq/page.tsx",
+      "apps/web/src/app/(shop)/links/page.tsx",
+      "apps/web/src/app/(shop)/our-story/page.tsx",
+      "apps/web/src/app/(shop)/page.tsx",
+      "apps/web/src/app/(shop)/policies/[slug]/page.tsx",
+      "apps/web/src/app/(shop)/search/page.tsx",
+      "apps/web/src/app/(shop)/shop/page.tsx",
+      "apps/web/src/components/cart/cart-context.tsx",
+      "apps/web/src/components/shop/toast.tsx",
+      "apps/web/src/server/shop-settings.ts",
+      "apps/web/test/shop-fixtures.ts"
+    ],
+    "apps/web/src/app/search-suggestions/route.test.ts": [
+      "apps/web/src/app/search-suggestions/route.ts",
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/search-suggestions.ts",
+      "apps/web/test/shop-fixtures.ts"
+    ],
+    "apps/web/src/app/search-suggestions/route.ts": [
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/search-suggestions.ts",
+      "apps/web/src/lib/shop-photos.ts"
+    ],
     "apps/web/src/app/sitemap.ts": [
       "apps/web/src/lib/catalog.ts",
       "apps/web/src/lib/policies.ts"
@@ -4392,6 +5908,7 @@
     ],
     "apps/web/src/components/admin/admin-shell.tsx": [
       "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/more-menu.tsx",
       "apps/web/src/components/admin/roles.ts",
       "apps/web/src/components/admin/sections.ts",
       "apps/web/src/components/admin/sign-out-button.tsx",
@@ -4409,6 +5926,7 @@
       "apps/web/src/components/admin/form-state.ts",
       "apps/web/src/components/admin/use-admin-action.ts"
     ],
+    "apps/web/src/components/admin/disclosure-style.test.ts": [],
     "apps/web/src/components/admin/enrol-form.tsx": [
       "apps/web/src/components/admin/admin-form.tsx",
       "apps/web/src/components/admin/admin.module.css",
@@ -4443,6 +5961,38 @@
     "apps/web/src/components/admin/guide/steps.ts": [
       "apps/web/src/lib/photo-files.ts",
       "apps/web/src/server/admin/guide.ts"
+    ],
+    "apps/web/src/components/admin/history/describe.test.ts": [
+      "apps/web/src/components/admin/history/describe.ts",
+      "apps/web/src/lib/history-kinds.ts",
+      "apps/web/src/server/admin/history.ts"
+    ],
+    "apps/web/src/components/admin/history/describe.ts": [
+      "apps/web/src/components/admin/roles.ts",
+      "apps/web/src/lib/change-view.ts",
+      "apps/web/src/lib/offer-text.ts",
+      "apps/web/src/lib/pricing-labels.ts",
+      "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/lib/rupees.ts",
+      "apps/web/src/server/admin/audit.ts",
+      "apps/web/src/server/admin/history.ts"
+    ],
+    "apps/web/src/components/admin/history/history-list.test.tsx": [
+      "apps/web/src/components/admin/history/history-list.tsx",
+      "apps/web/src/server/admin/history.ts"
+    ],
+    "apps/web/src/components/admin/history/history-list.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/history/describe.ts",
+      "apps/web/src/components/admin/pricing/change-table.tsx",
+      "apps/web/src/lib/change-view.ts",
+      "apps/web/src/lib/history-kinds.ts",
+      "apps/web/src/lib/when.ts",
+      "apps/web/src/server/admin/history.ts"
+    ],
+    "apps/web/src/components/admin/more-menu.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/use-hydrated.ts"
     ],
     "apps/web/src/components/admin/navigate.ts": [],
     "apps/web/src/components/admin/playground/category-card.tsx": [
@@ -4537,6 +6087,7 @@
     ],
     "apps/web/src/components/admin/playground/products/catalog-actions.ts": [
       "apps/web/src/components/admin/playground/products/change.ts",
+      "apps/web/src/components/admin/playground/products/offer-actions.ts",
       "apps/web/src/components/admin/playground/products/samples.ts",
       "apps/web/src/components/admin/playground/products/types.ts",
       "apps/web/src/lib/pricing-limits.ts",
@@ -4558,6 +6109,12 @@
       "apps/web/src/lib/product-schema.ts",
       "apps/web/src/server/admin/product-reads.ts"
     ],
+    "apps/web/src/components/admin/playground/products/offer-actions.ts": [
+      "apps/web/src/components/admin/playground/products/change.ts",
+      "apps/web/src/components/admin/playground/products/types.ts",
+      "apps/web/src/lib/refusal-messages.ts",
+      "apps/web/src/lib/rupees.ts"
+    ],
     "apps/web/src/components/admin/playground/products/photo-actions.ts": [
       "apps/web/src/components/admin/playground/products/change.ts",
       "apps/web/src/components/admin/playground/products/types.ts",
@@ -4573,6 +6130,7 @@
     "apps/web/src/components/admin/playground/products/practice-answers.ts": [
       "apps/web/src/components/admin/form-state.ts",
       "apps/web/src/components/admin/playground/products/catalog-actions.ts",
+      "apps/web/src/components/admin/playground/products/offer-actions.ts",
       "apps/web/src/components/admin/playground/products/photo-actions.ts",
       "apps/web/src/components/admin/playground/products/photo-urls.ts",
       "apps/web/src/components/admin/playground/products/price-actions.ts",
@@ -4580,6 +6138,8 @@
       "apps/web/src/components/admin/playground/products/stock-actions.ts",
       "apps/web/src/components/admin/playground/products/types.ts",
       "apps/web/src/components/admin/playground/products/use-practice.ts",
+      "apps/web/src/components/admin/playground/products/whatsapp-action.ts",
+      "apps/web/src/components/admin/prices/types.ts",
       "apps/web/src/components/admin/products/photos-flow.ts",
       "apps/web/src/lib/pricing-answer.ts",
       "apps/web/src/lib/pricing-form.ts",
@@ -4587,6 +6147,13 @@
       "apps/web/src/lib/product-form.ts",
       "apps/web/src/lib/product-labels.ts",
       "apps/web/src/lib/refusal-messages.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/practice-prices.test.ts": [
+      "apps/web/src/components/admin/playground/clear-practice.ts",
+      "apps/web/src/components/admin/playground/products/practice-products.ts",
+      "apps/web/src/components/admin/playground/products/stored.ts",
+      "apps/web/src/lib/refusal-messages.ts",
+      "apps/web/src/lib/rupees.ts"
     ],
     "apps/web/src/components/admin/playground/products/practice-products.test.ts": [
       "apps/web/src/components/admin/playground/practice-store.ts",
@@ -4597,6 +6164,7 @@
     "apps/web/src/components/admin/playground/products/practice-products.ts": [],
     "apps/web/src/components/admin/playground/products/price-actions.ts": [
       "apps/web/src/components/admin/playground/products/change.ts",
+      "apps/web/src/components/admin/playground/products/offer-actions.ts",
       "apps/web/src/components/admin/playground/products/pricing.ts",
       "apps/web/src/components/admin/playground/products/stored.ts",
       "apps/web/src/components/admin/playground/products/types.ts",
@@ -4605,9 +6173,18 @@
       "apps/web/src/lib/refusal-messages.ts",
       "apps/web/src/server/admin/prices.ts"
     ],
+    "apps/web/src/components/admin/playground/products/prices-practice.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/playground/products/practice-answers.ts",
+      "apps/web/src/components/admin/playground/products/review.ts",
+      "apps/web/src/components/admin/playground/products/types.ts",
+      "apps/web/src/components/admin/prices/bulk-table.tsx",
+      "apps/web/src/components/admin/prices/review-table.tsx"
+    ],
     "apps/web/src/components/admin/playground/products/pricing.ts": [
       "apps/web/src/components/admin/playground/products/types.ts",
-      "apps/web/src/lib/product-charges.ts"
+      "apps/web/src/lib/product-charges.ts",
+      "apps/web/src/lib/product-labels.ts"
     ],
     "apps/web/src/components/admin/playground/products/product-list-view.tsx": [
       "apps/web/src/components/admin/admin.module.css",
@@ -4640,6 +6217,7 @@
     "apps/web/src/components/admin/playground/products/products-practice.test.tsx": [
       "apps/web/src/components/admin/playground/playground.tsx",
       "apps/web/src/components/admin/playground/practice-store.ts",
+      "apps/web/src/components/admin/playground/products/practice-products.ts",
       "apps/web/src/components/admin/playground/products/products-practice.tsx",
       "apps/web/src/components/admin/playground/products/store.ts",
       "apps/web/src/lib/refusal-messages.ts"
@@ -4649,6 +6227,7 @@
       "apps/web/src/components/admin/playground/playground.module.css",
       "apps/web/src/components/admin/playground/products/photo-urls.ts",
       "apps/web/src/components/admin/playground/products/practice-answers.ts",
+      "apps/web/src/components/admin/playground/products/prices-practice.tsx",
       "apps/web/src/components/admin/playground/products/product-list-view.tsx",
       "apps/web/src/components/admin/playground/products/product-screens.tsx",
       "apps/web/src/components/admin/playground/products/role-panel.tsx",
@@ -4667,6 +6246,12 @@
       "apps/web/src/components/admin/playground/products/change.ts",
       "apps/web/src/components/admin/playground/products/types.ts",
       "apps/web/src/lib/refusal-messages.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/review.ts": [
+      "apps/web/src/components/admin/playground/products/pricing.ts",
+      "apps/web/src/components/admin/playground/products/types.ts",
+      "apps/web/src/components/admin/prices/types.ts",
+      "apps/web/src/lib/product-charges.ts"
     ],
     "apps/web/src/components/admin/playground/products/role-panel.tsx": [
       "apps/web/src/components/admin/admin.module.css",
@@ -4740,17 +6325,26 @@
       "apps/web/src/components/admin/pricing/category-editor.tsx",
       "apps/web/src/components/admin/pricing/save-status.tsx",
       "apps/web/src/components/admin/use-admin-action.ts",
+      "apps/web/src/components/admin/whatsapp-form.tsx",
       "apps/web/src/lib/pricing-labels.ts",
       "apps/web/src/lib/rupees.ts"
     ],
     "apps/web/src/components/admin/playground/products/views.ts": [
+      "apps/web/src/components/admin/playground/products/offer-actions.ts",
       "apps/web/src/components/admin/playground/products/photo-urls.ts",
       "apps/web/src/components/admin/playground/products/pricing.ts",
       "apps/web/src/components/admin/playground/products/types.ts",
       "apps/web/src/components/admin/products/choices.ts",
       "apps/web/src/lib/product-labels.ts",
       "apps/web/src/server/admin/change-requests.ts",
+      "apps/web/src/server/admin/offers.ts",
       "apps/web/src/server/admin/product-reads.ts"
+    ],
+    "apps/web/src/components/admin/playground/products/whatsapp-action.ts": [
+      "apps/web/src/components/admin/playground/products/change.ts",
+      "apps/web/src/components/admin/playground/products/types.ts",
+      "apps/web/src/lib/refusal-messages.ts",
+      "apps/web/src/lib/whatsapp-check.ts"
     ],
     "apps/web/src/components/admin/playground/publish-list.tsx": [
       "apps/web/src/components/admin/admin.module.css",
@@ -4763,6 +6357,63 @@
     "apps/web/src/components/admin/playground/use-cleared.ts": [
       "apps/web/src/components/admin/playground/clear-practice.ts",
       "apps/web/src/components/admin/playground/cleared-baseline.ts"
+    ],
+    "apps/web/src/components/admin/prices/bulk-table.test.tsx": [
+      "apps/web/src/components/admin/form-state.ts",
+      "apps/web/src/components/admin/prices/bulk-table.tsx",
+      "apps/web/src/components/admin/prices/fixtures.ts",
+      "apps/web/src/components/admin/prices/types.ts"
+    ],
+    "apps/web/src/components/admin/prices/bulk-table.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/prices/filters.tsx",
+      "apps/web/src/components/admin/prices/price-cells.tsx",
+      "apps/web/src/components/admin/prices/prices.module.css",
+      "apps/web/src/components/admin/prices/publish-panel.tsx",
+      "apps/web/src/components/admin/prices/types.ts",
+      "apps/web/src/lib/product-schema.ts",
+      "apps/web/src/lib/refusal-messages.ts",
+      "apps/web/src/lib/rupees.ts"
+    ],
+    "apps/web/src/components/admin/prices/filters.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/prices/prices.module.css",
+      "apps/web/src/components/admin/prices/types.ts"
+    ],
+    "apps/web/src/components/admin/prices/fixtures.ts": [
+      "apps/web/src/components/admin/prices/types.ts"
+    ],
+    "apps/web/src/components/admin/prices/price-cells.tsx": [
+      "apps/web/src/components/admin/prices/prices.module.css",
+      "apps/web/src/lib/rupees.ts"
+    ],
+    "apps/web/src/components/admin/prices/prices.module.css": [],
+    "apps/web/src/components/admin/prices/publish-panel.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/form-state.ts",
+      "apps/web/src/components/admin/prices/price-cells.tsx",
+      "apps/web/src/components/admin/prices/prices.module.css",
+      "apps/web/src/components/admin/prices/types.ts",
+      "apps/web/src/components/admin/pricing/save-status.tsx",
+      "apps/web/src/components/admin/use-admin-action.ts",
+      "apps/web/src/components/admin/use-hydrated.ts"
+    ],
+    "apps/web/src/components/admin/prices/review-table.test.tsx": [
+      "apps/web/src/components/admin/form-state.ts",
+      "apps/web/src/components/admin/prices/fixtures.ts",
+      "apps/web/src/components/admin/prices/review-table.tsx",
+      "apps/web/src/components/admin/prices/types.ts"
+    ],
+    "apps/web/src/components/admin/prices/review-table.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/prices/filters.tsx",
+      "apps/web/src/components/admin/prices/price-cells.tsx",
+      "apps/web/src/components/admin/prices/prices.module.css",
+      "apps/web/src/components/admin/prices/publish-panel.tsx",
+      "apps/web/src/components/admin/prices/types.ts"
+    ],
+    "apps/web/src/components/admin/prices/types.ts": [
+      "apps/web/src/components/admin/form-state.ts"
     ],
     "apps/web/src/components/admin/pricing/approval-list.test.tsx": [
       "apps/web/src/components/admin/form-state.ts",
@@ -4778,8 +6429,13 @@
       "apps/web/src/components/admin/use-hydrated.ts",
       "apps/web/src/lib/change-view.ts"
     ],
+    "apps/web/src/components/admin/pricing/approval-view.test.ts": [
+      "apps/web/src/components/admin/pricing/approval-view.ts",
+      "apps/web/src/server/admin/change-requests.ts"
+    ],
     "apps/web/src/components/admin/pricing/approval-view.ts": [
       "apps/web/src/components/admin/pricing/approval-list.tsx",
+      "apps/web/src/components/admin/products/price-views.tsx",
       "apps/web/src/lib/change-view.ts",
       "apps/web/src/lib/when.ts",
       "apps/web/src/server/admin/change-requests.ts"
@@ -4926,6 +6582,29 @@
       "apps/web/src/components/admin/products/step-form.tsx",
       "apps/web/src/server/admin/lists.ts"
     ],
+    "apps/web/src/components/admin/products/offer-form.tsx": [
+      "apps/web/src/components/admin/admin-form.tsx",
+      "apps/web/src/components/admin/products/step-form.tsx",
+      "apps/web/src/lib/rupees.ts"
+    ],
+    "apps/web/src/components/admin/products/offer-views.tsx": [
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/products/offer-form.tsx",
+      "apps/web/src/components/admin/products/products.module.css",
+      "apps/web/src/components/admin/products/step-form.tsx",
+      "apps/web/src/lib/offer-text.ts",
+      "apps/web/src/lib/rupees.ts",
+      "apps/web/src/lib/when.ts",
+      "apps/web/src/server/admin/offers.ts"
+    ],
+    "apps/web/src/components/admin/products/offers.test.tsx": [
+      "apps/web/src/components/admin/form-state.ts",
+      "apps/web/src/components/admin/products/fixtures.ts",
+      "apps/web/src/components/admin/products/offer-form.tsx",
+      "apps/web/src/components/admin/products/price-step.tsx",
+      "apps/web/src/server/admin/offers.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
     "apps/web/src/components/admin/products/open-product.tsx": [
       "apps/web/src/components/admin/admin-shell.tsx",
       "apps/web/src/components/admin/pricing/unavailable.tsx",
@@ -4998,6 +6677,7 @@
       "apps/web/src/components/admin/admin.module.css",
       "apps/web/src/components/admin/pricing/unavailable.tsx",
       "apps/web/src/components/admin/products/charges-form.tsx",
+      "apps/web/src/components/admin/products/offer-views.tsx",
       "apps/web/src/components/admin/products/price-form.tsx",
       "apps/web/src/components/admin/products/price-views.tsx",
       "apps/web/src/components/admin/products/products.module.css",
@@ -5006,6 +6686,7 @@
       "apps/web/src/lib/product-charges.ts",
       "apps/web/src/lib/product-labels.ts",
       "apps/web/src/server/admin/categories.ts",
+      "apps/web/src/server/admin/offers.ts",
       "apps/web/src/server/admin/product-reads.ts"
     ],
     "apps/web/src/components/admin/products/price-views.tsx": [
@@ -5141,6 +6822,17 @@
       "apps/web/src/components/admin/form-state.ts"
     ],
     "apps/web/src/components/admin/use-hydrated.ts": [],
+    "apps/web/src/components/admin/whatsapp-form.test.tsx": [
+      "apps/web/src/components/admin/form-state.ts",
+      "apps/web/src/components/admin/whatsapp-form.tsx"
+    ],
+    "apps/web/src/components/admin/whatsapp-form.tsx": [
+      "apps/web/src/components/admin/admin-form.tsx",
+      "apps/web/src/components/admin/admin.module.css",
+      "apps/web/src/components/admin/form-state.ts",
+      "apps/web/src/components/admin/pricing/save-status.tsx",
+      "apps/web/src/components/admin/pricing/use-pricing-form.ts"
+    ],
     "apps/web/src/components/cart/cart-context.test.tsx": [
       "apps/web/src/components/cart/cart-context.tsx"
     ],
@@ -5154,76 +6846,375 @@
       "apps/web/src/components/cart/cart-context.tsx",
       "apps/web/src/components/cart/cart-drawer.module.css"
     ],
-    "apps/web/src/components/catalog/filter-bar.module.css": [],
-    "apps/web/src/components/catalog/filter-bar.test.tsx": [
-      "apps/web/src/components/catalog/filter-bar.tsx"
+    "apps/web/src/components/cart/cart-limits.test.tsx": [
+      "apps/web/src/components/cart/cart-context.tsx"
     ],
-    "apps/web/src/components/catalog/filter-bar.tsx": [
-      "apps/web/src/components/catalog/filter-bar.module.css",
+    "apps/web/src/components/catalog/applied-filters.test.ts": [
+      "apps/web/src/components/catalog/applied-filters.ts",
+      "apps/web/src/lib/shop-view.ts"
+    ],
+    "apps/web/src/components/catalog/applied-filters.ts": [
+      "apps/web/src/lib/shop-view.ts"
+    ],
+    "apps/web/src/components/catalog/filter-sheet.module.css": [],
+    "apps/web/src/components/catalog/filter-sheet.test.tsx": [
+      "apps/web/src/components/catalog/filter-sheet.tsx",
+      "apps/web/src/lib/shop-view.ts"
+    ],
+    "apps/web/src/components/catalog/filter-sheet.tsx": [
+      "apps/web/src/components/catalog/applied-filters.ts",
+      "apps/web/src/components/catalog/filter-sheet.module.css",
+      "apps/web/src/lib/shop-view.ts"
+    ],
+    "apps/web/src/components/catalog/listing.module.css": [],
+    "apps/web/src/components/catalog/listing.test.tsx": [
+      "apps/web/src/components/cart/cart-context.tsx",
+      "apps/web/src/components/catalog/listing.tsx",
+      "apps/web/src/components/shop/toast.tsx",
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/shop-view.ts",
+      "apps/web/test/shop-fixtures.ts"
+    ],
+    "apps/web/src/components/catalog/listing.tsx": [
+      "apps/web/src/components/catalog/applied-filters.ts",
+      "apps/web/src/components/catalog/filter-sheet.tsx",
+      "apps/web/src/components/catalog/listing.module.css",
+      "apps/web/src/components/catalog/show-more.tsx",
+      "apps/web/src/components/shop/product-tile.tsx",
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/shop-view.ts"
+    ],
+    "apps/web/src/components/catalog/show-more.module.css": [],
+    "apps/web/src/components/catalog/show-more.test.tsx": [
+      "apps/web/src/components/catalog/show-more.tsx"
+    ],
+    "apps/web/src/components/catalog/show-more.tsx": [
+      "apps/web/src/components/catalog/applied-filters.ts",
+      "apps/web/src/components/catalog/show-more.module.css",
+      "apps/web/src/lib/shop-view.ts"
+    ],
+    "apps/web/src/components/home/family.module.css": [],
+    "apps/web/src/components/home/family.test.tsx": [
+      "apps/web/src/components/home/family.tsx"
+    ],
+    "apps/web/src/components/home/family.tsx": [
+      "apps/web/src/components/home/family.module.css",
+      "apps/web/src/components/home/home-button.tsx",
+      "apps/web/src/components/home/home.module.css"
+    ],
+    "apps/web/src/components/home/gift-finder.module.css": [],
+    "apps/web/src/components/home/gift-finder.test.tsx": [
+      "apps/web/src/components/home/gift-finder.tsx"
+    ],
+    "apps/web/src/components/home/gift-finder.tsx": [
+      "apps/web/src/components/home/gift-finder.module.css",
+      "apps/web/src/components/home/home.module.css"
+    ],
+    "apps/web/src/components/home/home-button.tsx": [
+      "apps/web/src/components/home/home.module.css",
+      "apps/web/src/components/layout/tap-link.tsx"
+    ],
+    "apps/web/src/components/home/home.module.css": [],
+    "apps/web/src/components/home/new-pieces.module.css": [],
+    "apps/web/src/components/home/new-pieces.test.tsx": [
+      "apps/web/src/components/cart/cart-context.tsx",
+      "apps/web/src/components/home/new-pieces.tsx",
+      "apps/web/src/components/shop/toast.tsx",
+      "apps/web/test/shop-fixtures.ts"
+    ],
+    "apps/web/src/components/home/new-pieces.tsx": [
+      "apps/web/src/components/home/home.module.css",
+      "apps/web/src/components/home/new-pieces.module.css",
+      "apps/web/src/components/layout/tap-link.tsx",
+      "apps/web/src/components/shop/product-tile.tsx",
       "apps/web/src/lib/catalog.ts"
     ],
-    "apps/web/src/components/home/collection-grid.module.css": [],
-    "apps/web/src/components/home/collection-grid.tsx": [
-      "apps/web/src/components/home/collection-grid.module.css",
-      "apps/web/src/lib/catalog.ts",
-      "apps/web/src/lib/collection-copy.ts"
+    "apps/web/src/components/home/opening.module.css": [],
+    "apps/web/src/components/home/opening.test.tsx": [
+      "apps/web/src/components/home/opening.tsx"
     ],
-    "apps/web/src/components/home/heritage-section.module.css": [],
-    "apps/web/src/components/home/heritage-section.tsx": [
-      "apps/web/src/components/home/heritage-section.module.css"
+    "apps/web/src/components/home/opening.tsx": [
+      "apps/web/src/components/home/home-button.tsx",
+      "apps/web/src/components/home/opening.module.css",
+      "apps/web/src/lib/opening-pictures.ts"
     ],
-    "apps/web/src/components/home/promise-section.module.css": [],
-    "apps/web/src/components/home/promise-section.tsx": [
-      "apps/web/src/components/home/promise-section.module.css"
+    "apps/web/src/components/home/packed-on-film.module.css": [],
+    "apps/web/src/components/home/packed-on-film.test.tsx": [
+      "apps/web/src/components/home/packed-on-film.tsx"
     ],
+    "apps/web/src/components/home/packed-on-film.tsx": [
+      "apps/web/src/components/home/home.module.css",
+      "apps/web/src/components/home/packed-on-film.module.css"
+    ],
+    "apps/web/src/components/home/price-shelves.module.css": [],
+    "apps/web/src/components/home/price-shelves.test.tsx": [
+      "apps/web/src/components/home/price-shelves.tsx"
+    ],
+    "apps/web/src/components/home/price-shelves.tsx": [
+      "apps/web/src/components/home/home.module.css",
+      "apps/web/src/components/home/price-shelves.module.css",
+      "apps/web/src/components/layout/tap-link.tsx"
+    ],
+    "apps/web/src/components/home/silver-guide.module.css": [],
+    "apps/web/src/components/home/silver-guide.test.tsx": [
+      "apps/web/src/components/home/silver-guide.tsx"
+    ],
+    "apps/web/src/components/home/silver-guide.tsx": [
+      "apps/web/src/components/home/home.module.css",
+      "apps/web/src/components/home/silver-guide.module.css"
+    ],
+    "apps/web/src/components/home/worn.module.css": [],
+    "apps/web/src/components/home/worn.test.tsx": [
+      "apps/web/src/components/home/worn.tsx",
+      "apps/web/src/shop-content.ts"
+    ],
+    "apps/web/src/components/home/worn.tsx": [
+      "apps/web/src/components/home/home-button.tsx",
+      "apps/web/src/components/home/home.module.css",
+      "apps/web/src/components/home/worn.module.css",
+      "apps/web/src/shop-content.ts"
+    ],
+    "apps/web/src/components/layout/looks-plug-in.test.ts": [],
     "apps/web/src/components/layout/page-not-found.module.css": [],
     "apps/web/src/components/layout/page-not-found.tsx": [
       "apps/web/src/components/layout/page-not-found.module.css"
     ],
+    "apps/web/src/components/layout/search-slot.tsx": [
+      "apps/web/src/components/layout/shop-header.module.css",
+      "apps/web/src/components/layout/tap-link.tsx",
+      "apps/web/src/components/shop/search-panel.tsx"
+    ],
+    "apps/web/src/components/layout/shop-chrome.module.css": [],
     "apps/web/src/components/layout/shop-chrome.tsx": [
       "apps/web/src/components/cart/cart-context.tsx",
       "apps/web/src/components/cart/cart-drawer.tsx",
+      "apps/web/src/components/layout/shop-chrome.module.css",
+      "apps/web/src/components/layout/shop-header.tsx",
       "apps/web/src/components/layout/site-footer.tsx",
-      "apps/web/src/components/layout/storefront-header.tsx",
-      "apps/web/src/lib/seo.ts"
+      "apps/web/src/components/shop/toast.tsx",
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/seo.ts",
+      "apps/web/src/server/shop-settings.ts",
+      "apps/web/src/shop-content.ts"
     ],
+    "apps/web/src/components/layout/shop-header.module.css": [],
+    "apps/web/src/components/layout/shop-header.test.tsx": [
+      "apps/web/src/components/cart/cart-context.tsx",
+      "apps/web/src/components/cart/cart-drawer.tsx",
+      "apps/web/src/components/layout/shop-header.tsx"
+    ],
+    "apps/web/src/components/layout/shop-header.tsx": [
+      "apps/web/src/components/cart/cart-context.tsx",
+      "apps/web/src/components/layout/search-slot.tsx",
+      "apps/web/src/components/layout/shop-header.module.css",
+      "apps/web/src/components/layout/tap-link.tsx",
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/collection-copy.ts"
+    ],
+    "apps/web/src/components/layout/shop-look.module.css": [],
+    "apps/web/src/components/layout/shop-look.test.tsx": [
+      "apps/web/src/components/layout/shop-look.tsx"
+    ],
+    "apps/web/src/components/layout/shop-look.tsx": [
+      "apps/web/src/components/layout/shop-look.module.css"
+    ],
+    "apps/web/src/components/layout/shop-type.test.ts": [],
     "apps/web/src/components/layout/site-footer.module.css": [],
     "apps/web/src/components/layout/site-footer.test.tsx": [
       "apps/web/src/components/layout/site-footer.tsx",
-      "apps/web/src/lib/catalog.ts"
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/server/shop-settings.ts"
     ],
     "apps/web/src/components/layout/site-footer.tsx": [
       "apps/web/src/components/layout/site-footer.module.css",
+      "apps/web/src/components/shop/ask-on-whatsapp.tsx",
       "apps/web/src/lib/catalog.ts",
-      "apps/web/src/lib/placeholders.ts"
+      "apps/web/src/lib/collection-copy.ts",
+      "apps/web/src/lib/placeholders.ts",
+      "apps/web/src/server/shop-settings.ts"
     ],
-    "apps/web/src/components/layout/storefront-header.tsx": [
-      "apps/web/src/components/cart/cart-context.tsx"
+    "apps/web/src/components/layout/tap-link.module.css": [],
+    "apps/web/src/components/layout/tap-link.test.tsx": [
+      "apps/web/src/components/layout/tap-link.tsx"
+    ],
+    "apps/web/src/components/layout/tap-link.tsx": [
+      "apps/web/src/components/layout/tap-link.module.css"
     ],
     "apps/web/src/components/policy/policy-layout.module.css": [],
     "apps/web/src/components/policy/policy-layout.tsx": [
       "apps/web/src/components/policy/policy-layout.module.css"
     ],
-    "apps/web/src/components/product/product-detail-client.module.css": [],
-    "apps/web/src/components/product/product-detail-client.tsx": [
+    "apps/web/src/components/product/brand-foot.module.css": [],
+    "apps/web/src/components/product/brand-foot.test.tsx": [
+      "apps/web/src/components/product/brand-foot.tsx",
+      "apps/web/src/lib/seo.ts"
+    ],
+    "apps/web/src/components/product/brand-foot.tsx": [
+      "apps/web/src/components/product/brand-foot.module.css",
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/collection-copy.ts",
+      "apps/web/src/lib/seo.ts"
+    ],
+    "apps/web/src/components/product/goes-well-with.module.css": [],
+    "apps/web/src/components/product/goes-well-with.test.tsx": [
       "apps/web/src/components/cart/cart-context.tsx",
-      "apps/web/src/components/product/product-detail-client.module.css",
-      "apps/web/src/components/product/sticky-mobile-cta.tsx",
-      "apps/web/src/components/product/variant-selector.tsx",
+      "apps/web/src/components/product/goes-well-with.tsx",
+      "apps/web/src/components/shop/toast.tsx",
+      "apps/web/test/shop-fixtures.ts"
+    ],
+    "apps/web/src/components/product/goes-well-with.tsx": [
+      "apps/web/src/components/product/goes-well-with.module.css",
+      "apps/web/src/components/shop/product-tile.tsx",
       "apps/web/src/lib/catalog.ts"
     ],
+    "apps/web/src/components/product/photo-zoom.module.css": [],
+    "apps/web/src/components/product/photo-zoom.test.tsx": [
+      "apps/web/src/components/product/photo-zoom.tsx",
+      "apps/web/test/shop-fixtures.ts"
+    ],
+    "apps/web/src/components/product/photo-zoom.tsx": [
+      "apps/web/src/components/product/photo-zoom.module.css",
+      "apps/web/src/lib/shop-photos.ts"
+    ],
+    "apps/web/src/components/product/product-detail-client.module.css": [],
+    "apps/web/src/components/product/product-detail-client.test.tsx": [
+      "apps/web/src/components/cart/cart-context.tsx",
+      "apps/web/src/components/product/product-detail-client.tsx",
+      "apps/web/src/components/shop/toast.tsx",
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/test/shop-fixtures.ts"
+    ],
+    "apps/web/src/components/product/product-detail-client.tsx": [
+      "apps/web/src/components/product/product-detail-client.module.css",
+      "apps/web/src/components/product/product-details.tsx",
+      "apps/web/src/components/product/product-summary.tsx",
+      "apps/web/src/components/product/sticky-mobile-cta.tsx",
+      "apps/web/src/components/product/variant-selector.tsx",
+      "apps/web/src/components/shop/ask-on-whatsapp.tsx",
+      "apps/web/src/components/shop/size-sheet.tsx",
+      "apps/web/src/components/shop/use-add-to-bag.ts",
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/shop-photos.ts"
+    ],
+    "apps/web/src/components/product/product-details.module.css": [],
+    "apps/web/src/components/product/product-details.test.tsx": [
+      "apps/web/src/components/product/product-details.tsx",
+      "apps/web/src/product-copy.ts",
+      "apps/web/test/shop-fixtures.ts"
+    ],
+    "apps/web/src/components/product/product-details.tsx": [
+      "apps/web/src/components/product/product-details.module.css",
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/product-copy.ts"
+    ],
+    "apps/web/src/components/product/product-gallery-prefetch.test.tsx": [
+      "apps/web/src/components/product/product-gallery.tsx",
+      "apps/web/test/shop-fixtures.ts"
+    ],
     "apps/web/src/components/product/product-gallery.module.css": [],
+    "apps/web/src/components/product/product-gallery.test.tsx": [
+      "apps/web/src/components/product/product-gallery.tsx",
+      "apps/web/test/shop-fixtures.ts"
+    ],
     "apps/web/src/components/product/product-gallery.tsx": [
-      "apps/web/src/components/product/product-gallery.module.css"
+      "apps/web/src/components/product/product-gallery.module.css",
+      "apps/web/src/lib/shop-photos.ts"
+    ],
+    "apps/web/src/components/product/product-summary.module.css": [],
+    "apps/web/src/components/product/product-summary.test.tsx": [
+      "apps/web/src/components/product/product-summary.tsx",
+      "apps/web/test/shop-fixtures.ts"
+    ],
+    "apps/web/src/components/product/product-summary.tsx": [
+      "apps/web/src/components/product/product-summary.module.css",
+      "apps/web/src/lib/catalog.ts"
     ],
     "apps/web/src/components/product/sticky-mobile-cta.module.css": [],
+    "apps/web/src/components/product/sticky-mobile-cta.test.tsx": [
+      "apps/web/src/components/product/sticky-mobile-cta.tsx"
+    ],
     "apps/web/src/components/product/sticky-mobile-cta.tsx": [
       "apps/web/src/components/product/sticky-mobile-cta.module.css"
     ],
     "apps/web/src/components/product/variant-selector.module.css": [],
     "apps/web/src/components/product/variant-selector.tsx": [
-      "apps/web/src/components/product/variant-selector.module.css",
-      "apps/web/src/lib/catalog.ts"
+      "apps/web/src/components/product/variant-selector.module.css"
+    ],
+    "apps/web/src/components/shop/ask-on-whatsapp.module.css": [],
+    "apps/web/src/components/shop/ask-on-whatsapp.test.tsx": [
+      "apps/web/src/components/shop/ask-on-whatsapp.tsx"
+    ],
+    "apps/web/src/components/shop/ask-on-whatsapp.tsx": [
+      "apps/web/src/components/shop/ask-on-whatsapp.module.css"
+    ],
+    "apps/web/src/components/shop/product-tile.test.tsx": [
+      "apps/web/src/components/cart/cart-context.tsx",
+      "apps/web/src/components/shop/product-tile.tsx",
+      "apps/web/src/components/shop/toast.tsx",
+      "apps/web/test/shop-fixtures.ts"
+    ],
+    "apps/web/src/components/shop/product-tile.tsx": [
+      "apps/web/src/components/layout/tap-link.tsx",
+      "apps/web/src/components/shop/quick-add.tsx",
+      "apps/web/src/lib/card-props.ts",
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/shop-photos.ts"
+    ],
+    "apps/web/src/components/shop/quick-add.module.css": [],
+    "apps/web/src/components/shop/quick-add.test.tsx": [
+      "apps/web/src/components/cart/cart-context.tsx",
+      "apps/web/src/components/shop/quick-add.tsx",
+      "apps/web/src/components/shop/toast.tsx",
+      "apps/web/test/shop-fixtures.ts"
+    ],
+    "apps/web/src/components/shop/quick-add.tsx": [
+      "apps/web/src/components/shop/quick-add.module.css",
+      "apps/web/src/components/shop/size-sheet.tsx",
+      "apps/web/src/components/shop/use-add-to-bag.ts"
+    ],
+    "apps/web/src/components/shop/remember-search.tsx": [
+      "apps/web/src/lib/recent-searches.ts"
+    ],
+    "apps/web/src/components/shop/search-help.module.css": [],
+    "apps/web/src/components/shop/search-help.tsx": [
+      "apps/web/src/components/shop/ask-on-whatsapp.tsx",
+      "apps/web/src/components/shop/search-help.module.css",
+      "apps/web/src/lib/collection-copy.ts"
+    ],
+    "apps/web/src/components/shop/search-panel.module.css": [],
+    "apps/web/src/components/shop/search-panel.test.tsx": [
+      "apps/web/src/components/layout/search-slot.tsx",
+      "apps/web/src/lib/recent-searches.ts",
+      "apps/web/src/lib/search-suggestions.ts"
+    ],
+    "apps/web/src/components/shop/search-panel.tsx": [
+      "apps/web/src/components/shop/search-help.tsx",
+      "apps/web/src/components/shop/search-panel.module.css",
+      "apps/web/src/lib/collection-copy.ts",
+      "apps/web/src/lib/recent-searches.ts",
+      "apps/web/src/lib/search-suggestions.ts"
+    ],
+    "apps/web/src/components/shop/shop-styles.test.ts": [],
+    "apps/web/src/components/shop/size-sheet.module.css": [],
+    "apps/web/src/components/shop/size-sheet.tsx": [
+      "apps/web/src/components/shop/size-sheet.module.css"
+    ],
+    "apps/web/src/components/shop/toast.module.css": [],
+    "apps/web/src/components/shop/toast.test.tsx": [
+      "apps/web/src/components/shop/toast.tsx"
+    ],
+    "apps/web/src/components/shop/toast.tsx": [
+      "apps/web/src/components/shop/toast.module.css"
+    ],
+    "apps/web/src/components/shop/use-add-to-bag.test.tsx": [
+      "apps/web/src/components/cart/cart-context.tsx",
+      "apps/web/src/components/shop/toast.tsx",
+      "apps/web/src/components/shop/use-add-to-bag.ts",
+      "apps/web/test/shop-fixtures.ts"
+    ],
+    "apps/web/src/components/shop/use-add-to-bag.ts": [
+      "apps/web/src/components/cart/cart-context.tsx",
+      "apps/web/src/components/shop/toast.tsx"
     ],
     "apps/web/src/instrumentation-node.test.ts": [
       "apps/web/src/instrumentation-node.ts",
@@ -5231,21 +7222,63 @@
     ],
     "apps/web/src/instrumentation-node.ts": [],
     "apps/web/src/instrumentation.ts": [],
+    "apps/web/src/lib/card-props.test.ts": [
+      "apps/web/src/lib/card-props.ts",
+      "apps/web/test/shop-fixtures.ts"
+    ],
+    "apps/web/src/lib/card-props.ts": [
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/shop-photos.ts"
+    ],
+    "apps/web/src/lib/catalog.integration.test.ts": [
+      "apps/web/e2e/databases.mjs",
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/shop-view.ts",
+      "apps/web/test/catalog-fixtures.ts"
+    ],
     "apps/web/src/lib/catalog.test.ts": [
       "apps/web/src/lib/catalog.ts"
     ],
-    "apps/web/src/lib/catalog.ts": [],
+    "apps/web/src/lib/catalog.ts": [
+      "apps/web/src/lib/shop-photos.ts",
+      "apps/web/src/lib/shop-view.ts",
+      "apps/web/src/server/admin/product-reads.ts"
+    ],
     "apps/web/src/lib/change-view.test.ts": [
       "apps/web/src/lib/change-view.ts"
     ],
     "apps/web/src/lib/change-view.ts": [
+      "apps/web/src/lib/offer-text.ts",
       "apps/web/src/lib/pricing-labels.ts",
       "apps/web/src/lib/rupees.ts",
       "apps/web/src/server/admin/categories.ts",
       "apps/web/src/server/admin/templates.ts"
     ],
+    "apps/web/src/lib/collection-copy.test.ts": [
+      "apps/web/src/lib/collection-copy.ts"
+    ],
     "apps/web/src/lib/collection-copy.ts": [
-      "apps/web/src/lib/catalog.ts"
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/shop-content.ts"
+    ],
+    "apps/web/src/lib/form-state.ts": [],
+    "apps/web/src/lib/history-kinds.ts": [
+      "apps/web/src/server/admin/audit.ts"
+    ],
+    "apps/web/src/lib/offer-text.test.ts": [
+      "apps/web/src/lib/offer-text.ts"
+    ],
+    "apps/web/src/lib/offer-text.ts": [
+      "apps/web/src/lib/rupees.ts"
+    ],
+    "apps/web/src/lib/opening-pictures.test.ts": [
+      "apps/web/src/lib/opening-pictures.ts",
+      "apps/web/src/lib/shop-photos.ts",
+      "apps/web/src/shop-content.ts"
+    ],
+    "apps/web/src/lib/opening-pictures.ts": [
+      "apps/web/src/lib/shop-photos.ts",
+      "apps/web/src/shop-content.ts"
     ],
     "apps/web/src/lib/photo-files.test.ts": [
       "apps/web/src/lib/photo-files.ts",
@@ -5258,7 +7291,7 @@
     ],
     "apps/web/src/lib/policies.ts": [],
     "apps/web/src/lib/pricing-answer.ts": [
-      "apps/web/src/components/admin/form-state.ts",
+      "apps/web/src/lib/form-state.ts",
       "apps/web/src/lib/pricing-form.ts",
       "apps/web/src/server/admin/pricing-shared.ts"
     ],
@@ -5269,14 +7302,16 @@
       "apps/web/src/lib/pricing-labels.ts",
       "apps/web/src/lib/pricing-limits.ts",
       "apps/web/src/lib/rupees.ts",
+      "apps/web/src/lib/whatsapp-check.ts",
       "apps/web/src/server/admin/categories.ts",
       "apps/web/src/server/admin/settings.ts",
-      "apps/web/src/server/admin/templates.ts"
+      "apps/web/src/server/admin/templates.ts",
+      "apps/web/src/server/shop-settings.ts"
     ],
     "apps/web/src/lib/pricing-labels.ts": [],
     "apps/web/src/lib/pricing-limits.ts": [],
     "apps/web/src/lib/product-answer.ts": [
-      "apps/web/src/components/admin/form-state.ts",
+      "apps/web/src/lib/form-state.ts",
       "apps/web/src/lib/pricing-answer.ts",
       "apps/web/src/server/admin/pricing-shared.ts"
     ],
@@ -5295,6 +7330,7 @@
       "apps/web/src/lib/rupees.ts",
       "apps/web/src/lib/weights.ts",
       "apps/web/src/server/admin/lists.ts",
+      "apps/web/src/server/admin/offers.ts",
       "apps/web/src/server/admin/pieces.ts",
       "apps/web/src/server/admin/prices.ts",
       "apps/web/src/server/admin/product-draft.ts",
@@ -5318,6 +7354,10 @@
       "apps/web/src/lib/publish-checklist.ts"
     ],
     "apps/web/src/lib/publish-checklist.ts": [],
+    "apps/web/src/lib/recent-searches.test.ts": [
+      "apps/web/src/lib/recent-searches.ts"
+    ],
+    "apps/web/src/lib/recent-searches.ts": [],
     "apps/web/src/lib/refusal-messages.ts": [
       "apps/web/src/lib/photo-files.ts"
     ],
@@ -5325,14 +7365,33 @@
       "apps/web/src/lib/rupees.ts"
     ],
     "apps/web/src/lib/rupees.ts": [],
+    "apps/web/src/lib/search-suggestions.ts": [],
     "apps/web/src/lib/seo.test.ts": [
       "apps/web/src/app/robots.ts",
       "apps/web/src/app/sitemap.ts",
       "apps/web/src/lib/catalog.ts",
-      "apps/web/src/lib/seo.ts"
+      "apps/web/src/lib/seo.ts",
+      "apps/web/test/shop-fixtures.ts"
     ],
     "apps/web/src/lib/seo.ts": [
-      "apps/web/src/lib/catalog.ts"
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/rupees.ts",
+      "apps/web/src/lib/shop-photos.ts"
+    ],
+    "apps/web/src/lib/shop-photos.test.ts": [
+      "apps/web/src/lib/shop-photos.ts"
+    ],
+    "apps/web/src/lib/shop-photos.ts": [
+      "apps/web/src/lib/photo-files.ts"
+    ],
+    "apps/web/src/lib/shop-view.test.ts": [
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/shop-view.ts",
+      "apps/web/test/shop-fixtures.ts"
+    ],
+    "apps/web/src/lib/shop-view.ts": [
+      "apps/web/src/lib/catalog.ts",
+      "apps/web/src/lib/shop-photos.ts"
     ],
     "apps/web/src/lib/value-schemas.ts": [
       "apps/web/src/lib/pricing-limits.ts",
@@ -5341,11 +7400,18 @@
     "apps/web/src/lib/weights.ts": [
       "apps/web/src/lib/pricing-limits.ts"
     ],
+    "apps/web/src/lib/whatsapp-check.ts": [
+      "apps/web/src/lib/refusal-messages.ts"
+    ],
     "apps/web/src/lib/when.ts": [],
     "apps/web/src/next-config.test.ts": [
       "apps/web/next.config.ts",
       "apps/web/src/lib/photo-files.ts"
     ],
+    "apps/web/src/product-copy.test.ts": [
+      "apps/web/src/product-copy.ts"
+    ],
+    "apps/web/src/product-copy.ts": [],
     "apps/web/src/proxy.test.ts": [
       "apps/web/src/proxy.ts"
     ],
@@ -5370,6 +7436,7 @@
       "apps/web/src/lib/refusal-messages.ts",
       "apps/web/src/server/admin/audit.ts",
       "apps/web/src/server/admin/categories.ts",
+      "apps/web/src/server/admin/offers.ts",
       "apps/web/src/server/admin/price-target.ts",
       "apps/web/src/server/admin/prices.ts",
       "apps/web/src/server/admin/pricing-shared.ts",
@@ -5395,6 +7462,19 @@
       "apps/web/src/server/admin/staff.ts",
       "apps/web/src/server/auth/guard.ts"
     ],
+    "apps/web/src/server/admin/history.integration.test.ts": [
+      "apps/web/src/lib/history-kinds.ts",
+      "apps/web/src/server/admin/audit.ts",
+      "apps/web/src/server/admin/history.ts",
+      "apps/web/src/server/auth/guard.ts"
+    ],
+    "apps/web/src/server/admin/history.ts": [
+      "apps/web/src/lib/history-kinds.ts",
+      "apps/web/src/lib/product-labels.ts",
+      "apps/web/src/server/admin/audit.ts",
+      "apps/web/src/server/admin/pricing-shared.ts",
+      "apps/web/src/server/auth/guard.ts"
+    ],
     "apps/web/src/server/admin/home-stock.integration.test.ts": [
       "apps/web/src/server/admin/product-reads.ts",
       "apps/web/src/server/admin/stock.ts",
@@ -5413,6 +7493,26 @@
     "apps/web/src/server/admin/live-session.ts": [
       "apps/web/src/server/admin/audit.ts",
       "apps/web/src/server/admin/pricing-shared.ts",
+      "apps/web/src/server/auth/guard.ts"
+    ],
+    "apps/web/src/server/admin/offers.integration.test.ts": [
+      "apps/web/src/server/admin/change-requests.ts",
+      "apps/web/src/server/admin/offers.ts",
+      "apps/web/src/server/admin/pieces.ts",
+      "apps/web/src/server/admin/prices.ts",
+      "apps/web/src/server/admin/pricing-shared.ts",
+      "apps/web/src/server/admin/product-reads.ts",
+      "apps/web/src/server/admin/products.ts",
+      "apps/web/test/catalog-fixtures.ts"
+    ],
+    "apps/web/src/server/admin/offers.ts": [
+      "apps/web/src/lib/refusal-messages.ts",
+      "apps/web/src/lib/rupees.ts",
+      "apps/web/src/server/admin/audit.ts",
+      "apps/web/src/server/admin/price-target.ts",
+      "apps/web/src/server/admin/pricing-shared.ts",
+      "apps/web/src/server/admin/product-reads.ts",
+      "apps/web/src/server/admin/product-writes.ts",
       "apps/web/src/server/auth/guard.ts"
     ],
     "apps/web/src/server/admin/open-admin.test.ts": [
@@ -5459,9 +7559,11 @@
       "apps/web/src/server/admin/photo-shared.ts",
       "apps/web/src/server/admin/photo-uploads.ts",
       "apps/web/src/server/admin/photos.ts",
+      "apps/web/src/server/admin/publishing.ts",
       "apps/web/src/server/auth/action-limits.ts",
       "apps/web/src/server/auth/guard.ts",
       "apps/web/src/server/photos/waiting.ts",
+      "apps/web/src/server/sample-shop.ts",
       "apps/web/src/server/storage/index.ts",
       "apps/web/src/server/storage/local.ts",
       "apps/web/test/catalog-fixtures.ts"
@@ -5497,6 +7599,27 @@
       "apps/web/src/server/admin/product-writes.ts",
       "apps/web/src/server/auth/guard.ts"
     ],
+    "apps/web/src/server/admin/price-review.integration.test.ts": [
+      "apps/web/src/lib/refusal-messages.ts",
+      "apps/web/src/server/admin/audit.ts",
+      "apps/web/src/server/admin/categories.ts",
+      "apps/web/src/server/admin/change-requests.ts",
+      "apps/web/src/server/admin/price-review.ts",
+      "apps/web/src/server/admin/prices.ts",
+      "apps/web/src/server/admin/pricing-shared.ts",
+      "apps/web/test/catalog-fixtures.ts"
+    ],
+    "apps/web/src/server/admin/price-review.ts": [
+      "apps/web/src/lib/product-schema.ts",
+      "apps/web/src/lib/refusal-messages.ts",
+      "apps/web/src/server/admin/audit.ts",
+      "apps/web/src/server/admin/price-target.ts",
+      "apps/web/src/server/admin/prices.ts",
+      "apps/web/src/server/admin/pricing-shared.ts",
+      "apps/web/src/server/admin/product-reads.ts",
+      "apps/web/src/server/admin/settings.ts",
+      "apps/web/src/server/auth/guard.ts"
+    ],
     "apps/web/src/server/admin/price-target.ts": [
       "apps/web/src/lib/product-charges.ts",
       "apps/web/src/server/admin/audit.ts",
@@ -5517,6 +7640,7 @@
     ],
     "apps/web/src/server/admin/prices.ts": [
       "apps/web/src/lib/product-schema.ts",
+      "apps/web/src/lib/refusal-messages.ts",
       "apps/web/src/server/admin/audit.ts",
       "apps/web/src/server/admin/price-target.ts",
       "apps/web/src/server/admin/pricing-shared.ts",
@@ -5576,6 +7700,7 @@
       "apps/web/src/lib/product-charges.ts",
       "apps/web/src/lib/refusal-messages.ts",
       "apps/web/src/server/admin/audit.ts",
+      "apps/web/src/server/admin/offers.ts",
       "apps/web/src/server/admin/pricing-shared.ts",
       "apps/web/src/server/admin/product-draft.ts",
       "apps/web/src/server/admin/product-reads.ts",
@@ -5736,10 +7861,51 @@
     "apps/web/src/server/photos/process.ts": [
       "apps/web/src/lib/photo-files.ts"
     ],
+    "apps/web/src/server/photos/public-photo.integration.test.ts": [
+      "apps/web/src/lib/shop-photos.ts",
+      "apps/web/src/server/photos/public-photo.ts",
+      "apps/web/src/server/storage/index.ts",
+      "apps/web/src/server/storage/local.ts",
+      "apps/web/test/catalog-fixtures.ts"
+    ],
+    "apps/web/src/server/photos/public-photo.ts": [
+      "apps/web/src/lib/photo-files.ts",
+      "apps/web/src/server/admin/photo-shared.ts",
+      "apps/web/src/server/photos/photo-files.ts",
+      "apps/web/src/server/photos/process.ts",
+      "apps/web/src/server/storage/index.ts"
+    ],
     "apps/web/src/server/photos/waiting.test.ts": [
       "apps/web/src/server/photos/waiting.ts"
     ],
     "apps/web/src/server/photos/waiting.ts": [],
+    "apps/web/src/server/sample-shop.integration.test.ts": [
+      "apps/web/src/server/sample-shop.ts",
+      "apps/web/src/server/storage/index.ts",
+      "apps/web/src/server/storage/local.ts",
+      "apps/web/test/catalog-fixtures.ts"
+    ],
+    "apps/web/src/server/sample-shop.test.ts": [
+      "apps/web/src/server/sample-shop.ts"
+    ],
+    "apps/web/src/server/sample-shop.ts": [
+      "apps/web/src/lib/photo-files.ts",
+      "apps/web/src/server/admin/owner-command.ts",
+      "apps/web/src/server/photos/process.ts",
+      "apps/web/src/server/storage/index.ts"
+    ],
+    "apps/web/src/server/shop-settings.integration.test.ts": [
+      "apps/web/src/components/admin/history/describe.ts",
+      "apps/web/src/server/admin/history.ts",
+      "apps/web/src/server/auth/guard.ts",
+      "apps/web/src/server/shop-settings.ts"
+    ],
+    "apps/web/src/server/shop-settings.ts": [
+      "apps/web/src/lib/whatsapp-check.ts",
+      "apps/web/src/server/admin/audit.ts",
+      "apps/web/src/server/admin/pricing-shared.ts",
+      "apps/web/src/server/auth/guard.ts"
+    ],
     "apps/web/src/server/storage/index.test.ts": [
       "apps/web/src/server/storage/index.ts",
       "apps/web/src/server/storage/shared.ts"
@@ -5764,6 +7930,11 @@
       "apps/web/src/server/storage/shared.ts"
     ],
     "apps/web/src/server/storage/shared.ts": [],
+    "apps/web/src/share-image.test.ts": [],
+    "apps/web/src/shop-content.test.ts": [
+      "apps/web/src/shop-content.ts"
+    ],
+    "apps/web/src/shop-content.ts": [],
     "apps/web/test/catalog-fixtures.ts": [
       "apps/web/src/server/admin/product-draft.ts",
       "apps/web/src/server/admin/products.ts",
@@ -5772,6 +7943,9 @@
     "apps/web/test/integration-database.ts": [
       "apps/web/e2e/database-guard.ts",
       "apps/web/e2e/databases.mjs"
+    ],
+    "apps/web/test/shop-fixtures.ts": [
+      "apps/web/src/lib/catalog.ts"
     ],
     "apps/web/tsconfig.json": [],
     "apps/web/vitest.config.ts": [],
@@ -5803,11 +7977,17 @@
     "docs/adr/0018-product-and-stock-model.md": [],
     "docs/adr/0019-photo-storage-and-publishing.md": [],
     "docs/adr/0020-cloudflare-worker-in-front-of-cloud-run.md": [],
+    "docs/adr/0021-price-changes-offers-and-history.md": [],
+    "docs/adr/0022-shop-core-and-looks.md": [],
+    "docs/adr/0023-search-and-filters.md": [],
+    "docs/adr/0024-product-page.md": [],
     "docs/adr/README.md": [],
     "docs/audit/2026-11-25-project-audit.md": [],
     "docs/brand-content.md": [],
     "docs/decisions.md": [],
     "docs/design/imagery.md": [],
+    "docs/looks.md": [],
+    "docs/photo-guide.md": [],
     "docs/plans/2026-10-31-phase-1-design-system.md": [],
     "docs/plans/2026-10-31-phase-2-foundations.md": [],
     "docs/plans/2026-11-02-phase-3-domain-core.md": [],
@@ -5824,6 +8004,11 @@
     "docs/superpowers/plans/2026-12-08-stage2a-products-stock-prices.md": [],
     "docs/superpowers/plans/2026-12-08-stage2b-photos-publishing.md": [],
     "docs/superpowers/plans/2026-12-09-domain-cloudflare-forwarding.md": [],
+    "docs/superpowers/plans/2026-12-10-stage3-price-changes.md": [],
+    "docs/superpowers/plans/2026-12-11-redesign-1-groundwork.md": [],
+    "docs/superpowers/plans/2026-12-11-redesign-2-home-listing-search.md": [],
+    "docs/superpowers/plans/2026-12-11-redesign-discovery.md": [],
+    "docs/superpowers/plans/2026-12-12-redesign-3-product-page.md": [],
     "docs/superpowers/specs/2026-11-12-storefront-design.md": [],
     "docs/superpowers/specs/2026-11-24-phase-4-review-followup-design.md": [],
     "docs/superpowers/specs/2026-11-26-stabilisation-design.md": [],
@@ -5831,6 +8016,9 @@
     "docs/superpowers/specs/2026-11-27-stage1-pricing-signin-design.md": [],
     "docs/superpowers/specs/2026-12-08-stage2-products-stock-design.md": [],
     "docs/superpowers/specs/2026-12-09-domain-cloudflare-forwarding-design.md": [],
+    "docs/superpowers/specs/2026-12-10-production-readiness-design.md": [],
+    "docs/superpowers/specs/2026-12-10-stage3-price-changes-design.md": [],
+    "docs/superpowers/specs/2026-12-11-redesign-design.md": [],
     "eslint.config.mjs": [],
     "package.json": [],
     "packages/config/README.md": [],
@@ -5853,12 +8041,20 @@
     "packages/db/drizzle/0003_tired_silhouette.sql": [],
     "packages/db/drizzle/0004_dry_meggan.sql": [],
     "packages/db/drizzle/0005_vengeful_victor_mancha.sql": [],
+    "packages/db/drizzle/0006_gray_triton.sql": [],
+    "packages/db/drizzle/0007_boring_misty_knight.sql": [],
+    "packages/db/drizzle/0008_grey_starfox.sql": [],
+    "packages/db/drizzle/0009_search_similarity.sql": [],
     "packages/db/drizzle/meta/0000_snapshot.json": [],
     "packages/db/drizzle/meta/0001_snapshot.json": [],
     "packages/db/drizzle/meta/0002_snapshot.json": [],
     "packages/db/drizzle/meta/0003_snapshot.json": [],
     "packages/db/drizzle/meta/0004_snapshot.json": [],
     "packages/db/drizzle/meta/0005_snapshot.json": [],
+    "packages/db/drizzle/meta/0006_snapshot.json": [],
+    "packages/db/drizzle/meta/0007_snapshot.json": [],
+    "packages/db/drizzle/meta/0008_snapshot.json": [],
+    "packages/db/drizzle/meta/0009_snapshot.json": [],
     "packages/db/drizzle/meta/_journal.json": [],
     "packages/db/migrate-runner.test.ts": [],
     "packages/db/migrate-runner.ts": [
@@ -5903,6 +8099,8 @@
     ],
     "packages/design-tokens/tokens/base/base.json": [],
     "packages/design-tokens/tokens/components/components.json": [],
+    "packages/design-tokens/tokens/themes/chandni/theme.json": [],
+    "packages/design-tokens/tokens/themes/chandni/tokens.json": [],
     "packages/design-tokens/tokens/themes/modern-bold/theme.json": [],
     "packages/design-tokens/tokens/themes/modern-bold/tokens.json": [],
     "packages/design-tokens/tokens/themes/quiet-luxury/theme.json": [],
@@ -5916,10 +8114,25 @@
     ],
     "packages/domain/src/composition.ts": [],
     "packages/domain/src/index.ts": [],
+    "packages/domain/src/offers.test.ts": [
+      "packages/domain/src/offers.ts",
+      "packages/domain/src/products.ts"
+    ],
+    "packages/domain/src/offers.ts": [
+      "packages/domain/src/price-changes.ts",
+      "packages/domain/src/products.ts"
+    ],
     "packages/domain/src/permissions.test.ts": [
       "packages/domain/src/permissions.ts"
     ],
     "packages/domain/src/permissions.ts": [],
+    "packages/domain/src/price-changes.test.ts": [
+      "packages/domain/src/price-changes.ts",
+      "packages/domain/src/products.ts"
+    ],
+    "packages/domain/src/price-changes.ts": [
+      "packages/domain/src/products.ts"
+    ],
     "packages/domain/src/pricing.test.ts": [
       "packages/domain/src/pricing.ts"
     ],
@@ -5948,6 +8161,19 @@
       "packages/domain/src/reservation.ts"
     ],
     "packages/domain/src/reservation.ts": [],
+    "packages/domain/src/shop.test.ts": [
+      "packages/domain/src/offers.ts",
+      "packages/domain/src/products.ts",
+      "packages/domain/src/shop.ts"
+    ],
+    "packages/domain/src/shop.ts": [
+      "packages/domain/src/offers.ts",
+      "packages/domain/src/products.ts"
+    ],
+    "packages/domain/src/whatsapp.test.ts": [
+      "packages/domain/src/whatsapp.ts"
+    ],
+    "packages/domain/src/whatsapp.ts": [],
     "packages/domain/tsconfig.json": [],
     "packages/domain/vitest.config.ts": [],
     "packages/pricing/README.md": [],
@@ -6101,12 +8327,13 @@
       "scripts/check-no-hex.mjs"
     ],
     "scripts/deploy-setting-cases.json": [],
+    "scripts/design-tokens.test.mjs": [],
+    "scripts/edge-config.test.mjs": [],
     "scripts/proxy-range-cases.json": [],
     "scripts/smoke.mjs": [],
     "scripts/smoke.test.mjs": [],
     "scripts/workflows.test.mjs": [],
     "tsconfig.base.json": [],
     "turbo.json": []
-  },
-  "contentDigest": "990303572763a1eb387f7e051776d904e20ff5cdf40754074d796ce13c4b4a5c"
+  }
 }

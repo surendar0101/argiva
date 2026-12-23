@@ -1,0 +1,132 @@
+/* Direction A "Bahi": the red-bound trader's ledger. Ruled rows, red margin rule, square corners,
+   small-caps status words with a short underline. Palette pairs exactly as design-brief.md section 3. No gradients, no blur. */
+:root[data-look="a"]{
+  --bg:#FBF7EF; --surface:#FFFDF8; --ink:#1E1A16; --ink-soft:#5E554A; --field:#8C7B62; --hair:#E6DCC8;
+  --light:#F6E7C4; --on-light:#1E1A16;
+  --margin:#B42318; --blue:#1D3A6E;
+  --live:#1F6B3A; --needs:#8A5300; --waiting:#1D3A6E; --problem:#B42318; --draft-text:#5E554A; --draft-border:#8C7B62;
+  --skel:#E6DCC8; --hatch-a:#FBF7EF; --hatch-b:#FBF7EF;
+  --band-bg:#FFF1D6; --band-fg:#6B3F00;
+  --btn-primary-bg:#1D3A6E; --btn-primary-fg:#FFFFFF;
+  --btn-disabled-bg:#EFE7D6; --btn-disabled-fg:#5E554A;
+  --toast-bg:#FFFDF8; --toast-fg:#1E1A16; --toast-action:#1D3A6E;
+  --scrim:rgba(30,26,22,.4);
+  --shadow-sheet:none; --shadow-dialog:none;
+  --chrome-bg:#1E1A16; --chrome-fg:#FBF7EF; --chrome-accent:#FBF7EF; --stage-bg:#E6DCC8;
+  --bezel:#1E1A16;
+  --thumb-bg:#EFE7D6; --thumb-fg:#5E554A;
+  --font-body:'Rupee Fallback','Atkinson Hyperlegible Next',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-mono:'Rupee Fallback','Atkinson Hyperlegible Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  --font-num:'Rupee Fallback','Besley',Georgia,'Times New Roman',serif; /* Atkinson Next draws a slashed zero, so figures use the serif */
+  --font-head:'Rupee Fallback','Besley',Georgia,'Times New Roman',serif;
+  --head-stretch:100%; --head-weight:600; --compact-stretch:100%;
+  --r-panel:0; --r-btn:2px; --r-field:2px;
+  --row-phone:48px; --row-table:48px;
+  --motion-sheet:120ms; --motion-stamp:120ms; --pulse:2.4s;
+  --focus:#1D3A6E; --focus-halo:#DCE6F7;
+}
+[data-look="a"] body{font-weight:400}
+[data-look="a"] :is(.h1,.h-title,.sheet-title,.sect h2,.comp h2,.logo){font-family:var(--font-head);font-weight:600;font-stretch:100%}
+[data-look="a"] .h1{font-size:28px}
+[data-look="a"] .label,[data-look="a"] .rail-group,[data-look="a"] .menu-group{font-family:var(--font-body);letter-spacing:.1em}
+[data-look="a"] .rail .logo{letter-spacing:.06em;font-size:20px}
+[data-look="a"] .topbar .brand{font-family:var(--font-head);font-size:17px;letter-spacing:.04em;text-transform:none}
+/* Signature: the red margin rule down the left of every list and table */
+[data-look="a"] :is(.list,.checklist,table){border-left:2px solid var(--margin);border-top:1px solid var(--hair);background:var(--surface)}
+[data-look="a"] .frame[data-practice="1"] :is(.list,.checklist,table){border-left:3px dashed var(--needs)}
+[data-look="a"] .frame[data-practice="1"] .band{border-bottom:2px dashed var(--needs)}
+/* Ruled rows at 48px, no cards */
+[data-look="a"] .need{min-height:48px;padding:4px 12px}
+[data-look="a"] .need .num{font-family:var(--font-num);font-size:22px;font-weight:600;min-width:40px;text-align:right}
+[data-look="a"] .need .lbl{font-weight:400}
+[data-look="a"] .need svg{display:none}
+[data-look="a"] .need::after{content:"";width:0;height:0}
+[data-look="a"] :is(.check,.pick){min-height:48px}
+[data-look="a"] .menu-item{min-height:48px}
+[data-look="a"] .prow{min-height:64px}
+[data-look="a"] .prow .nm{font-weight:600}
+[data-look="a"] .sect{border:0;border-top:1px solid var(--hair);border-left:2px solid var(--margin);margin-top:12px}
+[data-look="a"] .ready{border-top:3px double var(--ink)}
+[data-look="a"] th{border-bottom:3px double var(--ink)}
+[data-look="a"] tr[aria-selected=true] td:first-child,[data-look="a"] tr.is-sel td:first-child{box-shadow:inset 3px 0 0 var(--margin)}
+[data-look="a"] .num-r,[data-look="a"] .prow .end{text-align:right;font-family:var(--font-num);font-weight:600}
+[data-look="a"] .price{font-family:var(--font-num)}
+[data-look="a"] .prow .end{align-items:flex-end}
+/* Status: small-caps word with a short underline in the state's ink */
+[data-look="a"] .stamp{position:relative;display:inline-block;width:max-content;max-width:100%;background:none;color:var(--st,var(--ink-soft));font-family:var(--font-body);font-variant-caps:all-small-caps;font-weight:600;font-size:18px;line-height:1.1;letter-spacing:.07em;padding:0 0 3px;white-space:nowrap}
+[data-look="a"] .stamp::after{content:"";position:absolute;left:0;bottom:0;width:60%;height:2px;background:currentColor}
+[data-look="a"] .stamp[data-s=live]{--st:var(--live)}
+[data-look="a"] .stamp[data-s=draft]{--st:var(--draft-text)}
+[data-look="a"] .stamp[data-s=needs]{--st:var(--needs)}
+[data-look="a"] .stamp[data-s=waiting]{--st:var(--waiting)}
+[data-look="a"] .stamp[data-s=problem]{--st:var(--problem)}
+[data-look="a"] .prow .low{font-family:var(--font-body)}
+/* Navigation: words, active item underlined by a short red rule; icons only for + search ? eye */
+[data-look="a"] .nav-btn:not(.add) svg,[data-look="a"] .rail-btn svg{display:none}
+[data-look="a"] .nav-btn{font-size:14px;font-weight:600;padding-bottom:8px}
+[data-look="a"] .nav-btn::before{top:auto;bottom:4px;left:calc(50% - 14px);right:auto;width:28px;height:2px;background:transparent}
+[data-look="a"] .nav-btn[aria-current=page]::before{background:var(--margin)}
+[data-look="a"] .rail-btn{font-size:16px}
+[data-look="a"] .rail-btn::before{top:10px;bottom:10px;width:2px}
+[data-look="a"] .rail-btn[aria-current=page]{background:var(--bg)}
+[data-look="a"] .rail-btn[aria-current=page]::before{background:var(--margin)}
+[data-look="a"] .badge{background:var(--ink);color:var(--surface);border-radius:0}
+[data-look="a"] .badge.warn{background:var(--problem)}
+[data-look="a"] .avatar{border-radius:0}
+/* Buttons and fields: square */
+[data-look="a"] .btn.primary{border-color:var(--btn-primary-bg)}
+[data-look="a"] .btn{font-weight:600}
+[data-look="a"] .nav-btn.add{border:0}
+[data-look="a"] .link{color:var(--blue)}
+[data-look="a"] .chip[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+[data-look="a"] .tick.on{background:var(--blue);border-color:var(--blue)}
+[data-look="a"] .ribbon{background:var(--surface);color:var(--ink-soft);border-bottom:1px solid var(--hair)}
+[data-look="a"] .band button{border-color:var(--band-fg)}
+[data-look="a"] .pband{background:var(--band-bg);color:var(--band-fg);border-bottom:2px solid var(--needs)}
+/* Sheets: paper surface, 4px red margin on the top edge, ruled header */
+[data-look="a"] .sheet{border-top:4px solid var(--margin);border-radius:0;animation:fade-a var(--motion-sheet) ease-out 1}
+[data-look="a"] .sheet.dialog{border:1px solid var(--field);border-top:4px solid var(--margin);animation:none}
+[data-look="a"] .sheet.static{border:1px solid var(--hair);border-top:4px solid var(--margin)}
+[data-look="a"] .sheet-grab{display:none}
+[data-look="a"] .sheet-head{border-bottom:3px double var(--hair)}
+[data-look="a"] .dropdown{border:1.5px solid var(--ink);border-radius:0}
+/* Toast: a slip with a red margin and an Undo link */
+[data-look="a"] .toast{border:1px solid var(--field);border-left:4px solid var(--margin);border-radius:0;animation:fade-a var(--motion-sheet) ease-out 1}
+[data-look="a"] .toast button{color:var(--toast-action);text-decoration:underline;font-weight:600}
+[data-look="a"] .toast button:focus-visible{outline-color:var(--focus)}
+@keyframes fade-a{from{opacity:0}to{opacity:1}}
+/* Skeleton: static ruled lines with grey bars where the text will be */
+[data-look="a"] .skel{animation:none}
+[data-look="a"] .skel .srow{border-left:2px solid var(--margin);border-bottom:1px solid var(--hair);min-height:48px}
+[data-look="a"] .skel .bar{background:var(--skel)}
+[data-look="a"] .skel-stamp{height:14px;width:48px;background:var(--skel)}
+[data-look="a"] ::placeholder{color:#6F6455;opacity:1}
+
+/* Hooks added with the Hallmark fixes */
+/* Cartouche: a ledger figure box, thin ink border with a double rule underneath, figure in the state's ink */
+[data-look="a"] .num.cartouche{min-width:0;width:52px;height:42px;text-align:center;font-size:24px;border:1px solid var(--cx,var(--ink));border-bottom:4px double var(--cx,var(--ink));background:var(--surface);color:var(--cx,var(--ink))}
+[data-look="a"] .cartouche[data-tone=waiting]{--cx:var(--waiting)}
+[data-look="a"] .cartouche[data-tone=needs]{--cx:var(--needs)}
+[data-look="a"] .cartouche[data-tone=problem]{--cx:var(--problem)}
+[data-look="a"] .cartouche[data-tone=ink]{--cx:var(--ink)}
+/* Title rule: a double rule with a short red margin tick at the left */
+[data-look="a"] .rule{position:relative;height:5px;background:none;border-top:1px solid var(--ink);border-bottom:1px solid var(--ink)}
+[data-look="a"] .rule::before{content:"";position:absolute;left:0;top:0;width:28px;height:3px;background:var(--margin)}
+/* Second line under a status word: italic, in the waiting blue */
+[data-look="a"] .pend{font-style:italic;color:var(--waiting);font-size:14px}
+[data-look="a"] .pend .price{font-size:14px;font-style:normal;font-weight:600}
+[data-look="a"] .avatar{font-family:var(--font-head);border-bottom:3px double var(--ink);width:32px;height:32px}
+[data-look="a"] .rail .avatar{width:28px;height:28px}
+[data-look="a"] .decided{font-variant-caps:all-small-caps;letter-spacing:.07em;font-size:18px;color:var(--ink-soft)}
+[data-look="a"] .stepper .btn,[data-look="a"] .stepper .field{border-radius:0;border-width:1px;border-color:var(--ink)}
+[data-look="a"] .stepper .field{font-family:var(--font-num)}
+[data-look="a"] .sumrow{border-bottom:1px solid var(--hair);font-family:var(--font-body)}
+[data-look="a"] .sumlist{border-left:2px solid var(--margin);padding-left:10px}
+[data-look="a"] .sumrow:last-child{border-bottom:3px double var(--ink)}
+[data-look="a"] .btn[aria-disabled=true]{border:1.5px dashed var(--field);background:var(--btn-disabled-bg);color:var(--btn-disabled-fg)}
+/* Practice band: a dashed tape along the bottom edge (hard stops, no gradient blend) */
+[data-look="a"] .band{position:relative}
+[data-look="a"] .band::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:repeating-linear-gradient(90deg,var(--band-fg) 0 8px,transparent 8px 12px)}
+[data-look="a"] .pband .btn{border-color:var(--band-fg);border-radius:0}
+[data-look="a"] .ready .msg .link{text-decoration:underline}
+[data-look="a"] .crumbs{font-family:var(--font-body)}

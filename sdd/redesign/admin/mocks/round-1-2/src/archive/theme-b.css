@@ -1,0 +1,65 @@
+/* Direction B "Hallmark": the silversmith's bench. Tokens and component styling.
+   Palette pairs are exactly those in design-brief.md section 3. No gradients. */
+:root[data-look="b"]{
+  --bg:#F1F1EE; --surface:#FFFFFF; --ink:#17191A; --ink-soft:#53585B; --field:#7A7F82; --hair:#D3D4CF;
+  --light:#FFD24D; --on-light:#17191A;
+  --live:#1E6B3A; --needs:#8A4B00; --waiting:#1F4E9A; --problem:#B3261E; --draft-text:#53585B; --draft-border:#7A7F82;
+  --skel:#E3E4E0; --hatch-a:#F1F1EE; --hatch-b:#E6E3D6;
+  --band-bg:#17191A; --band-fg:#FFD24D;
+  --btn-primary-bg:#17191A; --btn-primary-fg:#FFFFFF;
+  --btn-disabled-bg:#E3E4E0; --btn-disabled-fg:#53585B;
+  --toast-bg:#17191A; --toast-fg:#FFFFFF; --toast-action:#FFD24D;
+  --scrim:rgba(23,25,26,.45);
+  --shadow-sheet:0 -8px 8px rgba(23,25,26,.12); --shadow-dialog:0 8px 8px rgba(23,25,26,.12);
+  --chrome-bg:#17191A; --chrome-fg:#FFFFFF; --chrome-accent:#FFD24D; --stage-bg:#D3D4CF;
+  --bezel:#17191A;
+  --thumb-bg:#E3E4E0; --thumb-fg:#53585B;
+  --font-body:'Archivo',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-mono:'Red Hat Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  --font-num:'Archivo',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --head-stretch:112.5%; --head-weight:650; --compact-stretch:87.5%;
+  --r-panel:2px; --r-btn:2px; --r-field:2px;
+  --row-phone:44px; --row-table:40px;
+  --motion-sheet:160ms; --motion-stamp:120ms; --pulse:1.2s;
+  --stamp-clip:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px);
+  --stamp-clip-in:polygon(3px 0,calc(100% - 3px) 0,100% 3px,100% calc(100% - 3px),calc(100% - 3px) 100%,3px 100%,0 calc(100% - 3px),0 3px);
+  --focus:#17191A; --focus-halo:#FFD24D;
+}
+/* Hallmark stamp: coloured border (1.5px) with clipped corners, small capitals.
+   Must be inline-block or flex (never inline) so the white ::before layer paints inside table cells. */
+.stamp,.cartouche,.avatar{isolation:isolate;position:relative;background:var(--sb,var(--ink-soft));color:var(--st,var(--ink-soft));clip-path:var(--stamp-clip);font-family:var(--font-body);white-space:nowrap}
+.stamp{display:inline-block;line-height:1.2;font-stretch:var(--compact-stretch);font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase;padding:4px 8px}
+.stamp::before,.cartouche::before,.avatar::before{content:"";position:absolute;inset:1.5px;background:var(--surface);clip-path:var(--stamp-clip-in);z-index:-1}
+.avatar{border:0;--sb:var(--ink);--st:var(--ink)}
+.cartouche{--sb:var(--ink);--st:var(--ink)}
+.cartouche[data-tone=waiting]{--sb:var(--waiting);--st:var(--waiting)}
+.cartouche[data-tone=needs]{--sb:var(--needs);--st:var(--needs)}
+.cartouche[data-tone=problem]{--sb:var(--problem);--st:var(--problem)}
+.stamp[data-s=live]{--sb:var(--live);--st:var(--live)}
+.stamp[data-s=draft]{--sb:var(--draft-border);--st:var(--draft-text)}
+.stamp[data-s=needs]{--sb:var(--needs);--st:var(--needs)}
+.stamp[data-s=waiting]{--sb:var(--waiting);--st:var(--waiting)}
+.stamp[data-s=problem]{--sb:var(--problem);--st:var(--problem)}
+/* Notched title rule: graphite rule with one 4px clipped notch at the left end (the hallmark corner) */
+.rule::before{content:"";position:absolute;left:0;top:1.5px;width:8px;height:4px;background:var(--ink);clip-path:polygon(0 0,100% 0,0 100%)}
+.rule{position:relative}
+/* Disabled primary: dashed outline, plainly not pressable */
+.btn[aria-disabled=true]{background:var(--surface);border:1.5px dashed var(--field);color:var(--ink-soft)}
+/* Practice band carries the hatch as a 6px strip on its bottom edge */
+.band{position:relative}
+.band::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:repeating-linear-gradient(45deg,var(--band-fg) 0 3px,transparent 3px 6px)}
+.stamp.strike{animation:strike var(--motion-stamp) ease-out 1}
+@keyframes strike{from{transform:scale(.94)}to{transform:scale(1)}}
+/* Bench-light marker on active and selected things */
+.nav-btn[aria-current=page]::before{background:var(--light)}
+.rail-btn[aria-current=page]{background:var(--bg)}
+.rail-btn[aria-current=page]::before{background:var(--light)}
+tr[aria-selected=true],tr.is-sel{background:var(--light);color:var(--on-light)}
+.sheet-grab{background:var(--ink)}
+/* Practice frame: diagonal hatch bench */
+.frame[data-practice="1"] .app{background:repeating-linear-gradient(45deg,var(--hatch-a) 0 10px,var(--hatch-b) 10px 20px)}
+.skel-stamp{clip-path:var(--stamp-clip)}
+.badge{background:var(--ink);color:var(--surface);border-radius:var(--r-panel)}
+.badge.warn{background:var(--problem)}
+.ribbon{background:var(--surface);color:var(--ink-soft);border-bottom:1px solid var(--hair)}
+.h-title,.h1,.sheet-title{font-stretch:var(--head-stretch);font-weight:var(--head-weight)}
