@@ -252,3 +252,6 @@ Owner asked for a full admin pass: simpler and less wordy (KISS, a recognised UX
 2026-12-23: Opus review of Round 6 part B: ready, 9 fixes (one offer sheet showed two prices; a small offer could raise a price; Editor could see a waiting silver type rate). C1 to C4 left for the build. Final full walk started. Round 8 inputs being read.
 2026-12-23: Round 8 proposal written (round-8/structure.md): modules in the same app, five build parts. E1 (approach) and E2 (order) asked.
 2026-12-23: Round 6 done. Full walk on the final build: 4097 ok, 0 FAIL, 528 s. Private link updated (version 1798033281-9c38). Waiting for the owner on Round 8 E1 and E2.
+2026-12-23: Owner approved Round 8 E1 (modules in the same app) and E2 (order, sign-in last but before opening). Design document and Part 1 plan started.
+2026-12-23: Design document (docs/superpowers/specs/2026-12-23-admin-redesign-design.md) and Part 1 plan (docs/superpowers/plans/2026-12-23-admin-1-foundation.md) written. Reviewer check started.
+2026-12-23: Opus check of the design and Part 1 plan: sound, no weakening of the checks; 13 points fixed (shared buttons would have kept shop colours, the session cache would not have worked, the menu would vanish on errors, large tasks split). 14 tasks. Waiting for the owner's approval.

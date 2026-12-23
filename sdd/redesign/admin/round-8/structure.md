@@ -1,6 +1,6 @@
 # Round 8: speed and structure of the new admin
 
-Date: 2026-12-23. Status: proposal, waiting for the owner. No code changed.
+Date: 2026-12-23. Status: approved by the owner 2026-12-23 (E1: B; E2: order as in the table). No code changed.
 Built on the Round 0 audit ([speed](../audit/c-speed.md), [loopholes](../audit/a-loopholes.md)) and the server notes in the Round 3 to 6 specs.
 
 ## In short

@@ -23,9 +23,10 @@
     "Record the architecture and every critical workflow in docs as they are built, so someone new can understand the code without the agent; keep them current through every phase (owner, 2026-12-14)."
   ],
   "currentPhase": "redesign",
-  "currentStep": "2026-12-23: Round 6 done: full walk 4097 ok, 0 FAIL (528 s); private link updated (version 1798033281-9c38). Round 8 proposal written (sdd/redesign/admin/round-8/structure.md); waiting for the owner on E1 (approach) and E2 (build order). Next: design document joining Rounds 1 to 8 with a reviewer check, then the detailed plan for Part 1 Foundation; Round 7 sign-in mock during Part 1.",
+  "currentStep": "2026-12-23: Admin redesign design document and Part 1 Foundation plan ready (Opus check done, all 13 points fixed; the plan has 14 tasks). Waiting for the owner's approval of both, then build Part 1 (subagent-driven, branch admin-1-foundation from main). Round 7 sign-in mock alongside.",
   "awaitingOwner": [
-    "Round 8 decisions (sdd/redesign/admin/round-8/structure.md): E1 approach, recommended B (modules in the same app, old screens replaced part by part); E2 order, recommended Foundation, Products, Prices, Today and the rest, Sign-in (sign-in must be done before the shop opens).",
+    "Approve the admin redesign design (docs/superpowers/specs/2026-12-23-admin-redesign-design.md) and the Part 1 plan (docs/superpowers/plans/2026-12-23-admin-1-foundation.md), so the build can start.",
+    "Before Part 1 is deployed: run the page timing command in the runbook (Part 1 Task 1), or agree that the agent runs it read-only with the owner's gcloud sign-in.",
     "Try the private link (https://claude.ai/artifact/GU2EENoMmtfXrCVBHb9qJG): do clicks change the screen now? Then open a product and tap Preview (Round 6 part A).",
     "Optional: try the Round 5 mock (Today, Approvals, Categories, Size lists, People, History, Settings, Help) at https://claude.ai/artifact/GU2EENoMmtfXrCVBHb9qJG with the corrected test script in mocks/round-5/spec.md section 11.",
     "Optional: try the Round 4 mock (products list, prices) at https://claude.ai/artifact/GU2EENoMmtfXrCVBHb9qJG with the test script in sdd/redesign/admin/mocks/round-4/spec.md section 10. Optional: say if all prices (offers too) should not use one owner-set rounding step (default nearest rupee).",
@@ -922,6 +923,7 @@
       "D5": "No Undo after approving a price",
       "singleApproveConfirm": "Agent decision 2026-12-23, told to the owner: approving a single request gets a short confirm (nothing goes live without one). D5 (no Undo) unchanged."
     },
+    "round8Decisions": {"date": "2026-12-23", "source": "owner: 'okay' to both recommendations in round-8/structure.md", "E1": "Modules in the same app; new screens replace old ones part by part", "E2": "Order: Foundation, Products, Prices, Today and the rest, Sign-in; sign-in must be done before the shop opens"},
     "round6Decisions": {
       "date": "2026-12-23",
       "source": "owner: 'go with yours' (accepted all recommendations in mocks/round-6/spec.md)",
