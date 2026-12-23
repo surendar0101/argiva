@@ -10,6 +10,7 @@ import { r3bwalk } from './walk-r3b.mjs';
 import { r4walk } from './walk-r4.mjs';
 import { r5walk } from './walk-r5.mjs';
 import { r6walk } from './walk-r6.mjs';
+import { r7walk } from './walk-r7.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const req = createRequire('/Users/surendar/Documents/workspace/argiva/apps/web/package.json');
 const { chromium } = req('@playwright/test');
@@ -147,12 +148,16 @@ async function run(mode, frame, w, h) {
   await r4walk({ pg, f, frame, mode, tag, ok, shot, noBigSvg, stampsOk });
   await r5walk({ pg, f, frame, mode, tag, ok, shot, noBigSvg, stampsOk });
   await r6walk({ pg, f, frame, mode, tag, ok, shot, noBigSvg, stampsOk });
+  await r7walk({ pg, f, frame, mode, tag, ok, shot });
   if (frame === 'computer') {
     await pg.locator('#go-reset').click(); await f.locator('.need').first().waitFor();
     await f.locator('.rail-btn').first().focus(); const seen = new Set();
     for (let i = 0; i < 30; i++) { await pg.keyboard.press('Tab'); seen.add(await pg.evaluate(() => document.activeElement.dataset.act || document.activeElement.id || document.activeElement.tagName)); }
     ok(seen.has('add') && seen.has('go'), tag + ' keyboard reaches Add and Needs-you rows');
-    const ol = await pg.evaluate(() => getComputedStyle(document.activeElement).outlineWidth); ok(parseFloat(ol) >= 2, tag + ' focus outline ' + ol);
+    /* measured on a control inside the admin, at full size: this window shrinks the frame to 84%, which rounds a 2px ring to 1.19px */
+    await f.locator('.rail-btn').first().focus(); await pg.keyboard.press('Tab');
+    const ol = await pg.evaluate(() => { const st = document.querySelector('.stage'), z = st.style.getPropertyValue('--zoom'), e = document.activeElement; st.style.setProperty('--zoom', 1); const c = getComputedStyle(e), r = { w: c.outlineWidth, s: c.outlineStyle, inside: !!e.closest('[data-frame="computer"]') }; st.style.setProperty('--zoom', z); return r; });
+    ok(ol.inside && ol.s === 'solid' && parseFloat(ol.w) >= 2, tag + ' focus outline ' + JSON.stringify(ol));
   }
   /* find and measure in one step: a redraw in between leaves replaced buttons that measure 0 */
   const small = await f.evaluate((fr) => [...fr.querySelectorAll('button, a')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }).filter((e) => e.offsetWidth < 44 || e.offsetHeight < 44).map((e) => e.textContent.trim().slice(0, 20) + e.className));

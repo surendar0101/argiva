@@ -255,3 +255,58 @@ Owner asked for a full admin pass: simpler and less wordy (KISS, a recognised UX
 2026-12-23: Owner approved Round 8 E1 (modules in the same app) and E2 (order, sign-in last but before opening). Design document and Part 1 plan started.
 2026-12-23: Design document (docs/superpowers/specs/2026-12-23-admin-redesign-design.md) and Part 1 plan (docs/superpowers/plans/2026-12-23-admin-1-foundation.md) written. Reviewer check started.
 2026-12-23: Opus check of the design and Part 1 plan: sound, no weakening of the checks; 13 points fixed (shared buttons would have kept shop colours, the session cache would not have worked, the menu would vanish on errors, large tasks split). 14 tasks. Waiting for the owner's approval.
+2026-12-23: Owner approved the design and the Part 1 plan. PR 18 open, CI running. Build branch admin-1-foundation created from bb28059; Tasks 1 and 2 and the Round 7 sign-in spec started.
+2026-12-23: Part 1 Task 1 done (scripts/admin-timings.mjs, runbook section 19; 7 tests; review approved). Counts only full page loads with status 200. Not yet run on real logs: needs the owner's Google sign-in.
+2026-12-23: Round 7 sign-in spec written (mocks/round-7/spec.md). Owner asked D1-D4. Found in today's code: four unused session addresses open to a password-only session (added to Part 1 Task 3); an open Owner session can add an Owner without a fresh code (D2, Part 5).
+2026-12-23: Part 1 Task 2 built (976 integration, 2102 web tests pass); Opus review started. Task 3 started.
+2026-12-23: Part 1 Task 2 done: Opus review approved, two small points fixed. PR 18 CI green, waiting for the owner to merge.
+2026-12-23: Part 1 Task 3 built (2117 unit, 977 integration pass); four unused session addresses were open to a password-only session, proven by a test, now closed. Opus review started; Task 4 started.
+2026-12-23: Part 1 Task 3: Opus review approved. Two more unused addresses (/list-accounts, /reset-password/:token) being closed.
+2026-12-23: Part 1 Task 3 done; /list-accounts and /reset-password/:token closed too (200 and 302 before, 404 now). Integration runs share one database and must not overlap.
+2026-12-23: Part 1 Task 4 built: getProduct 11 to 3 trips, listOffers 8 to 2, loadChoices 15 to 2, readGuide 9 to 2 (992 integration, 2117 web tests pass). Review started; Task 5 started.
+2026-12-23: Part 1 Task 4 review: approved; three small fixes under way, one rare case noted for Part 2.
+2026-12-23: Part 1 Task 5 built (packages/design-tokens/admin/hallmark.css, two OFL fonts; shop CSS byte-identical). Review started; Task 6 started.
+2026-12-23: Part 1 Task 5 review: approved; hover colour, dark field background and stricter token tests being added.
+2026-12-23: Part 1 Task 4 done (993 integration, 2148 web tests pass). Task 7 started.
+2026-12-23: Part 1 Task 5 done (162 script tests pass; shop CSS unchanged).
+2026-12-23: Part 1 Task 7 built (2180 web tests pass); review started.
+2026-12-23: Part 1 Task 7 review: approved; licence text and two small points being added.
+2026-12-23: Part 1 Task 7 done.
+2026-12-23: Part 1 Task 8 started.
+2026-12-23: Part 1 Task 6 built (2183 web tests, browser checks pass); review started.
+2026-12-23: Part 1 Task 6 review: approved; dark scrollbar, overscroll and phone browser bar being added.
+2026-12-23: Part 1 Task 6 done (dark scrollbar, overscroll and phone browser bar included).
+2026-12-23: Part 1 Task 8 built (2207 web tests); review started.
+2026-12-23: Owner merged the open PRs (18 and 17) and accepted Round 7 D1-D4 ('yes to all'). Sign-in mock build starts.
+2026-12-23: Part 1 Task 8 review: two faults (keyboard outline invisible on Add, page scrolls behind a sheet) and small points; being fixed.
+2026-12-23: Part 1 Task 8 fixed after review (2210 web tests); re-check and Task 9 started.
+2026-12-23: Part 1 Task 8 done; re-check approved.
+2026-12-23: Round 7 mock part A built (steps before the admin): full walk 5419 ok, 0 FAIL. Part B (inside the admin) started.
+2026-12-23: Round 7 mock part B built (cover, You, fresh code, lost phone): full walk 5923 ok, 0 FAIL. Opus review started.
+2026-12-23: Shop product page compared with its saved screenshots during Part 1: no change from this branch.
+2026-12-23: Part 1 Task 9 built: every signed-in screen in the new frame (2210 web, 993 integration, admin browser tests pass). Review started.
+2026-12-23: Task 9 review: permission checks pass; one Important fault (after 5 idle minutes a tap shows nothing until the server answers) and five small ones. Fix round 1 started.
+2026-12-23: Task 9 fix round 1 built: a mark shows at once on every admin link tap; unknown addresses answer 404 without a skeleton; 2211 unit, 993 integration, 86 browser tests pass. Re-review started.
+2026-12-23: Round 7 sign-in mock: Opus review ready to try (full walk 6176 ok, 1 failed: a fault in the walk's own focus measure, fixed; that part and the Round 7 checks rerun, 0 failed). Test script corrected in spec section 10. 12 loopholes listed for Part 5; L1 confirmed in the real code (Reset authenticator leaves the old password working). Q1, Q2 and L1 put to the owner.
+2026-12-23: Part 1 Task 9 complete (re-review clean; photos and Practice browser tests 16/16). Task 10 started.
+2026-12-23: Part 1 Task 10 built: new names everywhere, old menu deleted (2208 unit, 993 integration, admin browser tests pass after one heading fix). Review started; Task 11 started beside it.
+2026-12-23: Task 10 review: names agree everywhere and no access rule changed; one broken sentence on Help and small test gaps. Fix round 1 started.
+2026-12-23: Part 1 Task 10 complete (re-check clean, 2212 unit tests).
+2026-12-23: Part 1 Task 11 built: sign-in steps, Today and Help checked in light and dark at 390 and 1280 px (164 admin browser tests, 2212 unit). Review started; Task 12 started beside it.
+2026-12-23: Task 11 review: sizes, edges and tones match the look spec and the QR stays readable in dark; the size check skipped product links and the QR and backup-code screen had no test. Fix round 1 runs with Task 12.
+2026-12-23: Owner said yes to all three: keep the Remember tick on the signed-out cover (Q1), cursor in the first sign-in field on a computer only (Q2), fix Reset authenticator straight after Part 1 (L1).
+2026-12-24: Part 1 Task 12 and Task 11's fixes built: products and prices in light and dark (72 mode checks, 140 other admin browser tests, 2212 unit). Joint review started.
+2026-12-24: Part 1 Task 13 (categories, lists, history, Practice, settings, people in light and dark) started beside the review.
+2026-12-24: Task 11 complete. Task 12 review: styles sound, no price logic or access changed; its test data stayed in the test shop and would likely break the shop search test. Fix round 1 runs with Task 13.
+2026-12-24: Owner asleep; asked the agent to continue and complete the plan. Order in state.json nextActions.
+2026-12-24: Part 1 Task 13 and Task 12's fixes built: every admin screen checked in light and dark. Joint review and Task 14 documents started.
+2026-12-24: Part 1 Tasks 12 and 13 complete (review approved). Five small points being fixed before the Linux run.
+2026-12-24: Part 1 Task 14 documents, ADR 0025 and start-up boost done (within the free allowance by estimate). Final Opus review of Part 1 started.
+2026-12-24: Final Opus review of Part 1: ready to merge with fixes, nothing critical, no access fault found. Two Important: some links show no reaction to a tap; mock screenshots would have been committed (now ignored). Fix wave started.
+2026-12-24: CI run 51371170153 (PR 19, parse5) failed because AWS's image mirror refused the postgres download (`Data limit exceeded`, a limit per address on shared runners), not because of parse5. The container job now falls back to Google's mirror (ci.yml, docker-compose.yml, two workflow tests, runbook). Not committed.
+2026-12-24: Final fix wave built (tap mark on every link that opens a screen, small test and style points). Re-review, Linux run and code map update started.
+2026-12-24: Final fix wave re-reviewed clean. A few links keep no tap mark until Part 2.
+2026-12-24: Code map updated for Part 1.
+2026-12-24: Owner approved a continuous run for the rest of the admin redesign: a separate local branch per part, local commits by the agent, no push, merge or deploy (the owner does those). Owner also said the Round 7 sign-in mock seems fine: proceed with Part 5 from it.
+2026-12-24: Part 1 complete: whole suite on Linux passes (2212 web, 993 database, 490 browser with 14 skipped, lint, image, smoke 8 of 8). Not committed; released to the session of the continuous run. Owner steps in admin/handover.md, decisions in admin/part-1-decisions.md.
+2026-12-24: Part 1 released by the session that built it and committed locally (CI mirror fix as its own commit). Not pushed. L1 (Reset authenticator) starts on branch admin-1b-authenticator-reset.

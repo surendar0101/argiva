@@ -4,6 +4,7 @@ import { isAPIError } from 'better-auth/api';
 import { parseSetCookieHeader, toCookieOptions } from 'better-auth/cookies';
 import { and, eq, sql } from 'drizzle-orm';
 import { cookies, headers } from 'next/headers';
+import { cache } from 'react';
 import { getAuth, type Auth } from './auth';
 
 /** The signed-in person, as pages and actions see them. Only `requireAdmin` hands one out. */
@@ -20,7 +21,7 @@ export type Viewer = { id: string; name: string; email: string; role: AdminRole 
  */
 export type AccessOutcome = 'allow' | 'sign_in' | 'change_password' | 'enrol_code' | 'enter_code' | 'forbidden';
 
-/** Everything the decision needs, read fresh from the database for each request. */
+/** Everything the decision needs, read from the database for the current request. */
 export interface AccessState {
   now: Date;
   session: { userId: string; expiresAt: Date; mfaVerifiedAt: Date | null } | null;
@@ -89,24 +90,38 @@ export interface AdminAccess {
   responseHeaders: Headers;
 }
 
+/** The session, person and token as read for this request; no decision yet. */
+export interface AccessRead {
+  state: Omit<AccessState, 'now'>;
+  person: { name: string; email: string } | null;
+  sessionToken: string | null;
+  /** Set-Cookie headers from the session read (the refreshed or removed session cookie). */
+  responseHeaders: Headers;
+}
+
+const noSession = (responseHeaders: Headers): AccessRead => ({
+  state: { session: null, user: null },
+  person: null,
+  sessionToken: null,
+  responseHeaders,
+});
+
 /**
  * Reads the session from the request (which also moves the 30-minute idle deadline, at most once a
- * minute) and decides. The person, role and code state come from the database, never the client.
+ * minute) and then the person, role and code state from the database, never the client.
  */
-export async function checkAdminAccess(deps: GuardDeps, requestHeaders: Headers, action: AdminAction): Promise<AdminAccess> {
+export async function readAccess(deps: GuardDeps, requestHeaders: Headers): Promise<AccessRead> {
   let result: Awaited<ReturnType<typeof readSession>>;
   try {
     result = await readSession(deps.auth, requestHeaders);
   } catch (error) {
     // The library refuses a session it cannot use (for example one deleted mid-request).
-    if (isAPIError(error) && error.statusCode === 401) {
-      return { outcome: 'sign_in', viewer: null, sessionToken: null, responseHeaders: new Headers() };
-    }
+    if (isAPIError(error) && error.statusCode === 401) return noSession(new Headers());
     throw error;
   }
   const responseHeaders = result.headers;
   const token = result.response?.session.token;
-  if (!token) return { outcome: 'sign_in', viewer: null, sessionToken: null, responseHeaders };
+  if (!token) return noSession(responseHeaders);
 
   const [row] = await deps.db
     .select({
@@ -128,28 +143,42 @@ export async function checkAdminAccess(deps: GuardDeps, requestHeaders: Headers,
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(eq(sessions.token, token))
     .limit(1);
+  if (!row) return { ...noSession(responseHeaders), sessionToken: token };
 
-  const state: AccessState = row
-    ? {
-        now: new Date(),
-        session: { userId: row.userId, expiresAt: row.expiresAt, mfaVerifiedAt: row.mfaVerifiedAt },
-        user: {
-          id: row.id,
-          role: row.role,
-          active: row.active,
-          mustChangePassword: row.mustChangePassword,
-          authenticatorEnrolled: row.authenticatorEnrolled,
-        },
-      }
-    : { now: new Date(), session: null, user: null };
+  return {
+    state: {
+      session: { userId: row.userId, expiresAt: row.expiresAt, mfaVerifiedAt: row.mfaVerifiedAt },
+      user: {
+        id: row.id,
+        role: row.role,
+        active: row.active,
+        mustChangePassword: row.mustChangePassword,
+        authenticatorEnrolled: row.authenticatorEnrolled,
+      },
+    },
+    person: { name: row.name, email: row.email },
+    sessionToken: token,
+    responseHeaders,
+  };
+}
 
-  const outcome = evaluateAccess(state, action);
-  if (outcome === 'sign_in') return { outcome, viewer: null, sessionToken: null, responseHeaders };
-  if (outcome !== 'allow') return { outcome, viewer: null, sessionToken: token, responseHeaders };
-  // evaluateAccess allowed, so row exists and the role is an admin role; checked again for the type.
-  if (!row || !isAdminRole(row.role)) return { outcome: 'forbidden', viewer: null, sessionToken: token, responseHeaders };
-  const viewer: Viewer = { id: row.id, name: row.name, email: row.email, role: row.role };
-  return { outcome, viewer, sessionToken: token, responseHeaders };
+/** The decision for one action, at the time it is asked. */
+export function decideAccess(read: AccessRead, action: AdminAction): Omit<AdminAccess, 'responseHeaders'> {
+  const { state, person, sessionToken } = read;
+  const outcome = evaluateAccess({ ...state, now: new Date() }, action);
+  if (outcome === 'sign_in') return { outcome, viewer: null, sessionToken: null };
+  if (outcome !== 'allow') return { outcome, viewer: null, sessionToken };
+  // evaluateAccess allowed, so the person exists and the role is an admin role; checked again for the type.
+  const { user } = state;
+  if (!user || !person || !isAdminRole(user.role)) return { outcome: 'forbidden', viewer: null, sessionToken };
+  const viewer: Viewer = { id: user.id, name: person.name, email: person.email, role: user.role };
+  return { outcome, viewer, sessionToken };
+}
+
+/** Reads and decides, fresh every time. */
+export async function checkAdminAccess(deps: GuardDeps, requestHeaders: Headers, action: AdminAction): Promise<AdminAccess> {
+  const read = await readAccess(deps, requestHeaders);
+  return { ...decideAccess(read, action), responseHeaders: read.responseHeaders };
 }
 
 function readSession(auth: Auth, requestHeaders: Headers) {
@@ -180,11 +209,19 @@ export async function forwardCookies(responseHeaders: Headers): Promise<void> {
   }
 }
 
+/**
+ * The current request's read, shared within one page render so a frame and its page read once.
+ * React's `cache` lasts for one server render and does nothing in server actions and route
+ * handlers, so those keep reading fresh. Only the read is remembered, never a decision. A failed
+ * read stays failed for that render. No arguments on purpose: `cache` compares them by identity.
+ */
+const readRequestAccess = cache(async (): Promise<AccessRead> => readAccess({ auth: getAuth(), db: getDb() }, await headers()));
+
 /** The access decision for the current request, for pages that send people to sign-in or the code step. */
 export async function getAdminAccess(action: AdminAction): Promise<Omit<AdminAccess, 'responseHeaders'>> {
-  const access = await checkAdminAccess({ auth: getAuth(), db: getDb() }, await headers(), action);
-  await forwardCookies(access.responseHeaders);
-  return { outcome: access.outcome, viewer: access.viewer, sessionToken: access.sessionToken };
+  const read = await readRequestAccess();
+  await forwardCookies(read.responseHeaders);
+  return decideAccess(read, action);
 }
 
 /**

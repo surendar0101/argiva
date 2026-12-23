@@ -17,7 +17,7 @@ UI code uses `--argiva-color-*`, `--argiva-component-*` and the base variables, 
 
 | id | Look | Default |
 |---|---|---|
-| `quiet-luxury` | Oxidised silver, mist, indigo; hallmark purity badge; ghungroo divider only on Our Story and Anklets | Yes (admin) |
+| `quiet-luxury` | Oxidised silver, mist, indigo; hallmark purity badge; ghungroo divider only on Our Story and Anklets | Yes |
 | `chandni` | Moonlit blue and silver; Bellefair and Figtree. The shop wears it (`SHOP_LOOK_ID`) | No |
 | `warm-craft` | Indigo cloth, khadi, marigold; arched hero; ghungroo dividers everywhere | No |
 | `modern-bold` | Black and white, rose-gold accent; condensed poster type | No |
@@ -30,6 +30,12 @@ UI code uses `--argiva-color-*`, `--argiva-component-*` and the base variables, 
 - The app renders `<html data-theme="…">` from the active-theme site setting. Changing the setting restyles the site on the next page load, with no rebuild or redeploy.
 - `dist/index.js` exports `themes`, `themeIds`, `defaultThemeId`, `isThemeId()` and `getTheme()`. The admin Appearance page lists themes from this registry, and the server rejects any id not in it.
 - Admins can only pick a theme that has been built and validated. They cannot upload raw CSS, which blocks CSS injection and broken contrast.
+
+## Admin look
+
+`admin/hallmark.css` holds the admin's own look, light and dark, as `--admin-*` tokens. The build adds the component tokens to it and writes `dist/css/admin.css` (`@argiva/design-tokens/admin.css`). It applies only inside `[data-admin-mode="light"]` or `[data-admin-mode="dark"]`, where it also sets `--argiva-color-*`, `--argiva-component-*`, the fonts and the control radius, so admin screens follow it whatever the shop theme is. The one exception is the page behind the wrapper, only while it is there: the root takes the mode's `color-scheme` and `--admin-*` tokens, and `body` the admin background, so that scrollbars and the page edges match. `argiva.css` does not include it. `scripts/admin-tokens.test.mjs` checks its contrast.
+
+The fonts it names are not in the CSS it builds: the admin layout in `apps/web` loads them from `@fontsource-variable/schibsted-grotesk` and `@fontsource-variable/martian-mono` (product codes only). Why the admin has its own look: [ADR 0025](../../docs/adr/0025-admin-frame-and-look.md).
 
 ## Rebrand workflow
 

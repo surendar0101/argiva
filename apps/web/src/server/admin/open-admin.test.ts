@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminAccessError } from '../auth/guard';
-import { leaveSignIn, openAdminAction, openAdminPage, openAdminSessionAction, pathFor, requireStep } from './open-admin';
+import { leaveSignIn, openAdminAction, openAdminFrame, openAdminPage, openAdminSessionAction, pathFor, requireStep } from './open-admin';
 
 const guard = vi.hoisted(() => ({ requireAdmin: vi.fn(), requireAdminSession: vi.fn(), getAdminAccess: vi.fn() }));
 vi.mock('../auth/guard', async (original) => ({ ...(await original<typeof import('../auth/guard')>()), ...guard }));
@@ -53,6 +53,29 @@ describe('openAdminPage', () => {
   it('does not hide other errors', async () => {
     guard.requireAdmin.mockRejectedValue(new Error('database down'));
     await expect(openAdminPage('pricing.view')).rejects.toThrow('database down');
+  });
+});
+
+describe('openAdminFrame', () => {
+  it('returns the viewer of anyone fully signed in to the admin', async () => {
+    guard.requireAdmin.mockResolvedValue(viewer);
+    await expect(openAdminFrame()).resolves.toEqual(viewer);
+    expect(guard.requireAdmin).toHaveBeenCalledWith('pricing.view');
+  });
+
+  it.each(['sign_in', 'change_password', 'enrol_code', 'enter_code'] as const)('moves a %s visitor to the right step', async (outcome) => {
+    guard.requireAdmin.mockRejectedValue(new AdminAccessError(outcome));
+    await expect(openAdminFrame()).rejects.toThrow(`REDIRECT ${pathFor(outcome)}`);
+  });
+
+  it('gives nothing to a role with no admin access, without a redirect', async () => {
+    guard.requireAdmin.mockRejectedValue(new AdminAccessError('forbidden'));
+    await expect(openAdminFrame()).resolves.toBeNull();
+  });
+
+  it('does not hide other errors', async () => {
+    guard.requireAdmin.mockRejectedValue(new Error('database down'));
+    await expect(openAdminFrame()).rejects.toThrow('database down');
   });
 });
 

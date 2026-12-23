@@ -235,3 +235,45 @@ describe('offers on the price step', () => {
     expect(screen.queryByText('Add an offer')).not.toBeInTheDocument();
   });
 });
+
+describe('waiting prices and offers on the price step', () => {
+  const requestedBy = { id: 'u1', name: 'Meena' };
+  const createdAt = new Date('2026-12-14T06:00:00Z');
+  const waitingOffer = (targetType: 'product_offer' | 'size_offer', typed: number) => ({
+    id: targetType,
+    targetType,
+    offer: { priceBeforeGstPaise: typed, startsOn: null, endsOn: null },
+    requestedBy,
+    createdAt,
+  });
+  // Given to the screen whatever the role: it must not rely on the read to hold them back.
+  const given = () => ({
+    data: offers({
+      sizes: { z12: { version: 1, offer: { priceBeforeGstPaise: 70000, startsOn: null, endsOn: null } } },
+      waiting: { p1: waitingOffer('product_offer', 61100), z12: waitingOffer('size_offer', 62200) },
+    }),
+    view: {
+      ...bySize,
+      id: 'p1',
+      pendingPriceRequests: [{ id: 'r1', targetType: 'size_price' as const, targetId: 'z12', price: price(90000), requestedBy, createdAt }],
+    },
+  });
+
+  it('shows an editor no waiting amount, requester or date, and still shows the offers in use', () => {
+    const { data, view } = given();
+    const { container } = step('catalog_editor', data, action(), view);
+    expect(container.innerHTML).not.toMatch(/Meena|927|611|622|14 Dec|waiting for the Owner/);
+    // The offer in use on the size: Rs 700 before GST, Rs 721 with GST.
+    expect(container).toHaveTextContent('₹721');
+  });
+
+  it('shows a Manager the waiting price and offers, and who asked', () => {
+    const { data, view } = given();
+    const { container } = step('manager', data, action(), view);
+    expect(container).toHaveTextContent('A price of ₹927');
+    expect(container).toHaveTextContent('asked by Meena');
+    expect(container).toHaveTextContent('14 Dec');
+    expect(container).toHaveTextContent('611');
+    expect(container).toHaveTextContent('622');
+  });
+});

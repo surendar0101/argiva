@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import styles from '../admin.module.css';
 import type { PricingFormState } from '../form-state';
+import { LinkPending } from '../frame/waiting';
 import { reloadPage } from '../navigate';
 
 /** Offered when the screen is out of step with what is saved. Nothing is reloaded without asking. */
@@ -49,7 +50,7 @@ export function SaveStatus({
       </p>
       {saved && reviewLink ? (
         <p className={styles.links}>
-          Saved prices do not change by themselves. <Link href="/admin/prices">Review the prices</Link>
+          Saved prices do not change by themselves. <Link href="/admin/prices">Review the prices<LinkPending /></Link>
         </p>
       ) : null}
     </>

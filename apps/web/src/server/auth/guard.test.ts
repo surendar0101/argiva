@@ -1,7 +1,8 @@
 import type { AdminAction } from '@argiva/domain';
 import { APIError } from 'better-auth/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AdminAccessError, evaluateAccess, requireAdmin, type AccessState } from './guard';
+import { openAdminFrame, openAdminPage } from '../admin/open-admin';
+import { AdminAccessError, decideAccess, evaluateAccess, requireAdmin, type AccessRead, type AccessState } from './guard';
 
 const next = vi.hoisted(() => ({
   set: vi.fn(),
@@ -13,6 +14,35 @@ vi.mock('next/headers', () => ({
   cookies: () => Promise.resolve({ set: next.set }),
 }));
 vi.mock('./auth', () => ({ getAuth: () => ({ api: { getSession: next.getSession } }) }));
+vi.mock('next/navigation', () => ({
+  redirect: (path: string) => {
+    throw new Error(`REDIRECT ${path}`);
+  },
+}));
+
+/**
+ * Vitest runs React's plain build, where `cache` remembers nothing. This stands in for the server
+ * build: it remembers while `memo` is set (one page render) and not otherwise (actions, routes).
+ */
+const render = vi.hoisted(() => ({ memo: null as Map<unknown, unknown> | null }));
+vi.mock('react', async (original) => ({
+  ...(await original<typeof import('react')>()),
+  cache: <T>(read: () => T) => {
+    return (): T => {
+      if (!render.memo) return read();
+      if (!render.memo.has(read)) render.memo.set(read, read());
+      return render.memo.get(read) as T;
+    };
+  },
+}));
+
+/** The one row the guard's own query finds for the session's token. */
+const database = vi.hoisted(() => ({ rows: [] as unknown[] }));
+vi.mock('@argiva/db', async (original) => {
+  const query = { from: () => query, innerJoin: () => query, where: () => query, limit: () => Promise.resolve(database.rows) };
+  // `exists (...)` in the select list only needs the tables, which stay real.
+  return { ...(await original<typeof import('@argiva/db')>()), getDb: () => ({ select: () => query }) };
+});
 
 const NOW = new Date('2026-11-27T10:00:00Z');
 const LATER = new Date('2026-11-27T10:20:00Z');
@@ -217,5 +247,113 @@ describe('requireAdmin', () => {
     await expect(requireAdmin('pricing.view')).rejects.toMatchObject({ outcome: 'sign_in' });
     next.getSession.mockRejectedValue(new Error('database down'));
     await expect(requireAdmin('pricing.view')).rejects.toThrow('database down');
+  });
+});
+
+const editorRow = () => ({
+  userId: 'u1',
+  expiresAt: new Date(Date.now() + 20 * 60_000),
+  mfaVerifiedAt: null,
+  id: 'u1',
+  name: 'Ed',
+  email: 'ed@example.test',
+  role: 'catalog_editor',
+  active: true,
+  mustChangePassword: false,
+  authenticatorEnrolled: false,
+});
+
+describe('decideAccess', () => {
+  const read = (): AccessRead => ({
+    state: {
+      session: { userId: 'u1', expiresAt: new Date(Date.now() + 60_000), mfaVerifiedAt: null },
+      user: { id: 'u1', role: 'catalog_editor', active: true, mustChangePassword: false, authenticatorEnrolled: false },
+    },
+    person: { name: 'Ed', email: 'ed@example.test' },
+    sessionToken: 'token',
+    responseHeaders: new Headers(),
+  });
+
+  it('answers each action for itself from one read', () => {
+    const one = read();
+    expect(decideAccess(one, 'products.view')).toEqual({
+      outcome: 'allow',
+      viewer: { id: 'u1', name: 'Ed', email: 'ed@example.test', role: 'catalog_editor' },
+      sessionToken: 'token',
+    });
+    expect(decideAccess(one, 'staff.manage')).toEqual({ outcome: 'forbidden', viewer: null, sessionToken: 'token' });
+  });
+
+  it('checks the time when it decides, not when the session was read', () => {
+    vi.useFakeTimers();
+    try {
+      const one = read();
+      vi.advanceTimersByTime(60_000);
+      expect(decideAccess(one, 'products.view')).toEqual({ outcome: 'sign_in', viewer: null, sessionToken: null });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('the session is read once per page render', () => {
+  beforeEach(() => {
+    render.memo = null;
+    next.set.mockReset();
+    next.getSession.mockReset();
+    next.getSession.mockResolvedValue({ headers: new Headers(), response: { session: { token: 'token' } } });
+    database.rows = [editorRow()];
+  });
+  const newRender = () => (render.memo = new Map());
+
+  it('the frame and the page share one read, and each still decides for itself', async () => {
+    newRender();
+    await expect(openAdminFrame()).resolves.toMatchObject({ id: 'u1', role: 'catalog_editor' });
+    await expect(openAdminPage('staff.manage')).resolves.toMatchObject({ allowed: false, viewer: { id: 'u1' } });
+    expect(next.getSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('the next request reads again: a person switched off between them is signed out', async () => {
+    newRender();
+    await expect(requireAdmin('products.view')).resolves.toMatchObject({ id: 'u1' });
+    database.rows = [{ ...editorRow(), active: false }];
+    newRender();
+    await expect(requireAdmin('products.view')).rejects.toMatchObject({ outcome: 'sign_in' });
+    expect(next.getSession).toHaveBeenCalledTimes(2);
+  });
+
+  it('outside a render (actions and route handlers) every call reads fresh', async () => {
+    await expect(requireAdmin('products.view')).resolves.toMatchObject({ id: 'u1' });
+    database.rows = [{ ...editorRow(), active: false }];
+    await expect(requireAdmin('products.view')).rejects.toMatchObject({ outcome: 'sign_in' });
+    expect(next.getSession).toHaveBeenCalledTimes(2);
+  });
+
+  it('a read that failed stays a failure for that render, and lets nobody in', async () => {
+    next.getSession.mockRejectedValueOnce(new Error('database down'));
+    newRender();
+    await expect(openAdminFrame()).rejects.toThrow('database down');
+    await expect(openAdminPage('products.view')).rejects.toThrow('database down');
+    newRender();
+    await expect(requireAdmin('products.view')).resolves.toMatchObject({ id: 'u1' });
+  });
+
+  it('a refused session read stays signed out for the whole render', async () => {
+    next.getSession.mockRejectedValueOnce(new APIError('UNAUTHORIZED'));
+    newRender();
+    await expect(openAdminFrame()).rejects.toThrow('REDIRECT /admin/sign-in');
+    await expect(openAdminPage('products.view')).rejects.toThrow('REDIRECT /admin/sign-in');
+    expect(next.getSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('every caller still passes the refreshed cookie on', async () => {
+    next.getSession.mockResolvedValue({
+      headers: new Headers({ 'set-cookie': 'better-auth.session_token=x; Max-Age=1800; Path=/' }),
+      response: { session: { token: 'token' } },
+    });
+    newRender();
+    await requireAdmin('products.view');
+    await requireAdmin('products.view');
+    expect(next.set).toHaveBeenCalledTimes(2);
   });
 });

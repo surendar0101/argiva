@@ -7,7 +7,7 @@ export const KIND_LABELS: Record<HistoryKind, string> = {
   prices: 'Prices',
   products: 'Products',
   stock: 'Stock',
-  staff: 'Staff',
+  staff: 'People',
   sign_in: 'Sign-ins',
 };
 

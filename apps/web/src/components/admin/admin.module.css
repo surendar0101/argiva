@@ -1,27 +1,10 @@
-/* Admin screens. Phone first; the menu moves to the side from 48rem. */
+/* Admin screens. Phone first. The menu is the frame's (frame/frame.module.css).
+   `.screen` is what the signed-in frame puts around a page, so these rules still reach it there. */
 
-.shell,
 .stepShell {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-}
-
-.skip {
-  position: absolute;
-  left: var(--argiva-space-4);
-  top: -10rem;
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--argiva-size-tap-min);
-  padding-inline: var(--argiva-space-4);
-  background: var(--argiva-color-surface-raised);
-  color: var(--argiva-color-text-primary);
-}
-
-.skip:focus {
-  top: var(--argiva-space-2);
 }
 
 .top {
@@ -49,240 +32,48 @@
   text-transform: uppercase;
 }
 
-.who {
-  /* On a phone: its own line under the name and "Sign out". */
-  order: 1;
-  display: flex;
-  flex-basis: 100%;
-  flex-wrap: wrap;
-  column-gap: var(--argiva-space-3);
-  margin: 0;
-  align-items: baseline;
-  line-height: var(--argiva-font-line-height-snug);
-  overflow-wrap: anywhere;
-}
-
-.who span + span {
-  color: var(--argiva-color-text-muted);
-  font-size: var(--argiva-font-size-sm);
-}
-
-.menu {
-  position: fixed;
-  inset: auto 0 0;
-  z-index: 2;
-  border-top: 1px solid var(--argiva-color-border-default);
-  background: var(--argiva-color-surface-raised);
-  padding-bottom: env(safe-area-inset-bottom);
-}
-
-.menuList {
-  display: flex;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.menuList > li {
-  flex: 1;
-  min-width: 0;
-}
-
-.menu a,
-.moreButton,
-.moreSummary {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 3.5rem;
-  margin: 0;
-  padding: var(--argiva-space-2);
-  border: 0;
-  border-top: 3px solid transparent;
-  background: transparent;
-  color: var(--argiva-color-text-primary);
-  font: inherit;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.menu a:focus-visible,
-.moreButton:focus-visible,
-.moreSummary:focus-visible {
-  outline-offset: -3px;
-}
-
-.menu a[aria-current='page'],
-.moreButton[aria-expanded='true'],
-.moreButton[data-current],
-.moreSummary[data-current] {
-  border-top-color: var(--argiva-color-action-bg);
-  background: var(--argiva-color-surface-muted);
-  font-weight: var(--argiva-font-weight-strong);
-}
-
-.moreSummary {
-  list-style: none;
-}
-
-.moreSummary::-webkit-details-marker {
-  display: none;
-}
-
-/* The entries under More open upwards from the bar, and scroll if the screen is short. */
-.morePanel {
-  position: absolute;
-  inset: auto 0 100%;
-  max-height: min(70vh, 26rem);
-  overflow-y: auto;
-  border-top: 1px solid var(--argiva-color-border-default);
-  background: var(--argiva-color-surface-raised);
-}
-
-.menuRest {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.menuRest a {
-  justify-content: flex-start;
-  min-height: var(--argiva-size-tap-min);
-  padding-inline: var(--argiva-space-5);
-  border-top: 0;
-  border-left: 3px solid transparent;
-}
-
-.menuRest a[aria-current='page'] {
-  border-left-color: var(--argiva-color-action-bg);
-}
-
-.page,
 .step {
   width: 100%;
+  max-width: 30rem;
   margin-inline: auto;
   padding: var(--argiva-space-6) var(--argiva-space-4);
 }
 
-.page {
-  max-width: 48rem;
-  /* Room for the bottom menu. */
-  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
-}
-
-.step {
-  max-width: 30rem;
-}
-
-.page h1,
 .step h1 {
   margin-bottom: var(--argiva-space-5);
-  font-size: var(--argiva-font-size-2xl);
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
 }
 
-.page h2,
+.screen h2,
 .step h2 {
   margin-block: var(--argiva-space-5) var(--argiva-space-3);
-  font-size: var(--argiva-font-size-xl);
+  font-size: 1.125rem;
+  font-weight: 700;
 }
 
-/* A focused control scrolls clear of the bottom menu. */
-:global(html):has(.menu) {
-  scroll-padding-bottom: 5rem;
+/* Buttons as the look spec draws them: semi-bold, with a 1.5 px edge. Text buttons have no edge. */
+.screen button,
+.stepShell button {
+  border-width: 1.5px;
+  font-weight: var(--argiva-font-weight-strong);
+}
+
+/* Links take the ink of the mode, not the browser's blue. No weight of its own, so any class wins. */
+:where(.screen, .stepShell) a {
+  color: inherit;
 }
 
 @media (min-width: 48rem) {
-  .shell {
-    display: grid;
-    grid-template-columns: 14rem minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    grid-template-areas:
-      'top top'
-      'menu page';
-  }
-
   .top {
-    grid-area: top;
     padding-inline: var(--argiva-space-6);
-  }
-
-  .who {
-    order: 0;
-    display: grid;
-    flex-basis: auto;
-    margin-left: auto;
-    text-align: right;
-  }
-
-  .menu {
-    grid-area: menu;
-    position: static;
-    border-top: 0;
-    border-right: 1px solid var(--argiva-color-border-default);
-    padding-block: var(--argiva-space-4);
-  }
-
-  .menuList {
-    position: sticky;
-    top: var(--argiva-space-4);
-    flex-direction: column;
-  }
-
-  .menuList > li {
-    flex: none;
-  }
-
-  .menu a {
-    justify-content: flex-start;
-    min-height: var(--argiva-size-tap-min);
-    padding-inline: var(--argiva-space-5);
-    border-top: 0;
-    border-left: 3px solid transparent;
-  }
-
-  .menu a[aria-current='page'] {
-    border-left-color: var(--argiva-color-action-bg);
-  }
-
-  /* No "More" beside the page: every entry is listed. */
-  .moreButton {
-    display: none;
-  }
-
-  .morePanel {
-    position: static;
-    display: block;
-    max-height: none;
-    overflow: visible;
-    border-top: 0;
-    background: transparent;
-  }
-
-  @supports selector(::details-content) {
-    .moreSummary {
-      display: none;
-    }
-
-    .moreBox::details-content {
-      content-visibility: visible;
-    }
-  }
-
-  .page {
-    grid-area: page;
-    margin-inline: 0;
-    padding: var(--argiva-space-7) var(--argiva-space-6);
-  }
-
-  :global(html):has(.menu) {
-    scroll-padding-bottom: 0;
   }
 }
 
 /* Every "show more" toggle (a details element) looks tappable: underlined, with a marker for open or closed. */
-.shell details:not(.moreBox) > summary,
+.screen details > summary,
 .stepShell details > summary {
   display: flex;
   align-items: center;
@@ -294,12 +85,12 @@
   cursor: pointer;
 }
 
-.shell details:not(.moreBox) > summary::-webkit-details-marker,
+.screen details > summary::-webkit-details-marker,
 .stepShell details > summary::-webkit-details-marker {
   display: none;
 }
 
-.shell details:not(.moreBox) > summary::before,
+.screen details > summary::before,
 .stepShell details > summary::before {
   content: '';
   flex: none;
@@ -311,7 +102,7 @@
   transform: rotate(-45deg);
 }
 
-.shell details[open] > summary::before,
+.screen details[open] > summary::before,
 .stepShell details[open] > summary::before {
   transform: rotate(45deg);
 }
@@ -338,7 +129,7 @@
   width: 100%;
   min-height: var(--argiva-size-tap-min);
   padding: var(--argiva-space-2) var(--argiva-space-3);
-  border: 1px solid var(--argiva-color-border-strong);
+  border: 1.5px solid var(--argiva-color-border-strong);
   border-radius: var(--argiva-component-input-radius);
   background: var(--argiva-component-input-bg);
   color: var(--argiva-color-text-primary);
@@ -459,7 +250,7 @@
 }
 
 .card h3 {
-  font-size: var(--argiva-font-size-lg);
+  font-size: var(--argiva-font-size-md);
   overflow-wrap: anywhere;
 }
 
@@ -481,7 +272,47 @@
 .facts li {
   padding: var(--argiva-space-1) var(--argiva-space-2);
   border: 1px solid var(--argiva-color-border-default);
+  border-radius: var(--admin-r-panel);
   background: var(--argiva-color-surface-muted);
+}
+
+/* A chip that says how something stands is drawn as a stamp. The word carries the meaning; the colour repeats it. */
+.facts li[data-tone] {
+  border: 1.5px solid currentColor;
+  background: var(--admin-stamp-bg);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.facts li[data-tone='live'] {
+  color: var(--admin-live);
+}
+
+.facts li[data-tone='needs'] {
+  color: var(--admin-needs);
+}
+
+.facts li[data-tone='draft'] {
+  border-color: var(--admin-draft-border);
+  color: var(--admin-draft-text);
+}
+
+/* Out of use: archived, sold, withdrawn or switched off. */
+.facts li[data-tone='off'] {
+  border-style: dashed;
+  color: var(--admin-ink-soft);
+}
+
+/* A list of products on Today: its heading, what it is for, then the cards. */
+.productList {
+  display: grid;
+  gap: var(--argiva-space-3);
+}
+
+.screen .productList > h2 {
+  margin-bottom: 0;
 }
 
 .roleForm {
@@ -540,11 +371,25 @@ textarea.input {
   resize: vertical;
 }
 
+/* Space between parts that sit loose on a page or inside an opened part. */
+.screen > .hint {
+  margin-block: var(--argiva-space-3);
+}
+
+.screen > .people {
+  margin-block: var(--argiva-space-3);
+}
+
+.screen details > summary ~ * {
+  margin-top: var(--argiva-space-3);
+}
+
 .links {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--argiva-space-4);
+  /* Wrapped lines sit together: each link is already a full target high. */
+  gap: 0 var(--argiva-space-4);
   margin-block: 0 var(--argiva-space-4);
 }
 
@@ -555,10 +400,17 @@ textarea.input {
 
 .links a,
 .cardLink {
+  position: relative;
   display: inline-flex;
   align-items: center;
   min-height: var(--argiva-size-tap-min);
   color: inherit;
+}
+
+/* A short word such as "All" is still a full target across, and starts where the line below does. */
+.links a {
+  justify-content: flex-start;
+  min-width: var(--argiva-size-tap-min);
 }
 
 .details {
@@ -699,12 +551,12 @@ textarea.input {
 
 .card .cardTitle {
   margin: 0;
-  font-size: var(--argiva-font-size-lg);
+  font-size: var(--argiva-font-size-md);
   overflow-wrap: anywhere;
 }
 
 /* Notices at the top of a page sit apart from what follows. */
-.page > .notice {
+.screen > .notice {
   margin-block: 0 var(--argiva-space-4);
 }
 

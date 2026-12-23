@@ -5,6 +5,7 @@ import { ACTION_KIND, KIND_LABELS, type HistoryKind } from '../../../lib/history
 import { formatWhen } from '../../../lib/when';
 import type { HistoryEntry } from '../../../server/admin/history';
 import styles from '../admin.module.css';
+import { LinkPending } from '../frame/waiting';
 import { ChangeTable } from '../pricing/change-table';
 import { describeEntry } from './describe';
 
@@ -100,6 +101,7 @@ export function HistoryList({ entries, olderHref, filtered }: { entries: History
         <p className={styles.links}>
           <Link href={olderHref} prefetch={false}>
             Older entries
+            <LinkPending />
           </Link>
         </p>
       ) : null}

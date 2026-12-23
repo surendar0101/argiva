@@ -9,7 +9,7 @@ export async function r4walk({ pg, f, frame, mode, tag, ok, shot, noBigSvg, stam
   const noSide = async (l) => { const r = await f.locator('.content').evaluate((e) => [e.scrollWidth, e.clientWidth]); ok(r[0] <= r[1] + 1, `${tag} r4 no sideways scroll (${l}) ${r}`); };
   const chk = async (l) => { await words(l); await t44(l); await noBigSvg('r4 ' + l); if (phone) await noSide(l); };
   const menu = async (s) => { await pg.locator('.r4menu summary').click(); await pg.locator(`[data-r4state="${s}"]`).click(); await pg.locator('.r4menu summary').click(); await pg.waitForTimeout(80); };
-  const st3 = async (s) => { await pg.locator('.statesmenu:not(.r4menu):not(.r5menu) summary').click(); await pg.locator(`[data-state="${s}"]`).click(); await pg.locator('.statesmenu:not(.r4menu):not(.r5menu) summary').click(); };
+  const st3 = async (s) => { await pg.locator('.statesmenu:not(.r4menu):not(.r5menu):not(.r7menu) summary').click(); await pg.locator(`[data-state="${s}"]`).click(); await pg.locator('.statesmenu:not(.r4menu):not(.r5menu):not(.r7menu) summary').click(); };
   const nav = (n) => f.locator('.nav-btn, .rail-btn').filter({ hasText: n }).first();
   const toProducts = async () => { await nav('Products').click(); await f.locator('.r4sum').waitFor(); };
   const toPrices = async () => { await nav('Prices').click(); await f.locator('.seg4').waitFor(); };
@@ -222,10 +222,12 @@ export async function r4walk({ pg, f, frame, mode, tag, ok, shot, noBigSvg, stam
   await sheetBtn('Stay').click(); ok(await f.locator('#r4list').count() === 1, `${tag} r4 Stay keeps the rows`);
   // offline keeps rows and disables
   await pg.locator('#n-offline').check({ force: true }); ok(await f.locator('[data-act="r4-review"]').getAttribute('aria-disabled') === 'true' && (await txt(f.locator('.r4foot'))).includes('Needs a connection') && await f.locator('[data-r4="typed"]').nth(1).inputValue() === '700', `${tag} r4 b-16 offline: publish disabled, rows kept`); await shot('r4-b16-offline'); await pg.locator('#n-online').check({ force: true });
+  const cover = () => f.locator('.r7cover'); /* Round 7: every ended sign-in is this one cover */
+  const signin7 = async () => { await f.locator('.r7cover [data-act="r7-fill"]').click(); await f.locator('.r7cover [data-act="r7-cgo"]').click(); };
   // sign-in ended
   await menu('ravi'); // changes 2 rows meanwhile (their ver is bumped)
-  await st3('signout'); await f.locator('[data-act="r4-review"]').click(); ok((await txt(f.locator('.sheet'))).includes('Sign in to publish') && (await txt(f.locator('.sheet'))).includes('are kept'), `${tag} r4 b-16 sign-in ended keeps the rows`); await shot('r4-b16-signin');
-  await sheetBtn('Sign in').click(); await f.locator('.sheet').waitFor(); ok((await txt(f.locator('.sheet-head'))).includes('Publish'), `${tag} r4 after sign-in the confirm sheet opens`);
+  await st3('signout'); await f.locator('[data-act="r4-review"]').click(); ok((await txt(cover())).includes('Your sign-in ended.') && (await txt(cover())).includes('are kept'), `${tag} r4 b-16 sign-in ended keeps the rows`); await shot('r4-b16-signin');
+  await signin7(); await f.locator('.sheet').waitFor(); ok((await txt(f.locator('.sheet-head'))).includes('Publish'), `${tag} r4 after sign-in the confirm sheet opens`);
   await f.getByRole('button', { name: /^Publish \d+ prices$/ }).click(); await f.locator('.toast', { hasText: /Published/ }).waitFor();
   const tt = await toastTxt(); ok(/Published \d+\./.test(tt) ? /changed meanwhile/.test(tt) : /Published \d+ prices/.test(tt), `${tag} r4 Change many published: ${tt}`);
   // from the list bulk bar

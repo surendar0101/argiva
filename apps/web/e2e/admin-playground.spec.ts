@@ -1,9 +1,10 @@
 /** The playground works wholly in the browser and keeps its practice on the device until sign-out. */
-import { catalogProducts, catalogProductSizes, categories, sessions, silverCategories } from '@argiva/db';
+import { catalogProducts, catalogProductSizes, sessions, silverCategories } from '@argiva/db';
 import type { Page, Request } from '@playwright/test';
 import { eq } from 'drizzle-orm';
-import { accessible, enterCode, expect, forgetCodeTries, heading, menuLink, signIn, test } from './admin-fixtures';
+import { accessible, enterCode, expect, forgetCodeTries, heading, menuLink, signIn, test, signOut } from './admin-fixtures';
 import { addOwnPerson, codeFor } from './test-people';
+import { shopCategory } from './product-seed';
 
 test('practising sends nothing to the server and survives a reload', async ({ page, db }) => {
   const owner = await addOwnPerson(db, 'owner');
@@ -27,7 +28,7 @@ test('practising sends nothing to the server and survives a reload', async ({ pa
   expect(changing(0).length).toBeGreaterThan(0);
 
   await page.goto('/admin/playground', { waitUntil: 'networkidle' });
-  await expect(heading(page, 'Playground (practice)')).toBeVisible();
+  await expect(heading(page, 'Practice')).toBeVisible();
   const reset = page.getByRole('button', { name: 'Reset to the samples' });
   await expect(reset).toBeVisible();
   const loaded = requests.length;
@@ -66,13 +67,13 @@ test('a real product is copied into practice and practised on, changing and send
   test.slow();
   const owner = await addOwnPerson(db, 'owner');
   const tag = `${owner.id.slice(0, 8)}-${Date.now() % 100000}`;
-  const [category] = await db.select().from(categories).limit(1);
+  const category = await shopCategory(db);
   const [product] = await db
     .insert(catalogProducts)
     .values({
       name: `Copied ring ${tag}`,
       code: `CR-${tag}`.toUpperCase(),
-      categoryId: category!.id,
+      categoryId: category.id,
       tracking: 'count',
       method: 'piece_rate',
       purity: '92.5',
@@ -88,12 +89,12 @@ test('a real product is copied into practice and practised on, changing and send
   await page.goto(`/admin/products/${product!.id}/price`, { waitUntil: 'networkidle' });
   let loaded = requests.length;
   const changing = () => requests.slice(loaded).filter((request) => !['GET', 'HEAD'].includes(request.method()));
-  await page.getByRole('button', { name: 'Try in playground' }).click();
+  await page.getByRole('button', { name: 'Try in Practice' }).click();
   await expect(page.getByText(/Nothing real was changed/)).toBeVisible();
   expect(changing()).toEqual([]);
 
   await page.getByRole('link', { name: 'Open practice products' }).click();
-  await expect(heading(page, 'Playground (practice)')).toBeVisible();
+  await expect(heading(page, 'Practice')).toBeVisible();
   await page.waitForLoadState('networkidle');
   loaded = requests.length;
   await page.getByRole('button', { name: `Copied ring ${tag}` }).click();
@@ -176,7 +177,7 @@ async function practise(page: Page) {
   const sample = page.getByRole('region', { name: 'Practice 92.5', exact: true });
   await sample.getByLabel('Silver rate per gram (rupees)').fill('110');
   await page.getByRole('tab', { name: 'Products' }).click();
-  await page.getByRole('button', { name: 'Lists', exact: true }).click();
+  await page.getByRole('button', { name: 'Size lists and tags', exact: true }).click();
   await page.getByLabel('Overall low-stock limit').fill('3');
   await page.getByRole('button', { name: 'Save limit' }).click();
   await expect.poll(() => keptPractice(page)).toEqual([true, true]);
@@ -190,7 +191,7 @@ test('signing out clears the practice on the device, also in a tab left open', a
   await left.goto('/admin/playground', { waitUntil: 'networkidle' });
   await expect(left.getByRole('button', { name: 'Reset to the samples' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
   await expect(heading(page, 'Sign in')).toBeVisible();
   expect(await keptPractice(page)).toEqual([false, false]);
   const tried = await page.evaluate(
@@ -210,12 +211,12 @@ test('signing out and back in in the same tab leaves practice working', async ({
   const owner = await addOwnPerson(db, 'owner');
   await signIn(page, owner);
   // Moves between pages by their links only, so the page's scripts live on through the sign-out.
-  await (await menuLink(page, 'Playground')).click();
+  await (await menuLink(page, 'Practice')).click();
   const sample = page.getByRole('region', { name: 'Practice 92.5', exact: true });
   await sample.getByLabel('Silver rate per gram (rupees)').fill('110');
   await expect.poll(() => keptPractice(page)).toEqual([true, false]);
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
   await expect(heading(page, 'Sign in')).toBeVisible();
   expect(await keptPractice(page)).toEqual([false, false]);
   await forgetCodeTries(db, owner.id);
@@ -226,8 +227,8 @@ test('signing out and back in in the same tab leaves practice working', async ({
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/code$/);
   await enterCode(page, await codeFor(owner.secret!));
-  await expect(heading(page, 'Home')).toBeVisible();
-  await (await menuLink(page, 'Playground')).click();
+  await expect(heading(page, 'Today')).toBeVisible();
+  await (await menuLink(page, 'Practice')).click();
   await expect(page.getByRole('region', { name: 'Practice 92.5', exact: true }).getByLabel('Silver rate per gram (rupees)')).toHaveValue('100');
   await page.getByRole('region', { name: 'Practice 92.5', exact: true }).getByLabel('Silver rate per gram (rupees)').fill('120');
   await expect(page.getByText(/was cleared/)).toHaveCount(0);
@@ -240,7 +241,7 @@ test('practice is cleared when a session ended by itself and the sign-in page is
   await practise(page);
   // A signed-in person who opens the sign-in address is moved on, and keeps their practice.
   await page.goto('/admin/sign-in');
-  await expect(heading(page, 'Home')).toBeVisible();
+  await expect(heading(page, 'Today')).toBeVisible();
   expect(await keptPractice(page)).toEqual([true, true]);
 
   // The same end as running out, deactivation or a reset: the session is gone on the server.

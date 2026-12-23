@@ -8,13 +8,11 @@ import {
   activeSchema,
   checkCalculable,
   defaultDeps,
-  inTransaction,
   linesSchema,
   mayAttempt,
   nameSchema,
   refusalFor,
   refuse,
-  requireActor,
   sameName,
   saveItem,
   type ItemKind,
@@ -22,6 +20,7 @@ import {
   type PricingResult,
   type SaveResult,
 } from './pricing-shared';
+import { readFor } from './read';
 
 /**
  * Silver categories: a name, a rate per gram, what the silver is and the usual charges. Never
@@ -143,9 +142,8 @@ export async function listCategories(
   deps: PricingDeps = defaultDeps(),
 ): Promise<PricingResult<{ categories: CategoryView[] }>> {
   if (!mayAttempt(viewer, 'pricing.view')) return refuse('forbidden');
-  return inTransaction<PricingResult<{ categories: CategoryView[] }>>(deps, async (tx) => {
-    await requireActor(tx, viewer, 'pricing.view');
-    const rows = await tx.select().from(silverCategories).orderBy(sql`lower(${silverCategories.name})`, asc(silverCategories.id));
+  return readFor<PricingResult<{ categories: CategoryView[] }>>(deps, viewer, 'pricing.view', async (db) => {
+    const rows = await db.select().from(silverCategories).orderBy(sql`lower(${silverCategories.name})`, asc(silverCategories.id));
     return {
       ok: true,
       categories: rows.map((row) => ({ id: row.id, ...values(row), version: row.version, updatedAt: row.updatedAt })),

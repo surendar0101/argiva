@@ -1,24 +1,29 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render as draw, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RootLayout from '../layout';
-import CategoriesPage from './categories/page';
-import NewCategoryPage from './categories/new/page';
-import CategoryPage from './categories/[id]/page';
-import { saveCategoryAction } from './categories/actions';
-import TemplatesPage from './categories/templates/page';
-import NewTemplatePage from './categories/templates/new/page';
-import TemplatePage from './categories/templates/[id]/page';
-import SettingsPage from './settings/page';
+import CategoriesPage from './(signed-in)/categories/page';
+import NewCategoryPage from './(signed-in)/categories/new/page';
+import CategoryPage from './(signed-in)/categories/[id]/page';
+import { saveCategoryAction } from './(signed-in)/categories/actions';
+import TemplatesPage from './(signed-in)/categories/templates/page';
+import NewTemplatePage from './(signed-in)/categories/templates/new/page';
+import TemplatePage from './(signed-in)/categories/templates/[id]/page';
+import SettingsPage from './(signed-in)/settings/page';
 import { metadata } from './layout';
-import HelpPage from './help/page';
-import HomePage, { metadata as homeMetadata } from './page';
-import PlaygroundPage from './playground/page';
+import HelpPage from './(signed-in)/help/page';
+import HomePage, { metadata as homeMetadata } from './(signed-in)/(today)/page';
+import PlaygroundPage from './(signed-in)/playground/page';
 import SignInPage from './sign-in/page';
-import StaffPage from './staff/page';
+import StaffPage from './(signed-in)/staff/page';
+import { AdminFrame } from '../../components/admin/frame/admin-frame';
+
+/** A signed-in page inside the frame that holds it: here without a menu, so with `main` and Sign out only. */
+const render = (ui: ReactNode) => draw(<AdminFrame viewer={null}>{ui}</AdminFrame>);
 
 const m = vi.hoisted(() => ({
   config: {
@@ -66,18 +71,25 @@ vi.mock('../../server/admin/categories', () => ({ listCategories: m.listCategori
 vi.mock('../../server/admin/templates', () => ({ listTemplates: m.listTemplates }));
 vi.mock('../../server/admin/change-requests', () => ({ listPendingRequests: m.listPendingRequests }));
 vi.mock('../../server/admin/settings', () => ({ getPricingSettings: m.getPricingSettings }));
-vi.mock('./categories/actions', () => ({ saveCategoryAction: vi.fn() }));
-vi.mock('./categories/templates/actions', () => ({ saveTemplateAction: vi.fn() }));
+vi.mock('./(signed-in)/categories/actions', () => ({ saveCategoryAction: vi.fn() }));
+vi.mock('./(signed-in)/categories/templates/actions', () => ({ saveTemplateAction: vi.fn() }));
 vi.mock('../../server/shop-settings', () => ({ getShopSettings: m.getShopSettings }));
-vi.mock('./settings/actions', () => ({ saveSettingsAction: vi.fn(), saveWhatsappAction: vi.fn() }));
+vi.mock('./(signed-in)/settings/actions', () => ({ saveSettingsAction: vi.fn(), saveWhatsappAction: vi.fn() }));
 vi.mock('./approvals/actions', () => ({ decideRequestAction: vi.fn(), decideRequestsAction: vi.fn() }));
 vi.mock('../../server/admin/open-admin', () => ({ openAdminPage: m.openAdminPage, leaveSignIn: m.leaveSignIn }));
 vi.mock('../../server/admin/staff', () => ({ listStaff: m.listStaff }));
 vi.mock('./actions', () => ({ signOutAction: vi.fn() }));
-vi.mock('./staff/actions', () => ({}));
+vi.mock('./(signed-in)/staff/actions', () => ({
+  addStaffAction: vi.fn(),
+  setRoleAction: vi.fn(),
+  deactivateAction: vi.fn(),
+  reactivateAction: vi.fn(),
+  resetPasswordAction: vi.fn(),
+  resetAuthenticatorAction: vi.fn(),
+}));
 
 const owner = { id: 'u1', name: 'Asha', email: 'asha@example.test', role: 'owner' as const };
-const signInPage = async (query: Record<string, string> = {}) => render(await SignInPage({ searchParams: Promise.resolve(query) }));
+const signInPage = async (query: Record<string, string> = {}) => draw(await SignInPage({ searchParams: Promise.resolve(query) }));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -130,8 +142,16 @@ describe('signed-in pages', () => {
     expect(m.listStaff).not.toHaveBeenCalled();
   });
 
+  it('heads the list of people "Everyone", under the page’s own "People"', async () => {
+    m.openAdminPage.mockResolvedValue({ allowed: true, viewer: owner });
+    m.listStaff.mockResolvedValue({ ok: true, people: [] });
+    render(await StaffPage());
+    expect(screen.getByRole('heading', { level: 1, name: 'People' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Add a person', 'Everyone']);
+  });
+
   it('the home title names the admin (a layout’s title pattern does not reach its own page)', () => {
-    expect(homeMetadata.title).toEqual({ absolute: 'Home | ARGIVA Admin' });
+    expect(homeMetadata.title).toEqual({ absolute: 'Today | ARGIVA Admin' });
   });
 
   it('are never indexed', () => {
@@ -298,7 +318,7 @@ describe('pricing pages', () => {
     render(await CategoryPage(at(category.id)));
     expect(screen.getByText(words)).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/values below|in use now\./i);
-    expect(screen.getByRole('link', { name: /on Home/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /on Today/ })).toBeInTheDocument();
   });
 
   it('after a Manager’s change is sent, says the typed values are not in use', async () => {
@@ -334,7 +354,7 @@ describe('pricing pages', () => {
 
   it('after the Owner saves the settings, the link to review prices shows', async () => {
     as('owner');
-    const { saveSettingsAction } = await import('./settings/actions');
+    const { saveSettingsAction } = await import('./(signed-in)/settings/actions');
     vi.mocked(saveSettingsAction).mockResolvedValue({ status: 'saved', message: 'Saved. The settings apply now.' });
     render(await SettingsPage());
     await userEvent.click(screen.getByRole('button', { name: 'Save settings' }));
@@ -344,8 +364,8 @@ describe('pricing pages', () => {
   it.each([
     ['manager', { stale: true }, /this was changed after it was asked for.*Send the change again\./i],
     ['manager', { nameTaken: true }, /the name it asks for is already used.*Send the change again with a different name\./i],
-    ['owner', { stale: true }, /this was changed after it was asked for.*Reject it on Home/i],
-    ['owner', { nameTaken: true }, /the name it asks for is already used.*Reject it on Home/i],
+    ['owner', { stale: true }, /this was changed after it was asked for.*Reject it on Today/i],
+    ['owner', { nameTaken: true }, /the name it asks for is already used.*Reject it on Today/i],
   ] as const)('does not tell a %s that a request which is %j is waiting', async (role, flags, words) => {
     as(role);
     m.listPendingRequests.mockResolvedValue({ ok: true, requests: [{ ...waiting, ...flags }] });
@@ -519,7 +539,7 @@ describe('home, playground and help', () => {
       tab: 'prices',
       real: { ok: true, categories: [{ id, name, ratePaisePerGram, lines, active }] },
     });
-    expect(screen.getByRole('heading', { level: 1, name: 'Playground (practice)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Practice' })).toBeInTheDocument();
     for (const read of [m.getPricingSettings, m.listPendingRequests, m.readGuide]) expect(read).not.toHaveBeenCalled();
   });
 
@@ -556,11 +576,13 @@ describe('home, playground and help', () => {
       'Use calculated price',
       'India time',
       'Shoppers see an offer while it runs',
+      'Try your own in Practice, which changes nothing real.',
+      'for everything on the Size lists and tags screen.',
     ]) {
       expect(page).toHaveTextContent(words);
     }
     expect(page).not.toHaveTextContent('comes in a later stage');
-    expect(screen.getByRole('link', { name: 'Prices in the playground' })).toHaveAttribute('href', '/admin/playground?tab=products&view=prices');
+    expect(screen.getByRole('link', { name: 'Prices in Practice' })).toHaveAttribute('href', '/admin/playground?tab=products&view=prices');
   });
 
   it('help works every example out with the pricing module and offers the guide again', async () => {
@@ -830,7 +852,7 @@ describe('rules for every admin screen', () => {
 
   it('getPricingSettings is only called after a check', () => {
     const callers = sources('..').filter((f) => /getPricingSettings\(/.test(readFileSync(f, 'utf8')));
-    expect(callers).toEqual([join(__dirname, 'settings/page.tsx')]);
+    expect(callers).toEqual([join(__dirname, '(signed-in)/settings/page.tsx')]);
     const source = readFileSync(callers[0]!, 'utf8');
     expect(source.indexOf("openAdminPage('settings.edit')")).toBeGreaterThan(0);
     expect(source.indexOf("openAdminPage('settings.edit')")).toBeLessThan(source.indexOf('getPricingSettings('));
@@ -838,7 +860,7 @@ describe('rules for every admin screen', () => {
 
   it('getShopSettings is only called after a check', () => {
     const callers = sources('..').filter((f) => /getShopSettings\(/.test(readFileSync(f, 'utf8')));
-    expect(callers).toEqual([join(__dirname, 'settings/page.tsx')]);
+    expect(callers).toEqual([join(__dirname, '(signed-in)/settings/page.tsx')]);
     const source = readFileSync(callers[0]!, 'utf8');
     expect(source.indexOf("openAdminPage('settings.edit')")).toBeLessThan(source.indexOf('getShopSettings('));
   });

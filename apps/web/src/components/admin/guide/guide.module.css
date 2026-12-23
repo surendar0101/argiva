@@ -22,8 +22,12 @@
 .done,
 .todo {
   padding-inline: var(--argiva-space-2);
-  border: 1px solid currentColor;
-  font-size: var(--argiva-font-size-sm);
+  border: 1.5px solid currentColor;
+  border-radius: var(--admin-r-panel);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .done {

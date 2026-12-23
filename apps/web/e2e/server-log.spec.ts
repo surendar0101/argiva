@@ -63,7 +63,7 @@ test('a failed database query leaves no token or parameter in the server output'
     const owner = await addOwnPerson(db, 'owner');
     await submitSignIn(page, owner.email, owner.password);
     await enterCode(page, await codeFor(owner.secret!));
-    await expect(heading(page, 'Home')).toBeVisible();
+    await expect(heading(page, 'Today')).toBeVisible();
     const cookie = (await page.context().cookies()).find((c) => c.name === 'better-auth.session_token')!;
     const token = decodeURIComponent(cookie.value).split('.')[0]!;
 

@@ -4,8 +4,9 @@ import type { ReactNode } from 'react';
 import { sizeName, STATE_LABELS, TRACKING_LABELS } from '../../../lib/product-labels';
 import type { ProductFilter, ProductSummary } from '../../../server/admin/product-reads';
 import styles from '../admin.module.css';
+import { LinkPending } from '../frame/waiting';
 
-/** How many of each list Home shows; the rest are on the Products screen. */
+/** How many of each list Today shows; the rest are on the Products screen. */
 const SHOWN = 5;
 
 function ProductList({
@@ -31,7 +32,7 @@ function ProductList({
 }) {
   const id = `home-${filter}`;
   return (
-    <section aria-labelledby={id}>
+    <section aria-labelledby={id} className={styles.productList}>
       <h2 id={id}>{title}</h2>
       {products.length === 0 ? (
         <p>{empty}</p>
@@ -43,11 +44,12 @@ function ProductList({
               <li key={product.id} className={styles.card}>
                 <Link className={styles.cardLink} href={`/admin/products/${product.id}${step}`}>
                   {product.name}
+                  <LinkPending />
                 </Link>
                 <ul className={styles.facts}>
                   <li>{product.code}</li>
                   <li>{TRACKING_LABELS[product.tracking]}</li>
-                  {product.state === 'published' && filter !== 'published' ? <li>{STATE_LABELS.published}</li> : null}
+                  {product.state === 'published' && filter !== 'published' ? <li data-tone="live">{STATE_LABELS.published}</li> : null}
                 </ul>
                 {detail?.(product)}
               </li>
@@ -55,7 +57,7 @@ function ProductList({
           </ul>
           {products.length > SHOWN ? (
             <p className={styles.links}>
-              <Link href={`/admin/products?filter=${filter}`}>See all {products.length} {all} in Products</Link>
+              <Link href={`/admin/products?filter=${filter}`}>See all {products.length} {all} in Products<LinkPending /></Link>
             </p>
           ) : null}
         </>

@@ -18,6 +18,7 @@ import {
   type PricingDeps,
   type PricingResult,
 } from './pricing-shared';
+import { readFor } from './read';
 
 /**
  * Size lists, occasions and styles. Owner and Manager manage them; everyone who sees products reads
@@ -58,12 +59,16 @@ export async function listLists(
 ): Promise<PricingResult<{ sizeLists: SizeListView[]; occasions: TagView[]; styles: TagView[] }>> {
   type Lists = PricingResult<{ sizeLists: SizeListView[]; occasions: TagView[]; styles: TagView[] }>;
   if (!mayAttempt(viewer, 'products.view')) return refuse('forbidden');
-  return inTransaction<Lists>(deps, async (tx) => {
-    await requireActor(tx, viewer, 'products.view');
-    const lists = await tx.select().from(sizeLists).orderBy(sql`lower(${sizeLists.name})`, asc(sizeLists.id));
-    const values = await tx.select().from(sizeValues).orderBy(asc(sizeValues.position), asc(sizeValues.id));
+  return readFor<Lists>(deps, viewer, 'products.view', async (db) => {
     const tags = (table: typeof occasions | typeof styles) =>
-      tx.select().from(table).orderBy(sql`lower(${table.name})`, asc(table.id));
+      db.select().from(table).orderBy(sql`lower(${table.name})`, asc(table.id));
+    // A list before its values, so a list's version is never newer than its values: see getProduct.
+    const readSizeLists = async () => {
+      const lists = await db.select().from(sizeLists).orderBy(sql`lower(${sizeLists.name})`, asc(sizeLists.id));
+      const values = await db.select().from(sizeValues).orderBy(asc(sizeValues.position), asc(sizeValues.id));
+      return { lists, values };
+    };
+    const [{ lists, values }, occasionTags, styleTags] = await Promise.all([readSizeLists(), tags(occasions), tags(styles)]);
     return {
       ok: true,
       sizeLists: lists.map(({ id, name, version }) => ({
@@ -74,8 +79,8 @@ export async function listLists(
           .filter((value) => value.listId === id)
           .map((value) => ({ id: value.id, label: value.label, retired: value.retired })),
       })),
-      occasions: await tags(occasions),
-      styles: await tags(styles),
+      occasions: occasionTags,
+      styles: styleTags,
     };
   });
 }

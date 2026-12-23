@@ -14,6 +14,10 @@ beforeEach(() => {
   m.setGuideDismissed.mockResolvedValue({ ok: true });
 });
 
+it('says where the guide now is', async () => {
+  expect(await showGuideAction()).toEqual({ status: 'success', message: 'The guide is on Today again.' });
+});
+
 describe.each([
   ['skip', skipGuideAction, true],
   ['show again', showGuideAction, false],

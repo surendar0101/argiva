@@ -306,7 +306,7 @@ function act6(f, act, arg) {
     case 'r6-zoom': sc.zoom = !sc.zoom; renderFrame(f); return true;
     case 'r6-fold': sc.open = sc.open || {}; sc.open[arg] = !sc.open[arg]; renderFrame(f); return true;
     case 'r6-retry': sc.err = false; renderFrame(f); return true;
-    case 'r6-signin': R3S.signedOut = false; R3S.signShown = false; renderAll(); flush(); return true;
+    case 'r6-signin': cover7(f); return true;
     case 'r6-anyway': if (s) { f.sheet = null; renderFrame(f); start6(f, s.code); } return true;
     case 'r6-again': if (s) { var p = P(s.code); f.sheet = null; renderFrame(f); Object.keys(p.fs || {}).forEach(function (k) { if (p.fs[k] && p.fs[k].s === 'failed') saveField(f, p, k); }); start6(f, s.code); } return true;
     case 'r6-last': if (s) { f.sheet = null; open6(f, s.code); } return true;
@@ -358,7 +358,7 @@ var STATE6 = {
   sendback: function () { var p = shown6(); if (!p) return; (p.mode === 'each' ? p.pieces : p.sizes).forEach(function (r) { r.pend = null; }); pendingFor(p).forEach(function (a) { a.st = 'sent'; }); p.pend = null; syncAgg(p); offers6(p).forEach(sendBack); upd6(); },
   fail: function () { later6('fail'); }, slow: function () { later6('slow'); }, notfound: function () { later6('nf'); },
   savefail: function () { R3S.failNext = true; },
-  signout: function () { R3S.signedOut = true; R3S.signShown = false; renderAll(); },
+  signout: function () { cover7(null); },
   nolive: function () { R6S.noLive = !R6S.noLive; renderAll(); },
   sample: function () { var p = shown6(); if (p) { p.photos.forEach(function (x) { x.sample = true; }); } renderAll(); }
 };

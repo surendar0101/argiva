@@ -1,0 +1,217 @@
+/* The admin look, "Hallmark", light and dark. Values: sdd/redesign/admin/mocks/round-1-2/look-spec.md, 1 and 2.
+   Everything is scoped to the admin wrapper, [data-admin-mode]. The one exception is the page behind it,
+   while it is there: the root takes the mode's colour scheme (scrollbar, overscroll) and body the admin
+   background. The shop never matches any of it.
+   scripts/build.mjs puts the component tokens before it, so it can override one, and writes dist/css/admin.css.
+   The fonts come from @fontsource-variable/schibsted-grotesk and martian-mono, which the admin layout loads. */
+
+/* The rupee sign, if Schibsted Grotesk fails to load. */
+@font-face {
+  font-family: 'Rupee Fallback';
+  src: local('Arial'), local('Helvetica'), local('Segoe UI'), local('Roboto');
+  unicode-range: U+20B9;
+}
+
+[data-admin-mode='light'],
+:root:has([data-admin-mode='light']) {
+  color-scheme: light;
+  --admin-bg: #F1F1EE;
+  --admin-surface: #FFFFFF;
+  --admin-raised: #FFFFFF;
+  --admin-ink: #17191A;
+  --admin-ink-soft: #53585B;
+  --admin-field: #7A7F82;
+  --admin-field-bg: #FFFFFF;
+  --admin-hair: #D3D4CF;
+  --admin-mark: #A0740A;
+  --admin-glow: #FFD24D;
+  --admin-sel-bg: #FFF1C2;
+  --admin-focus: #17191A;
+  --admin-focus-halo: #FFD24D;
+  --admin-live: #1E6B3A;
+  --admin-draft-text: #53585B;
+  --admin-draft-border: #7A7F82;
+  --admin-needs: #8A4B00;
+  --admin-waiting: #1F4E9A;
+  --admin-problem: #B3261E;
+  --admin-stamp-bg: var(--admin-surface);
+  --admin-hatch-a: #F1F1EE;
+  --admin-hatch-b: #E6E3D6;
+  --admin-band-bg: #17191A;
+  --admin-band-fg: #FFD24D;
+  --admin-vband-bg: #FFD24D;
+  --admin-vband-fg: #17191A;
+  --admin-toast-bg: #17191A;
+  --admin-toast-fg: #FFFFFF;
+  --admin-toast-action: #FFD24D;
+  --admin-toast-border: #17191A;
+  --admin-skel: #E3E4E0;
+  --admin-btn-primary-bg: #17191A;
+  --admin-btn-primary-fg: #FFFFFF;
+  --admin-btn-disabled-bg: #FFFFFF;
+  --admin-btn-disabled-fg: #53585B;
+  --admin-badge-bg: #17191A;
+  --admin-badge-fg: #FFFFFF;
+  --admin-badge-warn-fg: #FFFFFF;
+  --admin-thumb-bg: #E3E4E0;
+  --admin-thumb-fg: #53585B;
+  --admin-scrim: rgba(23,25,26,.45);
+  --admin-shadow-sheet: 0 -8px 8px rgba(23,25,26,.12);
+  --admin-shadow-dialog: 0 8px 8px rgba(23,25,26,.12);
+  --admin-shop-bg: #FFFFFF;
+  --admin-shop-ink: #17191A;
+  --admin-shop-soft: #53585B;
+}
+
+[data-admin-mode='dark'],
+:root:has([data-admin-mode='dark']) {
+  color-scheme: dark;
+  --admin-bg: #121413;
+  --admin-surface: #1C1F1E;
+  --admin-raised: #262A28;
+  --admin-ink: #ECEAE4;
+  --admin-ink-soft: #A5A9A6;
+  --admin-field: #7C837F;
+  --admin-field-bg: #121413;
+  --admin-hair: #343937;
+  --admin-mark: #D9B26A;
+  --admin-glow: #D9B26A;
+  --admin-sel-bg: #2E2A1F;
+  --admin-focus: #ECEAE4;
+  --admin-focus-halo: #8A7238;
+  --admin-live: #6FCF97;
+  --admin-draft-text: #A5A9A6;
+  --admin-draft-border: #7C837F;
+  --admin-needs: #F2B866;
+  --admin-waiting: #8AB4F8;
+  --admin-problem: #FF8A80;
+  --admin-stamp-bg: var(--admin-surface);
+  --admin-hatch-a: #121413;
+  --admin-hatch-b: #1E1A15;
+  --admin-band-bg: #2B241A;
+  --admin-band-fg: #D9B26A;
+  --admin-vband-bg: #D9B26A;
+  --admin-vband-fg: #121413;
+  --admin-toast-bg: #262A28;
+  --admin-toast-fg: #ECEAE4;
+  --admin-toast-action: #D9B26A;
+  --admin-toast-border: #7C837F;
+  --admin-skel: #262A28;
+  --admin-btn-primary-bg: #ECEAE4;
+  --admin-btn-primary-fg: #121413;
+  --admin-btn-disabled-bg: #1C1F1E;
+  --admin-btn-disabled-fg: #A5A9A6;
+  --admin-badge-bg: #ECEAE4;
+  --admin-badge-fg: #121413;
+  --admin-badge-warn-fg: #121413;
+  --admin-thumb-bg: #262A28;
+  --admin-thumb-fg: #A5A9A6;
+  --admin-scrim: rgba(0,0,0,.6);
+  --admin-shadow-sheet: none;
+  --admin-shadow-dialog: none;
+  --admin-shop-bg: #FFFFFF;
+  --admin-shop-ink: #17191A;
+  --admin-shop-soft: #53585B;
+}
+
+[data-admin-mode] {
+  --admin-font-body: 'Schibsted Grotesk Variable', 'Rupee Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --admin-font-num: var(--admin-font-body);
+  --admin-font-mono: 'Martian Mono Variable', 'Rupee Fallback', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --admin-r-panel: 2px;
+  --admin-r-btn: 2px;
+  --admin-r-field: 2px;
+
+  /* What old screens and shared components read. */
+  --argiva-font-family-display: var(--admin-font-body);
+  --argiva-font-family-body: var(--admin-font-body);
+  --argiva-font-weight-display: 700;
+  --argiva-font-weight-body: 400;
+  --argiva-font-weight-strong: 600;
+  --argiva-font-stretch-display: 100%;
+  --argiva-font-tracking-display: -0.01em;
+  --argiva-radius-control: var(--admin-r-btn);
+  --argiva-color-surface-page: var(--admin-bg);
+  --argiva-color-surface-raised: var(--admin-surface);
+  --argiva-color-surface-muted: var(--admin-thumb-bg);
+  --argiva-color-surface-inverse: var(--admin-toast-bg);
+  --argiva-color-surface-inverse-raised: var(--admin-toast-bg);
+  --argiva-color-text-primary: var(--admin-ink);
+  --argiva-color-text-muted: var(--admin-ink-soft);
+  --argiva-color-text-inverse: var(--admin-toast-fg);
+  --argiva-color-text-inverse-muted: var(--admin-toast-fg);
+  --argiva-color-action-bg: var(--admin-btn-primary-bg);
+  --argiva-color-action-bg-hover: var(--admin-ink-soft);
+  --argiva-color-action-fg: var(--admin-btn-primary-fg);
+  --argiva-color-action-inverse-bg: var(--admin-toast-fg);
+  --argiva-color-action-inverse-bg-hover: var(--admin-toast-fg);
+  --argiva-color-action-inverse-fg: var(--admin-toast-bg);
+  --argiva-color-border-default: var(--admin-hair);
+  --argiva-color-border-strong: var(--admin-field);
+  --argiva-color-focus-default: var(--admin-focus);
+  --argiva-color-focus-inverse: var(--admin-toast-fg);
+  --argiva-color-badge-fg: var(--admin-ink);
+  --argiva-color-badge-border: var(--admin-ink);
+  --argiva-color-ornament-default: var(--admin-ink-soft);
+  --argiva-color-ornament-inverse: var(--admin-toast-fg);
+  --argiva-color-feedback-success: var(--admin-live);
+  --argiva-color-feedback-error: var(--admin-problem);
+  --argiva-color-feedback-warning: var(--admin-needs);
+  --argiva-color-selection-bg: var(--admin-sel-bg);
+  --argiva-color-selection-fg: var(--admin-ink);
+  --argiva-color-sky-top: var(--admin-toast-bg);
+  --argiva-color-sky-middle: var(--admin-toast-bg);
+  --argiva-color-sky-bottom: var(--admin-toast-bg);
+  --argiva-color-orb-core: var(--admin-glow);
+  --argiva-color-orb-edge: var(--admin-mark);
+  --argiva-color-tile-from: var(--admin-thumb-bg);
+  --argiva-color-tile-to: var(--admin-surface);
+
+  /* Inputs take the field fill, not the panel colour. */
+  --argiva-component-input-bg: var(--admin-field-bg);
+
+  /* body has already worked these out from the shop's values, so they are set again here. */
+  color: var(--admin-ink);
+  background: var(--admin-bg);
+  font-family: var(--admin-font-body);
+  line-height: 1.4;
+  min-height: 100dvh;
+}
+
+/* body wears the shop's page colour; it shows past the ends of the wrapper. */
+:root:has([data-admin-mode]) body {
+  background: var(--admin-bg);
+}
+
+/* Checkboxes and radios, on every admin screen. An unticked one is drawn as a field: the browser's own
+   grey fill in dark mode reads as switched off. A ticked one stays the browser's, in the accent colour.
+   In forced colours the edge and fill take the system's colours. A checkbox with a dash stays the
+   browser's too. A radio with none chosen in its group also counts as indeterminate, so only checkboxes. */
+:where([data-admin-mode]) input:where([type='checkbox'], [type='radio']) {
+  width: 1.5rem;
+  height: 1.5rem;
+  accent-color: var(--argiva-color-action-bg);
+}
+
+:where([data-admin-mode]) input:where([type='checkbox'], [type='radio']):not(:checked, :where([type='checkbox']):indeterminate) {
+  appearance: none;
+  border: 1.5px solid var(--admin-field);
+  border-radius: var(--admin-r-field);
+  background: var(--admin-field-bg);
+}
+
+:where([data-admin-mode]) input:where([type='radio']):not(:checked) {
+  border-radius: 50%;
+}
+
+/* Switched off: a dashed edge, not only a different fill. */
+:where([data-admin-mode]) input:where([type='checkbox'], [type='radio']):not(:checked, :where([type='checkbox']):indeterminate):disabled {
+  border-style: dashed;
+  background: var(--admin-skel);
+}
+
+@media (forced-colors: active) {
+  :where([data-admin-mode]) input:where([type='checkbox'], [type='radio']):not(:checked, :where([type='checkbox']):indeterminate):disabled {
+    border-color: GrayText;
+  }
+}

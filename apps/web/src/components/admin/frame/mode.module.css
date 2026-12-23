@@ -1,0 +1,37 @@
+/* The mode changes at once: nothing fades or strikes because the colours did. */
+.look[data-admin-switching],
+.look[data-admin-switching] * {
+  transition: none !important;
+  animation: none !important;
+}
+
+.control {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--argiva-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.control legend {
+  margin-bottom: var(--argiva-space-2);
+  padding: 0;
+  font-weight: var(--argiva-font-weight-strong);
+}
+
+.control label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--argiva-space-2);
+  min-height: var(--argiva-size-tap-min);
+  padding-inline: var(--argiva-space-3);
+  border: 1px solid var(--argiva-color-border-strong);
+  border-radius: var(--argiva-radius-control);
+  cursor: pointer;
+}
+
+.control label:has(:checked) {
+  background: var(--argiva-color-selection-bg);
+  color: var(--argiva-color-selection-fg);
+}

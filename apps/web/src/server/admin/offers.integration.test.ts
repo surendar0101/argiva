@@ -434,7 +434,13 @@ describe('reading offers', () => {
     // A removed offer is no offer, with the version that keeps counting.
     expect(read.sizes[size.id]).toEqual({ version: 2, offer: null });
     expect(read.pieces[piece.id]).toEqual({ version: 0, offer: null });
-    expect(read.waiting[piece.id]).toMatchObject({ id: waiting, offer: { priceBeforeGstPaise: 60000 }, requestedBy: { id: f.manager.id } });
+    // An editor sees the offers, not the ones waiting.
+    expect(read.waiting).toEqual({});
+    expect(ok(await listOffers(f.manager, product.id, deps)).waiting[piece.id]).toMatchObject({
+      id: waiting,
+      offer: { priceBeforeGstPaise: 60000 },
+      requestedBy: { id: f.manager.id },
+    });
   });
 
   it('is open to those who may see products, and refuses support', async () => {

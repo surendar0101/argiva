@@ -2,13 +2,13 @@
  * Real uploads from the browser to the local photo folder, on a phone and a computer: add, describe,
  * reorder, replace, remove, then publish and unpublish. Each screen is checked with axe.
  */
-import AxeBuilder from '@axe-core/playwright';
-import { catalogPhotos, catalogPhotoUploads, catalogProducts, catalogProductSizes, categories } from '@argiva/db';
+import { catalogPhotos, catalogPhotoUploads, catalogProducts, catalogProductSizes } from '@argiva/db';
 import type { Page } from '@playwright/test';
 import { asc, eq } from 'drizzle-orm';
 import sharp from 'sharp';
-import { expect, signIn, test } from './admin-fixtures';
+import { expect, signIn, test, violationsOn } from './admin-fixtures';
 import { addOwnPerson } from './test-people';
+import { shopCategory } from './product-seed';
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
@@ -22,7 +22,7 @@ const picture = async (name: string, r: number) => ({
 
 async function accessible(page: Page) {
   await page.waitForLoadState('networkidle');
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  const violations = await violationsOn(page);
   expect(violations.map((violation) => ({ rule: violation.id, elements: violation.nodes.map((node) => node.target.join(' ')) }))).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 }
@@ -41,13 +41,13 @@ test('the Owner uploads photos, arranges them and publishes', async ({ page, db 
   test.slow();
   const owner = await addOwnPerson(db, 'owner');
   const tag = `${owner.id.slice(0, 8)}-${Date.now() % 100000}`;
-  const [category] = await db.select().from(categories).limit(1);
+  const category = await shopCategory(db);
   const [product] = await db
     .insert(catalogProducts)
     .values({
       name: `Photo ring ${tag}`,
       code: `PH-${tag}`.toUpperCase(),
-      categoryId: category!.id,
+      categoryId: category.id,
       tracking: 'count',
       method: 'piece_rate',
       purity: '92.5',

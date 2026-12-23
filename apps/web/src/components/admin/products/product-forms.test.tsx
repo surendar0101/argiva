@@ -39,6 +39,13 @@ describe('the details step', () => {
     expectExplained(container);
   });
 
+  it('names the "Size lists and tags" screen wherever it sends a person', () => {
+    render(<DetailsForm action={action()} suggest={suggest()} choices={{ ...choices, occasions: [], styles: [] }} />);
+    expect(screen.getByLabelText('Size list')).toHaveAccessibleDescription(/Size lists are made on the Size lists and tags screen\./);
+    expect(screen.getByLabelText('Low-stock limit')).toHaveAccessibleDescription(/the overall limit from the Size lists and tags screen\./);
+    expect(screen.getAllByText('None yet. Add them on the Size lists and tags screen.')).toHaveLength(2);
+  });
+
   it('shows the generated composition label for a piece-rate choice and for a silver category', async () => {
     render(<DetailsForm action={action()} suggest={suggest()} choices={choices} />);
     await userEvent.selectOptions(screen.getByLabelText('How the price is set'), 'piece_rate');

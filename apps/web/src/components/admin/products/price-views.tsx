@@ -25,7 +25,7 @@ export function WaitingPrice({
   request: PendingPriceRequest;
   stale: boolean;
   canDecide: boolean;
-  /** Where it is decided: the real screens link to Home, practice to its own approvals. */
+  /** Where it is decided: the real screens link to Today, practice to its own approvals. */
   decideLink: (label: string) => ReactNode;
 }) {
   const asked = `asked by ${request.requestedBy.name} on ${formatWhen(request.createdAt)}`;

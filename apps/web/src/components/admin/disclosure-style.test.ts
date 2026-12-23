@@ -20,7 +20,7 @@ describe('disclosure toggles in the admin', () => {
   });
 
   it('are shared by every admin screen, not set one by one', () => {
-    expect(css).toMatch(/\.shell details/);
+    expect(css).toMatch(/\.screen details/);
     expect(css).toMatch(/\.stepShell details/);
   });
 });

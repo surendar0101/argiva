@@ -34,7 +34,7 @@ const TITLES = {
   list: 'Practice products',
   new: 'New practice product',
   prices: 'Practice prices',
-  lists: 'Practice lists',
+  lists: 'Practice size lists and tags',
   values: 'Practice silver and settings',
   approvals: 'Practice approvals',
 } as const;
@@ -102,7 +102,7 @@ function Board({ userId, role, start }: { userId: string; role: AdminRole; start
         Everything about products can be tried here by the same rules as the real screens. It is kept only on this device and cleared at
         sign-out, and nothing is sent to the shop. Photos you add here are shown from your device, are never uploaded and are gone when you leave the page.
       </p>
-      <p>To practise on one of your real products, open its Price step and press Try in playground.</p>
+      <p>To practise on one of your real products, open its Price step and press Try in Practice.</p>
       {warning ? (
         <p className={styles.warning} role="alert">
           {warning}
@@ -128,7 +128,7 @@ function Board({ userId, role, start }: { userId: string; role: AdminRole; start
       <nav aria-label="Practice products" className={styles.actions}>
         {nav('list', 'Products')}
         {nav('prices', 'Prices')}
-        {nav('lists', 'Lists')}
+        {nav('lists', 'Size lists and tags')}
         {nav('values', 'Silver and settings')}
         {nav('approvals', can(tryAs, 'pricing.edit') ? `Approvals (${waiting.length})` : 'Approvals')}
       </nav>

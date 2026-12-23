@@ -4,7 +4,7 @@
 import { can } from '@argiva/domain';
 import { Button } from '@argiva/ui';
 import { useId, useState } from 'react';
-import { STATE_LABELS, TRACKING_LABELS } from '../../../../lib/product-labels';
+import { STATE_LABELS, TRACKING_LABELS, STATE_TONES } from '../../../../lib/product-labels';
 import type { ProductFilter } from '../../../../server/admin/product-reads';
 import styles from '../../admin.module.css';
 import { lowDetail } from '../../products/home-products';
@@ -70,10 +70,10 @@ export function ProductListView({
             <ul className={styles.facts}>
               <li>{product.code}</li>
               <li>{product.categoryName}</li>
-              <li>{STATE_LABELS[product.state]}</li>
+              <li data-tone={STATE_TONES[product.state]}>{STATE_LABELS[product.state]}</li>
               <li>{TRACKING_LABELS[product.tracking]}</li>
-              {product.waitingPrice ? <li>Waiting for a price</li> : null}
-              {product.lowStock ? <li>Low stock</li> : null}
+              {product.waitingPrice ? <li data-tone="needs">Waiting for a price</li> : null}
+              {product.lowStock ? <li data-tone="needs">Low stock</li> : null}
             </ul>
             {product.lowStock ? lowDetail(product) : null}
           </li>

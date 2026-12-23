@@ -1,9 +1,10 @@
 /** Changing a rate, reviewing the prices it leaves out of date, publishing them, and deciding many requests together. */
-import { catalogProducts, catalogProductSizes, categories, silverCategories } from '@argiva/db';
+import { catalogProducts, catalogProductSizes, silverCategories } from '@argiva/db';
 import type { Page } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import { accessible, expect, heading, signIn, test } from './admin-fixtures';
 import { addOwnPerson } from './test-people';
+import { shopCategory } from './product-seed';
 
 const GST_OFF = { enabled: false, rateBasisPoints: 300 };
 const ROUNDING = { stepPaise: 100 as const, mode: 'nearest' as const };
@@ -27,13 +28,13 @@ test('change a rate, review, publish, and the product shows the new price', asyn
     .insert(silverCategories)
     .values({ name: `Review silver ${tag}`, ratePaisePerGram: 10000, purity: '92.5', finish: 'plain', lines })
     .returning();
-  const [category] = await db.select().from(categories).limit(1);
+  const category = await shopCategory(db);
   const [product] = await db
     .insert(catalogProducts)
     .values({
       name: `Review kada ${tag}`,
       code: `RK-${tag}`.toUpperCase(),
-      categoryId: category!.id,
+      categoryId: category.id,
       tracking: 'count',
       method: 'calculator',
       silverCategoryId: silver!.id,
@@ -110,7 +111,7 @@ test('a Manager changes many prices, and the Owner decides the requests together
   const manager = await addOwnPerson(db, 'manager');
   const owner = await addOwnPerson(db, 'owner');
   const tag = `${manager.id.slice(0, 8)}-${Date.now() % 100000}`;
-  const [category] = await db.select().from(categories).limit(1);
+  const category = await shopCategory(db);
   const sizes = [];
   for (const name of ['One', 'Two']) {
     const [product] = await db
@@ -118,7 +119,7 @@ test('a Manager changes many prices, and the Owner decides the requests together
       .values({
         name: `Bulk ring ${name} ${tag}`,
         code: `BR-${name}-${tag}`.toUpperCase(),
-        categoryId: category!.id,
+        categoryId: category.id,
         tracking: 'count',
         method: 'piece_rate',
         purity: '92.5',

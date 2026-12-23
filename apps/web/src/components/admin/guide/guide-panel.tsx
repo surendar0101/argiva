@@ -17,7 +17,7 @@ function watchStorage(changed: () => void) {
   return () => window.removeEventListener('storage', changed);
 }
 
-/** The getting-started checklist on Home. It can be skipped and shown again. */
+/** The getting-started checklist on Today. It can be skipped and shown again. */
 export function GuidePanel({
   userId,
   dismissed,

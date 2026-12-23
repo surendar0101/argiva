@@ -259,3 +259,48 @@ Choices to know:
 - The offer sheet's small list and the tile use the same numbers (`data6`, `offP`), fixed in the part B review. A sold-out size does not set the shop price while another can be bought, and an offer that is not lower is not shown, as in `packages/domain`.
 
 Checks: Round 6 in all four views 166 (computer) and 161 (phone) ok, 0 FAIL. Round 5 part: light/phone 233, dark/computer 234, 0 FAIL. Round 4 part: light/phone 174, dark/computer 167, 0 FAIL. Full `walk.mjs` not run.
+
+## Round 7 build, part A (2026-12-23)
+Spec: `../../round-7/spec.md` (owner decisions D1 to D4 as recommended). Part A is the steps before the admin: 3.0 to 3.4, 3.9, their states and the menu to reach them. Files: `src/r7.js`, `src/r7.css` (tokens only; the sample code picture uses the keywords black and white), `src/walk-r7.mjs` (run from `walk.mjs` after `r6walk`), inlined by `build.mjs`; "Round 7" menu in the control strip. The mock still opens signed in. One change in older walks (r3, r3b, r4, r5): the selector for the States menu also leaves out `.r7menu` (the Round 7 menu shares the `.statesmenu` style); no check or wording changed.
+- State: `S.r7` (`R7S`), reset with Reset sample data. No password, code, key or backup code is kept in it. Practice snapshot holds only the used backup codes and Kiran's set-up; practice never signs anyone in or out, and signing out ends practice.
+- While signed out, `renderFrame` draws only the sign-in screen (no top bar, rail or bottom bar). Every step carries "Mock. Do not type a real password." and a Fill sample button. Fields keep only the start of a sample value and clear anything else; `autocomplete="off"`.
+- Samples: `asha@`, `ravi@`, `meena@`, `kiran@example.com` (`suresh@` is switched off, `nobody@` unknown); `sample-password` (Kiran's temporary one too); new password `sample-new-words` (`password1234` is "too easy"); code `123456`, wrong `000000`; backup codes `aaaaa-11111` and the nine others shown in set-up. Fill sample follows the Role switch in the control strip.
+- Clock: `R7S.now` is 9:02 and does not run; `R7S.end` is when sign-in ends; `R7S.remember` is the remembered browser.
+- Menu (part A): Start signed out, Welcome back, New person: Kiran, Set-up left halfway, Google on/off, Editors need a code (D1), Wrong password, Locked, Too fast, Code used already, Code step: 15 minutes pass, Temporary password run out, Google failed, Server problem. Offline, Slow ("Checking…", "Still checking…") use the Network switch.
+- Simplest readings: the product name "Google Authenticator" (3.4) is allowed although "authenticator" is a banned word; set-up asks for the password before "Step 1 of 3", also after a backup code; "used already" for a 6-digit code comes from the menu (the clock does not run, so the sample code must keep working); a used backup code says "That backup code was used already. Use another one."; screenshots are named `h-<mode>-<frame>-r7-<id>.png` like the other rounds.
+
+### For part B
+- Call `R7.signOut(frame)` to reach the sign-in page, `R7.enter(frame)` to go back in (screen and `f.screen` are kept). Use `R7S.who`, `R7S.end`, `R7S.remember`, `R7S.used` (backup codes used), `R7.step(frame, 'setuppw')` for "Set up a new phone".
+- Still to build: 3.5 to 3.8 and 3.10, People lines, `cover7` in place of the Round 3 `signedout`/`signin`, `r4signed`, `r5signin` and Round 6 "Sign in", the three "Sample only" items in You, two tabs, Back after sign-out, the other menu entries (60 minutes idle, 10 minutes left, 8 hours over, another tab, elsewhere, role changed, 10 wrong passwords for Ravi, Fresh code D2), and walk checks 3, 4, 7, 8, 9, 11, 12.
+
+## Round 7 build, part B (2026-12-23)
+Files: `src/r7.js`, `src/r7.css`, `src/walk-r7.mjs`, `build.mjs` (menu "Inside the admin"), `src/r3.js`, `src/r3b.js`, `src/r4.js`, `src/r5.js`, `src/r6.js`, `src/walk-r3.mjs`, `src/walk-r3b.mjs`, `src/walk-r4.mjs`, `src/walk-r5.mjs`, `src/walk-r6.mjs`.
+
+Built: the one cover `cover7` (replaces `signedout`, `signin`, `r4signed`, `r5signin` and the Round 6 "Sign in"), idle warning and 10-minute bar, other tab / elsewhere / role changed, You (the three "Sample only" items are real), fresh code (D2), People lines and Reset code app, "10 wrong passwords for Ravi" on Today and History. While covered, `renderFrame` draws only the cover; `f.sheet` and the page state stay in memory, so typing comes back.
+
+Choices (simplest readings):
+- One extra menu entry, **16 minutes pass**. The clock does not run, so without it the owner test step 9 would never ask for a code right after a sign-in.
+- The countdown is squeezed: 2:00 for 8 s, 0:30 for 6 s, then the cover. Tapping "60 minutes idle" again ends it at once.
+- Round 3 "Sign-in ends now" still shows the cover at the next save, with a third reason line, "Your sign-in ended."
+- The cover had no Need help link and no Remember tick (3.7 lists neither). Changed in the final review, see below.
+- The two frames stand for two tabs.
+- A typed, unsaved price on a product page: More and You first show the existing unsaved-prices guard (unchanged).
+- Fresh code for own changes is asked on opening Change password and New backup codes. Set up a new phone always asks password and code. Sign out everywhere else is not gated (not in S5).
+- Role changed meanwhile: the kept text is shown and not saved; the sample role itself does not change.
+- "Forget this browser" stays in You while remembered. Change password does not change the sample password.
+
+Older walk changes (words or steps replaced by the one cover; no rule dropped unless said):
+- r3, r3b, r4: read the cover instead of the sign-in sheet; sign in with Fill sample and "Sign in and carry on". "Sign in to publish" is now "Your sign-in ended." plus "are kept".
+- r5: B1 and c-05 read the cover. "Closing the sign-in sheet goes back to the typing" became "Escape does not close the cover and the typing is not drawn", because the spec says the cover cannot be closed.
+- r5 re-check "typed while signed out survives Practice": Practice cannot be entered from the cover (and ends with sign-in, spec 8), so it now checks there is no way in, and that the text saves after sign-in.
+- r5: "Reset authenticator", "Authenticator reset." and the History line became "code app" words (spec 3.10; "authenticator" is banned).
+- r6 v-08: the preview is hidden by the cover instead of showing its own line. The preview-chrome check (band, one status line) is not run on the cover, which has no band; the cover's targets and width are checked in `walk-r7.mjs`.
+
+## Round 7 final review (2026-12-23)
+Findings and reasons: `../../round-7/review-round7.md`. Changed in `src/r7.js`, `src/r7.css`, `src/walk-r7.mjs` (checks marked `rv`):
+- Cover: Remember tick (off) and **Use a backup code** when a code is asked, **Need help?** in place, same scroll place afterwards. An empty field no longer clears the others; a wrong code is cleared.
+- Nothing passes the 8 hours: the idle warning near the end goes straight to the cover. **Sign out now** names unsaved work first.
+- After a backup code: **Sign out everywhere else** first; set-up can be left with **Do this later**. New backup codes asks before it stops the old ones. Wrong backup codes count towards the lock.
+- Forms in You are off when offline. Role changed with nothing typed shows Close.
+- Menu: "16 minutes pass" on a sign-in step no longer signs in (a lock ends, the code step gives up); Locked, Wrong password, Too fast and Server problem also work on the cover.
+- `src/walk.mjs`: the focus ring is measured on a control inside the admin at full size (the walk's window shrinks the frame to 84%).

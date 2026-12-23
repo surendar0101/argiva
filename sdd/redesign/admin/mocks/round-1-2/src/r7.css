@@ -1,0 +1,55 @@
+/* Round 7: sign-in screens. Layout only; every colour is a token from theme-hallmark.css (no hex here). The sample code picture is black on white in both modes. */
+.app--auth{flex-direction:column}
+.app--auth .content{padding:0 16px 24px}
+.r7panel{display:flex;flex-direction:column;gap:12px;max-width:400px;margin:0 auto;padding-top:16px}
+.frame--computer .r7panel{margin-top:56px;padding:20px 24px;background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-panel)}
+.r7panel .rule{margin-top:-4px}
+.r7warn{margin:0;padding:6px 10px;border:1.5px dashed var(--field);font-size:14px;font-weight:600;text-align:center}
+.r7brand{margin:0;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+.r7f{display:flex;flex-direction:column;gap:4px}
+.r7f label{display:block;font-weight:600}
+.r7in{display:flex;gap:8px}
+.r7panel .field{min-height:48px;font-size:17px;min-width:0;flex:1}
+.r7panel input.mono{font-size:18px;letter-spacing:.08em}
+.r7show{flex:none;min-width:72px}
+.r7panel .btn.full{min-height:48px}
+.r7fill{border-style:dashed;align-self:center}
+.r7only{margin:-8px 0 0;text-align:center}
+.r7only:empty{margin-top:-14px}
+.r7panel .form label.r7chk{flex-direction:row;align-items:flex-start;gap:10px;padding:10px 0}
+.r7chk strong{display:block}
+.r7chk input{margin-top:1px}
+.r7err{padding:12px;border:2px solid var(--problem);color:var(--problem);background:var(--surface)}
+.r7err p{margin-top:4px;color:var(--ink)}
+.r7info{padding:10px 12px;border:1.5px solid var(--ink);background:var(--surface);font-weight:600}
+.r7links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+.r7link{min-width:44px}
+.frame--phone .app--auth~.toasts{bottom:12px}
+.r7panel>.r7link{align-self:flex-start}
+.r7help{display:flex;justify-content:center;border-top:1px solid var(--hair);padding-top:4px}
+.r7or{display:flex;flex-direction:column;align-items:stretch;gap:8px;text-align:center}
+.r7stephead{display:flex;justify-content:space-between;align-items:center}
+.r7qr{position:relative;width:200px;margin:0 auto;flex:none}
+.r7qr svg{display:block;width:200px;height:200px;background:white}
+.r7qr span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:4px 10px;background:white;color:black;border:2px solid black;font-weight:800;letter-spacing:.14em}
+.r7key{overflow-wrap:anywhere}
+.r7codes{margin:0;padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;list-style:none;background:var(--surface);border:1px solid var(--hair)}
+.r7row{display:flex;gap:8px}
+.r7row .btn{flex:1}
+.r7dl{margin:12px 0 0}
+.r7dl dt{font-weight:700;padding-top:10px;border-top:1px solid var(--hair)}
+.r7dl dd{margin:2px 0 10px}
+
+/* part B: warning bar, You, sheets */
+.r7bar{padding:8px 16px;border-bottom:2px solid var(--problem);background:var(--surface);color:var(--ink);font-weight:600;text-align:center}
+.r7you{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}
+.r7you small{display:block;font-size:14px;font-weight:400}
+.sheet .r7in{display:flex}
+.sheet .r7in .field{flex:1;min-width:0;min-height:48px;font-size:17px}
+.sheet .r7sheet{display:flex;flex-direction:column;gap:12px}
+.r7sheet .btn.full{min-height:48px}
+.r7count{margin:0;font-size:22px;font-weight:600}
+.sheet-body>p+.r7sheet{margin-top:12px}
+.menu-item .r7you{padding:6px 0}
+.r7cover .more{border-top:1px solid var(--hair)}
+.r7codes+.r7row{margin-top:12px}

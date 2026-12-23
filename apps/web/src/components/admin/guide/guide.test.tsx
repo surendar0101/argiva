@@ -25,8 +25,8 @@ describe('the steps for each role', () => {
       [
         'Create a silver category',
         'Set rounding',
-        'Try the playground',
-        'Try products in the playground',
+        'Try Practice',
+        'Try products in Practice',
         'Add your first product',
         'Change prices after a rate change',
         'Add photos to a product',
@@ -37,15 +37,15 @@ describe('the steps for each role', () => {
       'manager',
       [
         'Ask for a silver category',
-        'Try the playground',
-        'Try products in the playground',
+        'Try Practice',
+        'Try products in Practice',
         'Add your first product',
         'Change prices after a rate change',
         'Add photos to a product',
         'Publish a product',
       ],
     ],
-    ['catalog_editor', ['Try the playground', 'Try products in the playground', 'Add your first product', 'Add photos to a product']],
+    ['catalog_editor', ['Try Practice', 'Try products in Practice', 'Add your first product', 'Add photos to a product']],
   ] as const)('%s sees only what the role allows', (role, titles) => {
     expect(guideSteps(data(role)).map((step) => step.title)).toEqual(titles);
   });
@@ -69,11 +69,11 @@ describe('the steps for each role', () => {
     ]);
   });
 
-  it('explains the three steps and points to the playground for trying them', () => {
+  it('explains the three steps and points to Practice for trying them', () => {
     const step = guideSteps(data('manager')).find((one) => one.id === 'change-prices')!;
     expect(step.text).toMatch(/review/i);
     expect(step.text).toMatch(/Owner/);
-    expect(step.text).toMatch(/playground/);
+    expect(step.text).toMatch(/in Practice first/);
     expect(step.linkLabel).toBe('Open Prices');
   });
 
@@ -100,7 +100,7 @@ describe('the steps for each role', () => {
 
 const action = () => vi.fn().mockResolvedValue({ status: 'success', message: 'Done.' });
 
-describe('the guide on Home', () => {
+describe('the guide on Today', () => {
   beforeEach(() => window.localStorage.clear());
   afterEach(cleanup);
 
@@ -115,7 +115,7 @@ describe('the guide on Home', () => {
     expect(screen.getByText('1 of 8 steps done.')).toBeInTheDocument();
     expect(items()[0]).toHaveTextContent(/Done.*Create a silver category/);
     expect(items()[1]).toHaveTextContent(/To do.*Set rounding/);
-    expect(items()[2]).toHaveTextContent(/To do.*Try the playground.*this device/);
+    expect(items()[2]).toHaveTextContent(/To do.*Try Practice.*this device/);
   });
 
   it('ticks the playground only for this person, from this device', () => {
@@ -133,7 +133,7 @@ describe('the guide on Home', () => {
     markTriedProducts(window.localStorage, 'me');
     render(panel());
     expect(items()[2]).toHaveTextContent('To do');
-    expect(items()[3]).toHaveTextContent(/Done.*Try products in the playground/);
+    expect(items()[3]).toHaveTextContent(/Done.*Try products in Practice/);
   });
 
   it('says when all are done', () => {
@@ -169,11 +169,11 @@ describe('the guide on Home', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong.');
   });
 
-  it('can be replayed from Help, with a way to Home', async () => {
+  it('can be replayed from Help, with a way to Today', async () => {
     const show = action();
     render(<ShowGuide show={show} />);
     await userEvent.click(screen.getByRole('button', { name: 'Show the getting-started guide again' }));
-    expect(await screen.findByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/admin');
+    expect(await screen.findByRole('link', { name: 'Go to Today' })).toHaveAttribute('href', '/admin');
     expect(show).toHaveBeenCalled();
   });
 });

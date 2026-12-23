@@ -1,7 +1,7 @@
 /** Step 3, as both the real screen and the practice one show it. Nothing here reaches the server. */
 import { can, mayClearPrice, mayEditDetails } from '@argiva/domain';
 import type { ReactNode } from 'react';
-import { PIECE_STATE_LABELS, sizeName } from '../../../lib/product-labels';
+import { PIECE_STATE_LABELS, sizeName, PIECE_STATE_TONES } from '../../../lib/product-labels';
 import { weightText } from '../../../lib/rupees';
 import type { SizeListView } from '../../../server/admin/lists';
 import type { ProductView } from '../../../server/admin/product-reads';
@@ -105,7 +105,7 @@ export function SizesStep({
                   <ul className={styles.facts}>
                     <li>{sizeLabel.get(piece.sizeId)}</li>
                     <li>{piece.weightCentigrams === null ? 'No weight' : `${weightText(piece.weightCentigrams)} g`}</li>
-                    <li>{PIECE_STATE_LABELS[piece.state]}</li>
+                    <li data-tone={PIECE_STATE_TONES[piece.state]}>{PIECE_STATE_LABELS[piece.state]}</li>
                     <li>{priceText(piece.price)}</li>
                   </ul>
                   {stock ? <PieceMoves action={actions.movePiece} piece={piece} role={role} /> : null}

@@ -13,7 +13,7 @@ import {
   users,
   type UserRole,
 } from '@argiva/db';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { ACTION_KIND } from '../../lib/history-kinds';
 import type { Viewer } from '../auth/guard';
@@ -67,7 +67,20 @@ async function record(
   return row!;
 }
 
+/** The catalogue rows this file makes. Others clear the tables they use, so none may be left. */
+const made = { products: [] as string[], lists: [] as string[], categories: [] as string[] };
+
 afterAll(async () => {
+  if (made.products.length > 0) {
+    await db.delete(catalogPieces).where(inArray(catalogPieces.productId, made.products));
+    await db.delete(catalogProductSizes).where(inArray(catalogProductSizes.productId, made.products));
+    await db.delete(catalogProducts).where(inArray(catalogProducts.id, made.products));
+  }
+  if (made.lists.length > 0) {
+    await db.delete(sizeValues).where(inArray(sizeValues.listId, made.lists));
+    await db.delete(sizeLists).where(inArray(sizeLists.id, made.lists));
+  }
+  if (made.categories.length > 0) await db.delete(categories).where(inArray(categories.id, made.categories));
   await closeDb();
 });
 
@@ -284,11 +297,14 @@ describe('what an entry holds', () => {
     const tag = `${unique()}-${Date.now()}`;
     const [category] = await db.insert(categories).values({ name: `History ${tag}`, slug: `history-${tag}` }).returning();
     const [list] = await db.insert(sizeLists).values({ name: `History sizes ${tag}` }).returning();
+    made.categories.push(category!.id);
+    made.lists.push(list!.id);
     const [value] = await db.insert(sizeValues).values({ listId: list!.id, label: '14', position: 0 }).returning();
     const [product] = await db
       .insert(catalogProducts)
       .values({ name: `History kada ${tag}`, code: `HK-${tag}`, categoryId: category!.id, tracking: 'piece', method: 'piece_rate', purity: '92.5', finish: 'plain', sizeListId: list!.id })
       .returning();
+    made.products.push(product!.id);
     const [size] = await db.insert(catalogProductSizes).values({ productId: product!.id, sizeValueId: value!.id }).returning();
     const [piece] = await db
       .insert(catalogPieces)

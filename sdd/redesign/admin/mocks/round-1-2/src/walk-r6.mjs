@@ -174,9 +174,11 @@ export async function r6walk({ pg, f, frame, tag, ok, shot }) {
   await net('offline'); ok((await status()).startsWith('Offline. This is from ') && await tool('In a list').getAttribute('aria-disabled') === 'true' && await f.locator('.r6name').count() === 1, `${tag} r6 v-08 offline: page stays, server tools off`); await shot('r6-v08-offline');
   await net('online'); await closeP(); await net('offline');
   ok(await prevBtn().getAttribute('aria-disabled') === 'true' && await prevBtn().getAttribute('title') === 'Needs a connection', `${tag} r6 v-08 offline, not open yet: Preview disabled`);
+  const cover = () => f.locator('.r7cover'); /* Round 7: every ended sign-in is this one cover */
+  const signin7 = async () => { await f.locator('.r7cover [data-act="r7-fill"]').click(); await f.locator('.r7cover [data-act="r7-cgo"]').click(); };
   await net('online'); await preview(); await st('signout');
-  ok((await shop()).includes('You are signed out. Sign in to see this preview.') && !(await shop()).includes('Toe ring') && await band() === 'Preview.', `${tag} r6 v-08 signed out: page cleared`); await chrome('v-08 signed out'); await shot('r6-v08-signedout');
-  await f.locator('.r6shop').getByRole('button', { name: 'Sign in', exact: true }).click(); ok((await shop()).includes('Toe ring pair'), `${tag} r6 v-08 sign in comes back to this preview`);
+  ok((await txt(cover())).includes('You are signed out') && await f.locator('.r6shop').count() === 0 && !(await txt(f)).includes('Toe ring'), `${tag} r6 v-08 signed out: page cleared`); await shot('r6-v08-signedout');
+  await signin7(); ok((await shop()).includes('Toe ring pair'), `${tag} r6 v-08 sign in comes back to this preview`);
 
   // ============ v-09: meanwhile, and not found ============
   await st('published'); ok(await band() === 'Preview. This product is live: customers see this page now.' && (await status()).startsWith('Updated '), `${tag} r6 v-09 published meanwhile`);

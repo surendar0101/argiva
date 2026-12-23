@@ -9,7 +9,7 @@ export interface GuideStep {
   text: string;
   href: string;
   linkLabel: string;
-  /** `device…`: only this device knows, because the playground sends nothing to the server. */
+  /** `device…`: only this device knows, because Practice sends nothing to the server. */
   done: boolean | 'device' | 'device-products';
 }
 
@@ -44,16 +44,16 @@ export function guideSteps({ role, categoryDone, roundingDone, productDone, phot
     {
       id: 'playground',
       needs: 'pricing.view',
-      title: 'Try the playground',
+      title: 'Try Practice',
       text: 'Practise with made-up prices; nothing there changes the shop. This is ticked on this device once you change something there.',
       href: '/admin/playground',
-      linkLabel: 'Open the playground',
+      linkLabel: 'Open Practice',
       done: 'device',
     },
     {
       id: 'practice-products',
       needs: 'products.view',
-      title: 'Try products in the playground',
+      title: 'Try products in Practice',
       text: 'Enter, stock, add photos to and publish made-up products before doing it for real. Photos you add there stay on your device. This is ticked on this device once you change something there.',
       href: '/admin/playground?tab=products',
       linkLabel: 'Practise with products',
@@ -74,7 +74,7 @@ export function guideSteps({ role, categoryDone, roundingDone, productDone, phot
       title: 'Change prices after a rate change',
       text: `Saving a new silver rate or charge changes no saved price. Review the prices that no longer match, tick them and publish${
         asks ? '; they go to the Owner to approve' : ''
-      }. Try it in the playground first. This is ticked on this device once you change something in the products playground.`,
+      }. Try it in Practice first. This is ticked on this device once you change a product there.`,
       href: '/admin/prices',
       linkLabel: 'Open Prices',
       done: 'device-products',

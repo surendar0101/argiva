@@ -3,14 +3,12 @@ import {
   catalogPieces,
   catalogProducts,
   catalogProductSizes,
-  categories,
   chargeTemplates,
   occasions,
   silverCategories,
   sizeLists,
   sizeValues,
 } from '@argiva/db';
-import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import { readdirSync } from 'node:fs';
@@ -26,8 +24,10 @@ import {
   signInWithoutCode,
   submitSignIn,
   test,
+  violationsOn,
 } from './admin-fixtures';
 import { addOwnPerson } from './test-people';
+import { shopCategory } from './product-seed';
 
 // Entrance animations fade text in, which would be measured as low contrast.
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -66,7 +66,8 @@ test('the list of screens checked here is every admin page', () => {
   const root = fileURLToPath(new URL('../src/app/admin', import.meta.url));
   const pages = readdirSync(root, { recursive: true, encoding: 'utf8' })
     .filter((file) => file === 'page.tsx' || file.endsWith('/page.tsx'))
-    .map((file) => file.replace(/\/?page\.tsx$/, ''));
+    // A route group such as "(signed-in)" is not part of the address.
+    .map((file) => file.replace(/\([^)]*\)\//g, '').replace(/\/?page\.tsx$/, ''));
   expect(pages.sort()).toEqual([...SCREENS].sort());
 });
 
@@ -78,7 +79,7 @@ async function check(page: Page, title: string) {
   await page.evaluate(async () => {
     await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
   });
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  const violations = await violationsOn(page);
   expect(
     violations.map((violation) => ({ rule: violation.id, elements: violation.nodes.map((node) => node.target.join(' ')) })),
     title,
@@ -144,7 +145,7 @@ test("the Owner's screens", async ({ page, db, openBrowser }) => {
   await check(asking, 'Add a category');
 
   await signIn(page, owner);
-  await check(page, 'Home');
+  await check(page, 'Today');
   await visit(page, '/admin/categories', 'Categories');
   await visit(page, `/admin/categories/${category!.id}`, category!.name);
   await visit(page, '/admin/categories/new', 'Add a category');
@@ -154,12 +155,12 @@ test("the Owner's screens", async ({ page, db, openBrowser }) => {
   await visit(page, '/admin/prices', 'Prices');
   await visit(page, '/admin/prices?tab=many', 'Prices');
   await visit(page, '/admin/settings', 'Settings');
-  await visit(page, '/admin/playground', 'Playground (practice)');
+  await visit(page, '/admin/playground', 'Practice');
   // Every view of practice products.
-  await visit(page, '/admin/playground?tab=products', 'Playground (practice)');
+  await visit(page, '/admin/playground?tab=products', 'Practice');
   const press = async (name: string | RegExp) => {
     await page.getByRole('button', { name }).first().click();
-    await check(page, 'Playground (practice)');
+    await check(page, 'Practice');
   };
   await page.getByText(/can and cannot do$/).click();
   await press('Practice kada');
@@ -167,17 +168,17 @@ test("the Owner's screens", async ({ page, db, openBrowser }) => {
   await press('3 Sizes and pieces');
   await press('4 Price');
   await press('5 Check and publish');
-  await press('Lists');
+  await press('Size lists and tags');
   await press('Silver and settings');
   await page.getByText('Add a practice silver category').click();
-  await check(page, 'Playground (practice)');
+  await check(page, 'Practice');
   await press(/^Approvals/);
   await press('Products');
   await press('New practice product');
   await visit(page, '/admin/help', 'Help');
   await visit(page, '/admin/history', 'History');
   await openForm(page, '/admin/staff', 'Add person');
-  await check(page, 'Staff');
+  await check(page, 'People');
   await visit(page, '/admin/no-such-page', 'Page not found');
 });
 
@@ -185,7 +186,7 @@ test('the product and list screens', async ({ page, db }) => {
   test.slow();
   const owner = await addOwnPerson(db, 'owner');
   const tag = owner.id.slice(0, 8);
-  const [category] = await db.select().from(categories).limit(1);
+  const category = await shopCategory(db);
   const lines = [{ id: 'm', name: 'Making charge', basis: 'per_gram' as const, value: 2000, customerVisible: true }];
   const [silver] = await db
     .insert(silverCategories)
@@ -199,7 +200,7 @@ test('the product and list screens', async ({ page, db }) => {
     .values({
       name: `Shown kada ${tag}`,
       code: `SK-${tag}`.toUpperCase(),
-      categoryId: category!.id,
+      categoryId: category.id,
       tracking: 'piece',
       method: 'calculator',
       silverCategoryId: silver!.id,
@@ -213,8 +214,8 @@ test('the product and list screens', async ({ page, db }) => {
 
   await signIn(page, owner);
   // With this product, Home has a draft, something waiting for a price and low stock.
-  await check(page, 'Home');
-  await visit(page, '/admin/lists', 'Lists');
+  await check(page, 'Today');
+  await visit(page, '/admin/lists', 'Size lists and tags');
   await visit(page, '/admin/products', 'Products');
   await visit(page, '/admin/products/new', 'Add a product');
   for (const step of ['', '/photos', '/sizes', '/price', '/check']) {
@@ -233,7 +234,7 @@ test('what other roles see: a waiting request, read-only pages and a refusal', a
     .values({ name: `Read only ${editor.id.slice(0, 8)}`, ratePaisePerGram: 10000, purity: '92.5', finish: 'plain', lines: [] })
     .returning();
   await signIn(page, editor);
-  await check(page, 'Home');
+  await check(page, 'Today');
   await visit(page, `/admin/categories/${category!.id}`, category!.name);
   await visit(page, '/admin/staff', 'You cannot open this page');
   await visit(page, '/admin/history', 'You cannot open this page');
@@ -249,13 +250,13 @@ test('product screens with a price waiting, and as a Catalog Editor sees a live 
   const owner = await addOwnPerson(db, 'owner');
   const editor = await addOwnPerson(db, 'catalog_editor');
   const tag = manager.id.slice(0, 8);
-  const [category] = await db.select().from(categories).limit(1);
+  const category = await shopCategory(db);
   const [product] = await db
     .insert(catalogProducts)
     .values({
       name: `Waiting ring ${tag}`,
       code: `WR-${tag}`.toUpperCase(),
-      categoryId: category!.id,
+      categoryId: category.id,
       tracking: 'count',
       method: 'piece_rate',
       purity: '92.5',
@@ -276,7 +277,7 @@ test('product screens with a price waiting, and as a Catalog Editor sees a live 
   await theirs.emulateMedia({ reducedMotion: 'reduce' });
   await signIn(theirs, owner);
   await expect(theirs.getByRole('listitem').filter({ hasText: `Product code ${product!.code}` })).toBeVisible();
-  await check(theirs, 'Home');
+  await check(theirs, 'Today');
   await visit(theirs, `${path}/price`, product!.name);
 
   await db.update(catalogProducts).set({ state: 'published' }).where(eq(catalogProducts.id, product!.id));
@@ -291,13 +292,13 @@ test('the price step with offer forms open, a saved offer, and as a Catalog Edit
   const owner = await addOwnPerson(db, 'owner');
   const editor = await addOwnPerson(db, 'catalog_editor');
   const tag = owner.id.slice(0, 8);
-  const [category] = await db.select().from(categories).limit(1);
+  const category = await shopCategory(db);
   const [product] = await db
     .insert(catalogProducts)
     .values({
       name: `Offer ring ${tag}`,
       code: `OR-${tag}`.toUpperCase(),
-      categoryId: category!.id,
+      categoryId: category.id,
       tracking: 'count',
       method: 'piece_rate',
       purity: '92.5',

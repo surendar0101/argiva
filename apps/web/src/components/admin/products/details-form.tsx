@@ -247,7 +247,7 @@ export function DetailsForm({
         <SelectField
           name="sizeListId"
           label="Size list"
-          hint="Which set of sizes it comes in. Lists are made on the Lists screen. You tick the sizes in the next step."
+          hint="Which set of sizes it comes in. Size lists are made on the Size lists and tags screen. You tick the sizes in the next step."
           defaultValue={initial?.sizeListId ?? ''}
         >
           <option value="">One size</option>
@@ -260,7 +260,7 @@ export function DetailsForm({
         <CheckboxField name="soldAsPair" label="Sold as a pair" hint="Tick for anklets and other things sold two at a time." defaultChecked={initial?.soldAsPair ?? false} />
         <fieldset className={styles.line}>
           <legend>Occasions</legend>
-          {occasions.length === 0 ? <p>None yet. Add them on the Lists screen.</p> : null}
+          {occasions.length === 0 ? <p>None yet. Add them on the Size lists and tags screen.</p> : null}
           {occasions.map((item) => (
             <CheckboxField
               key={item.id}
@@ -273,7 +273,7 @@ export function DetailsForm({
         </fieldset>
         <fieldset className={styles.line}>
           <legend>Styles</legend>
-          {styleChoices.length === 0 ? <p>None yet. Add them on the Lists screen.</p> : null}
+          {styleChoices.length === 0 ? <p>None yet. Add them on the Size lists and tags screen.</p> : null}
           {styleChoices.map((item) => (
             <CheckboxField
               key={item.id}
@@ -305,7 +305,7 @@ export function DetailsForm({
         <Field
           name="lowStockLimit"
           label="Low-stock limit"
-          hint="Warn when this many or fewer are left. Leave empty to use the overall limit from the Lists screen."
+          hint="Warn when this many or fewer are left. Leave empty to use the overall limit from the Size lists and tags screen."
           defaultValue={initial?.lowStockLimit ?? ''}
           inputMode="numeric"
           autoComplete="off"

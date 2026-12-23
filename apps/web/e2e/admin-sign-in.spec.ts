@@ -2,7 +2,7 @@
 import { sessions, silverCategories, users } from '@argiva/db';
 import { base32 } from '@better-auth/utils/base32';
 import { eq } from 'drizzle-orm';
-import { alertMessage, enterCode, expect, heading, openForm, signIn, signInWithoutCode, submitSignIn, test } from './admin-fixtures';
+import { alertMessage, enterCode, expect, heading, openForm, signIn, signInWithoutCode, submitSignIn, test, signOut } from './admin-fixtures';
 import { addOwnPerson, codeFor } from './test-people';
 
 const SIGN_IN = /\/admin\/sign-in$/;
@@ -25,9 +25,9 @@ test('the Owner signs in with password and authenticator code, and signs out', a
   await expect(page).toHaveURL(/\/admin\/code$/);
 
   await enterCode(page, await codeFor(owner.secret!));
-  await expect(heading(page, 'Home')).toBeVisible();
+  await expect(heading(page, 'Today')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
   await expect(page).toHaveURL(SIGN_IN);
   await page.goBack();
   await page.goto('/admin');
@@ -72,7 +72,7 @@ test('a temporary password must be changed, then the Manager sets up an authenti
   await theirs.getByLabel('I have saved my backup codes').check();
   await theirs.getByLabel('6-digit code').fill(await codeFor(base32.decode(key.replaceAll(' ', ''))));
   await theirs.getByRole('button', { name: 'Finish set-up' }).click();
-  await expect(heading(theirs, 'Home')).toBeVisible();
+  await expect(heading(theirs, 'Today')).toBeVisible();
 
   const [stored] = await db.select().from(users).where(eq(users.email, email));
   expect(stored).toMatchObject({ role: 'manager', mustChangePassword: false });
@@ -95,7 +95,7 @@ test('after 30 idle minutes the next page asks to sign in again', async ({ page,
   expect(minutes).toBeLessThan(31);
 
   await page.goto('/admin/staff');
-  await expect(heading(page, 'Staff')).toBeVisible();
+  await expect(heading(page, 'People')).toBeVisible();
 
   // As if those 30 minutes had passed.
   await db.update(sessions).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(sessions.userId, owner.id));
