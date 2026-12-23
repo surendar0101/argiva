@@ -29,7 +29,8 @@ export async function bumpProduct(
  *
  * Changes that reprice many products at once (a silver rate, charges, GST or settings, publishing a
  * price review) do not call this: it would put them all at the top of the list and bury what people
- * were working on.
+ * were working on. The same goes for approving requests for several products in one go, because a
+ * Manager's price review arrives as many requests; approving requests for one product does call it.
  */
 export async function touchProduct(tx: AuditTransaction, productId: string, actorId: string): Promise<void> {
   await tx.update(catalogProducts).set({ updatedAt: sql`now()`, updatedBy: actorId }).where(eq(catalogProducts.id, productId));

@@ -33,7 +33,7 @@ import {
   type SavedPrice,
   type Tracking,
 } from '@argiva/domain';
-import { and, asc, desc, eq, inArray, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { smallPhoto, type ShownPhoto } from '../../lib/photo-files';
@@ -76,7 +76,9 @@ export interface ListRow {
   categoryName: string;
   state: ProductState;
   needsPrice: boolean;
-  /** The lowest price waiting for the Owner; null for a role that may not set prices. */
+  /** A price request is waiting on this product; false for a role that may not set prices. */
+  waiting: boolean;
+  /** The lowest price waiting for the Owner; null for a role that may not set prices, or if it cannot be read. */
   waitingPaise: number | null;
   /** This person asked for one of the waiting prices; false for a role that may not set prices. */
   waitingMine: boolean;
@@ -110,7 +112,8 @@ const querySchema = z.object({
   q: z.string().trim().max(MAX_NAME_LENGTH).regex(PLAIN_TEXT).optional(),
   chip: z.enum(CHIPS),
   sort: z.enum(['changed', 'name', 'price', 'stock']),
-  categoryIds: z.array(z.uuid()).max(100),
+  // `guid`, because the seeded categories have ids that `uuid` refuses.
+  categoryIds: z.array(z.guid()).max(100),
   silver: z.array(z.object({ purity: z.enum(purityGradeEnum), finish: z.enum(finishTypeEnum) })).max(20),
   method: z.enum(['calculator', 'piece_rate']).optional(),
   noPhoto: z.boolean(),
@@ -179,7 +182,8 @@ function chipCondition(chip: ListChip, onOffer: string[]): SQL {
     case 'waiting':
       return and(notArchived, waiting)!;
     case 'on_offer':
-      return onOffer.length ? inArray(catalogProducts.id, onOffer) : sql`false`;
+      // One array, not a parameter for each id: there can be thousands.
+      return onOffer.length ? sql`${catalogProducts.id} = any(${`{${onOffer.join(',')}}`}::uuid[])` : sql`false`;
   }
 }
 
@@ -234,7 +238,7 @@ interface Cursor {
   id: string;
 }
 
-const cursorSchema = z.tuple([z.number().int(), z.string(), z.uuid()]);
+const cursorSchema = z.tuple([z.number().int(), z.string(), z.guid()]);
 
 function mark(body: string, query: Query): string {
   const { q, chip, sort, categoryIds, silver, method, noPhoto } = query;
@@ -301,41 +305,70 @@ function offerOfRow(items: Item[], today: string): ListRow['offer'] {
   return null;
 }
 
-/** The products, not archived, on which an offer is running today. */
-async function productsOnOffer(db: Reader, today: string): Promise<string[]> {
+/**
+ * The products of this search and these filters, not archived, on which an offer is running today.
+ * The database keeps only the items with an offer that is not removed and runs today, and sends only
+ * what `activeOffer` needs to decide whether it lowers the price.
+ */
+async function productsOnOffer(db: Reader, today: string, query: Query): Promise<string[]> {
   const productOffer = alias(catalogOffers, 'product_offer');
   const sizeOffer = alias(catalogOffers, 'size_offer');
   const pieceOffer = alias(catalogOffers, 'piece_offer');
+  // An offer that does not run today is never chosen, so leaving it out of the join changes nothing.
+  const running = (offer: typeof productOffer | typeof sizeOffer | typeof pieceOffer) =>
+    and(
+      or(isNotNull(offer.percentBasisPoints), isNotNull(offer.priceBeforeGstPaise)),
+      or(isNull(offer.startsOn), lte(offer.startsOn, today)),
+      or(isNull(offer.endsOn), gte(offer.endsOn, today)),
+    );
+  const columns = (offer: typeof productOffer | typeof sizeOffer | typeof pieceOffer) => ({
+    // First, and never null: Drizzle drops a joined object whose first column is null.
+    id: offer.id,
+    percentBasisPoints: offer.percentBasisPoints,
+    priceBeforeGstPaise: offer.priceBeforeGstPaise,
+    startsOn: offer.startsOn,
+    endsOn: offer.endsOn,
+  });
+  // The price is the piece's for a product tracked by piece, else the size's.
+  const price = <K extends 'priceBeforeGstPaise' | 'priceFinalPaise' | 'priceHandSet' | 'priceInput'>(column: K) =>
+    sql`case when ${byPiece} then ${catalogPieces[column]} else ${catalogProductSizes[column]} end`.mapWith(
+      catalogProductSizes[column],
+    );
   const rows = await db
     .select({
       id: catalogProducts.id,
-      size: catalogProductSizes,
-      piece: catalogPieces,
-      tracking: catalogProducts.tracking,
-      productOffer,
-      sizeOffer,
-      pieceOffer,
+      priceBeforeGstPaise: price('priceBeforeGstPaise'),
+      priceFinalPaise: price('priceFinalPaise'),
+      priceHandSet: price('priceHandSet'),
+      priceInput: price('priceInput'),
+      productOffer: columns(productOffer),
+      sizeOffer: columns(sizeOffer),
+      pieceOffer: columns(pieceOffer),
     })
     .from(catalogProducts)
+    .innerJoin(categories, eq(categories.id, catalogProducts.categoryId))
+    .leftJoin(silverCategories, eq(silverCategories.id, catalogProducts.silverCategoryId))
     .innerJoin(catalogProductSizes, eq(catalogProductSizes.productId, catalogProducts.id))
     .leftJoin(
       catalogPieces,
       and(byPiece, eq(catalogPieces.sizeId, catalogProductSizes.id), inArray(catalogPieces.state, ['waiting_price', 'available'])),
     )
-    .leftJoin(productOffer, eq(productOffer.productId, catalogProducts.id))
-    .leftJoin(sizeOffer, eq(sizeOffer.sizeId, catalogProductSizes.id))
-    .leftJoin(pieceOffer, eq(pieceOffer.pieceId, catalogPieces.id))
+    .leftJoin(productOffer, and(eq(productOffer.productId, catalogProducts.id), running(productOffer)))
+    .leftJoin(sizeOffer, and(eq(sizeOffer.sizeId, catalogProductSizes.id), running(sizeOffer)))
+    .leftJoin(pieceOffer, and(eq(pieceOffer.pieceId, catalogPieces.id), running(pieceOffer)))
     .where(
       and(
         notArchived,
+        filters(query),
         sql`case when ${byPiece} then ${catalogPieces.priceInput} else ${catalogProductSizes.priceInput} end is not null`,
         sql`coalesce(${productOffer.id}, ${sizeOffer.id}, ${pieceOffer.id}) is not null`,
       ),
     );
   const found = new Set<string>();
   for (const row of rows) {
+    if (found.has(row.id)) continue;
     const item: Item = {
-      price: savedPriceOf(row.tracking === 'piece' ? row.piece! : row.size),
+      price: savedPriceOf(row),
       offers: { product: offerOf(row.productOffer), size: offerOf(row.sizeOffer), piece: offerOf(row.pieceOffer) },
     };
     if (lower(item, today)) found.add(row.id);
@@ -400,7 +433,9 @@ export async function listProductPage(
     const search: Query = { ...asked, chip };
     const after = readCursor(query.after, search);
     const today = indiaDate(deps.now?.() ?? new Date());
-    const onOffer = chip === 'on_offer' ? await productsOnOffer(db, today) : [];
+    const onOffer = chip === 'on_offer' ? await productsOnOffer(db, today, search) : [];
+    // Those are already searched and filtered, so their number is the total and is not asked again.
+    const known = chip === 'on_offer' ? onOffer.length : null;
     const matching = and(chipCondition(chip, onOffer), filters(search));
 
     const [key, type] = {
@@ -441,7 +476,7 @@ export async function listProductPage(
           from ${catalogPhotos}
           where ${catalogPhotos.productId} = ${catalogProducts.id} and ${catalogPhotos.pieceId} is null
           order by ${catalogPhotos.position}, ${catalogPhotos.createdAt} limit 1)`,
-        total: sql<number>`(${count()})`,
+        total: known === null ? sql<number>`(${count()})` : sql<number>`${known}::int`,
         key: sql<string>`(${key})::text`,
         rank: rank ? sql<number>`${rank}` : sql<number>`0`,
       })
@@ -458,7 +493,7 @@ export async function listProductPage(
     const last = shown.at(-1);
     const next = found.length > PAGE_SIZE && last ? writeCursor({ rank: last.rank, key: last.key, id: last.product.id }, search) : null;
     // Each row carries the total; an empty page after the first has to ask for it.
-    const total = found[0]?.total ?? (after ? (await count())[0]!.total : 0);
+    const total = found[0]?.total ?? known ?? (after ? (await count())[0]!.total : 0);
     if (!shown.length) return { ok: true, rows: [], next, total };
 
     const { sizes, pieces, requests } = await partsOf(db, shown.map((row) => row.product.id), role);
@@ -493,10 +528,12 @@ export async function listProductPage(
         const price = request.status === 'pending' ? requestedPrice(request.after) : null;
         return price ? [{ finalPaise: price.finalPaise, by: request.requestedBy }] : [];
       });
+      // Nobody can price a piece that was sold or withdrawn, so there is nothing to do about it.
+      const gone = new Set(ownPieces.flatMap(({ piece }) => (piece.state === 'sold' || piece.state === 'withdrawn' ? [piece.id] : [])));
       const sentBack =
         changeMode(actorRole) === 'request' &&
         own.some((request) => {
-          if (request.status !== 'rejected' || request.requestedBy !== viewer.id) return false;
+          if (request.status !== 'rejected' || request.requestedBy !== viewer.id || gone.has(request.targetId!)) return false;
           const priced = pricedAt.get(request.targetId!);
           return !priced || priced <= request.decidedAt!;
         });
@@ -512,6 +549,8 @@ export async function listProductPage(
           ownSizes.map(({ size }) => size.priceInput !== null),
           pieceStates,
         ),
+        // As the `waiting` chip: any pending request, whether or not its amount can be read.
+        waiting: own.some((request) => request.status === 'pending'),
         waitingPaise: asked.length ? Math.min(...asked.map((one) => one.finalPaise)) : null,
         waitingMine: asked.some((one) => one.by === viewer.id),
         sentBack,
@@ -555,7 +594,7 @@ export async function countProducts(
   if (!parsed.success) return refuse('invalid_details');
 
   return readFor<Counted>(deps, viewer, 'products.view', async (db, role) => {
-    const onOffer = await productsOnOffer(db, indiaDate(deps.now?.() ?? new Date()));
+    const onOffer = await productsOnOffer(db, indiaDate(deps.now?.() ?? new Date()), parsed.data);
     const fields = Object.fromEntries(
       CHIPS.map((chip) => [chip, sql<number>`(count(*) filter (where ${chipCondition(chip, onOffer)}))::int`]),
     ) as Record<ListChip, SQL<number>>;
@@ -572,8 +611,9 @@ export async function countProducts(
 }
 
 /**
- * The product a typed or scanned code belongs to: a piece code first, then a product code. Only a
- * whole code matches. An archived product is named too, so the same thing is not added twice.
+ * The product a typed or scanned code belongs to: one that is not archived before one that is, then
+ * a piece code before a product code. Only a whole code matches. An archived product is named too, so
+ * the same thing is not added twice.
  */
 export async function findPiece(
   viewer: Viewer,
@@ -598,7 +638,8 @@ export async function findPiece(
       .from(catalogProducts)
       .where(sql`lower(${catalogProducts.code}) = lower(${code})`);
     const rows = await piece.unionAll(product);
-    const match = rows.find((row) => row.pieceId) ?? rows[0];
+    const behind = (row: (typeof rows)[number]) => (row.state === 'archived' ? 2 : 0) + (row.pieceId ? 0 : 1);
+    const match = rows.sort((a, b) => behind(a) - behind(b))[0];
     return {
       ok: true,
       found: match ? { productId: match.productId, pieceId: match.pieceId, archived: match.state === 'archived' } : null,

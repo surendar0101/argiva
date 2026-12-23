@@ -530,7 +530,11 @@ export const catalogProducts = pgTable(
     updatedAt: timestampTz('updated_at').defaultNow().notNull(),
     publishedAt: timestampTz('published_at'),
     publishedBy: uuid('published_by').references(() => users.id),
-    /** Who made the latest change that raised `version`; empty on a product not changed since this was recorded. */
+    /**
+     * Who last changed the product or one of its prices, offers, quantities or pieces; empty on a
+     * product not changed since this was recorded. Not every such change raises `version`, so this
+     * must not be used to name who raised it.
+     */
     updatedBy: uuid('updated_by'),
     /** The state an archived product was in, so an Undo can put it back. */
     archivedFrom: text('archived_from', { enum: ['draft', 'published'] }),

@@ -253,6 +253,45 @@ describe('a change to one size, piece or offer', () => {
     await names(product.id, second, async () => expect(ok(await decideRequests(second, [asked], 'approve')).done).toBe(1));
   });
 
+  describe('several requests approved together', () => {
+    /** A counted product with two sizes, and a Manager's new price asked for each. */
+    async function askedTwice() {
+      const { product, size } = await f.withSize(f.draft({ tracking: 'count', sizeListId: f.listId }), {
+        sizeValueId: f.size12,
+        quantity: 3,
+      });
+      const other = await f.addSize(product.id, { sizeValueId: f.size14, quantity: 3 });
+      const requests: string[] = [];
+      for (const one of [size, other]) {
+        ok(await savePrice(f.owner, price(one.id, 1, 10000)));
+        const version = (await f.size(one.id)).priceVersion;
+        requests.push(await requested(savePrice(f.manager, price(one.id, version, 20000))));
+      }
+      return { product, requests };
+    }
+    const approve = async (ids: string[]) => expect(ok(await decideRequests(f.owner, ids, 'approve')).done).toBe(ids.length);
+
+    it('records the approver when they are all for one product', async () => {
+      const { product, requests } = await askedTwice();
+      const offer = await requested(saveOffer(f.manager, offerOn(product.id, 0, 500)));
+      await names(product.id, f.owner, () => approve([...requests, offer]));
+    });
+
+    it('records the approver for a single request', async () => {
+      const { product, requests } = await askedTwice();
+      await names(product.id, f.owner, () => approve([requests[0]!]));
+    });
+
+    it('records nothing when they are for several products, and still approves them all', async () => {
+      const first = await askedTwice();
+      const second = await askedTwice();
+      await forget(second.product.id);
+      await names(first.product.id, null, () => approve([...first.requests, ...second.requests]));
+      expect(await f.product(second.product.id)).toMatchObject({ updatedBy: null, updatedAt: LONG_AGO });
+      for (const id of [...first.requests, ...second.requests]) expect((await f.request(id)).status).toBe('approved');
+    });
+  });
+
   it('records a quantity change, and nothing for one refused or unchanged', async () => {
     const { product, size } = await counted(3);
     const set = (quantity: number, expectedVersion: number) => setQuantity(f.editor, { sizeId: size.id, expectedVersion, quantity });

@@ -7,6 +7,7 @@ import {
   catalogPieces,
   catalogProducts,
   catalogProductSizes,
+  categories,
   changeRequests,
   stockSettings,
 } from '@argiva/db';
@@ -564,6 +565,210 @@ describe('waiting prices and roles', () => {
     }
     expect((await rowFor(product.id, f.owner)).waitingPaise).toBe(40000);
     expect((await counts()).waiting).toBe(1);
+  });
+});
+
+describe('a category with an id as the seed gives it', () => {
+  // Not a version-4 uuid, like the categories in packages/db/src/seed.ts.
+  const SEEDED = '10000000-0000-0000-0000-0000000000f1';
+  it('filters the list and the counts', async () => {
+    await db.insert(categories).values({ id: SEEDED, name: 'list-seeded', slug: 'list-seeded' });
+    try {
+      const mine = await add({ categoryId: SEEDED });
+      await add();
+      expect(codes(await rowsOf({ categoryIds: [SEEDED] }))).toEqual([mine.code]);
+      expect(await counts({ categoryIds: [SEEDED] })).toMatchObject({ all: 1, draft: 1 });
+    } finally {
+      await f.emptyCatalog();
+      await db.delete(categories).where(eq(categories.id, SEEDED));
+    }
+  });
+});
+
+describe('a code that means two things', () => {
+  async function pieceOf(code: string, state: ProductState) {
+    const product = await add({ tracking: 'piece', state });
+    const size = await f.addSize(product.id);
+    const piece = await f.addPiece(product.id, size.id, { code });
+    return { product, piece };
+  }
+
+  it('finds the live product rather than the archived product’s piece', async () => {
+    await pieceOf('DUP-1', 'archived');
+    const live = await add({ code: 'dup-1' });
+    expect(ok(await findPiece(f.owner, 'DUP-1', deps)).found).toEqual({ productId: live.id, pieceId: null, archived: false });
+  });
+
+  it('finds a live piece rather than an archived product', async () => {
+    await add({ code: 'DUP-2', state: 'archived' });
+    const { product, piece } = await pieceOf('DUP-2', 'published');
+    expect(ok(await findPiece(f.owner, 'DUP-2', deps)).found).toEqual({ productId: product.id, pieceId: piece.id, archived: false });
+  });
+
+  it.each(['published', 'archived'] as ProductState[])('finds the piece before the product when both are %s', async (state) => {
+    await add({ code: 'DUP-3', state });
+    const { product, piece } = await pieceOf('DUP-3', state);
+    expect(ok(await findPiece(f.owner, 'DUP-3', deps)).found).toEqual({
+      productId: product.id,
+      pieceId: piece.id,
+      archived: state === 'archived',
+    });
+  });
+});
+
+describe('what was sent back and what waits', () => {
+  const rowFor = async (id: string, viewer: Viewer) => (await rowsOf({}, viewer)).find((row) => row.id === id)!;
+
+  it('forgets a price sent back for a piece that was sold or withdrawn', async () => {
+    const product = await add({ tracking: 'piece' });
+    const size = await f.addSize(product.id);
+    const piece = await f.addPiece(product.id, size.id);
+    await db.insert(changeRequests).values({
+      targetType: 'piece_price',
+      targetId: piece.id,
+      baseVersion: 1,
+      after: { price: savedPrice },
+      requestedBy: f.manager.id,
+      status: 'rejected',
+      decidedAt: new Date(),
+    });
+    for (const [state, sentBack] of [['available', true], ['waiting_price', true], ['sold', false], ['withdrawn', false]] as const) {
+      await db.update(catalogPieces).set({ state }).where(eq(catalogPieces.id, piece.id));
+      expect((await rowFor(product.id, f.manager)).sentBack, state).toBe(sentBack);
+    }
+  });
+
+  it('marks as waiting exactly the rows of the waiting chip, for every tracking and state', async () => {
+    await everyKind();
+    const products = await db.select().from(catalogProducts).orderBy(catalogProducts.code);
+    const sizes = await db.select().from(catalogProductSizes);
+    const pieces = await db.select().from(catalogPieces);
+    const wanted: string[] = [];
+    let asked = 0;
+    for (const [i, product] of products.entries()) {
+      const size = sizes.find((one) => one.productId === product.id);
+      const ownPieces = pieces.filter((one) => one.productId === product.id);
+      const piece = i % 2 && ownPieces.length ? ownPieces[i % ownPieces.length] : undefined;
+      const target = piece ?? size;
+      if (!target) continue;
+      // Some cannot be read, and every seventh was rejected, so nothing waits for it.
+      const status = i % 7 === 0 ? 'rejected' : 'pending';
+      await db.insert(changeRequests).values({
+        targetType: piece ? 'piece_price' : 'size_price',
+        targetId: target.id,
+        baseVersion: 1,
+        after: i % 3 === 0 ? {} : { price: savedPrice },
+        requestedBy: f.manager.id,
+        status,
+        ...(status === 'rejected' ? { decidedAt: new Date() } : {}),
+      });
+      asked += 1;
+      if (status === 'pending' && product.state !== 'archived') wanted.push(product.id);
+    }
+    expect(asked).toBeGreaterThan(50);
+    wanted.sort();
+    for (const viewer of [f.owner, f.manager]) {
+      const all = [...(await rowsOf({}, viewer)), ...(await rowsOf({ chip: 'archived' }, viewer))];
+      expect(all.filter((row) => row.waiting).map((row) => row.id).sort()).toEqual(wanted);
+      expect((await rowsOf({ chip: 'waiting' }, viewer)).map((row) => row.id).sort()).toEqual(wanted);
+      expect((await counts({}, viewer)).waiting).toBe(wanted.length);
+      expect(all.some((row) => row.waiting && row.waitingPaise === null)).toBe(true);
+    }
+    expect((await rowsOf({}, f.editor)).some((row) => row.waiting)).toBe(false);
+  });
+});
+
+/** Products straight into the database, each the same to every filter used with them. */
+async function many(n: number) {
+  return db
+    .insert(catalogProducts)
+    .values(
+      Array.from({ length: n }, (_, i) => ({
+        code: `MANY-${i}`,
+        name: `Ring ${i}`,
+        categoryId: f.categoryId,
+        tracking: 'count' as const,
+        method: 'piece_rate' as const,
+        purity: '92.5' as const,
+        finish: 'plain' as const,
+      })),
+    )
+    .returning({ id: catalogProducts.id });
+}
+
+describe('a cursor from another search', () => {
+  // Every product matches both searches, so a cursor that was wrongly accepted would show rows 51 on.
+  it.each<[string, Partial<ListQuery>]>([
+    ['text', { q: 'Rin' }],
+    ['chip', { chip: 'draft' }],
+    ['category', { categoryIds: ['own'] }],
+    ['silver', { silver: [{ purity: '92.5', finish: 'plain' }] }],
+    ['price method', { method: 'piece_rate' }],
+    ['photo filter', { noPhoto: true }],
+  ])('starts again from the first page when only the %s differs', async (_, change) => {
+    await many(60);
+    const base: Partial<ListQuery> = change.q ? { q: 'Ring' } : {};
+    const other = { ...base, ...change, ...(change.categoryIds ? { categoryIds: [f.categoryId] } : {}) };
+    const after = (await page(base)).next!;
+    const fresh = (await page(other)).rows.map((row) => row.id);
+    expect(fresh).toHaveLength(50);
+    expect((await page({ ...other, after })).rows.map((row) => row.id)).toEqual(fresh);
+  });
+});
+
+describe('the total', () => {
+  it.each(['all', 'on_offer'] as ListChip[])('is right on a later page and on an empty one, for %s', async (chip) => {
+    const made = await many(60);
+    await db.insert(catalogProductSizes).values(made.map(({ id }) => ({ productId: id, quantity: 9, ...priced(20000) })));
+    await db.insert(catalogOffers).values(made.map(({ id }) => ({ productId: id, percentBasisPoints: 500 })));
+    const first = await page({ chip });
+    const second = await page({ chip, after: first.next! });
+    expect([second.rows.length, second.total]).toEqual([10, 60]);
+    // Everything after the first page leaves the list before the next page is asked for.
+    for (const row of second.rows) await db.update(catalogProducts).set({ state: 'archived' }).where(eq(catalogProducts.id, row.id));
+    const empty = await page({ chip, after: first.next! });
+    expect([empty.rows.length, empty.total]).toEqual([0, 50]);
+  });
+
+  it('follows the search and filters on the on offer chip', async () => {
+    const made = await many(3);
+    await db.insert(catalogProductSizes).values(made.map(({ id }) => ({ productId: id, quantity: 9, ...priced(20000) })));
+    await db.insert(catalogOffers).values(made.map(({ id }) => ({ productId: id, percentBasisPoints: 500 })));
+    const found = await page({ chip: 'on_offer', q: 'Ring 1', silver: [{ purity: '92.5', finish: 'plain' }] });
+    expect([names(found.rows), found.total]).toEqual([['Ring 1'], 1]);
+  });
+});
+
+describe('dates, names and the limit', () => {
+  it('reads an offer’s dates on India’s day, which starts at 18:30 UTC', async () => {
+    const product = await add();
+    await f.addSize(product.id, { quantity: 9, ...priced(20000) });
+    await db.insert(catalogOffers).values({ productId: product.id, percentBasisPoints: 1000, startsOn: '2026-12-25', endsOn: null });
+    const late: PricingDeps = { db, now: () => new Date('2026-12-24T18:45:00Z') };
+    const [row] = ok(await listProductPage(f.owner, query({ chip: 'on_offer' }), late)).rows;
+    expect(row!.offer).toMatchObject({ running: true, startsOn: '2026-12-25' });
+    expect(ok(await countProducts(f.owner, query(), late)).counts.on_offer).toBe(1);
+  });
+
+  it('sorts names together whatever their capital letters', async () => {
+    for (const name of ['banana', 'Apple', 'apricot', 'Banana 2', 'APPLE 2']) await add({ name });
+    expect(names(await rowsOf({ sort: 'name' }))).toEqual(['Apple', 'APPLE 2', 'apricot', 'banana', 'Banana 2']);
+  });
+
+  it('uses the usual low stock limit of 1 when no settings are saved', async () => {
+    const low = await add({ name: 'low' });
+    await f.addSize(low.id, { quantity: 1 });
+    const enough = await add({ name: 'enough' });
+    await f.addSize(enough.id, { quantity: 2 });
+    for (const [name, available] of [['low piece', 1], ['enough pieces', 2]] as const) {
+      const product = await add({ name, tracking: 'piece' });
+      const size = await f.addSize(product.id);
+      for (let i = 0; i < available; i++) await f.addPiece(product.id, size.id);
+    }
+    const found = await rowsOf({ chip: 'low_stock', sort: 'name' });
+    expect(names(found)).toEqual(['low', 'low piece']);
+    expect(found.every((row) => row.stock.low)).toBe(true);
+    expect((await counts()).low_stock).toBe(2);
   });
 });
 
