@@ -192,7 +192,7 @@ test('Preview on the product page opens a draft in one tap, changes view, and cl
   await expect(tab.getByRole('status')).toHaveText('Links are off in a preview.');
   await accessible(tab);
   // Changing the view loads the frame afresh, which drops pictures still on their way.
-  expect(faults.filter((fault) => !/photo-files.*ERR_ABORTED/.test(fault))).toEqual([]);
+  expect(faults.filter((fault) => !/\/photo(s|-files)\/.*ERR_ABORTED/.test(fault))).toEqual([]);
 
   // Again: the same tab.
   await button.click();
