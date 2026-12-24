@@ -46,20 +46,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  position: relative;
+  /* The link's own box is the place to tap. The comma is inside it, so a short word keeps its comma. */
+  min-width: 44px;
   min-height: 44px;
   color: var(--admin-ink);
   text-decoration: none;
-}
-
-/* The place to tap is at least 44px wide, without pushing a short word away from its neighbours. */
-.missing::before {
-  content: '';
-  position: absolute;
-  inset-block: 0;
-  left: 50%;
-  width: max(100%, 44px);
-  transform: translateX(-50%);
 }
 
 .word {
