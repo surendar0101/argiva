@@ -36,7 +36,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         result={result.ok ? { rows: result.rows, next: result.next, total: result.total } : null}
         counts={counts}
         categories={categories.ok ? categories.categories.map(({ id, name }) => ({ id, name })) : []}
-        viewer={{ id: viewer.id, canEdit: can(viewer.role, 'products.edit'), canPrice: can(viewer.role, 'products.price') }}
+        viewer={{ id: viewer.id, role: viewer.role, canEdit: can(viewer.role, 'products.edit'), canPrice: can(viewer.role, 'products.price') }}
         now={new Date().toISOString()}
         loadMore={loadMoreAction}
         find={findPieceAction}

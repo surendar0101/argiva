@@ -41,7 +41,7 @@ const props = (over: Partial<ListScreenProps> = {}): ListScreenProps => ({
   result: { rows: [row()], next: null, total: 1 },
   counts: Promise.resolve(COUNTS),
   categories: [{ id: 'c1', name: 'Rings' }],
-  viewer: { id: 'u1', canEdit: true, canPrice: true },
+  viewer: { id: 'u1', role: 'owner', canEdit: true, canPrice: true },
   now: NOW,
   loadMore: loadMore as ListScreenProps['loadMore'],
   find: find as ListScreenProps['find'],
@@ -166,7 +166,7 @@ describe('the chips and filters', () => {
   });
 
   it('gives an Editor no Waiting chip', async () => {
-    await show({ viewer: { id: 'u1', canEdit: true, canPrice: false } });
+    await show({ viewer: { id: 'u1', role: 'catalog_editor', canEdit: true, canPrice: false } });
     expect(screen.queryByRole('link', { name: /Waiting/ })).not.toBeInTheDocument();
   });
 
@@ -218,14 +218,13 @@ describe('more rows', () => {
   });
 
   it('comes back with the same rows, and the one opened marked', async () => {
-    loadMore.mockResolvedValue({ ok: true, rows: [row({ id: 'c', name: 'Third' })], next: null, total: 3 });
-    const list = await show({ result: { ...first, total: 3 } });
+    serve([...first.rows, row({ id: 'c', name: 'Third' })]);
+    const result = { ...first, next: '2', total: 3 };
+    const list = await show({ result });
     await act(() => Promise.resolve(void fireEvent.click(more())));
-    const link = screen.getByRole('link', { name: /Third/ });
-    link.addEventListener('click', (event) => event.preventDefault());
-    fireEvent.click(link);
+    tap(/Third/);
     list.unmount();
-    await show({ result: { ...first, total: 3 } });
+    await show({ result });
     expect(rows()).toHaveLength(3);
     expect(rows()[2]).toHaveAttribute('data-marked');
     expect(rows()[2]).toHaveTextContent('last opened');
@@ -238,6 +237,217 @@ describe('more rows', () => {
     list.rerender(<ListScreen {...props({ view: view({ chip: 'live' }), result: { rows: [row({ id: 'z' })], next: null, total: 1 } })} />);
     await act(() => Promise.resolve());
     expect(rows()).toHaveLength(1);
+  });
+});
+
+/** The server's answers when it has these products and pages of two. */
+function serve(products: ListRow[]) {
+  loadMore = vi.fn(({ after }: { after?: string }) => {
+    const from = Number(after ?? 0);
+    const next = from + 2 < products.length ? String(from + 2) : null;
+    return Promise.resolve({ ok: true, rows: products.slice(from, from + 2), next, total: products.length });
+  });
+}
+/** A click that does not navigate: jsdom cannot. */
+const click = (element: HTMLElement) => {
+  element.addEventListener('click', (event) => event.preventDefault());
+  fireEvent.click(element);
+};
+const tap = (name: RegExp) => click(screen.getByRole('link', { name }));
+const names = () => rows().map((one) => within(one).getByRole('link').textContent);
+
+describe('coming back', () => {
+  const [a, b, c, d] = ['A', 'B', 'C', 'D'].map((name) => row({ id: name, name }));
+  const first = { rows: [a!, b!], next: '2', total: 4 };
+  const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+  /** Every row loaded, "C" opened, and the list left. */
+  const openThird = async (over: Partial<ListScreenProps> = {}) => {
+    serve([a!, b!, c!, d!]);
+    const list = await show({ result: first, ...over });
+    await act(() => Promise.resolve(void fireEvent.click(screen.getByRole('button', { name: 'Show 50 more' }))));
+    tap(/^C/);
+    list.unmount();
+    loadMore.mockClear();
+  };
+
+  it('keeps nothing for a new visit: the server’s rows only, none marked', async () => {
+    await openThird();
+    window.history.pushState(null, '', '/admin/products');
+    await show({ result: { rows: [row({ id: 'N', name: 'New' }), a!], next: '2', total: 5 } });
+    expect(names()).toEqual(['New', 'A']);
+    expect(document.querySelector('tr[data-marked]')).toBeNull();
+    expect(loadMore).not.toHaveBeenCalled();
+  });
+
+  it('forgets after one use', async () => {
+    await openThird();
+    const back = await show({ result: first });
+    await settle();
+    back.unmount();
+    await show({ result: first });
+    expect(names()).toEqual(['A', 'B']);
+  });
+
+  it('re-reads the later pages, and drops rows the server no longer returns', async () => {
+    await openThird();
+    serve([a!, b!, row({ id: 'C', name: 'C renamed' })]);
+    await show({ result: { rows: [a!, b!], next: '2', total: 3 } });
+    await settle();
+    expect(names()).toEqual(['A', 'B', 'C renamed']);
+    expect(rows()[2]).toHaveAttribute('data-marked');
+  });
+
+  it('does not bring back the only row once the server has none', async () => {
+    const only = { rows: [a!], next: null, total: 1 };
+    const list = await show({ result: only });
+    tap(/^A$/);
+    list.unmount();
+    serve([]);
+    await show({ result: { rows: [], next: null, total: 0 } });
+    await settle();
+    expect(screen.queryByRole('link', { name: /^A$/ })).not.toBeInTheDocument();
+  });
+
+  it('reads the first page again, in case the screen came back from the browser’s memory', async () => {
+    await openThird();
+    serve([b!, c!, d!]);
+    await show({ result: first });
+    await settle();
+    expect(names()).toEqual(['B', 'C', 'D']);
+  });
+
+  it('keeps nothing for the same person in another role', async () => {
+    await openThird();
+    await show({ result: first, viewer: { id: 'u1', role: 'catalog_editor', canEdit: true, canPrice: false } });
+    expect(names()).toEqual(['A', 'B']);
+  });
+});
+
+describe('a change made while another is loading', () => {
+  const type = (text: string) => fireEvent.change(search(), { target: { value: text } });
+  const wait = () => act(() => void vi.advanceTimersByTime(300));
+  const asked = () => router.replace.mock.calls.at(-1)![0] as string;
+  const chip = () => screen.getByRole('link', { name: /^Drafts/ });
+  const sortByName = () => fireEvent.click(screen.getAllByRole('button', { name: 'Name A–Z', hidden: true })[0]!);
+  const start = async (over: Partial<ListScreenProps> = {}) => {
+    const drawn = await show(over);
+    vi.useFakeTimers();
+    return drawn;
+  };
+
+  it('keeps the chip when typing follows it', async () => {
+    await start();
+    click(chip());
+    type('kada');
+    wait();
+    expect(asked()).toBe('/admin/products?q=kada&chip=draft');
+  });
+
+  it('keeps the typed text when a chip follows it', async () => {
+    await start();
+    type('kada');
+    expect(chip()).toHaveAttribute('href', '/admin/products?q=kada&chip=draft');
+    click(chip());
+    wait();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('keeps the sort when typing follows it', async () => {
+    await start();
+    sortByName();
+    type('kada');
+    wait();
+    expect(asked()).toBe('/admin/products?q=kada&sort=name');
+  });
+
+  it('keeps the typed text when a sort follows it', async () => {
+    await start();
+    type('kada');
+    sortByName();
+    wait();
+    expect(router.replace.mock.calls).toEqual([['/admin/products?q=kada&sort=name', { scroll: false }]]);
+  });
+
+  it('keeps the filter change when typing follows it, and the text when a filter follows that', async () => {
+    await start({ view: view({ categoryIds: ['c1'], noPhoto: true }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Rings' }));
+    type('kada');
+    wait();
+    expect(asked()).toBe('/admin/products?q=kada&nophoto=1');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Has no photo' }));
+    expect(asked()).toBe('/admin/products?q=kada');
+  });
+
+  it('keeps the sort when a chip follows it, and the chip when a sort follows that', async () => {
+    await start();
+    sortByName();
+    expect(chip()).toHaveAttribute('href', '/admin/products?chip=draft&sort=name');
+    click(chip());
+    fireEvent.click(screen.getAllByRole('button', { name: 'Price low to high', hidden: true })[0]!);
+    expect(asked()).toBe('/admin/products?chip=draft&sort=price');
+  });
+
+  it('does not take the text back when an older answer arrives', async () => {
+    const list = await start();
+    click(chip());
+    type('kada');
+    wait();
+    type('kadas');
+    // The chip's answer, after the person has asked for more.
+    list.rerender(<ListScreen {...props({ view: view({ chip: 'draft' }) })} />);
+    expect(search()).toHaveValue('kadas');
+    wait();
+    expect(asked()).toBe('/admin/products?q=kadas&chip=draft');
+  });
+
+  it('follows an address changed from outside the screen', async () => {
+    const list = await start();
+    list.rerender(<ListScreen {...props({ view: view({ q: 'toe', chip: 'live' }) })} />);
+    expect(search()).toHaveValue('toe');
+    type('toes');
+    wait();
+    expect(asked()).toBe('/admin/products?q=toes&chip=live');
+  });
+});
+
+describe('Enter', () => {
+  let give: (value: unknown) => void;
+  const found = { ok: true, found: { productId: 'p9', pieceId: null, archived: false } };
+  const start = async () => {
+    find = vi.fn(() => new Promise((resolve) => (give = resolve)));
+    const list = await show();
+    fireEvent.change(search(), { target: { value: 'ANK-1' } });
+    fireEvent.submit(screen.getByRole('search'));
+    return list;
+  };
+  const answer = () => act(() => Promise.resolve(give(found)));
+
+  it('does not pull the person back once they have tapped something else', async () => {
+    await start();
+    click(screen.getByRole('link', { name: /^Drafts/ }));
+    await answer();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('does not pull the person back after Back, or after leaving the screen', async () => {
+    const list = await start();
+    act(() => void window.dispatchEvent(new PopStateEvent('popstate')));
+    await answer();
+    fireEvent.submit(screen.getByRole('search'));
+    list.unmount();
+    await answer();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('opens once however often it is pressed', async () => {
+    await start();
+    fireEvent.submit(screen.getByRole('search'));
+    await answer();
+    fireEvent.submit(screen.getByRole('search'));
+    await act(() => Promise.resolve());
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -312,6 +522,21 @@ describe('nothing to show', () => {
     expect(router.replace).toHaveBeenCalledWith('/admin/products', { scroll: false });
   });
 
+  it('offers neither Add it nor the archived ones until this search has been counted', async () => {
+    const list = await show({ view: view({ q: 'ANK-1' }), result: none, counts: Promise.resolve({ ...COUNTS, all: 0, archived: 2 }) });
+    const next = { view: view({ q: 'ANK-12' }), result: none };
+    list.rerender(<ListScreen {...props({ ...next, counts: new Promise(() => {}) })} />);
+    await act(() => Promise.resolve());
+    expect(screen.getByText('Nothing matches “ANK-12”.', { ignore: '[data-said]' })).toBeInTheDocument();
+    expect(screen.queryByText(/archived/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Add it' })).not.toBeInTheDocument();
+  });
+
+  it('offers neither when the counting failed', async () => {
+    await show({ view: view({ q: 'ANK-12' }), result: none, counts: Promise.resolve(null) });
+    expect(screen.queryByRole('link', { name: 'Add it' })).not.toBeInTheDocument();
+  });
+
   it('keeps the search and chips when the list could not be loaded', async () => {
     await show({ view: view({ q: 'kada' }), result: null });
     expect(screen.getByRole('alert')).toHaveTextContent('Could not load products.');
@@ -321,7 +546,203 @@ describe('nothing to show', () => {
   });
 });
 
+describe('the filter sheet', () => {
+  const open = () => act(() => Promise.resolve(void fireEvent.click(screen.getAllByRole('button', { name: /^(More ▾|Filters)/ })[0]!)));
+  const sheet = () => within(screen.getByRole('dialog', { name: 'Filters' }));
+  const tick = (name: string) => act(() => Promise.resolve(void fireEvent.click(sheet().getByRole('checkbox', { name }))));
+
+  it('says how many the choice would show', async () => {
+    const count = vi.fn(() => Promise.resolve({ ...COUNTS, all: 37 }));
+    await show({ count });
+    await open();
+    await tick('Rings');
+    expect(count).toHaveBeenLastCalledWith(expect.objectContaining({ categoryIds: ['c1'] }));
+    expect(sheet().getByRole('button', { name: 'Show 37' })).toBeInTheDocument();
+  });
+
+  it('applies what was ticked', async () => {
+    await show();
+    await open();
+    await tick('Rings');
+    await tick('Has no photo');
+    fireEvent.click(sheet().getByRole('button', { name: 'Show 142' }));
+    expect(router.replace.mock.calls).toEqual([['/admin/products?category=c1&nophoto=1', { scroll: false }]]);
+  });
+
+  it('clears every filter, then applies none', async () => {
+    await show({ view: view({ categoryIds: ['c1'], noPhoto: true, method: 'calculator' }) });
+    await open();
+    await act(() => Promise.resolve(void fireEvent.click(sheet().getByRole('button', { name: 'Clear' }))));
+    expect(sheet().getByRole('checkbox', { name: 'Rings' })).not.toBeChecked();
+    expect(sheet().getByRole('checkbox', { name: 'Has no photo' })).not.toBeChecked();
+    expect(sheet().getByRole('radio', { name: 'Both' })).toBeChecked();
+    fireEvent.click(sheet().getByRole('button', { name: /^Show / }));
+    expect(router.replace.mock.calls).toEqual([['/admin/products', { scroll: false }]]);
+  });
+
+  it('has one group of price choices', async () => {
+    await show();
+    await open();
+    const radios = sheet().getAllByRole<HTMLInputElement>('radio');
+    expect(radios[0]!.name).not.toBe('');
+    expect(new Set(radios.map((radio) => radio.name)).size).toBe(1);
+  });
+});
+
+describe('what is said and where focus goes', () => {
+  const spoken = () => document.querySelector('[data-said]')!;
+
+  it('announces the results of a new search, and when nothing matches', async () => {
+    const list = await show();
+    expect(spoken()).toHaveAttribute('role', 'status');
+    expect(spoken()).toHaveTextContent(/^$/);
+    list.rerender(<ListScreen {...props({ view: view({ q: 'kada' }), result: { rows: [row()], next: null, total: 1 } })} />);
+    await act(() => Promise.resolve());
+    expect(spoken()).toHaveTextContent('1 product matches “kada”.');
+    list.rerender(<ListScreen {...props({ view: view({ q: 'kadaz' }), result: { rows: [], next: null, total: 0 } })} />);
+    await act(() => Promise.resolve());
+    expect(spoken()).toHaveTextContent('Nothing matches “kadaz”.');
+    list.rerender(<ListScreen {...props({ view: view({ chip: 'live' }), result: { rows: [row()], next: null, total: 5 } })} />);
+    await act(() => Promise.resolve());
+    expect(spoken()).toHaveTextContent('5 products');
+  });
+
+  it('moves to the first new row when "Show 50 more" goes away', async () => {
+    loadMore.mockResolvedValue({ ok: true, rows: [row({ id: 'c', name: 'Third' }), row({ id: 'd', name: 'Fourth' })], next: null, total: 3 });
+    await show({ result: { rows: [row({ id: 'a', name: 'First' })], next: 'n', total: 3 } });
+    const button = screen.getByRole('button', { name: 'Show 50 more' });
+    button.focus();
+    await act(() => Promise.resolve(void fireEvent.click(button)));
+    expect(screen.getByRole('link', { name: 'Third' })).toHaveFocus();
+  });
+
+  it.each([
+    ['the next chip', 'Remove filter Rings', 'Remove filter Has no photo'],
+    ['the search field', 'Remove filter Has no photo', null],
+  ])('moves to %s when a filter chip is removed', async (_, removed, then) => {
+    await show({ view: view({ categoryIds: ['c1'], noPhoto: true }) });
+    const chip = screen.getByRole('button', { name: removed });
+    chip.focus();
+    fireEvent.click(chip);
+    expect(then ? screen.getByRole('button', { name: then }) : search()).toHaveFocus();
+  });
+});
+
+describe('a tap on the row', () => {
+  const opened = () => {
+    const seen = vi.fn((event: Event) => event.preventDefault());
+    screen.getByRole('link', { name: /Plain ring/ }).addEventListener('click', seen);
+    return seen;
+  };
+
+  it('is a click on its one link', async () => {
+    await show();
+    const seen = opened();
+    fireEvent.click(screen.getByText('RNG-0001'));
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(within(only()).getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('does nothing while text is being selected', async () => {
+    await show();
+    const seen = opened();
+    vi.spyOn(window, 'getSelection').mockReturnValue({ toString: () => 'RNG' } as Selection);
+    fireEvent.click(screen.getByText('RNG-0001'));
+    expect(seen).not.toHaveBeenCalled();
+  });
+
+  it('opens a new tab with the Command or Control key', async () => {
+    await show();
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    fireEvent.click(screen.getByText('RNG-0001'), { ctrlKey: true });
+    expect(open).toHaveBeenCalledWith(expect.stringContaining('/admin/products/p1'), '_blank', 'noopener');
+  });
+});
+
+describe('a failed or narrowed list', () => {
+  it('does not blame a new search for the old one’s failed "Show 50 more"', async () => {
+    let fail: (reason: Error) => void = () => {};
+    loadMore = vi.fn(() => new Promise((_, reject) => (fail = reject)));
+    const list = await show({ result: { rows: [row()], next: 'n', total: 9 } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show 50 more' }));
+    list.rerender(<ListScreen {...props({ view: view({ chip: 'live' }), result: { rows: [row({ id: 'z' })], next: 'm', total: 9 } })} />);
+    await act(() => Promise.resolve(fail(new Error('gone'))));
+    expect(screen.queryByText(/Could not load more/)).not.toBeInTheDocument();
+  });
+
+  it('counts the rows on screen, not all the loaded ones, when offline narrows them', async () => {
+    const some = ['Kada', 'Toe ring', 'Anklet'].map((name) => row({ id: name, name }));
+    await show({ result: { rows: some, next: null, total: 3 } });
+    online(false);
+    fireEvent.change(search(), { target: { value: 'kad' } });
+    expect(screen.queryByText('All 3 shown')).not.toBeInTheDocument();
+    expect(screen.getByText('1 of 3 shown')).toBeInTheDocument();
+  });
+});
+
 describe('offline and slow', () => {
+  const narrowed = async (over: Partial<ListScreenProps> = {}) => {
+    const list = await show({ result: { rows: [row({ name: 'Kada' })], next: null, total: 1 }, ...over });
+    online(false);
+    fireEvent.change(search(), { target: { value: 'zz' } });
+    return list;
+  };
+
+  it('says nothing matches, not that the shop is empty', async () => {
+    await narrowed();
+    expect(screen.getByText('Nothing matches “zz”.', { ignore: '[data-said]' })).toBeInTheDocument();
+    expect(screen.queryByText('No products yet.')).not.toBeInTheDocument();
+  });
+
+  it('turns off what needs a connection, with the reason', async () => {
+    await narrowed({ view: view({ categoryIds: ['c1'] }) });
+    expect(screen.getByText(/Sort and filters need a connection\./)).toBeInTheDocument();
+    for (const name of [/^Sort: /, /^Sort\. /, /^Filters/, /^More/, 'Clear search', /^Remove filter/]) {
+      for (const button of screen.getAllByRole('button', { name })) {
+        expect(button).toHaveAttribute('aria-disabled', 'true');
+        expect(button).toHaveAccessibleDescription(/need a connection/);
+      }
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(search()).toHaveValue('zz');
+  });
+
+  it('turns off Clear filters too', async () => {
+    await show({ view: view({ categoryIds: ['c1'] }), result: { rows: [], next: null, total: 0 } });
+    online(false);
+    expect(screen.getByRole('button', { name: 'Clear filters' })).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('searches for what was typed once the connection is back', async () => {
+    await narrowed();
+    online(true);
+    expect(router.replace.mock.calls).toEqual([['/admin/products?q=zz', { scroll: false }]]);
+  });
+
+  it('shows a spinner after 400 ms and says it is still loading after 8 s', async () => {
+    let done: () => void = () => {};
+    router.replace.mockReturnValue(new Promise<void>((resolve) => (done = resolve)));
+    const { container } = await show();
+    vi.useFakeTimers();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Name A–Z', hidden: true })[0]!);
+    const spinner = () => container.querySelector('[data-spinner]');
+    const still = () => screen.queryByText('Still loading…');
+    act(() => void vi.advanceTimersByTime(399));
+    expect(spinner()).toBeNull();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(spinner()).not.toBeNull();
+    act(() => void vi.advanceTimersByTime(7599));
+    expect(still()).not.toBeInTheDocument();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(still()).toHaveAttribute('role', 'status');
+    await act(() => Promise.resolve(done()));
+    expect(spinner()).toBeNull();
+    expect(still()).not.toBeInTheDocument();
+  });
+
   it('keeps the list, says so, and searches only what is loaded', async () => {
     await show({ result: { rows: [row({ id: 'a', name: 'Kada' }), row({ id: 'b', name: 'Toe ring', code: 'TOE-1' })], next: 'n', total: 9 } });
     online(false);

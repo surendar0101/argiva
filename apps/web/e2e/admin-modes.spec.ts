@@ -131,7 +131,7 @@ const SCREENS: Screen[] = [
   { name: 'enrol-scan', heading: 'Set up your authenticator', signedIn: false, arrive: atScan },
   { name: 'today', heading: 'Today', signedIn: true, arrive: asOwner('/admin') },
   { name: 'help', heading: 'Help', signedIn: true, arrive: asOwner('/admin/help') },
-  { name: 'products', shows: (page) => page.locator('main [data-s="needs"]').first(), heading: 'Products', signedIn: true, arrive: withProducts(({ tag }) => `/admin/products?q=${tag}`) },
+  { name: 'products', shows: (page) => page.locator('main [data-s="needs"]').filter({ visible: true }).first(), heading: 'Products', signedIn: true, arrive: withProducts(({ tag }) => `/admin/products?q=${tag}`) },
   {
     name: 'new-product', shows: (page) => page.getByLabel('Silver category'),
     heading: 'Add a product',

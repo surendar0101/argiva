@@ -23,14 +23,6 @@ export function changedWhen(changedAt: Date, now: Date): string {
   return shortDay(day, today);
 }
 
-export const initials = (name: string): string =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => [...word][0]!.toUpperCase())
-    .join('');
-
 export const money = ({ fromPaise, toPaise }: { fromPaise: number; toPaise: number }): string =>
   fromPaise === toPaise ? formatRupees(fromPaise) : `${formatRupees(fromPaise)} to ${formatRupees(toPaise)}`;
 

@@ -1,7 +1,7 @@
 'use client';
 
 /** The sort and filter sheets. */
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Sheet } from '../../../components/admin/frame/more-sheet';
 import type { ListSort } from '../../../server/admin/product-list';
 import styles from './list.module.css';
@@ -16,19 +16,34 @@ import {
   type ListView,
 } from './query';
 
+/** A sheet's button when there is no connection to use it with. */
+function Off({ trigger, label, triggerClass, reason }: { trigger: React.ReactNode; label?: string | undefined; triggerClass: string | undefined; reason: string }) {
+  return (
+    <button type="button" className={triggerClass} aria-label={label} aria-disabled="true" aria-describedby={reason}>
+      {trigger}
+    </button>
+  );
+}
+
 export function SortSheet({
   sort,
   trigger,
   label,
   triggerClass,
+  disabled,
+  reason,
   onSort,
 }: {
   sort: ListSort;
   trigger: React.ReactNode;
   label?: string;
   triggerClass: string | undefined;
+  disabled: boolean;
+  /** The id of the words that say why it is turned off. */
+  reason: string;
   onSort: (sort: ListSort) => void;
 }) {
+  if (disabled) return <Off trigger={trigger} label={label} triggerClass={triggerClass} reason={reason} />;
   return (
     <Sheet title="Sort" trigger={trigger} {...(label ? { triggerLabel: label } : {})} triggerClass={triggerClass}>
       {/* A button in such a form closes the dialog. */}
@@ -52,6 +67,7 @@ export function FilterSheet({
   trigger,
   triggerClass,
   disabled,
+  reason,
   countFor,
   onApply,
 }: {
@@ -60,12 +76,15 @@ export function FilterSheet({
   trigger: React.ReactNode;
   triggerClass: string | undefined;
   disabled: boolean;
+  reason: string;
   /** How many rows these filters would show; null when that cannot be asked. */
   countFor: (view: ListView) => Promise<number | null>;
   onApply: (view: ListView) => void;
 }) {
   const [draft, setDraft] = useState(view);
   const [shown, setShown] = useState<{ of: ListView; count: number | null }>();
+  // One group of radio buttons for each of the two sheets (computer and phone).
+  const price = useId();
 
   const change = (next: ListView) => {
     setDraft(next);
@@ -74,13 +93,7 @@ export function FilterSheet({
   const toggle = <T,>(list: T[], value: T, has: (one: T) => boolean) => (list.some(has) ? list.filter((one) => !has(one)) : [...list, value]);
   const count = shown?.of === draft ? shown.count : null;
 
-  if (disabled) {
-    return (
-      <button type="button" className={triggerClass} aria-disabled="true">
-        {trigger}
-      </button>
-    );
-  }
+  if (disabled) return <Off trigger={trigger} triggerClass={triggerClass} reason={reason} />;
   return (
     <Sheet title="Filters" trigger={trigger} triggerClass={triggerClass} panelClass={styles.right} onOpen={() => change(view)}>
       <fieldset className={styles.group}>
@@ -121,6 +134,7 @@ export function FilterSheet({
           <label key={words}>
             <input
               type="radio"
+              name={price}
               checked={draft.method === method}
               onChange={() => {
                 const next = { ...draft };
@@ -162,12 +176,15 @@ export function ActiveFilters({
   view,
   categories,
   disabled,
-  onChange,
+  reason,
+  onRemove,
 }: {
   view: ListView;
   categories: { id: string; name: string }[];
   disabled: boolean;
-  onChange: (view: ListView) => void;
+  reason: string;
+  /** `place` is where the removed filter stood among the others. */
+  onRemove: (view: ListView, place: number) => void;
 }) {
   if (!filterCount(view)) return null;
   const { method } = view;
@@ -184,10 +201,16 @@ export function ActiveFilters({
   ];
   return (
     <div className={styles.active} role="group" aria-label="Active filters">
-      {active.map(([name, next]) => (
-        <button key={name} type="button" className={styles.chip} aria-label={`Remove filter ${name}`}
+      {active.map(([name, next], place) => (
+        <button
+          key={name}
+          type="button"
+          className={styles.chip}
+          aria-label={`Remove filter ${name}`}
           aria-disabled={disabled || undefined}
-          onClick={() => !disabled && onChange(next)}
+          aria-describedby={disabled ? reason : undefined}
+          data-filter-chip=""
+          onClick={() => !disabled && onRemove(next, place)}
         >
           {name} <span aria-hidden="true">✕</span>
         </button>

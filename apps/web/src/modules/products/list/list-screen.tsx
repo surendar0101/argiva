@@ -5,31 +5,21 @@
  * chips and filters in the address, adds more rows when asked, and remembers its place while a
  * product is open. Round 4 of the redesign, sections 2.1 to 2.5 and 2.7.
  */
+import type { AdminRole } from '@argiva/domain';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { LinkPending } from '../../../components/admin/frame/waiting';
-import type { ListChip, ListQuery, ListRow, ListSort } from '../../../server/admin/product-list';
+import type { ListChip, ListQuery, ListSort } from '../../../server/admin/product-list';
 import { ActiveFilters, FilterSheet, SortSheet } from './controls';
 import styles from './list.module.css';
-import { keepList, keptList } from './memory';
-import {
-  addressOf,
-  CHIP_LABELS,
-  cleanSearch,
-  filterCount,
-  SORT_COOKIE,
-  SORT_LABELS,
-  toQuery,
-  withoutFilters,
-  type ListView,
-} from './query';
+import { Nothing } from './nothing';
+import { addressOf, CHIP_LABELS, cleanSearch, filterCount, SORT_LABELS, toQuery, type ListView } from './query';
 import { ProductRows } from './rows';
+import { useRows, type LoadMore, type Page } from './use-rows';
+import { useView, type Find } from './use-view';
 import { clock } from './words';
 
 export type Counts = Partial<Record<ListChip, number>>;
-type Page = { rows: ListRow[]; next: string | null; total: number };
-type Answer<T> = ({ ok: true } & T) | { ok: false };
 
 export interface ListScreenProps {
   view: ListView;
@@ -40,19 +30,13 @@ export interface ListScreenProps {
   /** Null when they could not be counted. */
   counts: Promise<Counts | null>;
   categories: { id: string; name: string }[];
-  viewer: { id: string; canEdit: boolean; canPrice: boolean };
+  viewer: { id: string; role: AdminRole; canEdit: boolean; canPrice: boolean };
   /** When the server drew the page: "today" for the dates, and the time shown when offline. */
   now: string;
-  loadMore: (query: ListQuery) => Promise<Answer<Page>>;
-  find: (code: string) => Promise<Answer<{ found: { productId: string; pieceId: string | null; archived: boolean } | null }>>;
+  loadMore: LoadMore;
+  find: Find;
   count: (query: ListQuery) => Promise<Counts | null>;
 }
-
-const SEARCH_AFTER = 250;
-const SPINNER_AFTER = 400;
-const STILL_AFTER = 8000;
-/** A whole product or piece code, such as ANK-0012 or ANK-0012-3. */
-const CODE = /^[a-z]{2,5}(-\d{1,6}){1,2}$/i;
 
 const onLine = (listener: () => void) => {
   window.addEventListener('online', listener);
@@ -63,205 +47,92 @@ const onLine = (listener: () => void) => {
   };
 };
 
-const remember = (sort: ListSort) => {
-  document.cookie = `${SORT_COOKIE}=${sort}; path=/admin; max-age=31536000; samesite=lax`;
-};
-
-/** True once `on` has lasted this long. */
-function useAfter(on: boolean, wait: number): boolean {
-  const [done, setDone] = useState(false);
-  useEffect(() => {
-    if (!on) return;
-    const timer = setTimeout(() => setDone(true), wait);
-    return () => {
-      clearTimeout(timer);
-      setDone(false);
-    };
-  }, [on, wait]);
-  return on && done;
+/** What a screen reader is told about the results of a search. */
+function resultWords(total: number, q: string): string {
+  if (!total) return q ? `Nothing matches “${q}”.` : 'Nothing matches.';
+  const products = `${total} ${total === 1 ? 'product' : 'products'}`;
+  return q ? `${products} ${total === 1 ? 'matches' : 'match'} “${q}”.` : products;
 }
 
-interface Listed {
-  key: string;
-  /** The server's rows these were made from. */
-  source: Page | null;
-  rows: ListRow[];
-  next: string | null;
-  total: number;
-  marked: string | undefined;
-  /** These rows were kept from before a product was opened. */
-  restored: boolean;
-}
-
-/** The first rows: the server's, or the ones shown before a product was opened. */
-function firstRows(key: string, result: Page | null): Listed {
-  const kept = result && keptList(key);
-  if (!kept) {
-    return { key, source: result, rows: result?.rows ?? [], next: result?.next ?? null, total: result?.total ?? 0, marked: undefined, restored: false };
-  }
-  const fresh = new Map(result.rows.map((row) => [row.id, row]));
-  return {
-    key,
-    source: result,
-    rows: kept.rows.map((row) => fresh.get(row.id) ?? row),
-    next: kept.next,
-    total: result.total,
-    marked: kept.opened,
-    restored: true,
-  };
-}
-
-const unseen = (rows: ListRow[], more: ListRow[]) => {
-  const seen = new Set(rows.map((row) => row.id));
-  return more.filter((row) => !seen.has(row.id));
-};
+/** A click that opens the link somewhere else, leaving this screen as it is. */
+const elsewhere = (event: MouseEvent) => event.metaKey || event.ctrlKey || event.shiftKey;
 
 export function ListScreen(props: ListScreenProps) {
   const { view, remembered, result, counts, categories, viewer, loadMore, find, count } = props;
-  const router = useRouter();
-  const key = `${viewer.id} ${addressOf(view)}`;
   const offline = !useSyncExternalStore(onLine, () => navigator.onLine, () => true);
-  const [pending, startTransition] = useTransition();
-  const spinning = useAfter(pending, SPINNER_AFTER);
-  const stillLoading = useAfter(pending, STILL_AFTER);
+  const asked = useView(view, remembered, offline, find);
+  const { current } = asked;
+  const key = `${viewer.id} ${viewer.role} ${addressOf(view)}`;
 
-  // What is typed, and what was last asked for, so that an answer for it does not overwrite newer typing.
-  const [box, setBox] = useState({ text: view.q, sent: view.q, seen: view.q });
-  if (view.q !== box.seen) setBox({ text: view.q === box.sent ? box.text : view.q, sent: view.q, seen: view.q });
-  const typed = useRef(view.q);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const [list, setList] = useState(() => firstRows(key, result));
-  const [more, setMore] = useState<'idle' | 'loading' | 'failed'>('idle');
-  if (list.source !== result || list.key !== key) {
-    // New rows from the server. For the same address, the pages added since stay after them.
-    const added = list.key === key && result ? unseen(result.rows, list.rows.slice(list.source?.rows.length ?? 0)) : [];
-    setList({
-      key,
-      source: result,
-      rows: [...(result?.rows ?? []), ...added],
-      next: added.length ? list.next : (result?.next ?? null),
-      total: result?.total ?? 0,
-      marked: list.key === key ? list.marked : undefined,
-      restored: false,
-    });
-    setMore('idle');
-  }
-
-  // The rows kept from before may have changed meanwhile: read their pages again, in place.
-  const refresh = useRef(list.restored ? { key, after: result?.next ?? null, left: list.rows.length - (result?.rows.length ?? 0) } : null);
-  useEffect(() => {
-    const from = refresh.current;
-    refresh.current = null;
-    if (!from) return;
-    const top = keptList(from.key)?.scrollY ?? 0;
-    const frame = requestAnimationFrame(() => window.scrollTo(0, top));
-    void (async () => {
-      let { after, left } = from;
-      while (after && left > 0) {
-        const answer = await loadMore(toQuery(view, after)).catch(() => null);
-        if (!answer?.ok || !answer.rows.length) return;
-        const fresh = new Map(answer.rows.map((row) => [row.id, row]));
-        setList((current) => (current.key === from.key ? { ...current, rows: current.rows.map((row) => fresh.get(row.id) ?? row) } : current));
-        after = answer.next;
-        left -= answer.rows.length;
-      }
-    })();
-    return () => cancelAnimationFrame(frame);
-    // Once, when the screen comes back.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Counts arrive after the rows. The ones before stay on screen until then.
-  const [counted, setCounted] = useState<Counts | null>();
+  // Counts arrive after the rows. The ones before stay on the chips until then.
+  const [counted, setCounted] = useState<{ of: Promise<Counts | null>; value: Counts | null }>();
   useEffect(() => {
     let live = true;
-    void counts.then(
-      (value) => live && setCounted(value),
-      () => live && setCounted(null),
-    );
+    const take = (value: Counts | null) => live && setCounted({ of: counts, value });
+    void counts.then(take, () => take(null));
     return () => {
       live = false;
     };
   }, [counts]);
 
-  const go = (next: ListView) => {
-    clearTimeout(timer.current);
-    setBox((current) => ({ ...current, sent: next.q }));
-    startTransition(() => router.replace(addressOf(next, remembered), { scroll: false }));
-  };
-  const shownView: ListView = { ...view, q: cleanSearch(box.text) };
+  const recount = () =>
+    void count(toQuery(view))
+      .then((value) => value && setCounted({ of: counts, value }))
+      .catch(() => {});
+  const { list, more, showMore, open, focusRow } = useRows(key, result, view, loadMore, recount);
 
-  const type = (text: string) => {
-    typed.current = text;
-    setBox((current) => ({ ...current, text }));
-    clearTimeout(timer.current);
-    // Offline, what is typed only narrows the rows already here.
-    if (offline) return;
-    timer.current = setTimeout(() => go({ ...view, q: cleanSearch(text) }), SEARCH_AFTER);
-  };
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focusRow === null || document.activeElement !== document.body) return;
+    root.current?.querySelectorAll<HTMLElement>('tbody a')[focusRow]?.focus();
+  }, [focusRow]);
+  /** The place of the filter chip just removed. */
+  const removed = useRef<number | null>(null);
+  useEffect(() => {
+    if (removed.current === null || !root.current) return;
+    const next =
+      root.current.querySelectorAll<HTMLElement>('[data-filter-chip]')[removed.current] ??
+      root.current.querySelector<HTMLElement>('input[type="search"]');
+    removed.current = null;
+    next?.focus();
+  });
 
-  const enter = async (event: FormEvent) => {
-    event.preventDefault();
-    if (offline) return;
-    const asked = typed.current;
-    const q = cleanSearch(asked);
-    go({ ...view, q });
-    if (!q) return;
-    // A scanner types a code and Enter, so an exact one opens the product at once.
-    const answer = await find(q).catch(() => null);
-    if (typed.current !== asked || !answer?.ok || !answer.found || answer.found.archived) return;
-    const { productId, pieceId } = answer.found;
-    router.push(`/admin/products/${productId}${pieceId ? `?piece=${pieceId}` : ''}`);
-  };
+  const needle = offline ? asked.text.trim().toLowerCase() : '';
+  const rows = needle ? list.rows.filter((row) => `${row.name} ${row.code}`.toLowerCase().includes(needle)) : list.rows;
 
-  const showMore = async () => {
-    if (!list.next || more === 'loading') return;
-    const asked = key;
-    setMore('loading');
-    const answer = await loadMore(toQuery(view, list.next)).catch(() => null);
-    setList((current) =>
-      current.key === asked && answer?.ok
-        ? { ...current, rows: [...current.rows, ...unseen(current.rows, answer.rows)], next: answer.next, total: answer.total }
-        : current,
-    );
-    setMore(answer?.ok ? 'idle' : 'failed');
-  };
-
-  const sort = (value: ListSort) => {
-    remember(value);
-    clearTimeout(timer.current);
-    startTransition(() => router.replace(addressOf({ ...shownView, sort: value }), { scroll: false }));
-  };
-
-  const open = (id: string) =>
-    keepList({ key, rows: list.rows, next: list.next, total: list.total, opened: id, scrollY: window.scrollY });
-
-  const needle = box.text.trim().toLowerCase();
-  const rows = offline && needle ? list.rows.filter((row) => `${row.name} ${row.code}`.toLowerCase().includes(needle)) : list.rows;
+  // Said only after the person has changed what is listed, not as the screen opens.
+  const [opened] = useState(key);
+  const [searched, setSearched] = useState(false);
+  if (!searched && (key !== opened || needle)) setSearched(true);
+  const said = searched && result ? resultWords(needle ? rows.length : list.total, needle ? cleanSearch(asked.text) : view.q) : '';
 
   const chips = (Object.keys(CHIP_LABELS) as ListChip[]).filter(
-    (chip) => (chip !== 'waiting' || viewer.canPrice) && (chip === 'all' || chip === view.chip || counted?.[chip] !== 0),
+    (chip) => (chip !== 'waiting' || viewer.canPrice) && (chip === 'all' || chip === current.chip || counted?.value?.[chip] !== 0),
   );
   const noun = view.chip === 'live' ? 'live' : view.chip === 'archived' ? 'archived' : list.total === 1 ? 'product' : 'products';
   const summary = `${result ? list.total : '–'} ${noun}`;
-  const filters = filterCount(view);
+  const filters = filterCount(current);
+  const reason = useId();
   const countFor = async (next: ListView) => {
     const all = await count(toQuery(next)).catch(() => null);
     return all ? (all[next.chip] ?? 0) : null;
   };
-  const filterProps = { view, categories, disabled: offline, countFor, onApply: go };
+  const filterProps = { view: current, categories, disabled: offline, reason, countFor, onApply: (next: ListView) => asked.go(next) };
+  const sortProps = { sort: current.sort, disabled: offline, reason, onSort: asked.sort };
 
   return (
-    <div className={styles.screen}>
+    <div className={styles.screen} ref={root}>
       {offline ? (
-        <p className={styles.band} role="status">
-          Offline. Showing the list from {clock(new Date(props.now))}.{needle ? ' Search filters only the loaded rows.' : ''}
+        <p className={styles.band} role="status" id={reason}>
+          Offline. Showing the list from {clock(new Date(props.now))}. Sort and filters need a connection.
+          {needle ? ' Search filters only the loaded rows.' : ''}
         </p>
       ) : null}
+      <p className="argiva-visually-hidden" role="status" data-said="">
+        {said}
+      </p>
       <div className={styles.top}>
-        <form role="search" className={styles.find} onSubmit={(event) => void enter(event)}>
+        <form role="search" className={styles.find} onSubmit={(event) => void asked.enter(event)}>
           <input
             className={styles.field}
             type="search"
@@ -270,10 +141,10 @@ export function ListScreen(props: ListScreenProps) {
             autoComplete="off"
             enterKeyHint="search"
             maxLength={80}
-            value={box.text}
-            onChange={(event) => type(event.target.value)}
+            value={asked.text}
+            onChange={(event) => asked.type(event.target.value)}
           />
-          {spinning ? <span className={styles.spinner} aria-hidden="true" /> : null}
+          {asked.spinning ? <span className={styles.spinner} data-spinner="" aria-hidden="true" /> : null}
         </form>
         <div className={styles.chipRow}>
           <div className={styles.chips} role="group" aria-label="Show">
@@ -281,18 +152,23 @@ export function ListScreen(props: ListScreenProps) {
               <Link
                 key={chip}
                 className={styles.chip}
-                href={addressOf({ ...shownView, chip }, remembered)}
+                href={addressOf({ ...current, chip }, remembered)}
                 replace
                 scroll={false}
-                aria-current={chip === view.chip ? 'true' : undefined}
+                aria-current={chip === current.chip ? 'true' : undefined}
                 aria-disabled={offline || undefined}
                 onClick={(event) => {
                   if (offline) event.preventDefault();
-                  else clearTimeout(timer.current);
+                  else if (!elsewhere(event)) asked.record({ ...current, chip });
                 }}
               >
                 {CHIP_LABELS[chip]}
-                {counted === null ? null : <> <span className={styles.count}>{counted ? (counted[chip] ?? 0) : '–'}</span></>}
+                {counted && !counted.value ? null : (
+                  <>
+                    {' '}
+                    <span className={styles.count}>{counted?.value ? (counted.value[chip] ?? 0) : '–'}</span>
+                  </>
+                )}
                 <LinkPending />
               </Link>
             ))}
@@ -306,46 +182,66 @@ export function ListScreen(props: ListScreenProps) {
             <FilterSheet {...filterProps} trigger={`Filters${filters ? ` (${filters})` : ''}`} triggerClass={styles.button} />
           </span>
           <span className={styles.wideOnly}>
-            <SortSheet sort={view.sort} trigger={`Sort: ${SORT_LABELS[view.sort]} ▾`} triggerClass={styles.button} onSort={sort} />
+            <SortSheet {...sortProps} trigger={`Sort: ${SORT_LABELS[current.sort]} ▾`} triggerClass={styles.button} />
           </span>
           <span className={styles.phoneOnly}>
             <SortSheet
-              sort={view.sort}
-              trigger={`${summary} · ${SORT_LABELS[view.sort]} ▾`}
-              label={`Sort. ${summary} · ${SORT_LABELS[view.sort]}`}
+              {...sortProps}
+              trigger={`${summary} · ${SORT_LABELS[current.sort]} ▾`}
+              label={`Sort. ${summary} · ${SORT_LABELS[current.sort]}`}
               triggerClass={styles.summaryButton}
-              onSort={sort}
             />
           </span>
           <span className={`${styles.summary} ${styles.wideOnly}`}>{summary}</span>
         </div>
       </div>
-      <ActiveFilters view={view} categories={categories} disabled={offline} onChange={go} />
+      <ActiveFilters
+        view={current}
+        categories={categories}
+        disabled={offline}
+        reason={reason}
+        onRemove={(next, place) => {
+          removed.current = place;
+          asked.go(next);
+        }}
+      />
       <p className={styles.still} role="status">
-        {stillLoading ? 'Still loading…' : ''}
+        {asked.stillLoading ? 'Still loading…' : ''}
       </p>
 
       {!result ? (
         <div className={styles.empty} role="alert">
           <p>Could not load products.</p>
-          <button type="button" className={styles.button} onClick={() => startTransition(() => router.refresh())}>
+          <button type="button" className={styles.button} onClick={asked.retry}>
             Try again
           </button>
         </div>
       ) : rows.length ? (
         <ProductRows rows={rows} now={new Date(props.now)} marked={list.marked} onOpen={open} />
       ) : (
-        <Nothing view={view} counted={counted} canEdit={viewer.canEdit} remembered={remembered} go={go} />
+        <Nothing
+          view={needle ? { ...view, q: cleanSearch(asked.text) } : view}
+          counted={counted?.of === counts ? counted.value : undefined}
+          canEdit={viewer.canEdit}
+          remembered={remembered}
+          offline={offline}
+          reason={reason}
+          go={asked.go}
+          record={asked.record}
+        />
       )}
 
       {result && (list.next || list.rows.length > 50 || rows.length < list.total) && list.rows.length ? (
         <div className={styles.pager}>
           <p role="status" className={styles.note}>
-            {list.next || list.rows.length < list.total ? `${list.rows.length} of ${list.total} shown` : `All ${list.rows.length} shown`}
+            {needle || list.next || list.rows.length < list.total ? `${rows.length} of ${list.total} shown` : `All ${rows.length} shown`}
           </p>
           {list.next ? (
             <>
-              <button type="button" className={styles.button} aria-disabled={offline || more === 'loading' || undefined}
+              <button
+                type="button"
+                className={styles.button}
+                aria-disabled={offline || more === 'loading' || undefined}
                 onClick={() => !offline && void showMore()}
               >
                 Show 50 more
@@ -363,76 +259,6 @@ export function ListScreen(props: ListScreenProps) {
             </>
           ) : null}
         </div>
-      ) : null}
-    </div>
-  );
-}
-
-/** Why there is nothing, and the way on. */
-function Nothing({
-  view,
-  counted,
-  canEdit,
-  remembered,
-  go,
-}: {
-  view: ListView;
-  counted: Counts | null | undefined;
-  canEdit: boolean;
-  remembered: ListSort | undefined;
-  go: (view: ListView) => void;
-}) {
-  const { q, chip } = view;
-  const filtered = filterCount(view) > 0;
-  const clear = { ...withoutFilters(view), q: '', chip: 'all' as const };
-  if (q) {
-    const code = CODE.test(q);
-    const archived = chip === 'archived' ? 0 : (counted?.archived ?? 0);
-    // With no counts to ask, the plain list being empty still means no product has this code.
-    const nobody = code && !filtered && (counted === null ? chip === 'all' : counted !== undefined && !counted.all && !counted.archived);
-    return (
-      <div className={styles.empty}>
-        <p>{nobody ? `No product with code ${q.toUpperCase()}.` : `Nothing matches “${q}”.`}</p>
-        {archived ? (
-          <p>
-            {archived} archived {archived === 1 ? 'product matches.' : 'products match.'}{' '}
-            <Link className={styles.link} href={addressOf({ ...view, chip: 'archived' }, remembered)} replace scroll={false}>
-              {archived === 1 ? 'Show it.' : 'Show them.'}
-            </Link>
-          </p>
-        ) : null}
-        <div className={styles.actions}>
-          <button type="button" className={styles.button} onClick={() => go({ ...view, q: '' })}>
-            Clear search
-          </button>
-          {nobody && canEdit ? (
-            <Link className={styles.primary} href={`/admin/products/new?code=${encodeURIComponent(q.toUpperCase())}`}>
-              Add it
-              <LinkPending />
-            </Link>
-          ) : null}
-        </div>
-      </div>
-    );
-  }
-  if (filtered || chip !== 'all') {
-    return (
-      <div className={styles.empty}>
-        <p>Nothing matches.</p>
-        <button type="button" className={styles.button} onClick={() => go(clear)}>
-          Clear filters
-        </button>
-      </div>
-    );
-  }
-  return (
-    <div className={styles.empty}>
-      <p>No products yet.</p>
-      {canEdit ? (
-        <Link className={styles.primary} href="/admin/products/new">
-          Add product
-          <LinkPending />
-        </Link>
       ) : null}
     </div>
   );

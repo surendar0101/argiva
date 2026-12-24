@@ -4,13 +4,17 @@ import type { ListChip } from '../../../server/admin/product-list';
 import { CHIP_LABELS, cleanSearch, FINISHES, METHOD_NAMES, PURITIES, SORT_LABELS, type ListView } from './query';
 
 /** What `?filter=` of the old screen is now called. Saved links still use it. */
-const OLD_FILTERS: Record<string, ListChip> = {
+const OLD_FILTERS = {
   draft: 'draft',
   published: 'live',
   waiting_price: 'needs_price',
   low_stock: 'low_stock',
   archived: 'archived',
-};
+} satisfies Record<string, ListChip>;
+
+/** The most the server's list takes of each. */
+const MAX_CATEGORIES = 100;
+const MAX_SILVER = 20;
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -20,8 +24,11 @@ const known = <K extends string>(value: string | undefined, labels: Record<K, un
 export function readView(params: Params, remembered: string | undefined, canPrice: boolean): ListView {
   const all = (name: string) => [params[name] ?? []].flat();
   const one = (name: string) => all(name)[0];
-  const chip = known(one('chip'), CHIP_LABELS) ?? OLD_FILTERS[one('filter') ?? ''] ?? 'all';
-  const silver = all('silver').flatMap((value) => {
+  // Only our own words are looked up: "constructor" in an address must not find anything.
+  const old = known(one('filter'), OLD_FILTERS);
+  const chip = known(one('chip'), CHIP_LABELS) ?? (old ? OLD_FILTERS[old] : 'all');
+  // Repeats are dropped and the rest cut off, so that the server never refuses a long address.
+  const silver = [...new Set(all('silver'))].flatMap((value) => {
     const [purity, finish] = value.split(':');
     const found = {
       purity: PURITIES.find((known) => known === purity),
@@ -34,8 +41,8 @@ export function readView(params: Params, remembered: string | undefined, canPric
     q: cleanSearch(one('q') ?? one('search') ?? ''),
     chip: chip === 'waiting' && !canPrice ? 'all' : chip,
     sort: known(one('sort'), SORT_LABELS) ?? known(remembered, SORT_LABELS) ?? 'changed',
-    categoryIds: all('category').filter(isId),
-    silver,
+    categoryIds: [...new Set(all('category').filter(isId))].slice(0, MAX_CATEGORIES),
+    silver: silver.slice(0, MAX_SILVER),
     ...(method ? { method } : {}),
     noPhoto: one('nophoto') === '1',
   };

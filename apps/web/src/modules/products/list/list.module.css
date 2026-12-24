@@ -183,19 +183,20 @@
 }
 
 .table tbody tr {
-  position: relative;
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) minmax(0, auto);
-  grid-template-rows: auto auto 1fr;
+  /* The name with the code and stamp, beside the price over the stock; then what is left to say. */
   grid-template-areas:
     'photo product price'
-    'photo state stock'
-    'photo state stock';
+    'photo product stock'
+    'photo state state';
+  align-content: center;
   column-gap: 12px;
-  row-gap: 2px;
   min-height: 64px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--admin-hair);
+  line-height: 1.4;
+  cursor: pointer;
 }
 
 .table td {
@@ -218,11 +219,11 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
 }
 
 .table td[data-col='price'] {
   grid-area: price;
+  align-self: end;
   max-width: 9rem;
   text-align: right;
 }
@@ -246,20 +247,15 @@
   box-shadow: inset 4px 0 0 var(--admin-mark);
 }
 
-/* The name is the link, stretched over its row. */
+/* The name is the link; a tap anywhere else on the row clicks it. */
 .open {
+  position: relative;
   display: block;
   /* 44 px to measure and to hit, without making the row taller. */
   margin-block: -11px;
   padding-block: 11px;
   color: inherit;
   text-decoration: none;
-}
-
-.open::after {
-  content: '';
-  position: absolute;
-  inset: 0;
 }
 
 .table .open:focus-visible {
@@ -301,9 +297,44 @@ s.note {
   font-size: 0.75rem;
 }
 
+/* In the computer's columns the digits must line up. */
+@media (min-width: 48rem) {
+  .table td[data-col='price'],
+  .table td[data-col='price'] .price,
+  .table td[data-col='stock'] {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+}
+
+/* A phone's second line, the code and the stamp, never wraps: a long code is cut short. */
+@media (max-width: 47.99rem) {
+  .name {
+    font-weight: 500;
+  }
+
+  .meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+
+  .meta .code {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .meta .stamp {
+    flex: none;
+    letter-spacing: 0.04em;
+  }
+}
+
 .price {
   font-family: var(--admin-font-num);
-  font-variant-numeric: lining-nums tabular-nums;
+  /* No fixed-width digits here: they also widen the comma, as in "2 , 050". */
+  font-variant-numeric: lining-nums;
   font-weight: 600;
 }
 
@@ -600,7 +631,7 @@ s.note {
     max-width: 0;
   }
 
-  .table td[data-col='state'] > * {
+  .table td[data-col='state'] > :not(.phoneOnly) {
     display: table;
   }
 

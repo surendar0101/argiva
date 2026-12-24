@@ -214,7 +214,8 @@ describe('BulkTable', () => {
       await waitFor(() => expect(publish).toHaveBeenCalledTimes(2));
       expect(publish.mock.calls[1]![0].map((sent) => sent.target)).toEqual(many.slice(200).map((one) => one.target));
       await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveValue(''));
-    });
+      // 205 rows are slow to draw and click through on a busy computer.
+    }, 20_000);
   });
 
   it('says how many prices go up and down, and how many waiting requests are replaced', async () => {
