@@ -21,13 +21,17 @@ const moved = (error: unknown) => {
 /** How long signing out waits for the device to say what it keeps. */
 const LOOK_MS = 800;
 
-/** How many changes signing out would delete: those kept on the device and those of the open page. */
-async function notSaved(): Promise<number> {
+/**
+ * How many changes signing out would delete: those kept on the device and those of the open page.
+ * Null when the device has not said in time what it keeps.
+ */
+async function notSaved(): Promise<number | null> {
   const person = currentPerson();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<[]>((done) => (timer = setTimeout(() => done([]), LOOK_MS)));
+  const late = new Promise<null>((done) => (timer = setTimeout(() => done(null), LOOK_MS)));
   const kept = person ? await Promise.race([listKept(deviceDatabase(), person), late]) : [];
   clearTimeout(timer);
+  if (!kept) return null;
   // Practice is made up, and goes with its own screens.
   const real = kept.filter((row) => row.space === 'real').map((row) => (row.field ? `${row.productId}/${row.field}` : row.key));
   return new Set([...real, ...openPageUnsaved()]).size;
@@ -42,8 +46,8 @@ export function SignOutButton() {
   const [says, setSays] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
 
-  /** Set while asking: how many, and where the sheet is drawn (inside the admin's colours). */
-  const [asking, setAsking] = useState<{ count: number; into: Element } | null>(null);
+  /** Set while asking: how many (null when not known), and where the sheet is drawn (inside the admin's colours). */
+  const [asking, setAsking] = useState<{ count: number | null; into: Element } | null>(null);
   const looking = useRef(false);
 
   async function signOut(event: FormEvent) {
@@ -56,12 +60,14 @@ export function SignOutButton() {
     looking.current = true;
     const count = await notSaved();
     looking.current = false;
-    if (count) return setAsking({ count, into: form.closest('[data-admin-mode]') ?? document.body });
+    if (count !== 0) return setAsking({ count, into: form.closest('[data-admin-mode]') ?? document.body });
     leave();
   }
 
   function leave() {
     setAsking(null);
+    // The connection may have gone while the sheet was open.
+    if (navigator.onLine === false) return setSays('Needs a connection');
     clearPractice(deviceStorage());
     // This page did the clearing, so it is not one to be told about.
     forgetBaseline();
@@ -97,10 +103,14 @@ export function SignOutButton() {
             // Kept from the sheet this button may be in, which would close on the same key.
             <div onKeyDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
               <ModalSheet
-                title={`${asking.count} ${asking.count === 1 ? 'change is' : 'changes are'} not saved`}
+                title={
+                  asking.count === null ? 'Changes may not be saved' : `${asking.count} ${asking.count === 1 ? 'change is' : 'changes are'} not saved`
+                }
                 onClose={() => setAsking(null)}
               >
-                <p>Signing out removes {asking.count === 1 ? 'it' : 'them'} from this device.</p>
+                <p>
+                  Signing out removes {asking.count === null ? 'anything not saved' : asking.count === 1 ? 'it' : 'them'} from this device.
+                </p>
                 <div className={styles.actions}>
                   <Button type="button" onClick={() => setAsking(null)}>
                     Stay

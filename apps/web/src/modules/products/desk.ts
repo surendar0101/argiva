@@ -52,8 +52,9 @@ export interface ProductDesk {
   /** The one Save of the size table. It never redirects. */
   saveTable: (input: SaveStockTableInput) => Promise<PricingResult<StockTableSaved>>;
   /**
-   * Asked before every button save: an action that finds the sign-in ended leaves the page, and what
-   * was typed with it. Says why nothing can be saved now, or null.
+   * Asked before a button save that goes by a form action: such an action redirects when it finds the
+   * sign-in ended, and what was typed goes with the page. Says why nothing can be saved now, or null.
+   * `saveTable` answers for itself.
    */
   mayStillSave: (productId: string) => Promise<PricingRefusal | null>;
   saveWeight: FormAction;
@@ -81,9 +82,8 @@ export function realDesk(viewer: { id: string; role: Viewer['role'] }): ProductD
     previewHref: (productId) => `/admin/preview/products/${encodeURIComponent(productId)}`,
     saveSetup: (change) => saveSetupAction({ ...change, person: viewer.id }),
     saveTable: (input) => saveStockTableAction({ ...input, person: viewer.id }),
-    // Asked through the field address, which is not a server action: an action that finds the sign-in
-    // ended drops its cookie, and Next then draws the page again, which sends it to sign in. Asked
-    // for no product, so nothing is read or saved for someone still signed in.
+    // Asked through the field address, which answers and never redirects. Asked for no product, so
+    // nothing is read or saved for someone still signed in.
     mayStillSave: async (productId) => {
       const probe = { person: viewer.id, productId: '', field: 'name' as const, base: null, value: null, token: productId, seenVersion: 0 };
       const answer = await saves.send(probe, { signal: AbortSignal.timeout(SEND_LIMIT_MS), keepalive: false });

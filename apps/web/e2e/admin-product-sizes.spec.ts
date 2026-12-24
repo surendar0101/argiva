@@ -158,6 +158,32 @@ test('a sign-in that ends keeps the typed rows and prices on the page', async ({
   await expect(page).toHaveURL(new RegExp(pieced.product.id));
 });
 
+// The sign-in handling in a server action itself: nothing is asked before it by another route.
+test('a sign-in that ends is answered on the page by "Are the pieces different?" and the size table', async ({ page, db }) => {
+  const owner = await addOwnPerson(db, 'owner');
+  const { product, size } = await seed(db, owner, {}, false);
+  // No stock and no price: how it is counted can still be changed.
+  await db.update(catalogProductSizes).set({ quantity: 0 }).where(eq(catalogProductSizes.id, size.id));
+  await signIn(page, owner);
+  await open(page, product.id);
+  await box(page, 'How many of one size').fill('5');
+  await db.delete(sessions).where(eq(sessions.userId, owner.id));
+  await sizes(page).getByRole('button', { name: 'Each one is different: its own weight and code' }).click();
+  const ask = page.getByRole('dialog', { name: 'Change how this is counted?' });
+  await ask.getByRole('button', { name: 'Change', exact: true }).click();
+  await expect(ask).toContainText('You are signed out, so nothing was saved.');
+  await ask.getByRole('button', { name: 'Keep it as it is' }).click();
+  await page.getByRole('button', { name: 'Save 1 size' }).click();
+  // Said by the question and by the table.
+  await expect(sizes(page).getByText('You are signed out, so nothing was saved.')).toHaveCount(2);
+  // Time for a redrawn page to have sent the person away.
+  await page.waitForLoadState('networkidle');
+  await expect(page).toHaveURL(new RegExp(product.id));
+  await expect(box(page, 'How many of one size')).toHaveValue('5');
+  expect((await stored(db, product.id))[0]!.quantity).toBe(0);
+  expect((await db.select().from(catalogProducts).where(eq(catalogProducts.id, product.id)))[0]!.tracking).toBe('count');
+});
+
 test('one-off pieces are added, priced and marked from the page', async ({ page, db }, info) => {
   const owner = await addOwnPerson(db, 'owner');
   const { product, pieces } = await seed(db, owner, { tracking: 'piece' }, false);
@@ -176,4 +202,25 @@ test('one-off pieces are added, priced and marked from the page', async ({ page,
   await expect(sizes(page).getByRole('button', { name: `Put ${pieces[0]!.code} back` })).toBeVisible();
   await looks(page, 'pieces-owner', info.project.name, sizes(page));
   await looks(page, 'piece-prices-owner', info.project.name, price(page));
+});
+
+test('a new weight on a product priced from the weight keeps the price that is shown', async ({ page, db }, info) => {
+  const owner = await addOwnPerson(db, 'owner');
+  const { product } = await seed(db, owner, { method: 'calculator' });
+  await signIn(page, owner);
+  await open(page, product.id);
+  await box(page, 'Weight of one size in grams').fill('12');
+  await expect(sizes(page)).toContainText('The weight changed. Check the price.');
+  await expect(box(page, 'Price of one size')).toHaveValue('800');
+  await box(page, 'Price of one size').fill('');
+  await page.getByRole('button', { name: 'Save 1 size' }).click();
+  await expect(sizes(page)).toContainText('Type a price. A price cannot be removed here.');
+  expect((await stored(db, product.id))[0]).toMatchObject({ weightCentigrams: 1000, priceBeforeGstPaise: 80000 });
+  await box(page, 'Price of one size').fill('800');
+  await looks(page, 'sizes-reweighed', info.project.name, sizes(page));
+  await page.getByRole('button', { name: 'Save 1 size' }).click();
+  await expect(sizes(page)).toContainText('Saved 1 size.');
+  expect((await stored(db, product.id))[0]).toMatchObject({ weightCentigrams: 1200, priceBeforeGstPaise: 80000 });
+  await page.reload();
+  await expect(box(page, 'Price of one size')).toHaveValue('800');
 });

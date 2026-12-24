@@ -192,13 +192,14 @@ const NEXT_READ_ONLY_COOKIES = 'Cookies can only be modified in a Server Action 
  * Passes the session cookie the library refreshed (or removed) on to the browser. Next allows this
  * in server actions and route handlers; while a page renders it refuses, and the cookie keeps its
  * earlier lifetime (the database deadline is still moved).
+ * `keepDead`: a removal is left out, see `openAdminSave`.
  */
-export async function forwardCookies(responseHeaders: Headers): Promise<void> {
+export async function forwardCookies(responseHeaders: Headers, { keepDead = false } = {}): Promise<void> {
   const setCookie = responseHeaders.get('set-cookie');
   if (!setCookie) return;
   const store = await cookies();
   for (const [name, value] of parseSetCookieHeader(setCookie)) {
-    if (!name) continue;
+    if (!name || (keepDead && value['max-age'] === 0)) continue;
     try {
       store.set(name, value.value, toCookieOptions(value));
     } catch (error) {
@@ -217,11 +218,17 @@ export async function forwardCookies(responseHeaders: Headers): Promise<void> {
  */
 const readRequestAccess = cache(async (): Promise<AccessRead> => readAccess({ auth: getAuth(), db: getDb() }, await headers()));
 
+export interface AccessOptions {
+  /** Signed out: leave the dead session cookie in the browser. Changes nothing about who is let in. */
+  keepDeadCookie?: boolean;
+}
+
 /** The access decision for the current request, for pages that send people to sign-in or the code step. */
-export async function getAdminAccess(action: AdminAction): Promise<Omit<AdminAccess, 'responseHeaders'>> {
+export async function getAdminAccess(action: AdminAction, options: AccessOptions = {}): Promise<Omit<AdminAccess, 'responseHeaders'>> {
   const read = await readRequestAccess();
-  await forwardCookies(read.responseHeaders);
-  return decideAccess(read, action);
+  const access = decideAccess(read, action);
+  await forwardCookies(read.responseHeaders, { keepDead: Boolean(options.keepDeadCookie) && access.outcome === 'sign_in' });
+  return access;
 }
 
 /**
@@ -245,8 +252,8 @@ export async function requireAdminSession(action: AdminAction): Promise<AdminSes
  * The only way pages and server actions get a viewer. Call it first, before reading or changing
  * anything. Throws `AdminAccessError` with the outcome when access is refused.
  */
-export async function requireAdmin(action: AdminAction): Promise<Viewer> {
-  const { outcome, viewer } = await getAdminAccess(action);
+export async function requireAdmin(action: AdminAction, options?: AccessOptions): Promise<Viewer> {
+  const { outcome, viewer } = await getAdminAccess(action, options);
   if (outcome !== 'allow' || !viewer) throw new AdminAccessError(outcome === 'allow' ? 'forbidden' : outcome);
   return viewer;
 }

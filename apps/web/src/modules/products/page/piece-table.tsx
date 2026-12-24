@@ -3,13 +3,14 @@
  * prices are typed in the Price section.
  */
 import { can, mayClearPrice, parseWeights } from '@argiva/domain';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { isRedirect } from '../../../components/admin/products/photos-flow';
 import { PieceMoves, PieceWeightForm } from '../../../components/admin/products/piece-forms';
 import type { FormAction } from '../../../components/admin/products/step-form';
 import { PIECE_STATE_LABELS, sizeName } from '../../../lib/product-labels';
 import { readPiecesForm } from '../../../lib/product-form';
-import { weightText } from '../../../lib/rupees';
+import { parseWeight, weightText } from '../../../lib/rupees';
 import { weightsProblem } from '../../../lib/weights';
 import type { ProductDesk } from '../desk';
 import { useSavePage, useSaves } from '../saves/use-field';
@@ -19,20 +20,31 @@ import styles from './page.module.css';
 import { priceNow, Waiting } from './price-words';
 import { UNREACHED } from './size-table';
 
+/** A piece's weight as typed, and the version of the piece it was typed over. */
+export interface TypedWeight {
+  weight: string;
+  version: number;
+}
+
+/** Only the Owner changes the weight of a priced piece a price was worked out from. */
+export const weightLocked = (desk: ProductDesk, product: PageProduct, piece: PagePiece) =>
+  piece.priced && !mayClearPrice(desk.role) && (product.method === 'calculator' || !can(desk.role, 'products.price'));
+
 const counted = (number: number) => `${number} ${number === 1 ? 'piece' : 'pieces'}`;
 
 /**
  * An ended sign-in would take these actions off the page, and what is typed with it: asked first, the
- * answer is said here instead.
+ * answer is said here instead. A page that is out of date is read again, so that the next try is not.
  */
 const guarded =
-  (desk: ProductDesk, productId: string, action: FormAction, saved?: () => void): FormAction =>
+  (desk: ProductDesk, productId: string, action: FormAction, then: { saved?: () => void; stale: () => void }): FormAction =>
   async (data) => {
     try {
       const refusal = await desk.mayStillSave(productId);
       if (refusal) return { status: 'error', message: refusal.message };
       const answer = await action(data);
-      if (answer.status === 'saved') saved?.();
+      if (answer.status === 'saved') then.saved?.();
+      if (answer.status === 'error' && answer.reload) then.stale();
       return answer;
     } catch (error) {
       if (isRedirect(error)) throw error;
@@ -50,6 +62,7 @@ const NOTHING: Adding = { sizeId: '', weights: '', count: '' };
 function AddPieces({ desk, product }: { desk: ProductDesk; product: PageProduct }) {
   const engine = useSaves();
   const page = useSavePage();
+  const router = useRouter();
   const { drafts, all } = useDrafts();
   const typed = (all.get('add')?.data as Adding | undefined) ?? NOTHING;
   const [said, setSaid] = useState<{ words: string; bad?: boolean } | null>(null);
@@ -96,7 +109,7 @@ function AddPieces({ desk, product }: { desk: ProductDesk; product: PageProduct 
           setSaid({ words: read.message, bad: true });
           return false;
         }
-        const answer = await guarded(desk, product.id, desk.addPieces)(data);
+        const answer = await guarded(desk, product.id, desk.addPieces, { stale: () => router.refresh() })(data);
         setSaid(answer.status === 'idle' ? null : { words: 'message' in answer ? answer.message : '', bad: answer.status !== 'saved' });
         if (answer.status !== 'saved') return false;
         drafts.set('add', null);
@@ -188,7 +201,10 @@ function Piece({
   editable: boolean;
   opened: boolean;
 }) {
-  const { drafts } = useDrafts();
+  const engine = useSaves();
+  const router = useRouter();
+  const { drafts, all } = useDrafts();
+  const [problem, setProblem] = useState('');
   const row = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (opened) row.current?.scrollIntoView?.({ block: 'center' });
@@ -197,8 +213,42 @@ function Piece({
   const stock = !archived && can(desk.role, 'stock.edit');
   const calculator = product.method === 'calculator';
   const size = product.sizes.find((one) => one.id === piece.sizeId);
-  const weightLocked = piece.priced && !mayClearPrice(desk.role) && (calculator || !can(desk.role, 'products.price'));
+  const locked = weightLocked(desk, product, piece);
   const key = `weight:${piece.id}`;
+  const typed = all.get(key)?.data as TypedWeight | undefined;
+  const then = { stale: () => router.refresh() };
+  const saveWeight = guarded(desk, product.id, desk.saveWeight, { ...then, saved: () => drafts.set(key, null) });
+
+  /** Typed, unless it is the saved weight again. */
+  function type(weight: string) {
+    const parsed = weight.trim() ? parseWeight(weight.trim()) : null;
+    const same = parsed ? parsed.ok && parsed.centigrams === piece.weightCentigrams : piece.weightCentigrams === null;
+    drafts.set(key, same ? null : { rows: 1, prices: 0, data: { weight, version: piece.version } });
+    setProblem('');
+  }
+  /** For the leaving sheet's own Save. */
+  async function save(): Promise<boolean> {
+    const now = drafts.all().get(key)?.data as TypedWeight | undefined;
+    if (!now) return true;
+    await engine.idle();
+    const release = engine.hold();
+    try {
+      const data = new FormData();
+      data.set('pieceId', piece.id);
+      data.set('expectedVersion', String(now.version));
+      data.set('weight', now.weight);
+      const answer = await saveWeight(data);
+      setProblem(answer.status === 'error' ? answer.message : '');
+      return answer.status === 'saved';
+    } finally {
+      release();
+    }
+  }
+  useEffect(() => {
+    if (!editable || locked) return;
+    drafts.savers.set(key, save);
+    return () => void drafts.savers.delete(key);
+  });
 
   return (
     <li ref={row} className={styles.piece} data-opened={opened || undefined} aria-labelledby={`piece-${piece.id}`}>
@@ -218,8 +268,8 @@ function Piece({
           <span className={styles.now}>{priceNow(piece.price)}</span> <Waiting waiting={piece.waiting} />
         </p>
       ) : null}
-      {stock ? <PieceMoves action={guarded(desk, product.id, desk.movePiece)} piece={piece} role={desk.role} /> : null}
-      {editable && weightLocked ? (
+      {stock ? <PieceMoves action={guarded(desk, product.id, desk.movePiece, then)} piece={piece} role={desk.role} /> : null}
+      {editable && locked ? (
         <p className={styles.hint}>
           {calculator
             ? 'This piece has a saved price, so only the Owner can change its weight.'
@@ -228,13 +278,10 @@ function Piece({
       ) : editable ? (
         <details>
           <summary className={styles.link}>Change the weight of {piece.code}</summary>
-          <div onChange={() => drafts.set(key, { rows: 1, prices: 0, data: null })}>
-            <PieceWeightForm
-              action={guarded(desk, product.id, desk.saveWeight, () => drafts.set(key, null))}
-              piece={piece}
-              calculator={calculator}
-            />
+          <div onChange={(event) => type((event.target as HTMLInputElement).value)}>
+            <PieceWeightForm action={saveWeight} piece={piece} calculator={calculator} typed={typed?.weight} />
           </div>
+          {problem ? <p className={styles.rowProblem}>{problem}</p> : null}
         </details>
       ) : null}
     </li>

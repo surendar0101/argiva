@@ -22,6 +22,7 @@ import { createDrafts, DraftsContext } from './drafts';
 import { CompareContext } from './field';
 import { JumpStrip } from './jump-strip';
 import { LeaveGuard } from './leave-guard';
+import { Leftovers } from './leftovers';
 import { MoreDetails } from './more-details';
 import type { PageProduct } from './page-product';
 import styles from './page.module.css';
@@ -45,8 +46,13 @@ export interface ProductPageProps {
   suggested?: Record<string, number> | undefined;
 }
 
-/** The engine lives as long as this product's page: another product gets its own. */
+/** What is typed belongs to one product: another starts afresh. */
 export function ProductPage(props: ProductPageProps) {
+  return <OneProduct key={props.product.id} {...props} />;
+}
+
+/** The engine lives as long as this product's page: another product gets its own. */
+function OneProduct(props: ProductPageProps) {
   const { desk, product, values } = props;
   // A product that moved leaves its engine holding everything; a new one starts from the page as it is.
   const [engine, setEngine] = useState(0);
@@ -210,10 +216,12 @@ function Header({ desk, product, page }: { desk: ProductDesk; product: PageProdu
 }
 
 /**
- * What a published or archived product leads to: the screen reads it again, and once it is back as it
- * was (restored, or unpublished) saving starts afresh.
+ * What a published or archived product leads to: the screen reads it again. Saving starts afresh once
+ * it is back as it was (restored, or unpublished), or, after the sheet is closed, once the screen
+ * shows the new state and this person may still change it. What was kept then waits for "Try again".
+ * `reload`: starting afresh would lose what is only on the screen.
  */
-function useMoved(product: PageProduct, page: PageSnapshot, onRenew: () => void) {
+function useMoved(product: PageProduct, page: PageSnapshot, role: ProductDesk['role'], onRenew: () => void) {
   const router = useRouter();
   const state = page.moved?.state;
   const [seen, setSeen] = useState<{ version: number; closed: boolean } | null>(null);
@@ -222,17 +230,15 @@ function useMoved(product: PageProduct, page: PageSnapshot, onRenew: () => void)
   useEffect(() => {
     if (state) router.refresh();
   }, [state, router]);
-  const renew =
-    state !== undefined &&
-    seen !== null &&
-    product.version > seen.version &&
-    product.state !== state &&
-    !page.sending &&
-    (page.keptOnDevice || !page.unsaved);
+  const back = state !== undefined && seen !== null && product.version > seen.version && product.state !== state;
+  const goOn = Boolean(seen?.closed) && product.state === state && product.state !== 'archived' && mayEditDetails(role, product.state);
+  const safe = page.keptOnDevice || !page.unsaved;
+  const renew = (back || goOn) && !page.sending && safe;
   useEffect(() => {
     if (renew) onRenew();
   }, [renew, onRenew]);
   return {
+    reload: goOn && !safe,
     open: !seen?.closed,
     close: () => setSeen((before) => before && { ...before, closed: true }),
     show: () => setSeen((before) => before && { ...before, closed: false }),
@@ -242,7 +248,7 @@ function useMoved(product: PageProduct, page: PageSnapshot, onRenew: () => void)
 function Screen({ desk, product, values, choices: loaded, openedPiece, suggested = {}, onRenew }: ProductPageProps & { onRenew: () => void }) {
   const choices = withOwnLines(loaded, product);
   const page = useSavePage();
-  const moved = useMoved(product, page, onRenew);
+  const moved = useMoved(product, page, desk.role, onRenew);
   const clashes = useClosedClashes();
   const [wait] = useState(() => {
     const saves = desk.saves();
@@ -278,6 +284,14 @@ function Screen({ desk, product, values, choices: loaded, openedPiece, suggested
           </button>
         </p>
       ) : null}
+      {moved.reload ? (
+        <div className={styles.notice}>
+          <p>Reload to go on. Copy your text first: what is not saved is lost.</p>
+          <button type="button" className={styles.button} onClick={() => window.location.reload()}>
+            Reload
+          </button>
+        </div>
+      ) : null}
       {page.signedOut ? (
         <p className={styles.notice}>
           <a href="/admin/sign-in" target="_blank" rel="noopener">
@@ -286,20 +300,24 @@ function Screen({ desk, product, values, choices: loaded, openedPiece, suggested
           in the new tab, then come back here.
         </p>
       ) : null}
-      {note.map(({ key, words, go }) => (
-        <p key={key} className={styles.notice}>
-          <span>{words}</span>{' '}
-          <button type="button" className={styles.link} onClick={go}>
-            Show
-          </button>
-        </p>
-      ))}
+      {/* Always here: a region added with its words in it is not read out. */}
+      <div aria-live="polite" data-testid="others-notes">
+        {note.map(({ key, words, go }) => (
+          <p key={key} className={styles.notice}>
+            <span>{words}</span>{' '}
+            <button type="button" className={styles.link} onClick={go}>
+              Show
+            </button>
+          </p>
+        ))}
+      </div>
       {archived ? (
         <div className={styles.notice}>
           <p>This product is archived, so nothing on it can be changed. Restore it first, or copy it.</p>
           <ProductActionButtons product={product} role={desk.role} copy={desk.copy} archive={desk.archive} restore={desk.restore} />
         </div>
       ) : null}
+      <Leftovers desk={desk} product={product} choices={choices} editable={editable} />
       <div className={styles.columns}>
         <div data-column="1">
           <PhotosSummary product={product} mayChange={editable} />

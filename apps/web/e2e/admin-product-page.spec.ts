@@ -8,7 +8,7 @@ import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import { accessible, expect, forgetCodeTries, heading, signIn, signOut, test, violationsOn } from './admin-fixtures';
-import { seedProduct } from './product-seed';
+import { retireSeed, seedProduct } from './product-seed';
 import { addOwnPerson, type TestDatabase, type TestPerson } from './test-people';
 
 const FIELD = '**/api/admin/products/field';
@@ -469,4 +469,29 @@ test('every sheet passes the accessibility checks, and a restored product saves 
   await signIn(second, manager);
   await expect(status(page)).toHaveText('Someone else signed in on this device. Reload this page.');
   await looks(page, 'gone', project, page.getByRole('button', { name: 'Reload' }));
+});
+
+test('a draft published meanwhile saves again once the sheet is closed, and what was kept waits to be asked', async ({ page, db }) => {
+  const owner = await addOwnPerson(db, 'owner');
+  const manager = await addOwnPerson(db, 'manager');
+  const product = await draft(db, owner);
+  await signIn(page, owner);
+  await open(page, product.id);
+  const { version } = await stored(db, product.id);
+  await db.update(catalogProducts).set({ state: 'published', version: version + 1 }).where(eq(catalogProducts.id, product.id));
+  await db.insert(auditLogs).values({ userId: manager.id, action: 'product.published', entityType: 'product', entityId: product.id, details: { version: version + 1 } });
+  await type(page, 'Name', 'Typed as it went live');
+  await expect(sheet(page)).toContainText(`${manager.name} published this at`);
+  await sheet(page).getByRole('button', { name: 'Close' }).last().click();
+  await expect(page.getByRole('button', { name: 'See what is kept' })).toHaveCount(0);
+  await expect(status(page)).toHaveText('1 change not saved');
+  await type(page, 'Care', 'Wipe with a soft cloth.');
+  await expect.poll(async () => (await stored(db, product.id)).careInstructions).toBe('Wipe with a soft cloth.');
+  expect((await stored(db, product.id)).name).toBe(product.name);
+  await expect(field(page, 'Name')).toHaveValue('Typed as it went live');
+  await page.getByTestId('state-name').getByRole('button', { name: 'Try again' }).click();
+  await expect.poll(async () => (await stored(db, product.id)).name).toBe('Typed as it went live');
+  await expect(status(page)).toHaveText('All changes saved');
+  // Out of the lists other tests read.
+  await retireSeed(db, product.id);
 });

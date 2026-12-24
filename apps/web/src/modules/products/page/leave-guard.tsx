@@ -2,6 +2,7 @@
  * Asks before a page is left while something would really be lost (spec 2.11): a change the device
  * does not keep, or a save on its way. It covers links within the admin, Back, and closing the tab.
  */
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ModalSheet } from '../../../components/admin/frame/more-sheet';
 import type { SaveEngineOptions } from '../saves/engine';
@@ -14,12 +15,18 @@ const QUICK_MS = 1000;
 /** Marks the extra step put into the history, which is what Back takes away first. */
 const GUARD = 'argivaGuard';
 const onGuard = () => Boolean((window.history.state as Record<string, unknown> | null)?.[GUARD]);
+/**
+ * The page the extra step stands on, for a guard mounted again on the same page: a refresh by Next
+ * rewrites the history state without the mark, and a second extra step would be added.
+ */
+const standing = new WeakMap<object, string | null>();
 
 export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
   const engine = useSaves();
   const { drafts } = useDrafts();
+  const router = useRouter();
   const [count, setCount] = useState<number | null>(null);
-  const answer = useRef<{ stay: () => void; leave: () => void } | null>(null);
+  const answer = useRef<{ stay: () => void; leave: () => void; saved: (all: boolean) => void } | null>(null);
 
   useEffect(() => {
     const fieldsAtRisk = () => {
@@ -48,10 +55,21 @@ export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
       if (engine.page().keptOnDevice && !drafts.count().any) cancel = wait(QUICK_MS, open);
       else open();
     };
-    answer.current = { stay: forget, leave: go };
+    answer.current = {
+      stay: forget,
+      leave: go,
+      saved: (all) => {
+        if (!all) forget();
+        // A field the device cannot keep may still be unsaved: asked about again.
+        else if (atRisk()) open();
+        // A clash or a refusal: the person stays, and sees it.
+        else if (engine.page().notSaved) forget();
+        else go();
+      },
+    };
 
     /** The page the extra history step stands on, while the person is on that step. */
-    let guarded: string | null = onGuard() ? window.location.href : null;
+    let guarded: string | null = standing.get(drafts) ?? (onGuard() ? window.location.href : null);
     const arm = () => {
       if (guarded || !atRisk()) return;
       window.history.pushState({ ...(window.history.state as Record<string, unknown> | null), [GUARD]: true }, '');
@@ -64,7 +82,8 @@ export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
       if (from === null || guarded || window.location.href !== from) return;
       if (!atRisk()) return window.history.back();
       arm();
-      ask(() => window.history.go(-2));
+      // Two entries are this page and the extra step: a tab opened here has nothing to go back to.
+      ask(() => (window.history.length > 2 ? window.history.go(-2) : router.replace('/admin/products')));
     };
 
     const unload = (event: BeforeUnloadEvent) => {
@@ -98,7 +117,10 @@ export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
       if (!going || atRisk()) return;
       // The next save may be about to start.
       window.setTimeout(() => {
-        if (going && !atRisk()) go();
+        if (!going || atRisk()) return;
+        // Came back as a clash or a refusal: the person stays, and sees it.
+        if (engine.page().notSaved) forget();
+        else go();
       }, 0);
     };
     const stop = engine.subscribe(changed);
@@ -107,6 +129,7 @@ export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
     window.addEventListener('click', click, true);
     window.addEventListener('popstate', back);
     return () => {
+      standing.set(drafts, guarded);
       stop();
       stopDrafts();
       cancel();
@@ -114,10 +137,11 @@ export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
       window.removeEventListener('click', click, true);
       window.removeEventListener('popstate', back);
     };
-  }, [engine, drafts, wait]);
+  }, [engine, drafts, wait, router]);
 
   if (count === null) return null;
   const typed = drafts.count();
+  const savable = [...drafts.all().keys()].some((key) => !drafts.stuck.has(key));
   // Saving here is offered only for what a button saves; fields save by themselves.
   const prices = typed.prices > 0 && typed.rows === 0 && count === 0;
   const total = count + (prices ? typed.prices : typed.rows || typed.prices);
@@ -125,8 +149,9 @@ export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
   return (
     <ModalSheet title={`${total} ${thing}${total === 1 ? '' : 's'} not saved`} onClose={() => answer.current?.stay()}>
       <p className={styles.lead}>If you leave now, what is not saved yet may be lost.</p>
+      {drafts.stuck.size ? <p>Some of it can no longer be saved: see “Not saved” on the page.</p> : null}
       <div className={styles.sheetActions}>
-        {typed.any ? (
+        {savable ? (
           <button
             type="button"
             className={styles.primary}
@@ -134,13 +159,13 @@ export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
               const current = answer.current;
               setCount(null);
               // What could not be saved says why at its row.
-              void drafts.saveAll().then((saved) => (saved ? current?.leave() : current?.stay()));
+              void drafts.saveAll().then((all) => current?.saved(all));
             }}
           >
             {typed.prices && !typed.rows ? 'Save prices' : 'Save changes'}
           </button>
         ) : null}
-        <button type="button" className={typed.any ? styles.button : styles.primary} onClick={() => answer.current?.stay()}>
+        <button type="button" className={savable ? styles.button : styles.primary} onClick={() => answer.current?.stay()}>
           Stay
         </button>
         <button type="button" className={styles.button} onClick={() => answer.current?.leave()}>

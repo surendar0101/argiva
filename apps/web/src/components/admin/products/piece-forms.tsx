@@ -86,7 +86,18 @@ export function PieceMoves({ action, piece, role }: { action: FormAction; piece:
   return <ActionButtons buttons={buttons} />;
 }
 
-export function PieceWeightForm({ action, piece, calculator }: { action: FormAction; piece: Pick<ProductPieceView, 'id' | 'code' | 'version' | 'weightCentigrams'>; calculator: boolean }) {
+export function PieceWeightForm({
+  action,
+  piece,
+  calculator,
+  typed,
+}: {
+  action: FormAction;
+  piece: Pick<ProductPieceView, 'id' | 'code' | 'version' | 'weightCentigrams'>;
+  calculator: boolean;
+  /** Typed and not saved yet, where the screen keeps it: the box starts with it. */
+  typed?: string | undefined;
+}) {
   return (
     <StepForm action={action} submitLabel={`Save weight of ${piece.code}`}>
       <input type="hidden" name="pieceId" value={piece.id} />
@@ -100,7 +111,7 @@ export function PieceWeightForm({ action, piece, calculator }: { action: FormAct
             ? 'Use a dot for grams. Changing it removes this piece’s price until a new one is set.'
             : 'Use a dot for grams. Leave empty if you do not record it.'
         }
-        defaultValue={piece.weightCentigrams != null ? weightText(piece.weightCentigrams) : ''}
+        defaultValue={typed ?? (piece.weightCentigrams != null ? weightText(piece.weightCentigrams) : '')}
         inputMode="decimal"
         autoComplete="off"
       />

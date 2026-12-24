@@ -45,7 +45,7 @@ describe('saveStockTableAction', () => {
   it('asks the guard first and saves nothing when the role does not allow it', async () => {
     m.requireAdmin.mockRejectedValue(new AdminAccessError('forbidden'));
     expect(await saveStockTableAction(input)).toEqual({ ok: false, reason: 'forbidden', message: 'Your role does not allow this.' });
-    expect(m.requireAdmin).toHaveBeenCalledWith('stock.edit');
+    expect(m.requireAdmin).toHaveBeenCalledWith('stock.edit', { keepDeadCookie: true });
     nothingSaved();
   });
 

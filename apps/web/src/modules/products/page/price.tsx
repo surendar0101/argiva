@@ -6,6 +6,7 @@ import { can, changeMode } from '@argiva/domain';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { isRedirect } from '../../../components/admin/products/photos-flow';
+import { WITHDRAWN_MESSAGE } from '../../../lib/pricing-answer';
 import { readPriceForm } from '../../../lib/product-form';
 import { sizeName } from '../../../lib/product-labels';
 import { formatRupees, rupeesText } from '../../../lib/rupees';
@@ -16,7 +17,7 @@ import { useDrafts } from './drafts';
 import type { PagePrice, PageProduct } from './page-product';
 import styles from './page.module.css';
 import { priceNow, Waiting } from './price-words';
-import { priceTyped } from './rows';
+import { priceTyped, samePrice } from './rows';
 import { Section } from './section';
 import { SignInAgain, UNREACHED } from './size-table';
 
@@ -27,6 +28,10 @@ interface Target {
   priceVersion: number;
   price: PagePrice | null;
   waiting: { paise: number | null } | null;
+  /** Of a piece. */
+  sizeId?: string;
+  state?: string;
+  priced?: boolean;
 }
 
 interface PriceDraft {
@@ -35,7 +40,7 @@ interface PriceDraft {
 }
 
 /** What a price can be typed for: pieces on sale or waiting, and for a typed price each size too. */
-function targetsOf(product: PageProduct): Target[] {
+export function targetsOf(product: PageProduct): Target[] {
   const pieces = product.pieces
     .filter((piece) => piece.state === 'waiting_price' || piece.state === 'available')
     .map((piece): Target => ({ ...piece, type: 'piece', name: piece.code }));
@@ -63,6 +68,11 @@ function PiecePrices({ desk, product, suggested }: { desk: ProductDesk; product:
     const done = next.text.trim() === next.base.text || next.text.trim() === priceTyped(target.price);
     drafts.set(`price:${target.id}`, done ? null : { rows: 0, prices: 1, data: next });
   };
+  /** The price in use written another way is nothing to send. */
+  const tidy = (target: Target) => {
+    const draft = drafts.all().get(`price:${target.id}`)?.data as PriceDraft | undefined;
+    if (draft && samePrice(draft.text, priceTyped(target.price))) drafts.set(`price:${target.id}`, null);
+  };
   function edit(target: Target, text: string) {
     keep(target, { base: draftOf(target)?.base ?? saved(target), text });
     setProblems(({ [target.id]: gone, ...rest }) => (void gone, rest));
@@ -79,6 +89,9 @@ function PiecePrices({ desk, product, suggested }: { desk: ProductDesk; product:
   const why = page.offline ? 'Needs a connection' : null;
 
   async function save(): Promise<boolean> {
+    targets.forEach(tidy);
+    const left = () => targets.some((target) => drafts.all().has(`price:${target.id}`));
+    if (!left()) return true;
     if (busy || page.offline) return false;
     const found: Record<string, string> = {};
     const sending: { target: Target; data: FormData; draft: PriceDraft }[] = [];
@@ -100,10 +113,17 @@ function PiecePrices({ desk, product, suggested }: { desk: ProductDesk; product:
     const refused = targets.filter((target) => found[target.id]).map((target) => `${target.name}: ${found[target.id]}`);
     if (!sending.length) {
       setSaid(refused.length ? { words: refused.join(' ') } : null);
-      return false;
+      return !left();
     }
     setBusy(true);
     let done = 0;
+    /** What the server said of prices it did not send or save as asked. */
+    const told: string[] = [];
+    const words = () => {
+      const prices = `${done} ${done === 1 ? 'price' : 'prices'}`;
+      return [done ? (manager ? `Sent ${prices} for approval.` : `Saved ${prices}.`) : '', ...told, ...refused];
+    };
+    const say = (...more: string[]) => setSaid({ words: [...words(), ...more].filter(Boolean).join(' ') });
     try {
       await engine.idle();
       const release = engine.hold();
@@ -115,9 +135,19 @@ function PiecePrices({ desk, product, suggested }: { desk: ProductDesk; product:
           return false;
         }
         for (const { target, data, draft } of sending) {
+          // A size's price goes to its waiting pieces that have none: not past one's own typed price.
+          const held = targets.filter(
+            (one) => one.sizeId === target.id && one.state === 'waiting_price' && !one.priced && drafts.all().has(`price:${one.id}`),
+          );
+          if (held.length) {
+            found[target.id] = `Not saved yet. Sort out the price of ${held.map((one) => one.name).join(', ')} first, or it would take this one.`;
+            refused.push(`${target.name}: ${found[target.id]}`);
+            continue;
+          }
           const answer = await desk.savePrice(data);
           if (answer.status === 'saved') {
-            done += 1;
+            if (answer.message === WITHDRAWN_MESSAGE) told.push(`${target.name}: ${answer.message}`);
+            else done += 1;
             if (drafts.all().get(`price:${target.id}`)?.data === draft) drafts.set(`price:${target.id}`, null);
           } else if (answer.status === 'error') {
             found[target.id] = answer.message;
@@ -129,13 +159,12 @@ function PiecePrices({ desk, product, suggested }: { desk: ProductDesk; product:
         release();
       }
       setProblems({ ...found });
-      const prices = `${done} ${done === 1 ? 'price' : 'prices'}`;
-      const words = manager ? `Sent ${prices} for approval.` : `Saved ${prices}.`;
-      setSaid({ words: [words, ...refused].join(' ') });
-      return !refused.length;
+      say();
+      return !left();
     } catch (error) {
       if (isRedirect(error)) throw error;
-      setSaid({ words: UNREACHED });
+      setProblems({ ...found });
+      say(UNREACHED);
       return false;
     } finally {
       setBusy(false);
@@ -160,7 +189,10 @@ function PiecePrices({ desk, product, suggested }: { desk: ProductDesk; product:
             type="button"
             className={styles.button}
             onClick={() => {
-              if (same.trim()) for (const target of fresh) edit(target, same);
+              if (same.trim()) {
+                for (const target of fresh) edit(target, same);
+                fresh.forEach(tidy);
+              }
             }}
           >
             Fill
@@ -191,6 +223,7 @@ function PiecePrices({ desk, product, suggested }: { desk: ProductDesk; product:
                 aria-describedby={problem ? `price-${target.id}-problem` : undefined}
                 value={draft?.text ?? priceTyped(target.price)}
                 onChange={(event) => edit(target, event.target.value)}
+                onBlur={() => tidy(target)}
               />
               {offer !== undefined ? (
                 <button type="button" className={styles.link} onClick={() => edit(target, rupeesText(offer))}>
@@ -203,7 +236,10 @@ function PiecePrices({ desk, product, suggested }: { desk: ProductDesk; product:
               {draft && draft.base.priceVersion !== target.priceVersion ? (
                 <p className={styles.rowProblem}>
                   This price changed since you started typing.{' '}
-                  <button type="button" className={styles.link} aria-label={`Keep mine for ${what}`} onClick={() => keep(target, { ...draft, base: saved(target) })}>
+                  <button type="button" className={styles.link} aria-label={`Keep mine for ${what}`} onClick={() => {
+                    keep(target, { ...draft, base: saved(target) });
+                    tidy(target);
+                  }}>
                     Keep mine
                   </button>{' '}
                   <button type="button" className={styles.link} aria-label={`Use saved for ${what}`} onClick={() => drafts.set(`price:${target.id}`, null)}>

@@ -20,6 +20,8 @@ export function createDrafts() {
   const listeners = new Set<() => void>();
   const savers = new Map<string, SectionSave>();
   return {
+    /** The drafts no section can save any more (leftovers.tsx). */
+    stuck: new Set<string>(),
     all: () => drafts,
     subscribe: (listener: () => void) => {
       listeners.add(listener);

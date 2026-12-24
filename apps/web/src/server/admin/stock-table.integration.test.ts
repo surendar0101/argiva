@@ -196,6 +196,40 @@ describe('saving the whole table', () => {
     expect((await f.size(size.id)).priceInput).toMatchObject({ typedPricePaise: 120000 });
   });
 
+  // The page sends the price in the box with every new weight of a priced size.
+  const weighed = () =>
+    f.withSize(f.calculator({ tracking: 'count' }), { ...priceColumns, pricedBy: f.owner.id, pricedAt: new Date(), weightCentigrams: 500 });
+  const reweigh = (viewer: Viewer, productId: string, weightCentigrams: number | null, paise: number) =>
+    save(viewer, productId, [row(null, { quantity: 0, expectedVersion: 1, weightCentigrams, price: price(paise, 1) })]);
+
+  it('keeps the price shown when the same amount goes with a new weight', async () => {
+    const { product, size } = await weighed();
+    const result = ok(await reweigh(f.owner, product.id, 700, priceColumns.priceBeforeGstPaise));
+    expect(result.rows[0]).toEqual({ sizeValueId: null, ok: true });
+    const after = await f.size(size.id);
+    expect(after).toMatchObject({ weightCentigrams: 700, priceBeforeGstPaise: priceColumns.priceBeforeGstPaise });
+    expect(after.priceInput).toMatchObject({ weightCentigrams: 700, typedPricePaise: priceColumns.priceBeforeGstPaise });
+    expect(after.priceVersion).toBeGreaterThan(size.priceVersion);
+  });
+
+  it.each([
+    ['the price cannot be taken', 700, 0],
+    ['the weight is taken away', null, priceColumns.priceBeforeGstPaise],
+  ])('leaves the size with the price shown or the row untouched when %s', async (_, weightCentigrams, paise) => {
+    const { product, size } = await weighed();
+    const result = ok(await reweigh(f.owner, product.id, weightCentigrams, paise));
+    const after = await f.size(size.id);
+    if (result.rows[0]!.ok) expect(after).toMatchObject({ weightCentigrams, priceBeforeGstPaise: paise });
+    else expect(after).toEqual(size);
+  });
+
+  it('does not let a Manager change the weight of a priced size, price or not', async () => {
+    const { product, size } = await weighed();
+    const result = ok(await reweigh(f.manager, product.id, 700, priceColumns.priceBeforeGstPaise));
+    expect(result.rows[0]!.ok).toBe(false);
+    expect(await f.size(size.id)).toEqual(size);
+  });
+
   it('names a price changed by someone else and keeps the stock', async () => {
     const { product, size } = await f.withSize(f.draft({ tracking: 'count' }), { priceVersion: 3 });
     const result = ok(await save(f.owner, product.id, [row(null, { quantity: 5, expectedVersion: 1, price: price(90000, 2) })]));

@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { ProductChoices } from '../../../components/admin/products/choices';
 import { isRedirect } from '../../../components/admin/products/photos-flow';
-import { formatRupees, rupeesText } from '../../../lib/rupees';
+import { formatRupees, rupeesText, weightText } from '../../../lib/rupees';
 import type { SaveStockTableInput, StockTableRow } from '../../../server/admin/stock-table';
 import type { ProductDesk } from '../desk';
 import { useSavePage, useSaves } from '../saves/use-field';
@@ -17,13 +17,16 @@ import styles from './page.module.css';
 import { priceNow, Waiting } from './price-words';
 import {
   alreadySaved,
+  keptMine,
   movedOn,
   priceChanged,
+  samePrice,
   savedBase,
   sentRow,
   settled,
   tableRows,
   untouched,
+  weightDiffers,
   type RowDraft,
   type RowValues,
   type TableRow,
@@ -104,12 +107,18 @@ export function SizeTable({
   // What a page read shows to be saved is no longer unsaved.
   useEffect(() => {
     for (const row of rows) {
-      const draft = drafts.all().get(draftKey(row))?.data as RowDraft | undefined;
-      if (draft && alreadySaved(settled(draft, row), row)) drafts.set(draftKey(row), null);
+      const kept = drafts.all().get(draftKey(row));
+      if (!kept) continue;
+      const draft = settled(kept.data as RowDraft, row);
+      if (alreadySaved(draft, row)) drafts.set(draftKey(row), null);
+      else if (draft !== kept.data) drafts.set(draftKey(row), { ...kept, data: draft });
     }
   });
 
   async function save(): Promise<boolean> {
+    // Nothing of this section to save is this section done.
+    const left = () => rows.some((row) => drafts.all().has(draftKey(row)));
+    if (!left()) return true;
     if (busy || page.offline) return false;
     const found: Record<string, string> = {};
     const sending: { row: TableRow; draft: unknown; sent: StockTableRow }[] = [];
@@ -125,7 +134,7 @@ export function SizeTable({
     setProblems(found);
     const notRead = rows.filter((row) => found[row.key]).map((row) => `${row.name}: ${found[row.key]}`);
     setSaid(notRead.length ? { words: notRead.join(' ') } : null);
-    if (!sending.length) return false;
+    if (!sending.length) return !left();
     setBusy(true);
     try {
       await engine.idle();
@@ -135,11 +144,6 @@ export function SizeTable({
       }
       const release = engine.hold();
       try {
-        const refusal = await desk.mayStillSave(product.id);
-        if (refusal) {
-          setSaid({ words: refusal.message, signIn: refusal.reason === 'signed_out' });
-          return false;
-        }
         const table = sending.map((one) => one.sent);
         const again = unanswered.current && JSON.stringify(unanswered.current.rows) === JSON.stringify(table);
         const request = again
@@ -156,7 +160,7 @@ export function SizeTable({
         }
         engine.seen(answer.version);
         const refused: string[] = [];
-        for (const { row, draft } of sending) {
+        for (const { row, draft, sent } of sending) {
           const result = answer.rows.find((one) => one.sizeValueId === row.sizeValueId);
           const untyped = drafts.all().get(draftKey(row))?.data === draft;
           if (result?.ok) {
@@ -167,7 +171,8 @@ export function SizeTable({
           refused.push(`${row.name}: ${found[row.key]}`);
           const kept = drafts.all().get(draftKey(row));
           if (kept && found[row.key]!.startsWith('Stock saved.')) {
-            drafts.set(draftKey(row), { ...kept, data: { ...(kept.data as RowDraft), partly: true } });
+            const partly = { quantity: String(sent.quantity), weight: sent.weightCentigrams === null ? '' : weightText(sent.weightCentigrams) };
+            drafts.set(draftKey(row), { ...kept, data: { ...(kept.data as RowDraft), partly } });
           }
         }
         setProblems({ ...found });
@@ -294,7 +299,7 @@ export function SizeTable({
                         type="button"
                         className={styles.link}
                         aria-label={`Keep mine for ${what}`}
-                        onClick={() => keep(row, { ...draft, base: savedBase(row) })}
+                        onClick={() => keep(row, keptMine(draft, row))}
                       >
                         Keep mine
                       </button>{' '}
@@ -371,7 +376,16 @@ export function SizeTable({
                         value={values.price}
                         disabled={archived || !entering}
                         onChange={(event) => edit(row, { price: event.target.value })}
+                        onBlur={() => {
+                          // The same price written another way is put back, so that it is not counted as typing.
+                          if (draft && draft.price !== draft.base.price && samePrice(draft.price, draft.base.price)) {
+                            keep(row, { ...draft, price: draft.base.price });
+                          }
+                        }}
                       />
+                      {draft && saved?.price && !archived && weightDiffers(draft, row) ? (
+                        <span className={styles.hint}>The weight changed. Check the price.</span>
+                      ) : null}
                       {offer !== undefined && entering && !archived ? (
                         <button type="button" className={styles.link} onClick={() => edit(row, { price: rupeesText(offer) })}>
                           Use {formatRupees(offer)}

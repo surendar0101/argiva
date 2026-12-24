@@ -61,7 +61,7 @@ describe('quick add actions', () => {
     expect(await quickAddAction(input)).toMatchObject({ ok: false, reason });
     expect(await careFromLastAction('c')).toBeNull();
     expect(await codeTakenAction('TR-1')).toBe(false);
-    expect(m.requireAdmin.mock.calls).toEqual([['products.edit'], ['products.edit'], ['products.edit']]);
+    expect(m.requireAdmin.mock.calls).toEqual(Array(3).fill(['products.edit', { keepDeadCookie: true }]));
     nothingRead();
   });
 

@@ -1,7 +1,7 @@
 import type { AdminAction } from '@argiva/domain';
 import { APIError } from 'better-auth/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { openAdminFrame, openAdminPage } from '../admin/open-admin';
+import { openAdminAction, openAdminFrame, openAdminPage, openAdminSave, openAdminSaveAs } from '../admin/open-admin';
 import { AdminAccessError, decideAccess, evaluateAccess, requireAdmin, type AccessRead, type AccessState } from './guard';
 
 const next = vi.hoisted(() => ({
@@ -355,5 +355,49 @@ describe('the session is read once per page render', () => {
     await requireAdmin('products.view');
     await requireAdmin('products.view');
     expect(next.set).toHaveBeenCalledTimes(2);
+  });
+});
+
+// A server action that finds a cookie set or removed draws the page again, and the page sends a
+// signed-out person to sign in, with what they typed.
+describe('a save that must keep what was typed', () => {
+  const REMOVAL = 'better-auth.session_token=; Max-Age=0; Path=/, better-auth.session_data=; Max-Age=0; Path=/';
+  const REFRESH = 'better-auth.session_token=x; Max-Age=1800; Path=/';
+  const session = (cookie: string, token: string | null) =>
+    next.getSession.mockImplementation(({ returnHeaders }: { returnHeaders?: boolean }) =>
+      Promise.resolve(returnHeaders ? { headers: new Headers({ 'set-cookie': cookie }), response: token ? { session: { token } } : null } : null),
+    );
+  beforeEach(() => {
+    render.memo = null;
+    next.set.mockReset();
+    next.getSession.mockReset();
+    database.rows = [editorRow()];
+  });
+
+  it('is told it is signed out without the dead cookie being removed', async () => {
+    session(REMOVAL, null);
+    await expect(openAdminSave('products.edit')).resolves.toEqual({ allowed: false, answer: { status: 'signed_out' } });
+    expect(next.set).not.toHaveBeenCalled();
+  });
+
+  it('the same for an action whose page says whose it is', async () => {
+    session(REMOVAL, null);
+    await expect(openAdminSaveAs('stock.edit', 'u1')).resolves.toMatchObject({ allowed: false, refusal: { reason: 'signed_out' } });
+    expect(next.set).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['save', () => openAdminSave('products.edit')],
+    ['save as', () => openAdminSaveAs('products.edit', 'u1')],
+  ])('still passes on the refreshed cookie of a good session (%s)', async (_, open) => {
+    session(REFRESH, 'token');
+    await expect(open()).resolves.toMatchObject({ allowed: true });
+    expect(next.set).toHaveBeenCalledWith('better-auth.session_token', 'x', expect.objectContaining({ maxAge: 1800 }));
+  });
+
+  it('leaves every other action and page removing a dead cookie', async () => {
+    session(REMOVAL, null);
+    await expect(openAdminAction('products.edit')).rejects.toThrow('REDIRECT /admin/sign-in');
+    expect(next.set).toHaveBeenCalledWith('better-auth.session_token', '', expect.objectContaining({ maxAge: 0 }));
   });
 });

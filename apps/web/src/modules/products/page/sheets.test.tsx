@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saved } from '../saves/test-kit';
 import { diffWords } from './diff-words';
-import { blur, control, setup, status, type } from './test-page';
+import { blur, control, openMore, setup, status, type } from './test-page';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
@@ -250,6 +250,57 @@ describe('the sheet for a product that moved', () => {
     expect(server.requests.at(-1)).toMatchObject({ field: 'name', value: 'Kada two', seenVersion: 4 });
     expect(status()).toHaveTextContent('All changes saved');
   });
+
+  it.each(['published', 'draft'] as const)('starts saving afresh once the fresh page shows it %s, sending nothing kept by itself', async (state) => {
+    const was = state === 'published' ? ('draft' as const) : ('published' as const);
+    const given = setup({ over: { state: was } });
+    const { redraw, settle, server, answer, advance } = await moved(state, given);
+    redraw({ state, version: 3 });
+    await settle();
+    // Not under an open sheet.
+    expect(dialog()).toHaveTextContent('Kada two');
+    await press('Close');
+    await settle();
+    await advance(20_000);
+    expect(screen.queryByRole('button', { name: 'See what is kept' })).not.toBeInTheDocument();
+    expect(control('Name')).toHaveValue('Kada two');
+    expect(server.requests).toHaveLength(1);
+    type('Care', 'Wipe.');
+    blur('Care');
+    await settle();
+    expect(server.requests.at(-1)).toMatchObject({ field: 'careInstructions', value: 'Wipe.' });
+    await answer(saved(4));
+    expect(server.requests).toHaveLength(2);
+    fireEvent.click(within(screen.getByTestId('state-name')).getByRole('button', { name: 'Try again' }));
+    await settle();
+    expect(server.requests.at(-1)).toMatchObject({ field: 'name', value: 'Kada two' });
+  });
+
+  it('keeps an Editor read-only on a product published meanwhile', async () => {
+    const { redraw, settle, server } = await moved('published', setup({ role: 'catalog_editor' }));
+    await press('Close');
+    redraw({ state: 'published', version: 3 });
+    await settle();
+    expect(screen.queryByLabelText('Name', { selector: 'input' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'See what is kept' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument();
+    expect(server.requests).toHaveLength(1);
+  });
+
+  it('asks for a reload when saving cannot start afresh without losing what is typed', async () => {
+    const given = setup();
+    await given.settle();
+    openMore();
+    // Text that cannot be read is nowhere but on the screen.
+    type('Low-stock limit', '12x');
+    const { redraw, settle } = await moved('published', given);
+    await press('Close');
+    redraw({ state: 'published', version: 3 });
+    await settle();
+    expect(control('Low-stock limit')).toHaveValue('12x');
+    expect(screen.getByText(/Reload to go on/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+  });
 });
 
 describe('when someone else signs in', () => {
@@ -317,6 +368,68 @@ describe('leaving the page', () => {
     expect(followed).toHaveBeenCalledTimes(1);
     noDialog();
     expect(unload()).toBe(false);
+  });
+
+  it.each([
+    ['a clash', { status: 'conflict', theirs: 'Theirs', mine: false, by: 'Ravi', at: null }],
+    ['a refusal', { status: 'refused', message: 'That name is taken.' }],
+  ])('stays when the awaited save comes back as %s', async (_, given) => {
+    const { settle, answer, advance } = setup();
+    await settle();
+    type('Name', 'Kada two');
+    blur('Name');
+    await settle();
+    await click(link());
+    await answer(given as never);
+    await advance(1000);
+    expect(followed).not.toHaveBeenCalled();
+    expect(screen.getByTestId('state-name')).not.toBeEmptyDOMElement();
+    expect(screen.queryByRole('button', { name: 'Leave without saving' })).not.toBeInTheDocument();
+  });
+
+  it('adds no second extra step when the guard is mounted again after a refresh', async () => {
+    const pushed = vi.spyOn(window.history, 'pushState');
+    const { redraw, settle, answer } = setup();
+    await settle();
+    type('Name', 'Kada two');
+    blur('Name');
+    await settle();
+    expect(pushed).toHaveBeenCalledTimes(1);
+    await answer({ status: 'moved', state: 'archived', by: 'Ravi', at: null } as never);
+    // A refresh by Next rewrites the state without the mark; restoring then mounts the guard again.
+    window.history.replaceState({}, '');
+    redraw({ state: 'archived', version: 3 });
+    await settle();
+    redraw({ state: 'draft', version: 4 });
+    await settle();
+    type('Care', 'Wipe.');
+    blur('Care');
+    await settle();
+    expect(unload()).toBe(true);
+    expect(pushed).toHaveBeenCalledTimes(1);
+    pushed.mockRestore();
+  });
+
+  it('goes to the products list when there is no earlier page to leave to', async () => {
+    // A tab opened on the product: itself, and the extra step.
+    Object.defineProperty(window.history, 'length', { configurable: true, get: () => 2 });
+    try {
+      const { settle, advance } = setup();
+      await settle();
+      type('Name', 'Kada two');
+      blur('Name');
+      await settle();
+      // Back, off the extra step.
+      window.history.replaceState({}, '');
+      act(() => {
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+      await advance(1000);
+      await press('Leave without saving');
+      expect(router.replace).toHaveBeenCalledWith('/admin/products');
+    } finally {
+      delete (window.history as { length?: number }).length;
+    }
   });
 
   it('shows the sheet for a slow save, with Stay and Leave without saving', async () => {

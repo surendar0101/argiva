@@ -137,18 +137,6 @@ describe('the size table', () => {
     expect(box('How many of size 12').value).toBe('9');
   });
 
-  it('asks who is signed in before the Save, and sends nothing if nobody is', async () => {
-    const run = page();
-    run.mayStillSave.mockResolvedValueOnce({ ok: false, reason: 'signed_out', message: 'You are signed out.' });
-    await run.settle();
-    type('How many of size 12', '9');
-    await press('Save 1 size');
-    await run.settle();
-    expect(run.saveTable).not.toHaveBeenCalled();
-    expect(screen.getByRole('link', { name: 'Sign in again' })).toBeInTheDocument();
-    expect(box('How many of size 12').value).toBe('9');
-  });
-
   it('sends the same Save again, token and all, after no answer', async () => {
     const run = page();
     run.saveTable.mockRejectedValueOnce(new Error('network'));
@@ -245,5 +233,144 @@ describe('what the table is given and asks for', () => {
     await run.settle();
     expect(run.saveTable).toHaveBeenCalledTimes(1);
     expect(screen.getByText('No.')).toBeInTheDocument();
+  });
+});
+
+const link = () => screen.getByRole('link', { name: 'Back to products' });
+
+describe('a row whose stock was saved and price refused', () => {
+  const refused = {
+    ok: true as const,
+    version: 2,
+    rows: [{ sizeValueId: 'v12', ok: false, message: 'Stock saved. Enter a price of at most ₹1.' }],
+  };
+  const read = (quantity: number, version: number, paise = 120000, priceVersion = 1) => ({
+    version: 2,
+    sizes: [size('12', { quantity, version, price: price(paise), priceVersion })],
+  });
+  async function partly() {
+    const run = page();
+    run.saveTable.mockResolvedValueOnce(refused);
+    await run.settle();
+    type('How many of size 12', '9');
+    type('Price of size 12', '9999');
+    await press('Save 1 size');
+    await run.settle();
+    return run;
+  }
+
+  it('builds on what was saved once, and then notices a colleague', async () => {
+    const run = await partly();
+    run.redraw(read(9, 2));
+    await run.settle();
+    expect(screen.queryByText(/changed since you started/)).not.toBeInTheDocument();
+    run.redraw(read(4, 3));
+    await run.settle();
+    expect(screen.getByText(/changed since you started typing. Saved now: 4 in stock/)).toBeInTheDocument();
+    await press('Save 1 size');
+    await run.settle();
+    expect(run.saveTable).toHaveBeenCalledTimes(1);
+  });
+
+  it('notices a colleague’s change already in the first read, and Keep mine keeps only what is mine', async () => {
+    const run = await partly();
+    run.redraw(read(4, 3));
+    await run.settle();
+    expect(screen.getByText(/changed since you started typing. Saved now: 4 in stock/)).toBeInTheDocument();
+    await press('Keep mine for size 12');
+    expect(box('How many of size 12').value).toBe('4');
+    expect(box('Price of size 12').value).toBe('9999');
+    await press('Save 1 size');
+    await run.settle();
+    expect(run.saveTable.mock.calls[1]![0].rows[0]).toMatchObject({ quantity: 4, expectedVersion: 3, price: { paise: 999900 } });
+  });
+});
+
+describe('a new weight on a size with a saved price', () => {
+  const weighed = { method: 'calculator' as const, sizes: [size('12', { quantity: 2, price: price(120000), weightCentigrams: 500 })] };
+
+  it('says to check the price and sends the price in the box', async () => {
+    const run = page({ over: weighed });
+    await run.settle();
+    expect(screen.queryByText('The weight changed. Check the price.')).not.toBeInTheDocument();
+    type('Weight of size 12 in grams', '7');
+    expect(screen.getByText('The weight changed. Check the price.')).toBeInTheDocument();
+    await press('Save 1 size');
+    await run.settle();
+    expect(run.saveTable.mock.calls[0]![0].rows[0]).toMatchObject({ weightCentigrams: 700, price: { paise: 120000, expectedVersion: 1 } });
+  });
+
+  it('refuses an empty price box at the row', async () => {
+    const run = page({ over: weighed });
+    await run.settle();
+    type('Weight of size 12 in grams', '7');
+    type('Price of size 12', '');
+    await press('Save 1 size');
+    await run.settle();
+    expect(run.saveTable).not.toHaveBeenCalled();
+    expect(screen.getByText('Type a price. A price cannot be removed here.')).toBeInTheDocument();
+  });
+
+  it('does not send over a price someone changed meanwhile without asking', async () => {
+    const run = page({ over: weighed });
+    await run.settle();
+    type('Weight of size 12 in grams', '7');
+    run.redraw({ sizes: [size('12', { quantity: 2, price: price(130000), weightCentigrams: 500, priceVersion: 2 })] });
+    await run.settle();
+    expect(screen.getByText(/changed since you started typing/)).toBeInTheDocument();
+    await press('Keep mine for size 12');
+    expect(box('Price of size 12').value).toBe('1300');
+  });
+});
+
+describe('a price written another way', () => {
+  it('is not counted as a price, and goes when the box is left', async () => {
+    const run = page({ role: 'manager' });
+    await run.settle();
+    type('Price of size 12', '1,200');
+    expect(screen.queryByRole('button', { name: /send 1 price/ })).not.toBeInTheDocument();
+    fireEvent.blur(box('Price of size 12'));
+    expect(box('Price of size 12').value).toBe('1200');
+    expect(screen.queryByText('1 row changed')).not.toBeInTheDocument();
+  });
+});
+
+describe('leaving a one-off product', () => {
+  const oneOff: Partial<ProductView> = {
+    tracking: 'piece',
+    pieces: [
+      { id: 'x1', sizeId: 'z12', code: 'K-1-1', weightCentigrams: 1000, state: 'waiting_price', lineOverrides: [], price: null, version: 1, priceVersion: 1 },
+    ],
+  };
+
+  it('leaves after Save prices', async () => {
+    const run = page({ over: oneOff });
+    await run.settle();
+    type('Price of K-1-1', '500');
+    const followed = vi.fn((event: Event) => event.preventDefault());
+    link().addEventListener('click', followed);
+    fireEvent.click(link());
+    await press('Save prices');
+    await run.settle();
+    expect(run.savePrice).toHaveBeenCalledTimes(1);
+    expect(followed).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not leave a field the device cannot keep behind after saving', async () => {
+    const run = page({ over: oneOff, noDevice: true });
+    await run.settle();
+    fireEvent.change(screen.getByLabelText('Name', { selector: 'input' }), { target: { value: 'Kada 2' } });
+    fireEvent.blur(screen.getByLabelText('Name', { selector: 'input' }));
+    await run.settle();
+    await run.answer({ status: 'refused', message: 'No.' } as never);
+    type('Price of K-1-1', '500');
+    const followed = vi.fn((event: Event) => event.preventDefault());
+    link().addEventListener('click', followed);
+    fireEvent.click(link());
+    await press('Save prices');
+    await run.settle();
+    expect(run.savePrice).toHaveBeenCalledTimes(1);
+    expect(followed).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: '1 change not saved' })).toBeInTheDocument();
   });
 });

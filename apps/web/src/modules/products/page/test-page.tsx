@@ -24,16 +24,18 @@ export interface Given {
   suggested?: Record<string, number>;
   /** A change already kept on the device when the page opens. */
   kept?: KeptChange;
+  /** A browser that keeps nothing on the device. */
+  noDevice?: boolean;
 }
 
-export function setup({ role = 'owner', over = {}, piece, kept, suggested }: Given = {}) {
+export function setup({ role = 'owner', over = {}, piece, kept, suggested, noDevice }: Given = {}) {
   const clock = madeUpClock();
   const db = fakeIndexedDb();
   if (kept) void createKeptStore({ factory: db.factory, person: 'u1' }).put(kept);
   const online = signal(true);
   const identity = signal<string | null>('u1');
   const server = fakeServer();
-  const act_ = vi.fn(() => Promise.resolve({ status: 'saved', message: 'ok' } as const));
+  const act_ = vi.fn<ProductDesk['saveWeight']>(() => Promise.resolve({ status: 'saved', message: 'ok' }));
   const saveSetup = vi.fn<ProductDesk['saveSetup']>(() => Promise.resolve({ status: 'saved', version: 9 }));
   const saveTable = vi.fn<ProductDesk['saveTable']>((input) =>
     Promise.resolve({ ok: true, version: 2, rows: input.rows.map((row) => ({ sizeValueId: row.sizeValueId, ok: true })) }),
@@ -49,7 +51,7 @@ export function setup({ role = 'owner', over = {}, piece, kept, suggested }: Giv
     saves: () => ({
       person: 'u1',
       send: server.send,
-      store: createKeptStore({ factory: db.factory, person: 'u1' }),
+      store: createKeptStore({ factory: noDevice ? null : db.factory, person: 'u1' }),
       now: clock.now,
       wait: clock.wait,
       token: () => `t${(tokens += 1)}`,
@@ -96,6 +98,7 @@ export function setup({ role = 'owner', over = {}, piece, kept, suggested }: Giv
     identity,
     server,
     saveSetup,
+    act: act_,
     saveTable,
     mayStillSave,
     savePrice,

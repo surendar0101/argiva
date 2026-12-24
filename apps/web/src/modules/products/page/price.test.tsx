@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { WITHDRAWN_MESSAGE } from '../../../lib/pricing-answer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProductView } from '../../../server/admin/product-reads';
 import { setup, type Given } from './test-page';
@@ -148,5 +149,173 @@ describe('a page that is out of date', () => {
     expect(router.refresh).toHaveBeenCalledTimes(2);
     await run.advance(60_000);
     expect(router.refresh).toHaveBeenCalledTimes(2);
+  });
+});
+
+const at = (before: number) =>
+  ({ beforeGstPaise: before, finalPaise: before, handSet: true, input: { gst: { enabled: false } } }) as never;
+
+describe('the current price written another way', () => {
+  it('is not sent, and the draft goes', async () => {
+    const run = page({ role: 'manager', over: { pieces: [piece(1, { state: 'available', price: at(120000) })] } });
+    await run.settle();
+    type('Price of K-1-1', '1,200');
+    press('Send for approval');
+    await run.settle();
+    expect(run.savePrice).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Sent/)).not.toBeInTheDocument();
+    expect(box('Price of K-1-1').value).toBe('1200');
+    expect(screen.queryByText('1 price changed')).not.toBeInTheDocument();
+  });
+
+  it('goes when the box is left', async () => {
+    const run = page({ over: { pieces: [piece(1, { state: 'available', price: at(120000) })] } });
+    await run.settle();
+    type('Price of K-1-1', '1,200');
+    fireEvent.blur(box('Price of K-1-1'));
+    expect(box('Price of K-1-1').value).toBe('1200');
+    expect(screen.queryByText('1 price changed')).not.toBeInTheDocument();
+  });
+
+  it('says what the server says when it withdraws a request', async () => {
+    const run = page({ role: 'manager' });
+    run.savePrice.mockResolvedValueOnce({ status: 'saved', message: WITHDRAWN_MESSAGE });
+    await run.settle();
+    type('Price of K-1-1', '500');
+    press('Send for approval');
+    await run.settle();
+    expect(screen.getByText(`K-1-1: ${WITHDRAWN_MESSAGE}`)).toBeInTheDocument();
+    expect(screen.queryByText(/Sent \d/)).not.toBeInTheDocument();
+  });
+});
+
+describe('a Save that only partly got through', () => {
+  it('says what was saved, and a retry does not send it again', async () => {
+    const run = page();
+    run.savePrice.mockResolvedValueOnce({ status: 'saved', message: 'ok' }).mockRejectedValueOnce(new Error('network'));
+    await run.settle();
+    type('Price of K-1-1', '500');
+    type('Price of K-1-2', '600');
+    press('Save price');
+    await run.settle();
+    expect(screen.getByText(/^Saved 1 price\. The shop could not be reached/)).toBeInTheDocument();
+    press('Save price');
+    await run.settle();
+    expect(run.savePrice.mock.calls.map(([data]) => data.get('targetId'))).toEqual(['x1', 'x2', 'x2']);
+  });
+
+  it('never says "Sent 0 prices"', async () => {
+    const run = page({ role: 'manager' });
+    run.savePrice.mockResolvedValueOnce({ status: 'error', message: 'No.' });
+    await run.settle();
+    type('Price of K-1-1', '500');
+    press('Send for approval');
+    await run.settle();
+    expect(screen.queryByText(/Sent 0/)).not.toBeInTheDocument();
+    expect(screen.getByText('K-1-1: No.')).toBeInTheDocument();
+  });
+});
+
+describe('a size price and its waiting pieces', () => {
+  const sized: Partial<ProductView> = {
+    tracking: 'piece',
+    method: 'piece_rate',
+    silverCategoryId: null,
+    sizes: [{ id: 'z12', sizeValueId: 'v12', label: '12', quantity: 0, weightCentigrams: null, price: null, version: 1, priceVersion: 1 }],
+  };
+
+  it.each([
+    ['refused', '700'],
+    ['unreadable', '12,5'],
+  ])('holds the size’s price back while a piece’s typed price was %s', async (_, typed) => {
+    const run = page({ over: sized });
+    run.savePrice.mockResolvedValue({ status: 'error', message: 'No.' });
+    await run.settle();
+    type('Price of new pieces in size 12', '900');
+    type('Price of K-1-1', typed);
+    press('Save price');
+    await run.settle();
+    expect(run.savePrice.mock.calls.map(([data]) => data.get('targetType'))).not.toContain('size');
+    expect(box('Price of new pieces in size 12').value).toBe('900');
+    expect(screen.getByText('Not saved yet. Sort out the price of K-1-1 first, or it would take this one.')).toBeInTheDocument();
+  });
+});
+
+describe('typing that nothing can save', () => {
+  const link = () => screen.getByRole('link', { name: 'Back to products' });
+  const leaving = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it('lists a price for a piece a colleague sold, with a way to discard it', async () => {
+    const run = page();
+    await run.settle();
+    type('Price of K-1-1', '500');
+    run.redraw({ pieces: [piece(1, { state: 'sold' }), piece(2)] });
+    await run.settle();
+    expect(screen.getByText('Price of K-1-1: 500')).toBeInTheDocument();
+    fireEvent.click(link());
+    expect(screen.queryByRole('button', { name: /^Save (prices|changes)/ })).not.toBeInTheDocument();
+    press('Stay');
+    press('Discard Price of K-1-1');
+    expect(leaving()).toBe(false);
+  });
+
+  it('lists what was typed before the product was archived', async () => {
+    const run = page();
+    await run.settle();
+    type('Weights in grams', '4.2');
+    run.redraw({ state: 'archived' });
+    await run.settle();
+    expect(screen.getByText('New pieces: 4.2')).toBeInTheDocument();
+    press('Discard New pieces');
+    expect(leaving()).toBe(false);
+  });
+
+  it('forgets a piece weight typed back', async () => {
+    const run = page();
+    await run.settle();
+    type('Weight of K-1-1 (grams)', '11');
+    expect(leaving()).toBe(true);
+    type('Weight of K-1-1 (grams)', '10');
+    expect(leaving()).toBe(false);
+  });
+
+  it('saves a typed piece weight from the leaving sheet', async () => {
+    const run = page();
+    await run.settle();
+    type('Weight of K-1-1 (grams)', '11');
+    fireEvent.click(link());
+    press('Save changes');
+    await run.settle();
+    expect(run.act.mock.calls.map(([data]) => sent(data))).toEqual([{ pieceId: 'x1', expectedVersion: '1', weight: '11' }]);
+    expect(leaving()).toBe(false);
+  });
+});
+
+describe('adding pieces on a page that is out of date', () => {
+  it('reads the page again and keeps what was typed', async () => {
+    const run = page();
+    run.addPieces.mockResolvedValueOnce({ status: 'error', message: 'This was changed.', reload: true });
+    await run.settle();
+    type('Weights in grams', '4.2');
+    press('Add 1 piece');
+    await run.settle();
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(box('Weights in grams').value).toBe('4.2');
+  });
+});
+
+describe('another product on the same screen', () => {
+  it('does not take over what was typed for the one before', async () => {
+    const run = page();
+    await run.settle();
+    type('Price of K-1-1', '500');
+    run.redraw({ id: 'p2' });
+    await run.settle();
+    expect(box('Price of K-1-1').value).toBe('');
+    expect(screen.queryByText('1 price changed')).not.toBeInTheDocument();
   });
 });

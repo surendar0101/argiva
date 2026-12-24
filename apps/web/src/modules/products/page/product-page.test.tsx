@@ -265,6 +265,20 @@ describe('the states of saving', () => {
 });
 
 describe('changes by someone else', () => {
+  it('has a polite live region on the page before there is anything to say', async () => {
+    const { settle, answer, container } = setup();
+    await settle();
+    const region = container.querySelector('[data-testid="others-notes"]');
+    expect(region).toHaveAttribute('aria-live', 'polite');
+    expect(region).toBeInTheDocument();
+    expect(region).toBeEmptyDOMElement();
+    type('Name', 'Kada two');
+    blur('Name');
+    await settle();
+    await answer(saved(4, { others: [{ field: 'careInstructions', by: 'Ravi', at: new Date(Date.now() - 2 * 60_000).toISOString() }] }));
+    expect(region).toHaveTextContent('Ravi changed Care 2 min ago.');
+  });
+
   it('says who changed what, reloads the page, and shows the new value', async () => {
     const { settle, answer, redraw } = setup();
     await settle();

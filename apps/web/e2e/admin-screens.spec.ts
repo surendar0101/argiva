@@ -49,6 +49,8 @@ const SCREENS = [
   'history',
   'lists',
   'playground',
+  'preview/products/[id]',
+  'preview/products/[id]/frame',
   'prices',
   'products',
   'products/[id]',
@@ -221,6 +223,20 @@ test('the product and list screens', async ({ page, db }) => {
   for (const step of ['', '/photos', '/sizes', '/price', '/check']) {
     await visit(page, `/admin/products/${product!.id}${step}`, product!.name);
   }
+  // The preview: its band page, and the shop's page in the frame on it. The checks of the band page
+  // go into the frame too.
+  const band = `/admin/preview/products/${product!.id}`;
+  await visit(page, band, 'Preview');
+  const shop = page.frameLocator('iframe[title="The shop page in this preview"]');
+  await expect(shop.getByRole('heading', { level: 1, name: product!.name, exact: true })).toBeVisible();
+  await check(page, 'Preview');
+  // The frame's address cannot be a page of its own: the browser is sent to the band page (proxy.ts).
+  await page.goto(`${band}/frame`);
+  await expect(page).toHaveURL(new RegExp(`${band}$`));
+  // So "scrolls sideways" is asked of the frame's own document, which the band page's check does not reach.
+  await expect(shop.getByRole('heading', { level: 1, name: product!.name, exact: true })).toBeVisible();
+  const framed = page.frames().find((one) => one.url().includes(`${band}/frame`))!;
+  expect(await framed.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   // The parts that start folded away.
   await page.goto(`/admin/products/${product!.id}/price`);
   await page.getByText(`Charges for ${product!.code}-1 only`).click();

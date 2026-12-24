@@ -187,11 +187,31 @@ describe('Sign out with changes not saved', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('does not wait more than a second for a device that does not answer', async () => {
+  it('asks within a second when the device does not say what it keeps', async () => {
     vi.stubGlobal('indexedDB', { open: () => ({}) });
     render(<SignOutButton />);
     await press();
-    await waitFor(() => expect(signOutAction).toHaveBeenCalled(), { timeout: 1000 });
+    const sheet = await screen.findByRole('dialog', { name: 'Changes may not be saved' }, { timeout: 1000 });
+    expect(sheet).toHaveTextContent('Signing out removes anything not saved from this device.');
+    expect(signOutAction).not.toHaveBeenCalled();
+    await userEvent.click(button('Sign out anyway'));
+    expect(signOutAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears nothing when the connection drops while asking', async () => {
+    await keep({ key: 'a', field: 'name' });
+    window.localStorage.setItem('argiva.practice.v1', 'practice');
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    render(<SignOutButton />);
+    await press();
+    await title('1 change is not saved');
+    online.mockReturnValue(false);
+    await userEvent.click(button('Sign out anyway'));
+    expect(screen.getByRole('alert')).toHaveTextContent('Needs a connection');
+    expect(window.localStorage.getItem('argiva.practice.v1')).toBe('practice');
+    expect(currentPerson()).toBe('asha');
+    expect(signOutAction).not.toHaveBeenCalled();
+    expect(keys()).toEqual(['a']);
   });
 });
 

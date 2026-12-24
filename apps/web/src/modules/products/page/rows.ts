@@ -23,8 +23,13 @@ export interface RowBase extends RowValues {
 
 export interface RowDraft extends RowValues {
   base: RowBase;
-  /** The stock of this row was saved and its price refused. */
-  partly?: boolean;
+  /** The stock of this row was saved and its price refused: what that save wrote, until it is read. */
+  partly?: Written | undefined;
+}
+
+export interface Written {
+  quantity: string;
+  weight: string;
 }
 
 export interface TableRow {
@@ -60,12 +65,44 @@ export function savedBase(row: TableRow): RowBase {
   };
 }
 
-/** The draft as it stands against what is saved now. A row saved in part builds on what was saved. */
+/**
+ * The draft as it stands against what is saved now. After a save that took a row's stock and not its
+ * price, the first read of it is built on, once: as what was saved, or, where that read already shows
+ * something else, as changed by someone else.
+ */
 export function settled(draft: RowDraft, row: TableRow): RowDraft {
-  if (!draft.partly || draft.base.version === (row.saved?.version ?? null)) return draft;
+  const { partly, ...rest } = draft;
+  if (!partly || draft.base.version === (row.saved?.version ?? null)) return draft;
   const now = savedBase(row);
-  const priceVersion = draft.base.version === null ? now.priceVersion : draft.base.priceVersion;
-  return { ...draft, base: { ...now, price: draft.base.version === null ? now.price : draft.base.price, priceVersion } };
+  const added = draft.base.version === null;
+  // A size that save made had no price then.
+  const ours = now.ticked && now.quantity === partly.quantity && now.weight === partly.weight && !(added && now.price);
+  if (!ours) return { ...rest, base: { ...draft.base, ticked: true, ...partly } };
+  const price = added ? { price: now.price, priceVersion: now.priceVersion } : { price: draft.base.price, priceVersion: draft.base.priceVersion };
+  return { ...rest, base: { ...now, ...price } };
+}
+
+/** "Keep mine": what the person typed over what is saved now. What they left alone is as saved. */
+export function keptMine(draft: RowDraft, row: TableRow): RowDraft {
+  const now = savedBase(row);
+  const mine = (key: 'quantity' | 'weight' | 'price') => (draft[key].trim() === draft.base[key] ? now[key] : draft[key]);
+  return { ticked: draft.ticked, quantity: mine('quantity'), weight: mine('weight'), price: mine('price'), base: now };
+}
+
+/** The same price, however it is written: "1,200" is 1200. */
+export function samePrice(typed: string, other: string): boolean {
+  if (typed.trim() === other.trim()) return true;
+  const a = parseRupees(typed);
+  const b = parseRupees(other);
+  return a.ok && b.ok && a.paise === b.paise;
+}
+
+/** The weight box no longer says the saved weight. */
+export function weightDiffers(draft: RowDraft, row: TableRow): boolean {
+  const typed = draft.weight.trim();
+  if (!draft.ticked || typed === savedBase(row).weight) return false;
+  const parsed = parseWeight(typed);
+  return !parsed.ok || parsed.centigrams !== (row.saved?.weightCentigrams ?? null);
 }
 
 const same = (a: RowValues, b: RowValues) =>
@@ -78,10 +115,12 @@ export const alreadySaved = (draft: RowDraft, row: TableRow): boolean => same(dr
 /** Someone else changed this row, or its price, since the typing began. */
 export function movedOn(draft: RowDraft, row: TableRow): boolean {
   if (draft.base.version !== (row.saved?.version ?? null)) return true;
-  return draft.price.trim() !== draft.base.price && draft.base.version !== null && draft.base.priceVersion !== row.saved?.priceVersion;
+  // A new weight takes the price with it, so that price is checked too.
+  const priceGoes = !samePrice(draft.price, draft.base.price) || weightDiffers(draft, row);
+  return priceGoes && draft.base.version !== null && draft.base.priceVersion !== row.saved?.priceVersion;
 }
 
-export const priceChanged = (draft: RowDraft): boolean => draft.ticked && draft.price.trim() !== draft.base.price;
+export const priceChanged = (draft: RowDraft): boolean => draft.ticked && !samePrice(draft.price, draft.base.price);
 
 export interface Takes {
   weights: boolean;
@@ -114,11 +153,13 @@ export function sentRow(row: TableRow, draft: RowDraft, takes: Takes): { row: St
   }
 
   const stock: StockTableRow = { sizeValueId, ticked: true, quantity, weightCentigrams, expectedVersion };
-  if (!takes.prices || !priceChanged(draft)) return { row: stock };
+  // A new weight clears the saved price on the server, so the one in the box goes with it.
+  const reweighed = takes.weights && weightCentigrams !== (row.saved?.weightCentigrams ?? null) && Boolean(row.saved?.price);
+  if (!takes.prices || (!reweighed && !priceChanged(draft))) return { row: stock };
   const price = readPrice(draft.price);
   if ('problem' in price) return price;
   // The same amount written another way is no change.
-  if (price.paise === row.saved?.price?.beforeGstPaise) return { row: stock };
+  if (!reweighed && price.paise === row.saved?.price?.beforeGstPaise) return { row: stock };
   return { row: { ...stock, price: { paise: price.paise, expectedVersion: draft.base.priceVersion } } };
 }
 
