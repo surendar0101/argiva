@@ -1182,6 +1182,10 @@ Write both results here, as median / 95th / slowest:
 | `/admin/products` | | | | |
 | `/admin/products/[id]` | | | | |
 | `/admin/prices` | | | | |
+| `/admin/sign-in` | 14 | 0.15 / 0.62 / 0.62 s | | |
+| `/admin/code` | 1 | 0.44 / 0.44 / 0.44 s | | |
+
+Before figures: staging, 17 to 24 December 2026, up to the Part 1 deploy. The log held no full loads of the first four pages in that time, so they have no before figure.
 
 Add a row for any other page you use often.
 
