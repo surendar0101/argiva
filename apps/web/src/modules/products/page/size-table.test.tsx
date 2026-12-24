@@ -413,6 +413,28 @@ describe('the price version that goes with a new weight', () => {
   });
 });
 
+describe('unticking a size', () => {
+  const bare = (over: object = {}) => ({ sizes: [size('12', { quantity: 0, price: null, priceVersion: 3, ...over })] });
+
+  it('says which price was seen', async () => {
+    const run = page({ over: bare() });
+    await run.settle();
+    fireEvent.click(box('Make size 12'));
+    await press('Save 1 size');
+    await run.settle();
+    expect(sentRows(run)[0]).toMatchObject({ ticked: false, seenPriceVersion: 3 });
+  });
+
+  it('is asked about again when a colleague has priced it meanwhile', async () => {
+    const run = page({ over: bare() });
+    await run.settle();
+    fireEvent.click(box('Make size 12'));
+    run.redraw(bare({ price: price(130000), priceVersion: 4 }));
+    await run.settle();
+    expect(screen.getByRole('button', { name: 'Keep mine for size 12' })).toBeInTheDocument();
+  });
+});
+
 describe('a typed weight whose box has since been locked', () => {
   const LIVE = 'The weight you typed was not kept: this product is live now, so only the Owner or a Manager can change it.';
   const PRICED = 'The weight you typed was not kept: this size has a price now, so only the Owner can change it.';

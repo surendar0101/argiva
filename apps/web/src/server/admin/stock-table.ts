@@ -51,8 +51,8 @@ export interface StockTableRow {
   /** The size's `version` as the person saw it; null for a size that was not ticked. */
   expectedVersion: number | null;
   /**
-   * The size's `priceVersion` as the person saw it, sent with a new weight on a size that is made. A
-   * calculator product's new weight clears the price, so it must not clear one they never saw.
+   * The size's `priceVersion` as the person saw it, sent with a new weight or an untick of a size that
+   * is made: either can take the price away, and must not take one they never saw.
    */
   seenPriceVersion?: number | undefined;
   /** Left out to leave the price alone. */
@@ -125,12 +125,13 @@ async function saveRowStock(tx: AuditTransaction, actor: Actor, product: Row, ro
     if (row.weightCentigrams !== null && !weightSchema.safeParse(row.weightCentigrams).success) stop('invalid_item_weight');
     weight = row.weightCentigrams;
   }
-  // A new weight clears the price worked out from the old one (`changeSizes`). Where the price has
-  // changed since the person looked, or a calculator product's row does not say what they saw, the
-  // whole row is refused, so that nobody's newer price goes.
-  if (current && ticked && weight !== current.weightCentigrams) {
+  // A new weight clears the price worked out from the old one, and an untick takes the price with the
+  // size (`changeSizes`). Where that price has changed since the person looked, or the row does not say
+  // what they saw, the whole row is refused, so that nobody's newer price goes.
+  if (current && (!ticked || weight !== current.weightCentigrams)) {
     const seen = [row.seenPriceVersion, price?.expectedVersion].filter((version) => version !== undefined);
-    if (seen.some((version) => version !== current.priceVersion) || (!seen.length && product.method === 'calculator')) stop('stale');
+    const needed = ticked ? product.method === 'calculator' : current.priceInput !== null;
+    if (seen.some((version) => version !== current.priceVersion) || (!seen.length && needed)) stop('stale');
   }
   const others: TickedSizes = existing
     .filter((size) => size.sizeValueId !== sizeValueId)

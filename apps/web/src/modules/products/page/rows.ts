@@ -118,8 +118,8 @@ export const alreadySaved = (draft: RowDraft, row: TableRow): boolean => same(dr
 /** Someone else changed this row, or its price, since the typing began. */
 export function movedOn(draft: RowDraft, row: TableRow): boolean {
   if (draft.base.version !== (row.saved?.version ?? null)) return true;
-  // A new weight takes the price with it, so that price is checked too.
-  const priceGoes = !samePrice(draft.price, draft.base.price) || weightDiffers(draft, row);
+  // A new weight, or an untick, takes the price with it, so that price is checked too.
+  const priceGoes = !draft.ticked || !samePrice(draft.price, draft.base.price) || weightDiffers(draft, row);
   return priceGoes && draft.base.version !== null && draft.base.priceVersion !== row.saved?.priceVersion;
 }
 
@@ -140,7 +140,10 @@ export interface Takes {
 export function sentRow(row: TableRow, draft: RowDraft, takes: Takes): { row: StockTableRow } | { problem: string } {
   const sizeValueId = row.sizeValueId;
   const expectedVersion = draft.base.version;
-  if (!draft.ticked) return { row: { sizeValueId, ticked: false, quantity: 0, weightCentigrams: null, expectedVersion } };
+  if (!draft.ticked) {
+    const seen = expectedVersion === null ? {} : { seenPriceVersion: draft.base.priceVersion };
+    return { row: { sizeValueId, ticked: false, quantity: 0, weightCentigrams: null, expectedVersion, ...seen } };
+  }
 
   let quantity = row.saved?.quantity ?? 0;
   if (takes.quantities) {

@@ -157,7 +157,7 @@ describe('saving the whole table', () => {
       priceBeforeGstPaise: 50000,
       updatedBy: f.owner.id,
     });
-    const untick = [row(null, { ticked: false, expectedVersion: 1 })];
+    const untick = [row(null, { ticked: false, expectedVersion: 1, seenPriceVersion: size.priceVersion })];
     const refused = ok(await save(f.manager, product.id, untick));
     expect(refused.rows[0]!.ok).toBe(false);
     expect(await f.size(size.id)).toBeDefined();
@@ -424,7 +424,7 @@ describe('a new weight whose price is refused', () => {
 
   it('records the price an unticked size took with it', async () => {
     const { product, values } = await twoPriced();
-    ok(await save(f.owner, product.id, [row(values[0]!, { ticked: false, expectedVersion: 1 })]));
+    ok(await save(f.owner, product.id, [row(values[0]!, { ticked: false, expectedVersion: 1, seenPriceVersion: 1 })]));
     const [entry] = (await f.audit(product.id)).filter((item) => item.action === 'stock.sizes_saved');
     const details = entry!.details as Record<string, string | number>;
     expect(details).toMatchObject({ version: 2, removedSizes: 1 });
@@ -541,5 +541,26 @@ describe('a new weight sent after the price was changed meanwhile', () => {
       reason: 'invalid_sizes',
     });
     expect(await f.size(size.id)).toEqual(size);
+  });
+});
+
+describe('unticking a size after its price was changed meanwhile', () => {
+  const untick = (over: Partial<StockTableRow> = {}) => row(null, { ticked: false, expectedVersion: 1, ...over });
+  /** Without a price when the page was opened; a colleague has set one since. */
+  const pricedSince = () =>
+    f.withSize(f.draft({ tracking: 'count' }), { ...priceColumns, pricedBy: f.owner.id, pricedAt: new Date(), priceVersion: 2 });
+
+  it.each([{ seenPriceVersion: 1 }, {}])('keeps the size and the price nobody saw: %j', async (seen) => {
+    const { product, size } = await pricedSince();
+    const result = ok(await save(f.owner, product.id, [untick(seen)]));
+    expect(result.rows[0]).toMatchObject({ ok: false, message: expect.stringContaining('changed after you opened it') as string });
+    expect(await f.size(size.id)).toEqual(size);
+  });
+
+  it('removes it for an Owner who saw that price', async () => {
+    const { product, size } = await pricedSince();
+    const result = ok(await save(f.owner, product.id, [untick({ seenPriceVersion: 2 })]));
+    expect(result.rows[0]).toEqual({ sizeValueId: null, ok: true });
+    expect(await f.size(size.id)).toBeUndefined();
   });
 });
