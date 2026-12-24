@@ -233,7 +233,7 @@ export function PriceChoice(props: SetupProps) {
             words: (
               <p>
                 Silver stays {silverWords(product.composition.purity, product.composition.finish)}.
-                {product.lineOverrides.length ? ' The product’s own charges are removed.' : ''}
+                {product.ownCharges.any ? ' The product’s own charges are removed.' : ''}
               </p>
             ),
             change: { method: 'piece_rate' },

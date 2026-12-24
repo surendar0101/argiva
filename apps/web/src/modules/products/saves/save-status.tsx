@@ -8,7 +8,7 @@ const WHAT = { archived: 'archived', published: 'published', draft: 'unpublished
 
 const kept = (count: number) => `Your ${count} ${count === 1 ? 'change is' : 'changes are'} kept`;
 
-function movedLine({ state, by, at }: Moved, count: number) {
+export function movedLine({ state, by, at }: Moved, count: number) {
   const what = by ? `${by} ${WHAT[state]} this` : `This was ${WHAT[state]}`;
   const line = `${what}${at ? ` at ${TIME.format(new Date(at))}` : ''}. ${kept(count)} on this page.`;
   return by ? line : `${line} Copy your text, then reload.`;
@@ -43,7 +43,7 @@ export function statusLine(page: PageSnapshot): string {
 export function SaveStatus({ className }: { className?: string | undefined }) {
   const page = useSavePage();
   return (
-    <p className={className} role="status">
+    <p className={className} role="status" data-testid="save-status">
       {statusLine(page)}
     </p>
   );

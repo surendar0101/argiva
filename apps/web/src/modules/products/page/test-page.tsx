@@ -1,0 +1,97 @@
+/** The product page with a made-up server, clock and device, for the component tests. */
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { vi } from 'vitest';
+import { fakeIndexedDb } from '../../../../test/fake-indexed-db';
+import { choices, product as view } from '../../../components/admin/products/fixtures';
+import { fieldValues } from '../../../server/admin/product-fields';
+import type { ProductView } from '../../../server/admin/product-reads';
+import type { ProductDesk } from '../desk';
+import { createKeptStore, type KeptChange } from '../saves/kept-store';
+import { fakeServer, madeUpClock, saved, signal } from '../saves/test-kit';
+import { toPageProduct } from './page-product';
+import { ProductPage } from './product-page';
+
+export type Role = 'owner' | 'manager' | 'catalog_editor';
+
+export const WEDDING = '00000000-0000-4000-8000-000000000001';
+export const UNLOADED = '00000000-0000-4000-8000-0000000000ff';
+export const loaded = { ...choices, occasions: [{ id: WEDDING, name: 'Wedding', retired: false }] };
+
+export interface Given {
+  role?: Role;
+  over?: Partial<ProductView>;
+  piece?: string;
+  /** A change already kept on the device when the page opens. */
+  kept?: KeptChange;
+}
+
+export function setup({ role = 'owner', over = {}, piece, kept }: Given = {}) {
+  const clock = madeUpClock();
+  const db = fakeIndexedDb();
+  if (kept) void createKeptStore({ factory: db.factory, person: 'u1' }).put(kept);
+  const online = signal(true);
+  const identity = signal<string | null>('u1');
+  const server = fakeServer();
+  const act_ = vi.fn(() => Promise.resolve({ status: 'saved', message: 'ok' } as const));
+  const saveSetup = vi.fn<ProductDesk['saveSetup']>(() => Promise.resolve({ status: 'saved', version: 9 }));
+  let tokens = 0;
+  const desk: ProductDesk = {
+    space: 'real',
+    role,
+    person: 'u1',
+    saves: () => ({
+      person: 'u1',
+      send: server.send,
+      store: createKeptStore({ factory: db.factory, person: 'u1' }),
+      now: clock.now,
+      wait: clock.wait,
+      token: () => `t${(tokens += 1)}`,
+      online,
+      identity,
+      locks: undefined,
+    }),
+    saveField: server.send,
+    saveSetup,
+    addPieces: act_,
+    movePiece: act_,
+    savePrice: act_,
+    saveOffer: act_,
+    publish: act_,
+    unpublish: act_,
+    archive: act_,
+    restore: act_,
+    undoArchive: act_,
+    copy: act_,
+    photos: {} as ProductDesk['photos'],
+  };
+  const full = { ...view, ...over };
+  const page = (next: ProductView = full) => (
+    <ProductPage desk={desk} product={toPageProduct(next, role)} values={fieldValues(next)} choices={loaded} openedPiece={piece} />
+  );
+  const drawn = render(page());
+  const settle = () => act(() => clock.settle());
+  return {
+    ...drawn,
+    desk,
+    clock,
+    online,
+    identity,
+    server,
+    saveSetup,
+    settle,
+    advance: (ms: number) => act(() => clock.advance(ms)),
+    answer: (given = saved(3)) =>
+      act(async () => {
+        server.answer(given);
+        await clock.settle();
+      }),
+    redraw: (next: Partial<ProductView>) => drawn.rerender(page({ ...full, ...next })),
+  };
+}
+
+/** A field's control. The "?" sheets carry the same names. */
+export const control = (label: string) => screen.getByLabelText(label, { selector: 'input, select, textarea' });
+export const type = (label: string, value: string) => fireEvent.change(control(label), { target: { value } });
+export const blur = (label: string) => fireEvent.blur(control(label));
+export const status = () => screen.getByRole('status');
+export const openMore = () => fireEvent.click(screen.getByText('More details', { selector: 'summary h2' }));

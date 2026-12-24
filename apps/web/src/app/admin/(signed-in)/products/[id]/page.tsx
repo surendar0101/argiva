@@ -3,6 +3,7 @@ import { loadChoices, openProduct } from '../../../../../components/admin/produc
 import { toPageProduct } from '../../../../../modules/products/page/page-product';
 import { RealProductPage } from '../../../../../modules/products/page/real-product-page';
 import { openAdminPage } from '../../../../../server/admin/open-admin';
+import { fieldValues } from '../../../../../server/admin/product-fields';
 
 export const metadata = { title: 'Product details' };
 
@@ -23,6 +24,7 @@ export default async function ProductDetailsPage({
     <RealProductPage
       viewer={{ id: viewer.id, role: viewer.role }}
       product={toPageProduct(opened.product, viewer.role)}
+      values={fieldValues(opened.product)}
       choices={result.ok ? result.choices : null}
       openedPiece={typeof piece === 'string' ? piece : undefined}
     />

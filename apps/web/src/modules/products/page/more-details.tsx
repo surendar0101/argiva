@@ -3,7 +3,6 @@ import { useState } from 'react';
 import type { ShownFields } from '@argiva/db';
 import type { ProductChoices } from '../../../components/admin/products/choices';
 import { MAX_NAME_LENGTH, MAX_PRODUCT_TEXT_LENGTH } from '../../../lib/pricing-limits';
-import { applyOverrides } from '../../../lib/product-charges';
 import { weightText } from '../../../lib/rupees';
 import type { ProductDesk } from '../desk';
 import type { FieldName } from '../saves/engine';
@@ -128,7 +127,9 @@ function Shown({ product, choices }: { product: PageProduct; choices: ProductCho
   const field = useField('shownFields');
   const value = (field.value as ShownFields | null) ?? product.shownFields;
   const silver = choices?.silver.find((one) => one.id === product.silverCategoryId);
-  const lines = product.method === 'calculator' && silver ? applyOverrides(silver.lines, product.lineOverrides) : [];
+  const { added, removed } = product.ownCharges;
+  const lines =
+    product.method === 'calculator' && silver ? [...silver.lines.filter((line) => !removed.includes(line.id)), ...added] : [];
   const set = (change: Partial<ShownFields>) => field.set({ ...value, ...change }, { now: true });
   return (
     <fieldset className={styles.group}>

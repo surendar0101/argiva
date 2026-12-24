@@ -241,7 +241,8 @@
 }
 
 .field {
-  margin-bottom: 8px;
+  /* The line under each field, kept free for its state, is the space between fields. */
+  margin-bottom: 0;
   /* A field brought into view stays clear of the header. */
   scroll-margin-top: 11rem;
 }
@@ -266,7 +267,9 @@
   width: 44px;
   height: 44px;
   margin-block: -8px;
-  padding: 0;
+  /* The mark sits by its label, with the whole 44 px to the side of it. */
+  justify-content: flex-start;
+  padding: 0 0 0 4px;
   border: 0;
   background: none;
   color: var(--admin-ink);
@@ -294,6 +297,19 @@
   color: var(--admin-ink);
   font: inherit;
   scroll-margin-top: 12rem;
+}
+
+select.input {
+  appearance: none;
+  padding-inline-end: 36px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--admin-ink) 50%),
+    linear-gradient(135deg, var(--admin-ink) 50%, transparent 50%);
+  background-position:
+    right 18px center,
+    right 12px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
 }
 
 textarea.input {
@@ -505,7 +521,73 @@ textarea.input {
   height: 44px;
 }
 
+/* The sheets the page opens. The frame places them: at the bottom on a phone, in the middle on a computer. */
+.screen .lead {
+  margin-block: 12px 8px;
+}
+
+.screen .sheetField {
+  margin-block: 12px 8px;
+  font-weight: 700;
+}
+
+.sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.side {
+  padding: 8px 12px;
+  border: 1px solid var(--admin-hair);
+  border-radius: var(--admin-r-field);
+  background: var(--admin-surface);
+  user-select: text;
+}
+
+.side h3 {
+  margin: 0 0 4px;
+  color: var(--admin-ink-soft);
+  font-size: 0.875rem;
+}
+
+.side p,
+.kept {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.side u {
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  font-weight: 700;
+}
+
+.kept {
+  max-height: 30vh;
+  overflow-y: auto;
+  font: inherit;
+  user-select: text;
+}
+
+.sheetActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.copied {
+  min-height: 20px;
+  margin: 8px 0 0;
+}
+
 @media (min-width: 48rem) {
+  .sides {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
   .jump {
     display: none;
   }

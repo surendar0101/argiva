@@ -86,7 +86,7 @@ function SilverPicker({ product, choices }: { product: PageProduct; choices: Pro
       {calculator && !choices ? <p className={styles.hint}>{NO_CHOICES}</p> : null}
       {fixed ? (
         <p className={styles.hint}>Only the Owner or a Manager can change this, because the product has its own charges.</p>
-      ) : calculator && product.lineOverrides.length ? (
+      ) : calculator && product.ownCharges.any ? (
         <p className={styles.hint}>Choosing another silver type removes this product’s own charges.</p>
       ) : null}
     </FieldBox>

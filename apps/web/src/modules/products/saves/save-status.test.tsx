@@ -13,6 +13,7 @@ const page = (over: Partial<PageSnapshot> = {}): PageSnapshot => ({
   unsaved: 0,
   notSaved: 0,
   saving: null,
+  sending: false,
   offline: false,
   signedOut: false,
   moved: null,

@@ -98,6 +98,8 @@ export interface PageSnapshot {
   unsaved: number;
   notSaved: number;
   saving: 'saving' | 'slow' | null;
+  /** A request is on its way now, also before "Saving…" is shown. */
+  sending: boolean;
   offline: boolean;
   signedOut: boolean;
   moved: Moved | null;
@@ -724,6 +726,7 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
       unsaved: changed.length,
       notSaved: changed.filter((field) => field.status === 'failed' || field.status === 'conflict').length,
       saving: changed.some((field) => field.visible === 'slow') ? 'slow' : changed.some((field) => field.visible) ? 'saving' : null,
+      sending: changed.some((field) => field.sending),
       offline: !online.get(),
       signedOut,
       moved,

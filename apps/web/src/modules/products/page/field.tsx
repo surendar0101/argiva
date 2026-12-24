@@ -2,12 +2,15 @@
  * One field's frame: its label, the control, and what has become of what was typed. Fields do not
  * speak to screen readers: the page's one status line does (saves/save-status.tsx).
  */
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import type { ProductChoices } from '../../../components/admin/products/choices';
 import type { FieldName, FieldSnapshot } from '../saves/engine';
 import { useField } from '../saves/use-field';
 import styles from './page.module.css';
 import { fieldId, LABELS, valueWords } from './words';
+
+/** Opens the sheet with a clashing field's two values again. */
+export const CompareContext = createContext<(name: FieldName) => void>(() => {});
 
 export type FieldHandle = ReturnType<typeof useField>;
 
@@ -44,6 +47,7 @@ export function FieldState({
   problem?: string | undefined;
 }) {
   const { state } = field;
+  const compare = useContext(CompareContext);
   return (
     <div id={`${fieldId(name)}-state`} data-testid={`state-${name}`} className={styles.state} data-s={problem ? 'failed' : state}>
       {problem ? <span>{problem}</span> : null}
@@ -70,7 +74,14 @@ export function FieldState({
           ) : null}
         </>
       ) : null}
-      {state === 'conflict' && field.conflict ? <span>{clash(field, (value) => valueWords(name, value, choices))}</span> : null}
+      {state === 'conflict' && field.conflict ? (
+        <>
+          <span>{clash(field, (value) => valueWords(name, value, choices))}</span>{' '}
+          <button type="button" className={styles.link} onClick={() => compare(name)}>
+            Compare
+          </button>
+        </>
+      ) : null}
     </div>
   );
 }

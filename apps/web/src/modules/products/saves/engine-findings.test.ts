@@ -303,3 +303,18 @@ describe('a change this tab cannot keep, as another tab holds the field', () => 
     expect(one.engine.page().keptOnDevice).toBe(true);
   });
 });
+
+describe('a save on its way', () => {
+  it('is said by the page snapshot until it is answered', async () => {
+    const d = device();
+    const { engine } = await d.open();
+    engine.set('name', 'Ring two');
+    expect(engine.page().sending).toBe(false);
+    engine.blur('name');
+    await d.clock.settle();
+    expect(engine.page().sending).toBe(true);
+    d.server.answer(saved(2));
+    await d.clock.settle();
+    expect(engine.page().sending).toBe(false);
+  });
+});

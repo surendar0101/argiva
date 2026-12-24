@@ -12,21 +12,26 @@ import { ProductActionButtons } from '../../../components/admin/products/product
 import type { ProductDesk } from '../desk';
 import { BackToProducts } from '../list/back-link';
 import list from '../list/list.module.css';
-import { createSaveEngine, type FieldName, type OtherChange, type PageSnapshot } from '../saves/engine';
+import { createSaveEngine, type Elsewhere, type FieldName, type PageSnapshot } from '../saves/engine';
 import { SaveStatus } from '../saves/save-status';
 import { SaveProvider, useField, useSavePage, useSaves } from '../saves/use-field';
 import { Basics } from './basics';
-import { fieldValues } from './field-values';
+import { CompareContext } from './field';
 import { JumpStrip } from './jump-strip';
+import { LeaveGuard } from './leave-guard';
 import { MoreDetails } from './more-details';
 import type { PageProduct } from './page-product';
 import styles from './page.module.css';
+import { sectionId, type SectionName } from './section';
+import { PageSheets, useClosedClashes } from './sheets';
 import { PhotosSummary, PriceSummary, PublishSummary, SizesSummary } from './summaries';
-import { ago, ARCHIVED_LOCK, fieldId, LABELS, LIVE_LOCK } from './words';
+import { ARCHIVED_LOCK, changedWords, fieldId, LABELS, LIVE_LOCK } from './words';
 
 export interface ProductPageProps {
   desk: ProductDesk;
   product: PageProduct;
+  /** The same read's values as the engine holds them: `fieldValues`, worked out on the server. */
+  values: Record<FieldName, unknown>;
   /** Null when they could not be read: what needs them says so. */
   choices: ProductChoices | null;
   /** The piece the list was asked for by code. */
@@ -35,10 +40,12 @@ export interface ProductPageProps {
 
 /** The engine lives as long as this product's page: another product gets its own. */
 export function ProductPage(props: ProductPageProps) {
-  const { desk, product } = props;
+  const { desk, product, values } = props;
+  // A product that moved leaves its engine holding everything; a new one starts from the page as it is.
+  const [engine, setEngine] = useState(0);
   return (
     <SaveProvider
-      key={product.id}
+      key={`${product.id}:${engine}`}
       create={() =>
         createSaveEngine({
           ...desk.saves(),
@@ -46,11 +53,11 @@ export function ProductPage(props: ProductPageProps) {
           productName: product.name,
           space: desk.space,
           version: product.version,
-          values: fieldValues(product),
+          values,
         })
       }
     >
-      <Screen {...props} />
+      <Screen {...props} onRenew={() => setEngine((before) => before + 1)} />
     </SaveProvider>
   );
 }
@@ -62,13 +69,13 @@ export function ProductPage(props: ProductPageProps) {
 const drawn = new WeakSet<PageProduct>();
 
 /** Keeps what the engine knows and what the screen shows together. */
-function useFreshPage(product: PageProduct, page: PageSnapshot) {
+function useFreshPage(product: PageProduct, values: ProductPageProps['values'], page: PageSnapshot) {
   const engine = useSaves();
   const router = useRouter();
   // After the drawing, so the screen shows these values when the engine counts them as seen.
   useEffect(() => {
-    engine.read(product.version, fieldValues(product));
-  }, [engine, product]);
+    engine.read(product.version, values);
+  }, [engine, product, values]);
   // The same read drawn a second time is a kept copy: ask for a fresh one.
   const [first] = useState(product);
   useEffect(() => {
@@ -82,26 +89,49 @@ function useFreshPage(product: PageProduct, page: PageSnapshot) {
   }, [behind, router]);
 }
 
-/** "Ravi changed Care 2 min ago", kept on screen after the new value has arrived. */
-function useOthersNote(page: PageSnapshot) {
-  const say = ({ field, by, at }: OtherChange) => ({
-    field,
-    words: `${by ? `${by} changed ${LABELS[field]}` : `${LABELS[field]} was changed`} ${ago(at)}.`,
-  });
-  const [from, setFrom] = useState(page.others);
-  const [note, setNote] = useState<{ field: FieldName; words: string }[]>([]);
-  if (from !== page.others) {
-    setFrom(page.others);
-    if (page.others.length) setNote(page.others.map(say));
-  }
-  return note;
-}
-
 function show(field: FieldName) {
   const control = document.getElementById(fieldId(field));
   control?.closest('details')?.setAttribute('open', '');
   control?.scrollIntoView?.({ block: 'center' });
   control?.focus();
+}
+
+const SECTION_OF: Record<Elsewhere['what'], SectionName> = {
+  sizes: 'sizes',
+  pieces: 'sizes',
+  setup: 'sizes',
+  photos: 'photos',
+  charges: 'price',
+  state: 'publish',
+};
+
+function showPart(what: Elsewhere['what']) {
+  const title = document.getElementById(`${sectionId(SECTION_OF[what])}-title`);
+  title?.scrollIntoView?.({ block: 'center' });
+  title?.focus();
+}
+
+interface Note {
+  key: string;
+  words: string;
+  /** Shows what was changed. */
+  go: () => void;
+}
+
+/** "Ravi changed Care 2 min ago", kept on screen after the new value has arrived. */
+function useOthersNote(page: PageSnapshot): Note[] {
+  const [from, setFrom] = useState<Pick<PageSnapshot, 'others' | 'elsewhere'>>({ others: [], elsewhere: [] });
+  const [notes, setNotes] = useState<Note[]>([]);
+  if (from.others !== page.others || from.elsewhere !== page.elsewhere) {
+    setFrom({ others: page.others, elsewhere: page.elsewhere });
+    const news: Note[] = [
+      ...page.others.map((change) => ({ key: change.field, words: changedWords(change.field, change), go: () => show(change.field) })),
+      ...page.elsewhere.map((change) => ({ key: change.what, words: changedWords(change.what, change), go: () => showPart(change.what) })),
+    ];
+    // The latest of each; what was said before stays until something newer is said of the same thing.
+    if (news.length) setNotes((before) => [...before.filter((note) => !news.some((one) => one.key === note.key)), ...news]);
+  }
+  return notes;
 }
 
 /** A save that ran out of tries is said over the page too, as its field may be out of sight. */
@@ -159,9 +189,45 @@ function Header({ desk, product, page }: { desk: ProductDesk; product: PageProdu
   );
 }
 
-function Screen({ desk, product, choices, openedPiece }: ProductPageProps) {
+/**
+ * What a published or archived product leads to: the screen reads it again, and once it is back as it
+ * was (restored, or unpublished) saving starts afresh.
+ */
+function useMoved(product: PageProduct, page: PageSnapshot, onRenew: () => void) {
+  const router = useRouter();
+  const state = page.moved?.state;
+  const [seen, setSeen] = useState<{ version: number; closed: boolean } | null>(null);
+  if (state && !seen) setSeen({ version: product.version, closed: false });
+  if (!state && seen) setSeen(null);
+  useEffect(() => {
+    if (state) router.refresh();
+  }, [state, router]);
+  const renew =
+    state !== undefined &&
+    seen !== null &&
+    product.version > seen.version &&
+    product.state !== state &&
+    !page.sending &&
+    (page.keptOnDevice || !page.unsaved);
+  useEffect(() => {
+    if (renew) onRenew();
+  }, [renew, onRenew]);
+  return {
+    open: !seen?.closed,
+    close: () => setSeen((before) => before && { ...before, closed: true }),
+    show: () => setSeen((before) => before && { ...before, closed: false }),
+  };
+}
+
+function Screen({ desk, product, values, choices, openedPiece, onRenew }: ProductPageProps & { onRenew: () => void }) {
   const page = useSavePage();
-  useFreshPage(product, page);
+  const moved = useMoved(product, page, onRenew);
+  const clashes = useClosedClashes();
+  const [wait] = useState(() => {
+    const saves = desk.saves();
+    return (ms: number, run: () => void) => saves.wait(ms, run);
+  });
+  useFreshPage(product, values, page);
   const note = useOthersNote(page);
 
   // What is kept on the page belongs to someone else now.
@@ -181,8 +247,16 @@ function Screen({ desk, product, choices, openedPiece }: ProductPageProps) {
   const editable = !archived && mayEditDetails(desk.role, product.state);
   const lock = editable ? null : archived ? ARCHIVED_LOCK : LIVE_LOCK;
   return (
+    <CompareContext.Provider value={clashes.reopen}>
     <div className={styles.screen}>
       <Header desk={desk} product={product} page={page} />
+      {page.moved && !moved.open ? (
+        <p className={styles.notice}>
+          <button type="button" className={styles.link} onClick={moved.show}>
+            See what is kept
+          </button>
+        </p>
+      ) : null}
       {page.signedOut ? (
         <p className={styles.notice}>
           <a href="/admin/sign-in" target="_blank" rel="noopener">
@@ -191,10 +265,10 @@ function Screen({ desk, product, choices, openedPiece }: ProductPageProps) {
           in the new tab, then come back here.
         </p>
       ) : null}
-      {note.map(({ field, words }) => (
-        <p key={field} className={styles.notice}>
+      {note.map(({ key, words, go }) => (
+        <p key={key} className={styles.notice}>
           <span>{words}</span>{' '}
-          <button type="button" className={styles.link} onClick={() => show(field)}>
+          <button type="button" className={styles.link} onClick={go}>
             Show
           </button>
         </p>
@@ -218,6 +292,9 @@ function Screen({ desk, product, choices, openedPiece }: ProductPageProps) {
         </div>
       </div>
       <Toast />
+      <PageSheets page={page} choices={choices} clashes={clashes} moved={moved} />
+      <LeaveGuard wait={wait} />
     </div>
+    </CompareContext.Provider>
   );
 }

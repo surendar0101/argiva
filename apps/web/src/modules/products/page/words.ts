@@ -3,7 +3,7 @@ import { generateCompositionLabel, type PurityGrade } from '@argiva/domain';
 import type { FinishType } from '@argiva/db';
 import type { ProductChoices } from '../../../components/admin/products/choices';
 import { weightText } from '../../../lib/rupees';
-import type { FieldName } from '../saves/engine';
+import type { Elsewhere, FieldName } from '../saves/engine';
 
 export const LABELS: Record<FieldName, string> = {
   name: 'Name',
@@ -62,6 +62,29 @@ export function valueWords(field: FieldName, value: unknown, choices: ProductCho
   }
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   return typeof value === 'string' || typeof value === 'number' ? `${value}` : 'Something';
+}
+
+/** A part of the product that is not a field, as it is said, with its own "was" or "were". */
+const PARTS: Record<Elsewhere['what'], { name: string; was: string }> = {
+  sizes: { name: 'the sizes and stock', was: 'The sizes and stock were changed' },
+  photos: { name: 'the photos', was: 'The photos were changed' },
+  pieces: { name: 'the pieces', was: 'The pieces were changed' },
+  charges: { name: 'the charges', was: 'The charges were changed' },
+  setup: { name: 'how it is counted or priced', was: 'How it is counted or priced was changed' },
+  state: { name: 'whether it is live', was: 'Whether it is live was changed' },
+};
+
+/** "Ravi changed Care 2 min ago.", and for the person's own account never their name. */
+export function changedWords(
+  what: FieldName | Elsewhere['what'],
+  { by, at, mine }: { by: string | null; at: string | null; mine?: boolean },
+): string {
+  const part = Object.hasOwn(PARTS, what) ? PARTS[what as Elsewhere['what']] : null;
+  const name = part ? part.name : LABELS[what as FieldName];
+  const when = at ? ` ${ago(at)}` : '';
+  if (mine) return `You changed ${name} on another device${when}.`;
+  if (by) return `${by} changed ${name}${when}.`;
+  return `${part ? part.was : `${name} was changed`}${when}.`;
 }
 
 export function ago(at: string, now: number = Date.now()): string {

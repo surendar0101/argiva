@@ -1,100 +1,15 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeIndexedDb } from '../../../../test/fake-indexed-db';
-import { choices, product as view, silver } from '../../../components/admin/products/fixtures';
+import { product as view, silver } from '../../../components/admin/products/fixtures';
 import { LEAVING } from '../../../lib/kept-database';
-import type { ProductView } from '../../../server/admin/product-reads';
-import type { ProductDesk } from '../desk';
-import { createKeptStore } from '../saves/kept-store';
-import { fakeServer, madeUpClock, saved, signal } from '../saves/test-kit';
-import { fieldValues } from './field-values';
+import { fieldValues } from '../../../server/admin/product-fields';
+import { saved } from '../saves/test-kit';
 import { toPageProduct } from './page-product';
 import { ProductPage } from './product-page';
+import { blur, control, loaded, openMore, setup, status, type, UNLOADED, WEDDING } from './test-page';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
-
-type Role = 'owner' | 'manager' | 'catalog_editor';
-
-const WEDDING = '00000000-0000-4000-8000-000000000001';
-const UNLOADED = '00000000-0000-4000-8000-0000000000ff';
-const loaded = { ...choices, occasions: [{ id: WEDDING, name: 'Wedding', retired: false }] };
-
-interface Given {
-  role?: Role;
-  over?: Partial<ProductView>;
-  piece?: string;
-}
-
-function setup({ role = 'owner', over = {}, piece }: Given = {}) {
-  const clock = madeUpClock();
-  const db = fakeIndexedDb();
-  const online = signal(true);
-  const identity = signal<string | null>('u1');
-  const server = fakeServer();
-  const act_ = vi.fn(() => Promise.resolve({ status: 'saved', message: 'ok' } as const));
-  const saveSetup = vi.fn<ProductDesk['saveSetup']>(() => Promise.resolve({ status: 'saved', version: 9 }));
-  let tokens = 0;
-  const desk: ProductDesk = {
-    space: 'real',
-    role,
-    person: 'u1',
-    saves: () => ({
-      person: 'u1',
-      send: server.send,
-      store: createKeptStore({ factory: db.factory, person: 'u1' }),
-      now: clock.now,
-      wait: clock.wait,
-      token: () => `t${(tokens += 1)}`,
-      online,
-      identity,
-      locks: undefined,
-    }),
-    saveField: server.send,
-    saveSetup,
-    addPieces: act_,
-    movePiece: act_,
-    savePrice: act_,
-    saveOffer: act_,
-    publish: act_,
-    unpublish: act_,
-    archive: act_,
-    restore: act_,
-    undoArchive: act_,
-    copy: act_,
-    photos: {} as ProductDesk['photos'],
-  };
-  const full = { ...view, ...over };
-  const page = (next: ProductView = full) => (
-    <ProductPage desk={desk} product={toPageProduct(next, role)} choices={loaded} openedPiece={piece} />
-  );
-  const drawn = render(page());
-  const settle = () => act(() => clock.settle());
-  return {
-    ...drawn,
-    desk,
-    clock,
-    online,
-    identity,
-    server,
-    saveSetup,
-    settle,
-    advance: (ms: number) => act(() => clock.advance(ms)),
-    answer: (given = saved(3)) =>
-      act(async () => {
-        server.answer(given);
-        await clock.settle();
-      }),
-    redraw: (next: Partial<ProductView>) => drawn.rerender(page({ ...full, ...next })),
-  };
-}
-
-/** A field's control. The "?" sheets carry the same names. */
-const control = (label: string) => screen.getByLabelText(label, { selector: 'input, select, textarea' });
-const type = (label: string, value: string) => fireEvent.change(control(label), { target: { value } });
-const blur = (label: string) => fireEvent.blur(control(label));
-const status = () => screen.getByRole('status');
-const openMore = () => fireEvent.click(screen.getByText('More details', { selector: 'summary h2' }));
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
@@ -306,7 +221,10 @@ describe('the states of saving', () => {
     await settle();
     await answer({ status: 'signed_out' } as never);
     expect(status()).toHaveTextContent('Your sign-in ended. Your 1 change is kept.');
-    expect(screen.getByRole('link', { name: 'Sign in again' })).toHaveAttribute('target', '_blank');
+    // In the sheet, and on the page for after the sheet is closed.
+    const links = screen.getAllByRole('link', { name: 'Sign in again' });
+    expect(links).toHaveLength(2);
+    for (const link of links) expect(link).toHaveAttribute('target', '_blank');
     expect(control('Name')).toHaveValue('Kada two');
   });
 
@@ -364,13 +282,14 @@ describe('changes by someone else', () => {
 describe('a page the browser kept', () => {
   it('asks for a fresh copy when it is drawn again from the same read, as after Back', () => {
     const given = toPageProduct(view, 'owner');
+    const values = fieldValues(view);
     const { desk } = setup();
     cleanup();
     router.refresh.mockClear();
-    const first = render(<ProductPage desk={desk} product={given} choices={loaded} />);
+    const first = render(<ProductPage desk={desk} product={given} values={values} choices={loaded} />);
     expect(router.refresh).not.toHaveBeenCalled();
     first.unmount();
-    render(<ProductPage desk={desk} product={given} choices={loaded} />);
+    render(<ProductPage desk={desk} product={given} values={values} choices={loaded} />);
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 });
@@ -425,5 +344,58 @@ describe('how it is counted and priced', () => {
     expect(screen.getByRole('button', { name: each })).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'All the same: one price per size' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('what a role is told about a product’s own charges', () => {
+  const overrides = [
+    { kind: 'change' as const, id: 'design', value: 987_654 },
+    { kind: 'add' as const, line: { id: 'extra', name: 'Stone setting', basis: 'fixed' as const, value: 123_456, customerVisible: true } },
+  ];
+
+  it.each(['catalog_editor', 'owner'] as const)('holds no charge amount in what the page is drawn from (%s)', (role) => {
+    const drawn = toPageProduct({ ...view, lineOverrides: overrides }, role);
+    expect(JSON.stringify(drawn)).not.toMatch(/987654|123456/);
+    expect(drawn).not.toHaveProperty('lineOverrides');
+    expect(drawn.ownCharges).toEqual({ any: true, added: [{ id: 'extra', name: 'Stone setting' }], removed: [] });
+  });
+
+  it('still offers to show a charge the product added', async () => {
+    const { settle } = setup({ role: 'catalog_editor', over: { method: 'calculator', silverCategoryId: silver.id, lineOverrides: overrides } });
+    await settle();
+    openMore();
+    expect(screen.getByLabelText('Show “Stone setting”')).toBeInTheDocument();
+    expect(screen.getAllByText('Only the Owner or a Manager can change this, because the product has its own charges.').length).toBeGreaterThan(0);
+  });
+});
+
+describe('a change on another device or in another part', () => {
+  const at = () => new Date(Date.now() - 2 * 60_000).toISOString();
+
+  it('never names the person as a colleague', async () => {
+    const { settle, answer } = setup();
+    await settle();
+    type('Name', 'Kada two');
+    blur('Name');
+    await settle();
+    await answer(saved(4, { others: [{ field: 'careInstructions', by: 'Asha', at: at(), mine: true }] }));
+    expect(screen.getByText('You changed Care on another device 2 min ago.')).toBeInTheDocument();
+    expect(screen.queryByText(/Asha changed/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [{ what: 'sizes' as const, by: 'Ravi' }, 'Ravi changed the sizes and stock 2 min ago.'],
+    [{ what: 'photos' as const, by: 'Asha', mine: true }, 'You changed the photos on another device 2 min ago.'],
+    [{ what: 'pieces' as const, by: null }, 'The pieces were changed 2 min ago.'],
+    [{ what: 'charges' as const, by: 'Ravi' }, 'Ravi changed the charges 2 min ago.'],
+    [{ what: 'setup' as const, by: 'Ravi' }, 'Ravi changed how it is counted or priced 2 min ago.'],
+  ])('says it for a part too (%o)', async (part, words) => {
+    const { settle, answer } = setup();
+    await settle();
+    type('Name', 'Kada two');
+    blur('Name');
+    await settle();
+    await answer(saved(4, { elsewhere: [{ ...part, at: at() }] }));
+    expect(screen.getByText(words)).toBeInTheDocument();
   });
 });
