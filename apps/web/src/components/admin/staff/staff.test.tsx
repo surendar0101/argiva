@@ -20,7 +20,7 @@ function actions() {
     deactivate: vi.fn<StaffActions['deactivate']>().mockResolvedValue({ status: 'success', message: 'Ravi is deactivated.' }),
     reactivate: vi.fn<StaffActions['reactivate']>().mockResolvedValue({ status: 'success', message: 'Ravi can sign in again.' }),
     resetPassword: vi.fn<StaffActions['resetPassword']>().mockResolvedValue({ status: 'password', name: 'Ravi', temporaryPassword: 'abcde-FGHIJ-12345-klmno' }),
-    resetAuthenticator: vi.fn<StaffActions['resetAuthenticator']>().mockResolvedValue({ status: 'success', message: 'Done.' }),
+    resetAuthenticator: vi.fn<StaffActions['resetAuthenticator']>().mockResolvedValue({ status: 'password', name: 'Ravi', temporaryPassword: 'abcde-FGHIJ-12345-klmno' }),
   };
 }
 
@@ -50,12 +50,16 @@ describe('StaffCard', () => {
     expect(spies[name].mock.calls[0]![0].get('userId')).toBe(member.id);
   });
 
-  it('shows a new temporary password once, and forgets it when done', async () => {
+  it.each([
+    ['Reset password for Ravi', 'Yes, reset the password'],
+    ['Reset authenticator for Ravi', 'Yes, reset the authenticator'],
+  ])('"%s" shows a new temporary password once, and forgets it when done', async (button, yes) => {
     const spies = actions();
     const set = vi.spyOn(Storage.prototype, 'setItem');
     render(<StaffCard member={member} isSelf={false} actions={spies} />);
-    await click('Reset password for Ravi');
-    await click('Yes, reset the password');
+    await click(button);
+    expect(screen.getByRole('group', { name: /Are you sure/ })).toHaveTextContent(/old password.*temporary password/i);
+    await click(yes);
     expect(await screen.findByText('abcde-FGHIJ-12345-klmno')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Temporary password for Ravi' })).toHaveFocus());
     expect(screen.getByText(/shown only once/i)).toBeInTheDocument();
@@ -64,6 +68,15 @@ describe('StaffCard', () => {
     await click('Done');
     expect(screen.queryByText('abcde-FGHIJ-12345-klmno')).not.toBeInTheDocument();
     set.mockRestore();
+  });
+
+  it.each([
+    ['manager', 'They set up the app again'],
+    ['catalog_editor', 'they sign in with the password only'],
+  ] as const)('says what a %s does after an authenticator reset', async (role, text) => {
+    render(<StaffCard member={{ ...member, role }} isSelf={false} actions={actions()} />);
+    await click('Reset authenticator for Ravi');
+    expect(screen.getByRole('group', { name: /Are you sure/ })).toHaveTextContent(text);
   });
 
   it('announces a refusal', async () => {
@@ -132,10 +145,11 @@ describe('StaffCard', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Ravi can sign in again.');
   });
 
-  it('does not let an Owner reset their own password here, and warns that other changes sign them out', async () => {
+  it('does not let an Owner reset their own password or authenticator here, and warns that other changes sign them out', async () => {
     render(<StaffCard member={{ ...member, role: 'owner' }} isSelf actions={actions()} />);
     expect(screen.queryByRole('button', { name: /Reset password/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/another Owner can reset your password/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Reset authenticator/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/another Owner can reset your password or authenticator/i)).toBeInTheDocument();
     await click('Deactivate Ravi');
     expect(screen.getByRole('group', { name: /Are you sure/ })).toHaveTextContent('You will be signed out');
   });

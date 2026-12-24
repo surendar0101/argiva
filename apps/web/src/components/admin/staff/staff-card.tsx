@@ -32,7 +32,7 @@ export interface StaffActions {
 /** Changes that are asked about first. */
 type Confirmed = 'deactivate' | 'resetPassword' | 'resetAuthenticator' | 'setRole';
 
-function question(kind: Confirmed, name: string, isSelf: boolean, role: AdminRole) {
+function question(kind: Confirmed, name: string, isSelf: boolean, role: AdminRole, currentRole: AdminRole) {
   const signedOut = isSelf ? ' You will be signed out.' : '';
   if (kind === 'setRole') {
     return {
@@ -54,9 +54,11 @@ function question(kind: Confirmed, name: string, isSelf: boolean, role: AdminRol
       text: `Are you sure you want to reset the password for ${name}? Their old password stops working, they are signed out, and you get a temporary password to give them.`,
     };
   }
+  // A Catalog Editor is never asked to set one up.
+  const after = currentRole === 'catalog_editor' ? 'After that they sign in with the password only.' : 'They set up the app again when they sign in.';
   return {
     yes: 'Yes, reset the authenticator',
-    text: `Are you sure you want to reset the authenticator for ${name}? Their app codes and backup codes stop working, and they set it up again at their next sign-in.${signedOut}`,
+    text: `Are you sure you want to reset the authenticator for ${name}? Their app codes, backup codes and old password stop working, they are signed out, and you get a temporary password to give them. ${after}`,
   };
 }
 
@@ -136,7 +138,7 @@ export function StaffCard({ member, isSelf, actions }: { member: StaffMemberView
     </Button>
   );
 
-  const asked = confirming ? question(confirming, member.name, isSelf, newRole) : null;
+  const asked = confirming ? question(confirming, member.name, isSelf, newRole, member.role) : null;
 
   return (
     <li className={styles.card}>
@@ -200,9 +202,9 @@ export function StaffCard({ member, isSelf, actions }: { member: StaffMemberView
           </Button>
         )}
         {isSelf ? null : asks('resetPassword', 'Reset password', `for ${member.name}`)}
-        {asks('resetAuthenticator', 'Reset authenticator', `for ${member.name}`)}
+        {isSelf ? null : asks('resetAuthenticator', 'Reset authenticator', `for ${member.name}`)}
       </div>
-      {isSelf ? <p className={styles.hint}>Another Owner can reset your password for you.</p> : null}
+      {isSelf ? <p className={styles.hint}>Another Owner can reset your password or authenticator for you.</p> : null}
 
       {confirming && asked ? (
         <div

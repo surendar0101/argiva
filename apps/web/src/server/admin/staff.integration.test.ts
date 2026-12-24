@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MIN_PASSWORD_LENGTH } from '../auth/access';
 import { getAuth } from '../auth/auth';
 import { checkAdminAccess, type Viewer } from '../auth/guard';
+import { startEnrolment } from '../auth/mfa';
 import { changeOwnPassword } from '../auth/password';
 import { recordAudit } from './audit';
 import { addStaff, listStaff, resetAuthenticator, resetPassword, setActive, setRole, type StaffResult } from './staff';
@@ -489,31 +490,64 @@ describe('resetting a password', () => {
 });
 
 describe('resetting an authenticator', () => {
-  it('removes it and ends sessions; the next sign-in must set one up again', async () => {
+  it('removes it, replaces the password and ends sessions; only the new password can set one up again', async () => {
     const ownerRow = await addPerson('owner');
     const target = await addPerson('manager');
     const signedIn = await allowedSession(target);
     expect((await access(signedIn.cookie)).outcome).toBe('allow');
     await db.update(twoFactors).set({ failedVerificationCount: 4 }).where(eq(twoFactors.userId, target.id));
 
-    expect(await resetAuthenticator(viewerOf(ownerRow), { userId: target.id })).toEqual({ ok: true });
+    await db
+      .update(users)
+      .set({ failedSignInCount: 10, signInLockedUntil: new Date(Date.now() + 60_000) })
+      .where(eq(users.id, target.id));
+
+    const { temporaryPassword } = ok(await resetAuthenticator(viewerOf(ownerRow), { userId: target.id }));
+    secretValues.add(temporaryPassword);
     expect(await db.select().from(twoFactors).where(eq(twoFactors.userId, target.id))).toHaveLength(0);
     expect(await sessionsOf(target.id)).toHaveLength(0);
     expect((await access(signedIn.cookie)).outcome).toBe('sign_in');
     expect((await userRow(target.id)).twoFactorEnabled).not.toBe(true);
 
-    const again = await signIn(target.email);
-    expect((await access(again.cookie)).outcome).toBe('enrol_code');
+    // Someone who knows the old password must not be able to set up their own phone.
+    const { password: hash } = await credentialOf(target.id);
+    expect(await verifyPassword({ hash: hash!, password: PASSWORD })).toBe(false);
+    expect(await userRow(target.id)).toMatchObject({ mustChangePassword: true, failedSignInCount: 0, signInLockedUntil: null });
+
+    const again = await signIn(target.email, temporaryPassword);
+    expect((await access(again.cookie)).outcome).toBe('change_password');
+    expect(await changeOwnPassword(again.token, temporaryPassword, 'a brand new password')).toEqual({ ok: true });
+    const chosen = await signIn(target.email, 'a brand new password');
+    expect((await access(chosen.cookie)).outcome).toBe('enrol_code');
     const [entry] = (await auditFor(target.id)).filter((e) => e.action === 'staff.authenticator_reset');
     expect(entry).toMatchObject({ userId: ownerRow.id });
+    expect(JSON.stringify(entry)).not.toContain(temporaryPassword);
   });
 
-  it('keeps it when the audit entry cannot be written', async () => {
+  it('gives nothing to someone who knows the old password, even with a sign-in in flight during the reset', async () => {
+    const owner = viewerOf(await addPerson('owner'));
+    const target = await addPerson('manager');
+    // The thief's sign-in checked the old password just before the reset and saved its session after it.
+    const late = await signIn(target.email);
+    const [row] = await db.select().from(sessions).where(eq(sessions.id, late.sessionId));
+    secretValues.add(ok(await resetAuthenticator(owner, { userId: target.id })).temporaryPassword);
+    await db.insert(sessions).values(row!);
+
+    expect((await access(late.cookie)).outcome).toBe('change_password');
+    expect(await startEnrolment(late.token, PASSWORD)).toMatchObject({ ok: false, reason: 'change_password' });
+    expect(await changeOwnPassword(late.token, PASSWORD, 'a brand new password')).toMatchObject({ ok: false, reason: 'wrong_password' });
+    expect((await signInResponse(target.email, PASSWORD)).status).toBe(401);
+    expect(await db.select().from(twoFactors).where(eq(twoFactors.userId, target.id))).toHaveLength(0);
+  });
+
+  it('keeps it and the password when the audit entry cannot be written', async () => {
     const owner = viewerOf(await addPerson('owner'));
     const target = await addPerson('manager');
     await allowedSession(target);
+    const before = (await credentialOf(target.id)).password;
     await db.execute(sql`insert into test_audit_failures (match) values (${target.id})`);
     await expect(resetAuthenticator(owner, { userId: target.id })).rejects.toThrow();
+    expect((await credentialOf(target.id)).password).toBe(before);
     expect(await db.select().from(twoFactors).where(eq(twoFactors.userId, target.id))).toHaveLength(1);
     expect(await sessionsOf(target.id)).toHaveLength(1);
   });
@@ -539,7 +573,7 @@ describe('the audit log', () => {
     secretValues.add(added.temporaryPassword);
     ok(await setRole(owner, { userId: added.userId, role: 'manager' }));
     secretValues.add(ok(await resetPassword(owner, { userId: added.userId })).temporaryPassword);
-    ok(await resetAuthenticator(owner, { userId: added.userId }));
+    secretValues.add(ok(await resetAuthenticator(owner, { userId: added.userId })).temporaryPassword);
     ok(await setActive(owner, { userId: added.userId, active: false }));
     ok(await setActive(owner, { userId: added.userId, active: true }));
     const entries = await auditFor(added.userId);

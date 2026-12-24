@@ -31,7 +31,7 @@ Only invited people may enter `/admin`, with permissions enforced on the server 
 
 - **Someone who knows a staff email can lock that person's password** for 15 minutes, again and again. Google sign-in and an existing session are not affected.
 - The sign-in lock is checked and counted in separate steps, so attempts arriving at the same instant could slightly exceed 10; the per-address limit narrows this. Locks do not grow longer on repeats.
-- **Until the first authenticator code is confirmed, the password is the only factor:** whoever signs in first sets up the authenticator. An Owner reset recovers.
+- **Until the first authenticator code is confirmed, the password is the only factor:** whoever signs in first sets up the authenticator. An Owner reset recovers. Since 2026-12-24 an authenticator reset also replaces the password with a temporary one, so a stolen old password cannot be used to set up a new phone.
 - An authenticator code can be used again within its short validity window (about 90 seconds). Preventing this needs another database column. The backup code comparison is not constant-time.
 - Backup codes cannot be regenerated on their own; the Owner resets the authenticator.
 - Catalog Editors are not asked for a code unless they already have an authenticator.

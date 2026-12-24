@@ -72,6 +72,8 @@ const parseObject = (value: unknown): Details | null => {
 const possessive = (name: string) => `${name}’s`;
 const labelled = <K extends string>(labels: Record<K, string>, value: unknown): string | null =>
   typeof value === 'string' && Object.hasOwn(labels, value) ? labels[value as K] : text(value);
+/** An authenticator reset has replaced the password too since December 2026; older entries did not. */
+const resetParts = (c: Context) => (c.d.withTemporary === true ? 'the authenticator app and password' : 'the authenticator app');
 const roleLabel = (value: unknown) => labelled(ROLE_LABELS, value);
 
 const row = (label: string, from: string | null, to: string | null): HistoryChange => ({ label, from, to });
@@ -323,10 +325,10 @@ const DESCRIBERS: Record<AuditAction, Describer> = {
   'staff.deactivated': plain((c) => `deactivated ${c.target}.`),
   'staff.reactivated': plain((c) => `reactivated ${c.target}.`),
   'staff.password_reset': plain((c) => `reset the password of ${c.target}.`),
-  'staff.authenticator_reset': plain((c) => `reset the authenticator app of ${c.target}.`),
+  'staff.authenticator_reset': plain((c) => `reset ${resetParts(c)} of ${c.target}.`),
   'owner_command.owner_created': (c) => done(`The owner command created an Owner account for ${c.target}.`),
   'owner_command.password_reset': (c) => done(`The owner command reset the password of ${c.target}.`),
-  'owner_command.authenticator_reset': (c) => done(`The owner command reset the authenticator app of ${c.target}.`),
+  'owner_command.authenticator_reset': (c) => done(`The owner command reset ${resetParts(c)} of ${c.target}.`),
 
   'category.saved': (c) =>
     done(

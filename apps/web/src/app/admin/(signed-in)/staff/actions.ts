@@ -80,7 +80,12 @@ export async function resetPasswordAction(data: FormData): Promise<StaffFormStat
 
 export async function resetAuthenticatorAction(data: FormData): Promise<StaffFormState> {
   return asOwner(async (viewer) => {
-    const result = await resetAuthenticator(viewer, { userId: text(data, 'userId') });
-    return result.ok ? done('Authenticator reset. They set it up again at their next sign-in.') : result;
+    const userId = text(data, 'userId');
+    // It replaces the password too, so resetting your own would sign you out before you saw it.
+    if (userId.toLowerCase() === viewer.id.toLowerCase()) {
+      return failed('You cannot reset your own authenticator here. Ask another Owner to do it.');
+    }
+    const result = await resetAuthenticator(viewer, { userId });
+    return result.ok ? { status: 'password', name: text(data, 'name'), temporaryPassword: result.temporaryPassword } : result;
   });
 }

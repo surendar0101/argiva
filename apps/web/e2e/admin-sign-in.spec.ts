@@ -34,6 +34,26 @@ test('the Owner signs in with password and authenticator code, and signs out', a
   await expect(page).toHaveURL(SIGN_IN);
 });
 
+test('resetting an authenticator shows the Owner a temporary password and stops the old one', async ({ page, db, openBrowser }) => {
+  const owner = await addOwnPerson(db, 'owner');
+  const manager = await addOwnPerson(db, 'manager');
+  await signIn(page, owner);
+  await page.goto('/admin/staff');
+  await page.getByRole('button', { name: `Reset authenticator for ${manager.name}` }).click();
+  await page.getByRole('button', { name: 'Yes, reset the authenticator' }).click();
+  const temporary = await page
+    .getByRole('heading', { name: `Temporary password for ${manager.name}` })
+    .locator('xpath=following-sibling::p[1]')
+    .innerText();
+
+  const theirs = await openBrowser();
+  await submitSignIn(theirs, manager.email, manager.password);
+  await expect(alertMessage(theirs)).toBeVisible();
+  await expect(theirs).toHaveURL(SIGN_IN);
+  await submitSignIn(theirs, manager.email, temporary);
+  await expect(theirs).toHaveURL(/\/admin\/change-password$/);
+});
+
 test('a temporary password must be changed, then the Manager sets up an authenticator', async ({ page, db, openBrowser }) => {
   const owner = await addOwnPerson(db, 'owner');
   await signIn(page, owner);

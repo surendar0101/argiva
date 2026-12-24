@@ -2,7 +2,7 @@ import { ConfigError, loadDatabaseUrl } from '@argiva/config';
 import { getDb, users } from '@argiva/db';
 import { asc, eq } from 'drizzle-orm';
 import { isIP } from 'node:net';
-import { recordAudit, type AuditAction, type AuditTransaction } from './audit';
+import { recordAudit, type AuditAction, type AuditDetails, type AuditTransaction } from './audit';
 import {
   applyAuthenticatorReset,
   applyPasswordReset,
@@ -159,8 +159,8 @@ async function createOwner(db: Database, email: string, name: string): Promise<O
 }
 
 async function resetOwner(db: Database, email: string, command: 'reset-password' | 'reset-code'): Promise<OwnerOutcome> {
-  const temporaryPassword = command === 'reset-password' ? newTemporaryPassword() : null;
-  const hash = temporaryPassword ? await hashTemporaryPassword(temporaryPassword) : null;
+  const temporaryPassword = newTemporaryPassword();
+  const hash = await hashTemporaryPassword(temporaryPassword);
   return db.transaction(async (tx): Promise<OwnerOutcome> => {
     await takeStaffLock(tx);
     // The person's row first (the lock order), then their sessions, authenticator or password.
@@ -176,7 +176,7 @@ async function resetOwner(db: Database, email: string, command: 'reset-password'
     if (!person.active) {
       return { ok: false, message: 'This Owner is deactivated. Another Owner can reactivate them, or use create if no Owner is active.' };
     }
-    if (hash && temporaryPassword) {
+    if (command === 'reset-password') {
       await applyPasswordReset(tx, person.id, hash);
       await audit(tx, 'owner_command.password_reset', person.id);
       return {
@@ -188,14 +188,21 @@ async function resetOwner(db: Database, email: string, command: 'reset-password'
         ],
       };
     }
-    await applyAuthenticatorReset(tx, person.id);
-    await audit(tx, 'owner_command.authenticator_reset', person.id);
-    return { ok: true, lines: [`Authenticator removed for ${email}. Their sessions have ended; they set up a new one at next sign-in.`] };
+    await applyAuthenticatorReset(tx, person.id, hash);
+    await audit(tx, 'owner_command.authenticator_reset', person.id, { withTemporary: true });
+    return {
+      ok: true,
+      lines: [
+        `Authenticator removed for ${email}. Their old password no longer works and their sessions have ended.`,
+        `Temporary password (shown once): ${temporaryPassword}`,
+        'At next sign-in they must choose a new password, then set up an authenticator app.',
+      ],
+    };
   });
 }
 
-const audit = (tx: AuditTransaction, action: AuditAction, userId: string) =>
-  recordAudit(tx, { userId: null, action, entityType: 'user', entityId: userId, details: { via: 'owner_command' } });
+const audit = (tx: AuditTransaction, action: AuditAction, userId: string, details: AuditDetails = {}) =>
+  recordAudit(tx, { userId: null, action, entityType: 'user', entityId: userId, details: { via: 'owner_command', ...details } });
 
 /**
  * What the script runs. Returns the exit code; prints to the given streams. Nothing it prints is

@@ -327,6 +327,15 @@ describe('staff and sign-in', () => {
     }
   });
 
+  it('says when an authenticator reset also replaced the password', () => {
+    const reset = (action: 'staff.authenticator_reset' | 'owner_command.authenticator_reset', details: Record<string, boolean>) =>
+      describeEntry(entry(action, details, { entityType: 'user' })).sentence;
+    for (const action of ['staff.authenticator_reset', 'owner_command.authenticator_reset'] as const) {
+      expect(reset(action, { withTemporary: true })).toContain('reset the authenticator app and password of ');
+      expect(reset(action, {})).toContain('reset the authenticator app of ');
+    }
+  });
+
   it('describes sign-ins and password changes', () => {
     expect(describeEntry(entry('sign_in.password', {}, { entityType: 'user' })).sentence).toBe('Priya signed in with a password.');
     expect(describeEntry(entry('sign_in.google', {}, { entityType: 'user' })).sentence).toBe('Priya signed in with Google.');
