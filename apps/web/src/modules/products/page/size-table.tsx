@@ -193,6 +193,7 @@ export function SizeTable({
           const result = answer.rows.find((one) => one.sizeValueId === row.sizeValueId);
           const untyped = drafts.all().get(draftKey(row))?.data === draft;
           if (result?.ok) {
+            if (sent.price && desk.role === 'owner') drafts.savedOver = product.priceMark;
             setDropped(({ [row.key]: gone, ...rest }) => (void gone, rest));
             if (untyped) drafts.set(draftKey(row), null);
             continue;

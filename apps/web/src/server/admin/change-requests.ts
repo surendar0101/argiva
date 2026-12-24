@@ -1,6 +1,6 @@
 import { catalogPieces, catalogProductSizes, changeRequests, chargeTemplates, silverCategories, users, type ChangeTargetType } from '@argiva/db';
 import { givesSizePriceToPieces, type Offer, type OfferTargetType, type SavedPrice } from '@argiva/domain';
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { MAX_NOTE_LENGTH, PLAIN_TEXT } from '../../lib/pricing-limits';
 import { STALE_PRICE_MESSAGE } from '../../lib/refusal-messages';
 import type { Viewer } from '../auth/guard';
@@ -23,7 +23,7 @@ import {
 } from './pricing-shared';
 import { applyOffer, offerRequestState, offerTargetName, previousOffer, requestedOffer } from './offers';
 import { findTarget, type PriceTargetType } from './price-target';
-import { applyPrice, priceRequestClosed, priceRequestState } from './prices';
+import { applyPrice, priceRequestClosed, priceRequestState, takesSizePrice } from './prices';
 import { touchProduct } from './product-writes';
 import { readSavedPrice, requestedPrice } from './saved-price';
 import { templateKind, type TemplateDraft } from './templates';
@@ -160,10 +160,7 @@ async function priceListing(tx: AuditTransaction, request: typeof changeRequests
   // The same pieces `applyPrice` prices with a size price.
   const waitingPieces =
     givesSizePriceToPieces(type, loaded.product)
-      ? await tx.$count(
-          catalogPieces,
-          and(eq(catalogPieces.sizeId, loaded.id), eq(catalogPieces.state, 'waiting_price'), isNull(catalogPieces.priceInput)),
-        )
+      ? await tx.$count(catalogPieces, takesSizePrice(tx, loaded.id))
       : 0;
   return {
     name: loaded.product.name,

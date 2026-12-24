@@ -9,7 +9,7 @@ import {
   type SavedPrice,
 } from '@argiva/domain';
 import type { PriceResult } from '@argiva/pricing';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, notExists, sql } from 'drizzle-orm';
 import { typedPriceSchema } from '../../lib/product-schema';
 import { OWN_REQUEST_WAITING, PRICE_CHANGED_MESSAGE } from '../../lib/refusal-messages';
 import type { Viewer } from '../auth/guard';
@@ -152,10 +152,33 @@ const priceColumns = (price: SavedPrice, actorId: string) => ({
 });
 
 /**
+ * The pieces a size price goes to: waiting for a price, with none of their own saved or asked for. A
+ * piece with its own request waits for the Owner's answer to that.
+ */
+export const takesSizePrice = (tx: AuditTransaction, sizeId: string) =>
+  and(
+    eq(catalogPieces.sizeId, sizeId),
+    eq(catalogPieces.state, 'waiting_price'),
+    isNull(catalogPieces.priceInput),
+    notExists(
+      tx
+        .select({ id: changeRequests.id })
+        .from(changeRequests)
+        .where(
+          and(
+            eq(changeRequests.targetType, 'piece_price'),
+            eq(changeRequests.targetId, catalogPieces.id),
+            eq(changeRequests.status, 'pending'),
+          ),
+        ),
+    ),
+  );
+
+/**
  * Saves the price on the target, only at the price version that was read, and records it. A piece
  * waiting for a price becomes available; one sold or withdrawn stays so. A size price of a piece-rate
  * product tracked by piece also goes to that size's pieces waiting for one (plan decision 2); pieces
- * with a price keep theirs. Returns the new price version.
+ * with a price, or a request for one, keep theirs. Returns the new price version.
  */
 export async function applyPrice(
   tx: AuditTransaction,
@@ -198,7 +221,7 @@ export async function applyPrice(
           priceVersion: sql`${catalogPieces.priceVersion} + 1`,
           version: sql`${catalogPieces.version} + 1`,
         })
-        .where(and(eq(catalogPieces.sizeId, loaded.id), eq(catalogPieces.state, 'waiting_price'), isNull(catalogPieces.priceInput)))
+        .where(takesSizePrice(tx, loaded.id))
         .returning({ id: catalogPieces.id, priceVersion: catalogPieces.priceVersion });
     }
   }

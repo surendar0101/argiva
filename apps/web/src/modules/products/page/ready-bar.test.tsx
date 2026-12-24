@@ -229,6 +229,65 @@ describe('publishing', () => {
     expect(price()).toHaveValue('999');
   });
 
+  describe('sends the prices that were seen', () => {
+    const piece = view.pieces[0]!;
+    const mark = (version: number) => `${piece.id}:${version}`;
+    const repriced = { ...complete, pieces: [{ ...(complete.pieces as ProductView['pieces'])[0]!, priceVersion: piece.priceVersion + 1 }], sizes: [] };
+    /** Taps Publish; the page is drawn with another price while it asks who is signed in. */
+    async function publishes(role: 'owner' | 'manager', savesFirst: boolean) {
+      const publish = vi.fn<(data: FormData) => Promise<{ status: 'saved'; message: string }>>(() => Promise.resolve({ status: 'saved', message: 'ok' }));
+      const page = setup({ role, over: { ...complete, sizes: [] } });
+      Object.assign(page.desk, { publish });
+      await page.settle();
+      let go: (answer: null) => void = () => {};
+      const hold = () => page.mayStillSave.mockImplementationOnce(() => new Promise((resolve) => (go = resolve)));
+      if (savesFirst) {
+        fireEvent.change(screen.getByLabelText(`Price of ${piece.code}`), { target: { value: '999' } });
+        await press(button('Publish'));
+        page.savePrice.mockImplementationOnce(() => {
+          hold();
+          return Promise.resolve({ status: 'saved', message: 'ok' });
+        });
+        await press(screen.getByRole('button', { name: 'Save prices' }));
+      } else {
+        hold();
+        await press(button('Publish'));
+      }
+      await page.settle();
+      page.redraw(repriced);
+      await page.settle();
+      go(null);
+      await page.settle();
+      return publish.mock.calls[0]?.[0].get('seenPrices');
+    }
+
+    it('not one that arrived after the tap', async () => {
+      expect(await publishes('manager', false)).toBe(mark(piece.priceVersion));
+    });
+    it('the Owner’s own, just saved from the sheet', async () => {
+      expect(await publishes('owner', true)).toBe(mark(piece.priceVersion + 1));
+    });
+    it('waits for the page to show the Owner’s own price, but not for ever', async () => {
+      const publish = vi.fn(() => Promise.resolve({ status: 'saved' as const, message: 'ok' }));
+      const page = setup({ over: { ...complete, sizes: [] } });
+      Object.assign(page.desk, { publish });
+      await page.settle();
+      fireEvent.change(screen.getByLabelText(`Price of ${piece.code}`), { target: { value: '999' } });
+      page.savePrice.mockResolvedValueOnce({ status: 'saved', message: 'ok' });
+      await press(button('Publish'));
+      await press(screen.getByRole('button', { name: 'Save prices' }));
+      await page.settle();
+      expect(button('Saving…')).toHaveAttribute('aria-disabled', 'true');
+      expect(publish).not.toHaveBeenCalled();
+      await page.advance(3000);
+      await page.settle();
+      expect(publish).toHaveBeenCalledTimes(1);
+    });
+    it('a Manager’s save only asks, so a new price is someone else’s', async () => {
+      expect(await publishes('manager', true)).toBe(mark(piece.priceVersion));
+    });
+  });
+
   it('asks about a photo still being sent, with nothing to press Save for', async () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
     const page = setup({ over: complete });

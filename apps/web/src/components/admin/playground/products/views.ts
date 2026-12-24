@@ -252,7 +252,12 @@ function pricesWaiting(state: PracticeProducts): PendingRequest[] {
         before: request.before,
         after: request.price,
         waitingPieces: givesSizePriceToPieces(type, product)
-          ? product.pieces.filter((one) => one.sizeId === size.id && waitsForSizePrice(one.state, one.price !== null)).length
+          ? product.pieces.filter(
+              (one) =>
+                one.sizeId === size.id &&
+                waitsForSizePrice(one.state, one.price !== null) &&
+                !state.requests.some((other) => other.targetId === one.id),
+            ).length
           : 0,
         requestedBy: REQUESTER,
         createdAt: new Date(request.createdAt),

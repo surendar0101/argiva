@@ -1,4 +1,4 @@
-import { catalogPieces, catalogProductSizes, pieceStateEnum, silverCategories } from '@argiva/db';
+import { catalogPieces, catalogProductSizes, changeRequests, pieceStateEnum, silverCategories } from '@argiva/db';
 import {
   can,
   canonical,
@@ -209,6 +209,13 @@ const checkTarget = (input: PieceTarget): PricingRefusal | null => {
   return Number.isSafeInteger(input.expectedVersion) ? null : refuse('invalid_details');
 };
 
+/** Whether the piece has a price of its own waiting for the Owner. */
+const priceAsked = async (tx: AuditTransaction, pieceId: string): Promise<boolean> =>
+  (await tx.$count(
+    changeRequests,
+    and(eq(changeRequests.targetType, 'piece_price'), eq(changeRequests.targetId, pieceId), eq(changeRequests.status, 'pending')),
+  )) > 0;
+
 export async function movePiece(viewer: Viewer, input: MovePieceInput, deps: PricingDeps = defaultDeps()): Promise<Changed> {
   if (!mayAttempt(viewer, 'stock.edit')) return refuse('forbidden');
   const bad = checkTarget(input);
@@ -221,9 +228,11 @@ export async function movePiece(viewer: Viewer, input: MovePieceInput, deps: Pri
     const { piece, product } = await findPiece(tx, input.pieceId);
     if (piece.version !== input.expectedVersion) stop('stale');
     // A piece put back is available only if it has a price, whichever of the two was asked for. One
-    // without its own takes what a new piece of its size would.
+    // without its own takes what a new piece of its size would, unless a price for it is waiting.
     const taken =
-      isPutBack(piece.state, input.to) && piece.priceInput === null ? await sizePriceFor(tx, product, piece.sizeId) : null;
+      isPutBack(piece.state, input.to) && piece.priceInput === null && !(await priceAsked(tx, piece.id))
+        ? await sizePriceFor(tx, product, piece.sizeId)
+        : null;
     const to = movedTo(piece.state, input.to, piece.priceInput !== null || taken !== null);
     if (!mayMovePiece(actor.role, piece.state, to)) {
       // No move an owner cannot make is open to anyone.

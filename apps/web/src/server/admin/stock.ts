@@ -1,4 +1,4 @@
-import { catalogPieces, catalogProductSizes, sizeValues, stockSettings } from '@argiva/db';
+import { catalogPieces, catalogProductSizes, changeRequests, sizeValues, stockSettings } from '@argiva/db';
 import {
   holdsStock,
   invalidTicks,
@@ -10,7 +10,7 @@ import {
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { DEFAULT_LOW_STOCK_LIMIT, MAX_LOW_STOCK_LIMIT } from '../../lib/pricing-limits';
 import { limitSchema, parseSizes, quantitySchema, type TickedSizes } from '../../lib/product-schema';
-import { invalidLimitMessage, SIZE_WEIGHTS_NOT_TAKEN, sizeInUseMessage } from '../../lib/refusal-messages';
+import { invalidLimitMessage, SIZE_PRICE_WAITING, SIZE_WEIGHTS_NOT_TAKEN, sizeInUseMessage } from '../../lib/refusal-messages';
 import type { Viewer } from '../auth/guard';
 import { recordAudit, type AuditTransaction } from './audit';
 import {
@@ -33,7 +33,8 @@ import { bumpProduct, NO_PRICE, removeSizes, supersedePriceRequests, touchProduc
  * details change (see `mayEditDetails`); a quantity is a stock change, which every staff role may make
  * on a live product. Nothing here changes on an archived product. Only a calculator product counted by
  * size takes a weight per size; changing one unmakes that size's price, which was worked out from it.
- * So only the Owner can remove a priced size or change its weight.
+ * So only the Owner can remove a priced size or change its weight, or the weight of one that a price is
+ * waiting for.
  */
 
 export interface SaveSizesInput {
@@ -92,6 +93,23 @@ function checkPricesKept(existing: SizeRow[], ticked: Ticked): void {
     ticked.map((size) => ({ sizeValueId: size.sizeValueId, weightCentigrams: size.weightCentigrams ?? null })),
   );
   if (touched) stop('price_protected');
+}
+
+/** No size whose weight changes has a price waiting that was worked out from the old one. */
+async function checkNoPriceAsked(tx: AuditTransaction, existing: SizeRow[], ticked: Ticked): Promise<void> {
+  const reweighed = existing.filter((size) =>
+    ticked.some((next) => next.sizeValueId === size.sizeValueId && next.weightCentigrams !== size.weightCentigrams),
+  );
+  if (!reweighed.length) return;
+  const waiting = await tx.$count(
+    changeRequests,
+    and(
+      eq(changeRequests.targetType, 'size_price'),
+      eq(changeRequests.status, 'pending'),
+      inArray(changeRequests.targetId, reweighed.map((size) => size.id)),
+    ),
+  );
+  if (waiting) stop('price_protected', SIZE_PRICE_WAITING);
 }
 
 /** The final amounts of the prices these sizes have, for the audit row. */
@@ -162,7 +180,10 @@ export async function changeSizes(
   const calculator = product.method === 'calculator';
   const removed = existing.filter((size) => !ticked.some((next) => next.sizeValueId === size.sizeValueId));
   await checkRemovable(tx, removed, labels);
-  if (!mayClearPrice(actor.role)) checkPricesKept(existing, ticked);
+  if (!mayClearPrice(actor.role)) {
+    checkPricesKept(existing, ticked);
+    if (calculator) await checkNoPriceAsked(tx, existing, ticked);
+  }
   await removeSizes(tx, removed.map((size) => size.id), actor.id);
   const cleared: SizeRow[] = [];
   for (const next of ticked) {

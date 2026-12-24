@@ -44,6 +44,8 @@ export function createDrafts() {
       drafts = next;
       tell();
     },
+    /** The `priceMark` this person's own price save started from: until it is redrawn, the page is behind. */
+    savedOver: null as string | null,
     refusals: () => refusals,
     setRefusals: (of: string, words: string[]) => {
       if (!words.length && !refusals.has(of)) return;

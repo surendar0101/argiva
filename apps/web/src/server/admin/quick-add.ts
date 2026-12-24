@@ -1,6 +1,7 @@
 import { catalogProducts, catalogProductSizes, categories } from '@argiva/db';
 import { can, changeMode } from '@argiva/domain';
 import { and, desc, eq, isNotNull, ne, sql } from 'drizzle-orm';
+import { priceMark } from '../../lib/price-mark';
 import { createHash } from 'node:crypto';
 import { MAX_SIZE_VALUES } from '../../lib/pricing-limits';
 import { parseSizes, quantitySchema, typedPriceSchema, type ProductDraft } from '../../lib/product-schema';
@@ -43,7 +44,8 @@ export interface QuickAddInput {
   prices: { sizeValueId: string | null; paise: number }[];
 }
 
-export type QuickAdded = { id: string; version: number; code: string };
+/** `prices` is the `priceMark` of what was saved, for Publish to match. */
+export type QuickAdded = { id: string; version: number; code: string; prices: string };
 
 /** Stands in for a blank code while the rest of the draft is read. */
 const NO_CODE = 'BLANK';
@@ -129,7 +131,8 @@ export async function quickAdd(
           await savePriceIn(tx, { id: actor.id, mode: mode as 'apply' | 'request' }, loaded, loaded.priceVersion, price.paise);
         }
       }
-      return { id: created.id, version, code };
+      const saved = await tx.select().from(catalogProductSizes).where(eq(catalogProductSizes.productId, created.id));
+      return { id: created.id, version, code, prices: priceMark(saved.map((size) => ({ ...size, priced: size.priceInput !== null }))) };
     });
     return { ok: true, ...added };
   });

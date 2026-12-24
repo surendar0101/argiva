@@ -116,6 +116,13 @@ export const NO_LONGER_FOR_SALE = 'This piece is no longer for sale, so its pric
 /** When a price in a list no longer matches what the person saw. */
 export const PRICE_CHANGED_MESSAGE = 'This price changed while you were looking. Review it again.';
 
+/** When a price is not the one the person publishing was looking at. */
+export const PRICES_CHANGED = 'The price changed, so nothing was published. Check it, then publish again.';
+
+/** When someone who may not clear prices changes the weight of a size that a price is waiting for. */
+export const SIZE_PRICE_WAITING =
+  'A price for this size is waiting for the Owner, and it was worked out from this weight. Ask the Owner to decide it, then change the weight.';
+
 export const CHARGES_LOCKED_BY_CHANGES =
   'This product has charge changes, so only the Owner or a Manager can change its silver category or the way it is priced.';
 

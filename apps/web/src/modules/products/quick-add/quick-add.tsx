@@ -125,7 +125,7 @@ export function QuickAdd({ desk, choices, pricing, uploadsOn, code, leave }: Qui
           ? `Published ${name}.`
           : mode === 'publish'
             ? `Saved ${name}. Price sent for approval.`
-            : `Saved ${name} as a draft.`,
+            : `Saved ${name} as a draft.${desk.role === 'manager' && sent.prices.length ? ' Price sent for approval.' : ''}`,
         href,
         // Publishing raised the version by one.
         ...(published ? { undo: undoOfPublish(desk, { id: made.id, name, href, version: made.version + 1 }) } : {}),
@@ -150,7 +150,12 @@ export function QuickAdd({ desk, choices, pricing, uploadsOn, code, leave }: Qui
   const left = save.made ? held.photos.length - save.uploaded : 0;
   const dirty = held.photos.length > 0 || JSON.stringify(typed) !== JSON.stringify(emptyTyped(code));
   const atRisk = save.made ? left > 0 : dirty;
-  useEffect(() => watch(atRisk, () => setAsking(true)));
+  // A save on its way goes on: Back waits for it, and asks nothing it could not keep.
+  useEffect(() =>
+    watch(atRisk || save.busy, () => {
+      if (!save.busy) setAsking(true);
+    }),
+  );
   const close = () => {
     // The photo guide is a sheet inside this one: what closes it must not close this too.
     if (save.busy || document.querySelectorAll('dialog[open]').length > 1) return;
@@ -195,7 +200,8 @@ export function QuickAdd({ desk, choices, pricing, uploadsOn, code, leave }: Qui
   const silvers: [string, string][] = weights
     ? choices.silver.filter((one) => one.active).map((one) => [one.id, `${one.name}: ${silverWords(one.purity, one.finish)}`])
     : PURITY_OPTIONS.flatMap(([purity]) => options(FINISH_LABELS).map(([finish]): [string, string] => [`${purity}|${finish}`, silverWords(purity, finish)]));
-  const fixed = save.made !== null;
+  // What is on its way was read at the press, so nothing can be changed until the answer.
+  const fixed = save.made !== null || save.busy;
 
   const boxProblem = (words: string | undefined) => (words ? <p className={styles.problem}>{words}</p> : null);
 

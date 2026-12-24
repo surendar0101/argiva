@@ -44,6 +44,8 @@ describe('quick add', () => {
     const [size] = await f.sizes(result.id);
     expect(size).toMatchObject({ sizeValueId: null, quantity: 1 });
     expect(size!.priceInput).toMatchObject({ typedPricePaise: 90000 });
+    // What Publish is then asked to match.
+    expect(result.prices).toBe(`${size!.id}:${size!.priceVersion}`);
     // One transaction, so both rows carry the same time.
     expect((await f.audit(result.id)).map((entry) => entry.action).sort()).toEqual(['product.saved', 'stock.sizes_saved']);
   });

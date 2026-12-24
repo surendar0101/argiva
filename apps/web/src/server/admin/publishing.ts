@@ -2,7 +2,8 @@ import { getConfig } from '@argiva/config';
 import { catalogPhotos, catalogPieces, catalogProductSizes, categories, silverCategories } from '@argiva/db';
 import { missingForPublishing, type PublishView } from '@argiva/domain';
 import { and, eq } from 'drizzle-orm';
-import { notReadyMessage, PUBLISH_CATEGORY_DEACTIVATED, PUBLISH_SILVER_DEACTIVATED } from '../../lib/refusal-messages';
+import { priceMark } from '../../lib/price-mark';
+import { notReadyMessage, PRICES_CHANGED, PUBLISH_CATEGORY_DEACTIVATED, PUBLISH_SILVER_DEACTIVATED } from '../../lib/refusal-messages';
 import type { Viewer } from '../auth/guard';
 import { recordAudit, type AuditTransaction } from './audit';
 import {
@@ -100,10 +101,26 @@ export async function goLiveProblem(tx: AuditTransaction, row: Row, deps: Pricin
   return null;
 }
 
-async function setPublished(viewer: Viewer, target: ProductTarget, publish: boolean, deps: PricingDeps): Promise<Saved> {
+/** The prices as they are, to compare with those the publisher saw. */
+async function pricesNow(tx: AuditTransaction, productId: string): Promise<string> {
+  const sizes = await tx
+    .select({ id: catalogProductSizes.id, priceVersion: catalogProductSizes.priceVersion, price: catalogProductSizes.priceInput })
+    .from(catalogProductSizes)
+    .where(eq(catalogProductSizes.productId, productId));
+  const pieces = await tx
+    .select({ id: catalogPieces.id, priceVersion: catalogPieces.priceVersion, price: catalogPieces.priceInput })
+    .from(catalogPieces)
+    .where(eq(catalogPieces.productId, productId));
+  return priceMark([...sizes, ...pieces].map((item) => ({ ...item, priced: item.price !== null })));
+}
+
+/** `seenPrices` is the `priceMark` of what the person publishing was looking at; the page always sends it. */
+export type PublishTarget = ProductTarget & { seenPrices?: string | undefined };
+
+async function setPublished(viewer: Viewer, target: PublishTarget, publish: boolean, deps: PricingDeps): Promise<Saved> {
   if (!mayAttempt(viewer, 'products.manage')) return refuse('forbidden');
   if (!target || typeof target !== 'object') return refuse('invalid_details');
-  const { id, expectedVersion } = target;
+  const { id, expectedVersion, seenPrices } = target;
   if (!isId(id)) return refuse('not_found');
   if (!Number.isSafeInteger(expectedVersion)) return refuse('invalid_details');
   return inTransaction<Saved>(deps, async (tx) => {
@@ -116,6 +133,8 @@ async function setPublished(viewer: Viewer, target: ProductTarget, publish: bool
     if (publish) {
       const problem = await goLiveProblem(tx, row, deps);
       if (problem) throw new Refused(problem);
+      // A new price leaves the product's version alone, so it is checked by itself.
+      if (seenPrices !== undefined && seenPrices !== (await pricesNow(tx, id))) stop('stale', PRICES_CHANGED);
     }
     const changes = {
       state: publish ? ('published' as const) : ('draft' as const),
@@ -134,7 +153,7 @@ async function setPublished(viewer: Viewer, target: ProductTarget, publish: bool
   });
 }
 
-export function publishProduct(viewer: Viewer, target: ProductTarget, deps: PricingDeps = defaultDeps()): Promise<Saved> {
+export function publishProduct(viewer: Viewer, target: PublishTarget, deps: PricingDeps = defaultDeps()): Promise<Saved> {
   return setPublished(viewer, target, true, deps);
 }
 

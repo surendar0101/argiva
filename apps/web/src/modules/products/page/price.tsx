@@ -147,7 +147,10 @@ function PiecePrices({ desk, product, suggested }: { desk: ProductDesk; product:
           const answer = await desk.savePrice(data);
           if (answer.status === 'saved') {
             if (answer.message === WITHDRAWN_MESSAGE) told.push(`${target.name}: ${answer.message}`);
-            else done += 1;
+            else {
+              done += 1;
+              if (!manager) drafts.savedOver = product.priceMark;
+            }
             if (drafts.all().get(`price:${target.id}`)?.data === draft) drafts.set(`price:${target.id}`, null);
           } else if (answer.status === 'error') {
             found[target.id] = answer.message;

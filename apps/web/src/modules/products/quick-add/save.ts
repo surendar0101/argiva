@@ -2,7 +2,7 @@
  * Saving a sheet: make the draft, send its photos, publish. It stops at the first thing that fails,
  * and tries again from there. One press at a time, and never a second product for one sheet.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isRedirect, uploadPhoto, type UploadProblem, type UploadServer } from '../../../components/admin/products/photos-flow';
 import { MESSAGES } from '../../../lib/refusal-messages';
 import type { QuickAdded } from '../../../server/admin/quick-add';
@@ -24,6 +24,10 @@ export interface Said {
 }
 
 const A_DAY = 24 * 60 * 60 * 1000;
+/** These may come after the product was made. */
+const UNSURE = ['unavailable', 'busy'];
+/** Refused before the server looks at the token: they say nothing of an earlier try. */
+const NOT_LOOKED = ['signed_out', 'other_person', 'forbidden'];
 
 export function useSave(
   desk: QuickAddDesk,
@@ -36,12 +40,23 @@ export function useSave(
   const [made, setMade] = useState<QuickAdded | null>(null);
   const [uploaded, setUploaded] = useState(0);
   const running = useRef(false);
+  // Left the page: nothing more is sent, published or opened behind the person's back.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => void (alive.current = false);
+  }, []);
   const unanswered = useRef<{ body: string; token: string; at: number } | null>(null);
   const progress = useRef<{ made: QuickAdded | null; uploaded: number; retry: UploadProblem['retry'] }>({ made: null, uploaded: 0, retry: undefined });
 
   async function create(mode: Mode, sent: Sent, anyway: boolean): Promise<QuickAdded | null> {
     const body = JSON.stringify(sent);
     let kept = unanswered.current?.body === body ? unanswered.current : null;
+    // Changed since: the token no longer fits, and what was sent before may have been saved.
+    if (unanswered.current && !kept && !anyway) {
+      setSaid({ words: 'No answer came the last time, so it may have been saved already: look in Products first.', old: mode });
+      return null;
+    }
     if (kept && Date.now() - kept.at > A_DAY) {
       if (!anyway) {
         setSaid({ words: 'This was sent more than a day ago and no answer came. It may have been saved: look in Products first.', old: mode });
@@ -56,8 +71,8 @@ export function useSave(
       unanswered.current = null;
       return answer;
     }
-    // These may come after the product was made; any other says nothing was.
-    if (answer.reason !== 'unavailable' && answer.reason !== 'busy') unanswered.current = null;
+    // Any other refusal says that nothing was made.
+    if (!UNSURE.includes(answer.reason) && !(kept && NOT_LOOKED.includes(answer.reason))) unanswered.current = null;
     const words = answer.reason === 'duplicate_code' ? ((await codeGone()) ?? answer.message) : answer.message;
     setSaid({ words, signIn: answer.reason === 'signed_out' });
     return null;
@@ -65,6 +80,7 @@ export function useSave(
 
   async function upload(mode: Mode, product: QuickAdded, photos: Held[]): Promise<boolean> {
     let signIn = false;
+    let lost = false;
     // An action that finds the sign-in ended leaves the page, and the photos with it: asked first.
     const ask = async () => {
       const refusal = await desk.mayStillSave(product.id);
@@ -79,7 +95,13 @@ export function useSave(
       },
       finish: async (uploadId) => {
         const refusal = await ask();
-        return refusal ? { status: 'error', message: refusal.message, retry: true } : desk.photos.finish(uploadId);
+        if (refusal) return { status: 'error', message: refusal.message, retry: true };
+        try {
+          return await desk.photos.finish(uploadId);
+        } catch (error) {
+          lost = true;
+          throw error;
+        }
       },
       cancel: async (uploadId) => {
         if (!(await ask())) await desk.photos.cancel(uploadId);
@@ -95,6 +117,12 @@ export function useSave(
           : await uploadPhoto(file, { productId: product.id, pieceId: null, replacesPhotoId: null }, server, () => {});
       } catch {
         problem = { message: UNREACHED };
+      }
+      if (!alive.current) return false;
+      if (lost) {
+        // Sent again, it could be there twice.
+        setSaid({ words: 'Saved as a draft. No answer came for a photo, so it may be there already. Open the product to check its photos and go on from there.' });
+        return false;
       }
       progress.current.retry = problem?.retry;
       if (problem) {
@@ -113,6 +141,7 @@ export function useSave(
 
   async function publish(mode: Mode, product: QuickAdded): Promise<boolean> {
     const refusal = await desk.mayStillSave(product.id);
+    if (!alive.current) return false;
     if (refusal) {
       setSaid({ words: `Saved as a draft. ${refusal.message}`, signIn: refusal.reason === 'signed_out', again: mode });
       return false;
@@ -121,9 +150,17 @@ export function useSave(
     data.set('id', product.id);
     // Each photo saved has raised the version by one.
     data.set('expectedVersion', String(product.version + progress.current.uploaded));
-    const answer = await desk.publish(data);
-    if (answer.status === 'saved') return true;
-    setSaid({ words: `Saved as a draft. ${'message' in answer ? answer.message : MESSAGES.unavailable}` });
+    data.set('seenPrices', product.prices);
+    const unknown = { words: 'No answer came. Open the product to see whether it is live.' };
+    try {
+      const answer = await desk.publish(data);
+      if (answer.status === 'saved') return true;
+      const words = 'message' in answer ? answer.message : MESSAGES.unavailable;
+      setSaid(words === MESSAGES.unavailable ? unknown : { words: `Saved as a draft. ${words}` });
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      setSaid(unknown);
+    }
     return false;
   }
 
@@ -140,8 +177,10 @@ export function useSave(
         progress.current.made = product;
         setMade(product);
       }
+      if (!alive.current) return;
       if (!(await upload(mode, product, photos))) return;
       if (mode === 'publish' && desk.role === 'owner' && !(await publish(mode, product))) return;
+      if (!alive.current) return;
       // As the product now stands, but for the publish itself.
       done(mode, { ...product, version: product.version + progress.current.uploaded });
     } catch (error) {

@@ -144,6 +144,8 @@ async function withWaiting(db: Database, rows: Rows, today: string) {
     )
     .orderBy(asc(changeRequests.createdAt), asc(changeRequests.id));
 
+  /** A size price leaves these pieces alone (`takesSizePrice`); one already gone through has its price. */
+  const askedFor = new Set(requests.flatMap((request) => (request.targetType === 'piece_price' ? [request.targetId] : [])));
   let context: ReturnType<typeof priceContext> | undefined;
   const contextOf = () => (context ??= priceContext(db, product));
   let sizes = rows.sizes;
@@ -176,7 +178,7 @@ async function withWaiting(db: Database, rows: Rows, today: string) {
         sizes = sizes.map((one) => (one.size === size ? { ...one, size: priced(size) } : one));
         if (givesSizePriceToPieces('size', product)) {
           pieces = pieces.map((one) =>
-            one.sizeId === target && one.state === 'waiting_price' && one.priceInput === null
+            one.sizeId === target && one.state === 'waiting_price' && one.priceInput === null && !askedFor.has(one.id)
               ? { ...priced(one), state: 'available' as const }
               : one,
           );

@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 
 export function useBackGuard() {
   const armed = useRef(false);
+  const leaving = useRef(false);
   const latest = useRef({ atRisk: false, ask: () => {} });
 
   const arm = () => {
@@ -34,11 +35,13 @@ export function useBackGuard() {
   return {
     /** Told on every drawing whether anything would be lost, and how to ask. */
     watch: (atRisk: boolean, ask: () => void) => {
+      if (leaving.current) return;
       latest.current = { atRisk, ask };
       arm();
     },
     /** Takes the extra step back out of the history, then goes. */
     goAway: (go: () => void) => {
+      leaving.current = true;
       latest.current = { ...latest.current, atRisk: false };
       if (!armed.current) return go();
       armed.current = false;

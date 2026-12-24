@@ -29,6 +29,8 @@ import { OVER, UndoToast, type Told } from './undo-toast';
 /** Set while a copy is being made, so that the copy's page can say its code. */
 export const COPIED = 'argiva.admin.copied';
 const forgetCopy = () => window.sessionStorage.removeItem(COPIED);
+/** How long the page may take to show a price just saved. Past it Publish goes on, and the server checks. */
+const REDRAW_WAIT_MS = 3_000;
 /** Less than the server's minute, to allow for a slow answer. */
 const UNDO_ARCHIVE_MS = 50_000;
 
@@ -143,6 +145,12 @@ export function ReadyBar({ desk, product, above }: { desk: ProductDesk; product:
     return () => void (alive.current = false);
   }, []);
   const title = useRef<HTMLHeadingElement>(null);
+  const shown = useRef(product.priceMark);
+  const redrawn = useRef(() => {});
+  useEffect(() => {
+    shown.current = product.priceMark;
+    redrawn.current();
+  }, [product.priceMark]);
   useFreshMissing(product);
 
   const prefix = desk.space === 'practice' ? 'Practice: ' : '';
@@ -173,10 +181,31 @@ export function ReadyBar({ desk, product, above }: { desk: ProductDesk; product:
     if (alive.current && document.activeElement === document.body) focusTitle();
   };
 
+  /**
+   * Sent with the prices on the screen when the person decided, so that no other goes live. An Owner's
+   * own save changes them: the page is then waited for, and counts as it is when sent. A Manager's
+   * save only asks for a price.
+   */
   async function publish() {
+    const seen = product.priceMark;
+    const own = drafts.savedOver === seen;
+    if (own && shown.current === seen) {
+      setSaving(true);
+      await new Promise<void>((resolve) => {
+        const stop = clock.wait(REDRAW_WAIT_MS, resolve);
+        redrawn.current = () => {
+          stop();
+          resolve();
+        };
+      });
+      redrawn.current = () => {};
+      if (!alive.current) return;
+      setSaving(false);
+    }
+    const seenPrices = () => (own ? shown.current : seen);
     setTold(null);
     let reload = false;
-    if (await run('publish', 'nothing was published', desk.publish, {}, { refused: (answer) => void (reload = Boolean(answer.reload)) })) {
+    if (await run('publish', 'nothing was published', desk.publish, () => ({ seenPrices: seenPrices() }), { refused: (answer) => void (reload = Boolean(answer.reload)) })) {
       tell(after(`Published ${name}.`, () => void undoPublish()));
     } else if (reload) focusTitle();
     else focusIfLost();

@@ -9,6 +9,7 @@ import {
   missingPieceChargeMessage,
   orphanedPieceChargesMessage,
   STALE_PRICE_MESSAGE,
+  SIZE_PRICE_WAITING,
 } from '../../../../lib/refusal-messages';
 import { PRACTICE_KEY, savePractice, samplePractice } from '../practice-store';
 import {
@@ -566,6 +567,29 @@ describe('prices waiting for the Owner', () => {
     expect(practiceRequests(waiting)[0]).toMatchObject({ waitingPieces: 3, target: 'One size' });
     const approved = done(decideRequest(waiting, 'owner', { requestId: waiting.requests[0]!.id, decision: 'approve' }));
     expect(byId(approved, id).pieces.map((piece) => piece.state)).toEqual(['available', 'available', 'available']);
+  });
+
+  it('a size price leaves a piece with its own waiting request alone', () => {
+    const { state, id, sizeId } = made('piece', 'piece_rate');
+    const added = done(addPieces(state, 'owner', { productId: id, sizeId, count: 2 }));
+    const own = byId(added, id).pieces[0]!.id;
+    const asked = done(priceSize(done(pricePiece(added, own, 500000, 'manager')), sizeId, 90000, 'manager'));
+    const sizeRequest = asked.requests.find((request) => request.targetId === sizeId)!;
+    expect(practiceRequests(asked).find((request) => request.id === sizeRequest.id)).toMatchObject({ waitingPieces: 1 });
+    const first = done(decideRequest(asked, 'owner', { requestId: sizeRequest.id, decision: 'approve' }));
+    expect(byId(first, id).pieces.map((piece) => piece.state)).toEqual(['waiting_price', 'available']);
+    const back = done(movePiece(done(movePiece(first, 'owner', { pieceId: own, to: 'withdrawn' })), 'owner', { pieceId: own, to: 'available' }));
+    expect(byId(back, id).pieces[0]).toMatchObject({ state: 'waiting_price', price: null });
+    const both = done(decideRequest(back, 'owner', { requestId: first.requests[0]!.id, decision: 'approve' }));
+    expect(byId(both, id).pieces.map((piece) => piece.price?.finalPaise)).toEqual([500000, 90000]);
+  });
+
+  it('refuses a new weight while a price for the size waits, but not to the Owner', () => {
+    const { state, id, sizeId } = made('count', 'calculator');
+    const asked = done(priceSize(state, sizeId, 90000, 'manager'));
+    const sizes = { productId: id, sizes: [{ sizeValueId: null, weightCentigrams: 1100 }] };
+    for (const role of ['manager', 'catalog_editor'] as const) expect(saveSizes(asked, role, sizes)).toMatchObject({ ok: false, message: SIZE_PRICE_WAITING });
+    expect(done(saveSizes(asked, 'owner', sizes)).requests).toEqual([]);
   });
 
   it('a put-back piece with no price takes its size price for piece rate, else waits', () => {

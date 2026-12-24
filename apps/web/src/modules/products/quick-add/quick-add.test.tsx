@@ -159,6 +159,7 @@ describe('saving', () => {
       prices: [{ sizeValueId: null, paise: 124000 }],
     });
     const data = calls.publish.mock.calls[0]![0];
+    expect(data.get('seenPrices')).toBe('s1:1');
     expect([data.get('id'), data.get('expectedVersion')]).toEqual(['p1', '3']);
     expect(said()).toMatchObject({ words: 'Published Toe ring pair.' });
     expect(leave).toHaveBeenCalled();
@@ -189,8 +190,14 @@ describe('saving', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('could not be reached');
     expect(screen.getByLabelText('Name')).toHaveValue('Toe ring pair');
     await press();
+    // Changed, it would be a second product if the first was saved: asked first.
     type('Name', 'Other');
     await press();
+    expect(calls.create).toHaveBeenCalledTimes(2);
+    const ask = within(screen.getByRole('dialog', { name: 'Send it again?' }));
+    expect(ask.getByText(/may have been saved already: look in Products first/)).toBeInTheDocument();
+    await click(ask.getByRole('button', { name: 'Send it again' }));
+    await settle();
     const tokens = calls.create.mock.calls.map(([input]) => input.token);
     expect(tokens[1]).toBe(tokens[0]);
     expect(tokens[2]).not.toBe(tokens[0]);
@@ -211,6 +218,66 @@ describe('saving', () => {
     fireEvent.click(within(ask).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Send it again?' })).toBeNull();
     expect(screen.getByLabelText('Name')).toHaveValue('Toe ring pair');
+  });
+
+  it('still doubts the first try when the second finds the sign-in ended', async () => {
+    const { calls } = await open();
+    await fill();
+    calls.create.mockRejectedValueOnce(new Error('gone'));
+    calls.create.mockResolvedValueOnce({ ok: false, reason: 'signed_out', message: 'You are signed out.' });
+    for (let at = 0; at < 3; at += 1) {
+      await click(button('Save as draft'));
+      await settle();
+    }
+    const tokens = calls.create.mock.calls.map(([input]) => input.token);
+    expect(new Set(tokens).size).toBe(1);
+    expect(tokens).toHaveLength(3);
+  });
+
+  it('Back during a save asks nothing, nothing can be changed, and leaving stops before Publish', async () => {
+    const { calls, unmount, leave } = await open();
+    await fill();
+    let made: (answer: Awaited<ReturnType<typeof calls.create>>) => void = () => {};
+    calls.create.mockReturnValueOnce(new Promise((resolve) => (made = resolve)));
+    await click(button('Save and publish'));
+    expect(screen.getByLabelText('Name')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Remove photo 1' })).toBeNull();
+    act(() => void window.dispatchEvent(new PopStateEvent('popstate')));
+    expect(screen.queryByRole('dialog', { name: 'Keep this as a draft?' })).toBeNull();
+    unmount();
+    made({ ok: true, id: 'p1', version: 2, code: 'RNG-0001', prices: 's1:1' });
+    await settle();
+    expect(calls.publish).not.toHaveBeenCalled();
+    expect(leave).not.toHaveBeenCalled();
+  });
+
+  it('does not call it a draft when Publish got no answer', async () => {
+    const { calls } = await open();
+    await fill();
+    calls.publish.mockRejectedValueOnce(new Error('gone'));
+    await click(button('Save and publish'));
+    await settle();
+    expect(screen.getByRole('alert')).toHaveTextContent('No answer came. Open the product to see whether it is live.');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open the product' })).toHaveAttribute('href', '/admin/products/p1');
+  });
+
+  it('does not send a photo twice when only its answer was lost', async () => {
+    const { calls } = await open({ finishLost: true });
+    await fill();
+    await click(button('Save and publish'));
+    await settle();
+    expect(screen.getByRole('alert')).toHaveTextContent('it may be there already');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(calls.publish).not.toHaveBeenCalled();
+  });
+
+  it('says that a Manager’s draft sent its price too', async () => {
+    const { said } = await open({ role: 'manager' });
+    await fill2('Price (sent for approval)');
+    await click(button('Save as draft'));
+    await settle();
+    expect(said()).toMatchObject({ words: 'Saved Toe ring pair as a draft. Price sent for approval.' });
   });
 
   it('puts in the next code when the one filled in was taken meanwhile', async () => {

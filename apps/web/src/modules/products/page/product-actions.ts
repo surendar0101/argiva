@@ -48,7 +48,8 @@ export function useProductActions(desk: ProductDesk, productId: string) {
     name: string,
     nothing: string,
     action: FormAction,
-    fields: Record<string, string> = {},
+    /** A function is asked when it is sent. */
+    fields: Record<string, string> | (() => Record<string, string>) = {},
     { past = false, noAnswer = 'No answer came. Reload the page to see how the product is now.', refused }: RunOptions = {},
   ): Promise<ActionDone | null> {
     if (running.current) return null;
@@ -89,7 +90,7 @@ export function useProductActions(desk: ProductDesk, productId: string) {
       const data = new FormData();
       data.set('id', productId);
       data.set('expectedVersion', String(engine.page().actionVersion));
-      for (const [key, value] of Object.entries(fields)) data.set(key, value);
+      for (const [key, value] of Object.entries(typeof fields === 'function' ? fields() : fields)) data.set(key, value);
       // A copy answers by going to the new product, so there may be no answer to read.
       const answer = (await action(data)) as PricingFormState | undefined;
       if (answer?.status === 'saved') {

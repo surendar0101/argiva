@@ -42,6 +42,8 @@ function applyPrice(state: PracticeProducts, { type, product, size, piece, own }
   else if (givesSizePriceToPieces(type, product)) {
     for (const waiting of product.pieces) {
       if (waiting.sizeId !== size.id || !waitsForSizePrice(waiting.state, waiting.price !== null)) continue;
+      // Its own price is waiting for the Owner's answer.
+      if (state.requests.some((request) => request.targetId === waiting.id)) continue;
       waiting.price = structuredClone(price);
       waiting.state = 'available';
       waiting.priceVersion += 1;

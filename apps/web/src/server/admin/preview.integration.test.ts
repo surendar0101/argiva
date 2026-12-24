@@ -318,13 +318,13 @@ describe('the waiting preview is what approval then gives', () => {
     expect(paiseOf(waiting)).toEqual([55500, 82400]);
   });
 
-  it('for a piece price asked for after its size price, which approval refuses', async () => {
+  it('for a piece price asked for after its size price: the piece keeps its own', async () => {
     const one = await byPiece();
     await setPrice('size', one.size.id, 66600);
     await setPrice('piece', one.waiting.id, 55500);
     const { waiting, done, skipped } = await approvalGivesThePreview(one.product.id);
-    expect([done, skipped]).toEqual([1, 1]);
-    expect(paiseOf(waiting)).toEqual([66600, 82400]);
+    expect([done, skipped]).toEqual([2, 0]);
+    expect(paiseOf(waiting)).toEqual([55500, 82400]);
   });
 
   it('leaves out a price worked out from a rate that has since changed', async () => {

@@ -15,9 +15,11 @@ export interface Given {
   choices?: ProductChoices;
   /** How many sends to storage fail. */
   failPuts?: number;
+  /** The server saves the photo, and its answer never comes. */
+  finishLost?: boolean;
 }
 
-export function setup({ role = 'owner', code, taken = [], choices, failPuts = 0 }: Given = {}) {
+export function setup({ role = 'owner', code, taken = [], choices, failPuts = 0, finishLost = false }: Given = {}) {
   const order: string[] = [];
   const online = signal(true);
   let fails = failPuts;
@@ -25,7 +27,7 @@ export function setup({ role = 'owner', code, taken = [], choices, failPuts = 0 
   const calls = {
     create: vi.fn<QuickAddDesk['quickAdd']['create']>(() => {
       order.push('create');
-      return Promise.resolve({ ok: true, id: 'p1', version: 2, code: 'RNG-0001' });
+      return Promise.resolve({ ok: true, id: 'p1', version: 2, code: 'RNG-0001', prices: 's1:1' });
     }),
     careFrom: vi.fn<QuickAddDesk['quickAdd']['careFrom']>((id) =>
       Promise.resolve(id === 'c1' ? { care: 'Wipe with cloth.', from: 'Toe ring pair' } : null),
@@ -58,6 +60,7 @@ export function setup({ role = 'owner', code, taken = [], choices, failPuts = 0 
       },
       finish: () => {
         order.push('finish');
+        if (finishLost) return Promise.reject(new Error('gone'));
         return Promise.resolve({ status: 'saved', message: 'ok' });
       },
       cancel: () => Promise.resolve(),

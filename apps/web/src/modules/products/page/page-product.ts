@@ -1,5 +1,6 @@
 /** What the product page is drawn from. It holds no price for a role that may not set prices. */
 import { can, missingForPublishing, structureLocked, type PublishItem } from '@argiva/domain';
+import { priceMark } from '../../../lib/price-mark';
 import type { ProductDetails } from '../../../server/admin/product-draft';
 import type { ProductView } from '../../../server/admin/product-reads';
 import type { GoLiveBlocker } from '../../../server/admin/publishing';
@@ -58,6 +59,8 @@ export interface PageProduct extends Omit<ProductDetails, 'lineOverrides'> {
   availablePieces: number;
   /** Null when this role is not shown prices. */
   prices: { range: { fromPaise: number; toPaise: number } | null; waiting: number } | null;
+  /** The `priceMark` of the prices shown, for Publish to match. */
+  priceMark: string;
   missing: PublishItem[];
   /** Why the server would refuse to put it on sale, besides what is missing. */
   blockers: GoLiveBlocker[];
@@ -109,6 +112,7 @@ export function toPageProduct(view: ProductView, role: string, blockers: GoLiveB
           waiting: pendingPriceRequests.length,
         }
       : null,
+    priceMark: priceMark([...sizes, ...pieces].map((item) => ({ ...item, priced: item.price !== null }))),
     missing: missingForPublishing({ ...view }),
     blockers,
     locked: structureLocked(view.state, pieces.length, sizes.some((size) => size.quantity > 0 || size.price !== null)),
