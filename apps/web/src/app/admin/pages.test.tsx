@@ -801,8 +801,9 @@ describe('help about products', () => {
   };
 
   it.each([
-    'By piece and by count',
-    'Piece rate and calculator',
+    'Adding and changing a product',
+    'All the same, or each one different',
+    'Typing a price, or working it out from the weight',
     'Restocking: what waits for the Owner and what does not',
     'Low stock',
     'Saved prices stay as they are',
@@ -814,7 +815,7 @@ describe('help about products', () => {
   it.each([
     'Shoppers see a product once it is published.',
     'A Catalog Editor can never change a saved price or charges.',
-    'Changing the weight of a calculator piece or size clears its price.',
+    'Changing the weight of a piece or size priced from its weight clears its price.',
     'Only the Owner can make a change that clears or removes a saved price. A Manager or Catalog Editor is told to ask the Owner.',
     'A price that is only waiting for approval is not a saved price.',
     'A later change to a silver rate, a charge, rounding or GST changes no saved price yet.',
@@ -831,25 +832,25 @@ describe('help about products', () => {
   });
 
   it('says when a product can show as low at all', async () => {
-    expect(await read()).toHaveTextContent('A product kept by piece shows only once it has had a piece. An archived product never shows.');
+    expect(await read()).toHaveTextContent('Where each one is different, all the available pieces of the product are counted together, and the product shows only once it has had a piece. An archived product never shows.');
   });
 
-  it('explains piece rate in one place', async () => {
+  it('explains a typed price in one place', async () => {
     await read();
     expect(screen.queryByRole('heading', { name: 'Piece rate' })).not.toBeInTheDocument();
-    const part = screen.getByRole('heading', { name: 'Piece rate and calculator' });
+    const part = screen.getByRole('heading', { name: 'Typing a price, or working it out from the weight' });
     expect(part.parentElement).toHaveTextContent(/You type the price, for example ₹500.*GST, when on at the time it is saved, is added to it\./);
   });
 
   it('works the restocking rule through with the shared rules', async () => {
     const page = await read();
     for (const words of [
-      'Size 6 of a made-up piece-rate toe ring, kept by piece, has an approved price of ₹500.',
+      'Size 6 of a made-up toe ring with a typed price, each one different, has an approved price of ₹500.',
       'each of the 3 new pieces takes ₹500 and is Available at once',
-      'a made-up calculator kada of 24.1 g, also kept by piece',
+      'a made-up kada of 24.1 g, priced from its weight and also each one different',
       'is Waiting for a price',
-      'The calculator suggests ₹3,192',
-      'For example, a product kept by piece has 3 pieces.',
+      'The shop suggests ₹3,192',
+      'For example, a product whose pieces are each different has 3 pieces.',
       'With 3 pieces available and a limit of 1, it is not low.',
       'After 2 are sold, 1 is left, so it shows as low.',
     ]) {

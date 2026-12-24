@@ -789,7 +789,7 @@ Add the previous value back as a new version. Authenticators that were not reset
 
 ## 11. Products, stock and prices
 
-For day-to-day work in the admin. Nothing is set up in advance, and **shoppers see a product only once it is published**. Photos and publishing are in [the photos section below](#photos-and-publishing). Why it works this way: [ADR 0018](adr/0018-product-and-stock-model.md). The Help page and the Products tab in Practice explain and rehearse the same rules.
+For day-to-day work in the admin. Nothing is set up in advance, and **shoppers see a product only once it is published**. Photos and publishing are in [the photos section below](#photos-and-publishing). Why it works this way: [ADR 0018](adr/0018-product-and-stock-model.md) and, for the screens, [ADR 0026](adr/0026-product-screens-and-preview.md). The Help page and the Products tab in Practice explain and rehearse the same rules.
 
 ### Who can do what
 
@@ -800,8 +800,8 @@ For day-to-day work in the admin. Nothing is set up in advance, and **shoppers s
 | Put a sold or withdrawn piece back | Yes | Yes | No |
 | Set a product price | Applies at once | Waits for the Owner | No |
 | Change charges for a product, or for a piece that has no price | Yes | Yes | No |
-| Change that clears or removes a saved price (calculator weight, one piece's charges, removing a priced size) | Yes | No | No |
-| Change the weight of a piece-rate piece that has a price (the price stays) | Yes | Yes | No |
+| Change that clears or removes a saved price (a weight used to work out a price, one piece's charges, removing a priced size) | Yes | No | No |
+| Change the weight of a one-off piece with a typed price (the price stays) | Yes | Yes | No |
 | Archive and restore products | Yes | Yes | No |
 | Size, occasion and style lists, overall low-stock limit | Yes | Yes | No |
 
@@ -810,54 +810,80 @@ A Catalog Editor does not change the details or photos of a published product, b
 ### Entering a product
 
 1. Once: on **Size lists and tags**, make the size lists, occasions and styles you use. A product can also have "one size" and needs no list.
-2. A calculator product needs a silver category first, under **Categories**.
-3. **Products → Add a product**, then five steps, each of which you can open again later:
-   1. **Details:** including how you keep count (**by piece** or **by count**) and how the price is set (**piece rate** or **calculator**).
-   2. **Photos:** up to 5 pictures of the product (see [Photos and publishing](#photos-and-publishing)).
-   3. **Sizes and pieces:** tick the sizes. By count, enter the number in stock. By piece, add pieces: type their weights (one per line, or separated by a comma and a space; a dot for decimals; up to 100 at once), or for piece rate just say how many.
-   4. **Price:** per size, or per piece. The calculator suggests; save the suggestion or type your own, before GST.
-   5. **Check and publish:** what is entered and what is still missing; Owner and Managers publish here.
+2. If you will price from the weight, add a silver category first, under **Categories**.
+3. **Products → Add product** opens one sheet, **Quick add**: photos (held on the phone until you save), name, category, code, silver, sizes with how many and price, description and care. Choosing a category fills in the next free code and, if it can, the care text of the newest product in that category. Check both.
+4. Save it:
 
-- The way of counting and of pricing can change only while the product is a draft with no pieces, stock or prices.
-- **Copy this product** makes a new draft with the same details, silver, sizes and charges, without prices, stock or pieces. Use it for another silver type or finish. It is refused while the product's silver category or shop category is deactivated.
-- **Archive** hides a product and keeps it; nothing on it can change until it is restored, which makes it a draft again. Archiving sets aside prices waiting for it.
-- If two people change the same thing, the second save is refused: reload and try again. The exceptions are occasion and style names and the overall low-stock limit, where the later save wins.
-- Occasions and styles are retired, never deleted; so is a size that a product uses.
+| Role | Buttons | What happens |
+| --- | --- | --- |
+| Owner | **Save as draft**, **Save and publish** | Prices apply at once. |
+| Manager | **Save as draft**, **Save and send price** | A price goes to the Owner either way. The product stays a draft. |
+| Catalog Editor | **Save draft** | No price is asked for. |
+
+A button that cannot act says what is missing beside it. **More details** in the sheet holds **Work it out from the weight** (Owner and Manager) and **Save draft and open the full page**. If a photo fails, the product is kept as a draft, the sheet says how many photos did not upload, and **Try again** carries on without making a second product. If no answer comes back, look in Products before sending it again.
+
+Quick add makes a product where all pieces of a size are the same. **For one-off pieces**, give the sheet a name, category and silver, set **How many** to 0 and leave the price empty, then use **Save draft and open the full page**. On the page, under **Sizes and stock**, choose **Each one is different: its own weight and code**. This choice locks once there is a piece, stock or a price.
+
+### The product page
+
+Everything about a product is on one page: **Photos**, **Basics**, **Sizes and stock**, **Price** and **More details**, with the publishing bar at the foot. Old addresses ending `/photos`, `/sizes` or `/check` lead to the matching part of the page, and `/products/new` opens Quick add.
+
+- **Words and ticks save by themselves.** Typed text is saved after a short pause and on leaving the box. A line at the top says **Saving…**, **All changes saved**, or what is wrong.
+- **Prices, stock, sizes, pieces, offers and charges never save by themselves.** Press their button. The size table has one Save for all its rows. Photos upload as soon as you choose them, but a photo description needs **Save description**.
+- **Not saved.** A field that could not be saved says why and offers **Try again**. What was typed is kept on that phone, for the person who typed it, and sent when the connection or the sign-in is back. Open the product to send it: other screens say "changes are waiting". The product's own page is the only place that sends them.
+- **Typed prices, table rows, new pieces and photos still uploading are not kept on the phone.** They are lost if the page is closed, which asks first. Save them before leaving.
+- **Two people.** If someone else changed the same field, nothing is written over. **Compare** shows both, and you choose. Changes to other fields are simply shown, with who made them. In the size table and the price boxes, a row that changed while you were typing offers **Keep mine** or **Use saved**.
+- **Signing out** removes what is not saved on that phone, and asks first. Another person signing in on the same phone also removes it. If the phone cannot keep it, the page says to stay open until saved. Leaving a page with something at risk asks first.
+- **Preview** (in the bar) opens the product as a shopper would see it, in another tab, after saving the fields. Nobody outside staff can see it. Choose **Page** or **In a list**, **Phone** or **Computer**; the Owner and Managers can switch **Waiting prices** on. Typed prices and rows not yet saved are not in it, and it asks first.
+- **Publish** (Owner and Managers) appears when nothing is missing. Until then the bar lists what is **Missing**, and each word is a link to the box that fills it.
+- **Undo.** After **Publish** or **Archive** (from the product page, or publishing from Quick add) a message offers **Undo** for 10 seconds. Undo of Publish makes it a draft again. Undo of Archive puts it back as it was, and live again only if it can still be published. Field edits have no Undo: change the field back.
+- The **…** button holds **Unpublish**, **Copy product** and **Archive**, as far as your role allows.
+- **Copy product** makes a new draft with the same details, silver, sizes, weights and charge changes, without photos, prices, stock or pieces. Use it for another silver type or finish. It is refused while the product's silver category or shop category is deactivated.
+- **Archive** hides a product and keeps it; nothing on it can change until **Bring back as a draft**. Archiving sets aside prices and offers waiting for it: they must be sent again.
+- A Catalog Editor sees a live product's details and photos locked, and can still change stock.
+- Occasions and styles are retired, never deleted; so is a size that a product uses. For their names and the overall low-stock limit, the later save wins.
+
+### Finding a product
+
+**Products** searches by name, product code or piece code; a whole code followed by Enter opens it at once. There are chips (All, Drafts, Needs price, Waiting, Low stock, On offer, Live, Archived), filters and a sort. It shows 50 at a time, with **Show 50 more**. Without a connection the search looks only through the rows already loaded.
 
 ### Stock every day
 
-- Restocking never waits for the Owner: change the number, add pieces, or use **Mark ... sold** and **Withdraw ...**. A sale in the shop does not change online stock by itself.
+- Restocking never waits for the Owner: change the number in the size table and press its Save, add pieces, or use **Mark ... sold** and **Withdraw ...**. A sale in the shop does not change online stock by itself.
 - Piece codes (such as `CODE-3`) are never used again.
-- Piece rate by piece: if the size has a price, a new piece takes it and is available at once. Otherwise it waits. Saving or approving a size price also prices that size's waiting pieces. A piece that already has a price keeps it. A piece put back without a price takes its size's, if there is one.
-- A calculator piece waits until it is priced itself.
+- With typed prices and one-off pieces: if the size has a price, a new piece takes it and is available at once. Otherwise it waits. Saving or approving a size price also prices that size's waiting pieces. A piece that already has a price keeps it. A piece put back without a price takes its size's, if there is one.
+- A piece priced from its weight waits until it is priced itself.
 
 ### Prices and approvals
 
 - The Owner's price applies at once. A Manager's price appears on the Owner's **Today** under **Approvals waiting**, with the old and new price. The old price stays until approval. A Catalog Editor does not see waiting prices or offers.
+- **Saving a size's price does not price a piece whose own price is waiting** for the Owner. If the Owner rejects that request, price the piece by itself.
+- **A new weight is refused while a price for that size waits** for the Owner, for those who may not clear prices (the price was worked out from the old weight). Ask the Owner to decide it first.
+- **Publish never puts an unseen price live.** If a price changed since it was last on your screen, it says "The price changed, so nothing was published. Check it, then publish again." Look at the price, then press Publish again.
 - Approval is refused if the weight, rate, charges, rounding, GST or the price itself changed meanwhile. The request stays listed until the Owner rejects it; the Manager then sends it again.
 - **A saved price never changes by itself.** A new silver rate, charge, rounding or GST setting leaves saved prices alone. A silver category that has been deactivated still prices the products that already use it.
-- **Changing the weight of a calculator piece or size clears its price** (and changing one piece's charges clears that piece's). A cleared piece that was on sale waits again until priced.
-- **Only the Owner can clear or remove a saved price.** A Manager or Catalog Editor sees that item read-only, or is refused with "This has a saved price, so only the Owner can change it. Ask the Owner to make this change." The Owner then opens the product and makes the change. This covers the weight of a priced calculator piece or size, a priced piece's own charges, and removing a priced size. A price only waiting for approval does not count, and a Manager still sends new prices for approval.
-- **A piece's own charges come first.** A new silver category, or removing or leaving out a product charge, is refused while a piece that is for sale or waiting for a price changes that charge. On step 4, **Price**, set it back to "Keep as usual" for the pieces named and save (this clears their prices, so for a priced piece only the Owner can), then make the change.
-- **"... changes a charge that is no longer there"** (for example after a charge is removed from a silver category): open the product's step 4, **Price**. For the product, choose **Save charges** under "Charges for this product"; for one piece, open "Charges for CODE only" and choose **Save charges for CODE**. Saving drops the change to the missing charge. Do the product first. For a piece with a saved price, only the Owner can save its charges.
+- **Changing the weight of a piece or size priced from its weight clears its price** (and changing one piece's charges clears that piece's). A cleared piece that was on sale waits again until priced.
+- **Only the Owner can clear or remove a saved price.** A Manager or Catalog Editor sees that item read-only, or is refused with "This has a saved price, so only the Owner can change it. Ask the Owner to make this change." The Owner then opens the product and makes the change. This covers the weight of a priced piece or size that is priced from its weight, a priced piece's own charges, and removing a priced size. A price only waiting for approval does not count, and a Manager still sends new prices for approval.
+- **A piece's own charges come first.** A new silver category, or removing or leaving out a product charge, is refused while a piece that is for sale or waiting for a price changes that charge. Open **More details → Offers and charges**, set it back to "Keep as usual" for the pieces named and save (this clears their prices, so for a priced piece only the Owner can), then make the change.
+- **"... changes a charge that is no longer there"** (for example after a charge is removed from a silver category): open the product's **More details → Offers and charges** page. For the product, choose **Save charges** under "Charges for this product"; for one piece, open "Charges for CODE only" and choose **Save charges for CODE**. Saving drops the change to the missing charge. Do the product first. For a piece with a saved price, only the Owner can save its charges.
 - A Catalog Editor can never change or remove a saved price, or change charges. On a priced draft they can still change the silver category (when no charge changes would be lost) or the "per pair" setting; the saved amounts stay as they are, so check them.
 
 ### Low stock
 
-- A product is low when it has the limit or fewer left. By count, one low size is enough. By piece, the available pieces are counted together, once the product has had a piece. Archived products never show.
-- The limit is 1 until changed on **Size lists and tags** (all products) or in a product's details (that product).
+- A product is low when it has the limit or fewer left. Where all pieces of a size are the same, one low size is enough. For one-off pieces, the available pieces are counted together, once the product has had a piece. Archived products never show.
+- The limit is 1 until changed on **Size lists and tags** (all products) or under **More details** on a product (that product).
 - **A draft with no stock yet can appear here too**, as well as under Drafts or Waiting for a price.
-- Today shows the first five drafts, products waiting for a price (Owner and Manager) and low products. **Products** has the same filters and a search.
+- Today shows the first five drafts, products waiting for a price (Owner and Manager) and low products. **Products** has matching chips and a search.
 
 ### Photos and publishing
 
 Photos are kept in Cloudflare R2 online (a local folder on a developer's computer). One-time set-up, with the costs, is in [setup guide section 9](setup.md#9-photo-storage-cloudflare-r2-optional). Why it works this way: [ADR 0019](adr/0019-photo-storage-and-publishing.md). Shoppers see none of it until stage 4.
 
-**Adding photos.** On a product, step 2 **Photos**: up to 5 for the product and up to 5 for each piece. JPEG, PNG or WebP, up to 10 MB each. The first photo is the main one. Reorder, describe (for screen readers; filled from the product name) and replace or remove. The server rewrites every picture: location and other hidden data are removed, and only smaller WebP copies are kept, never the original. A person may start at most 30 uploads in 10 minutes.
+**Adding photos.** On the product's page under **Photos** (a piece's own photos are in its row), or in Quick add: up to 5 for the product and up to 5 for each piece. JPEG, PNG or WebP, up to 10 MB each. The first photo is the main one. Reorder, describe (for screen readers; filled from the product name) and replace or remove. The server rewrites every picture: location and other hidden data are removed, and only smaller WebP copies are kept, never the original. A person may start at most 30 uploads in 10 minutes.
 
-**Publishing.** The Owner and Managers use **Publish** on step 5, **Check and publish**. The button appears only when nothing is missing: name, code, shop category, at least one photo of the product itself (a piece's photo does not count), silver, description, care instructions, and a priced size with stock (by count; 0 is fine) or an available piece (by piece). While a product is published its details and photos cannot lose those items: the screen says which and "Unpublish it first". Replacing the last photo is fine. Archiving unpublishes a product, and restoring gives a draft. A published product that sells out stays published. **Publishing shows the product and its photos in the shop; unpublishing hides them** (the server refuses the photos at once, and no shared cache may hold them; only a browser that already loaded a photo may keep it, for up to an hour).
+**Publishing.** The Owner and Managers use **Publish** in the bar at the foot of the product page (the Owner also has **Save and publish** in Quick add). It checks: name, code, shop category, at least one photo of the product itself (a piece's photo does not count), silver, description, care instructions, and a priced size with stock (0 is fine) or, for one-off pieces, an available piece. It is also refused while the shop category or silver category is deactivated, when a price changed since it was on the person's screen, and, on the live site, while the product has a sample photo. While a product is published its details and photos cannot lose the needed items: the screen says which and to unpublish it first. Replacing the last photo is fine. Archiving unpublishes a product, and bringing it back gives a draft. A published product that sells out stays published. **Publishing shows the product and its photos in the shop; unpublishing hides them** (the server refuses the photos at once, and no shared cache may hold them; only a browser that already loaded a photo may keep it, for up to an hour).
 
-**Practice.** The practice area covers photos, the checklist, publish and unpublish. Practice pictures are shown from that device only, never uploaded and not stored, so after you leave the page they read "Photo not kept". Practice data is removed from the device at sign-out; a session that ends by itself clears it when the sign-in page next opens on that device.
+**Practice.** **Practice → Products** runs the same list, Quick add, product page and preview on made-up products, plus practice prices, size lists, silver and approvals. **Try as** switches between Owner, Manager and Catalog Editor. Nothing is sent to the shop. Practice pictures are shown from that device only, never uploaded and not stored, so after you leave the page they read "Photo not kept". Practice data is removed from the device at sign-out; a session that ends by itself clears it when the sign-in page next opens on that device. To copy a real product into Practice, open **More details → Offers and charges** (Owner and Manager) and press **Try in Practice**.
 
 **Not yet proven.** A real upload to R2 has not been tried by the agent. After creating the account ([setup guide section 9](setup.md#9-photo-storage-cloudflare-r2-optional)), the owner confirms on staging: add a photo to a draft from a phone, see it appear, publish, unpublish. If it fails, use the table below and the logs.
 
@@ -865,11 +891,15 @@ Photos are kept in Cloudflare R2 online (a local folder on a developer's compute
 
 | What you see | Likely cause and what to do |
 | --- | --- |
-| The photo step says uploading is off | None of the four R2 variables are set on that environment (or the site is not run locally with a storage folder). Set up section 9 and redeploy. |
+| The Photos part says uploading is off | None of the four R2 variables are set on that environment (or the site is not run locally with a storage folder). Set up section 9 and redeploy. |
 | "Photo uploads need all four variables or none" at deploy | Only some of the four R2 GitHub variables are set; the deploy stops and names the missing ones. Set all four or none. |
 | Upload fails straight away in the browser, nothing in the logs | The bucket's cross-origin (CORS) rule does not list the exact site address, `PUT` or `content-type`. Fix it in the bucket settings. Remember to edit it when the site address changes. |
 | Upload says it could not be saved or checked | The file was not found, or its size did not match what was announced (for example a wrong bucket name, a key without write access, or an upload cut off). Check the logs for "an upload could not be read" or "storage not reached". |
 | A saved photo is a grey box or missing, though it was there | Delivery answers 404 for **any** read problem. **R2 down, a wrong bucket name or wrong keys all look like a missing file.** Look in the logs for "a stored photo could not be read", check Cloudflare's status page, and check `R2_BUCKET`, `R2_ACCOUNT_ID` and the two secrets. Photos are not lost while R2 is down; they return when it is back. |
+| Publish says "The price changed, so nothing was published" | Someone saved or approved a price after the page was drawn. Check the price, then publish again. |
+| A field says "Not saved" | Read the reason beside it and press **Try again**. With no connection it is sent when the connection returns; keep the product page open, or open it again, on the same phone. |
+| "changes are waiting" on other screens | Open the product it names. Only that page sends them. |
+| Preview does not open | The browser may block new tabs: use **Open the preview** when it is offered. Preview needs a connection. |
 | "Busy" or "too many" | Too many pictures are being processed at once (more than 3 waiting), or someone started more than 30 uploads in 10 minutes. Wait a few minutes. |
 | The site restarts during uploads | Memory. Processing the largest allowed picture needs about 370 MB; the deployed service uses 1 GiB. If you lower it, uploads can crash the site. |
 | A photo removed or changed still shows for someone | The browser may keep a photo for **up to 1 hour**, even after sign-out; photos on a shared device may stay that long. The names change on each upload, so the new picture appears at once; only a removed photo's old copy lingers. |
@@ -1006,7 +1036,7 @@ The same review follows a change to charges, rounding or GST. Today shows how ma
 
 ### Offers
 
-On a product, open step 4, **Price**. A whole product takes a percentage off; a size or piece takes its own price before GST.
+On a product's page, open **More details → Offers and charges** (Owner and Manager; the address ends `/price`). A whole product takes a percentage off; a size or piece takes its own price before GST. The same page holds the charges of a product priced from its weight.
 
 - The most specific offer wins: a piece's, then its size's, then the product's.
 - Dates are whole days in India, and the last day is included. Leave them empty to start now or to run until you remove it.
@@ -1022,7 +1052,7 @@ On a product, open step 4, **Price**. A whole product takes a percentage off; a 
 | What you see | What to do |
 | --- | --- |
 | A new rate is saved but prices are the same | That is intended: publish them under **Prices → Review** |
-| A price isn't in the review | It already matches, or the product is archived, or the piece is sold or withdrawn. A price that was never set is on the product's own Price step |
+| A price isn't in the review | It already matches, or the product is archived, or the piece is sold or withdrawn. A price that was never set is in the product's size table or **Price** part |
 | "This price changed while you were looking" | Someone changed the rate or price meanwhile. Reload and review again |
 | An approval is refused as out of date | The rate, weight, charges or price changed after it was asked for. Reject it and ask for it again |
 | An offer isn't running | Check its dates, whether a piece or size has its own offer, and whether it is below the normal price |
@@ -1203,3 +1233,20 @@ About five minutes, on a real phone, once Part 1 is deployed to staging. Why it 
 6. Open a link you saved earlier, such as `<APP_BASE_URL>/admin/staff`. It asks you to sign in if needed, and the screen (now called **People**) still opens at that address.
 
 Then take the second set of figures in [section 19](#19-admin-page-speed).
+
+---
+
+## 21. Staging check after admin redesign Part 2
+
+About ten minutes, on a real phone, once Part 2 is deployed to staging. The deploy updates the database itself. Why it works this way: [ADR 0026](adr/0026-product-screens-and-preview.md). Use a made-up product.
+
+1. Open **Products**. Search for part of a name, then tap a chip such as **Drafts**.
+2. Tap **Add product**. Take a photo, fill in the name, category, silver, one price, description and care, then **Save as draft**. The product appears in the list.
+3. Open it. Change the description and wait: the line at the top ends at **All changes saved**.
+4. Turn on flight mode and change the description again. It says you are offline. Turn flight mode off: it saves by itself.
+5. In the size table change **How many** and press its Save button.
+6. Tap **Preview**. Switch between **Page** and **In a list**, then **Close preview**.
+7. Back on the product, press **Publish** and see the message with **Undo**. Press **Undo**: it is a draft again.
+8. Publish again. Open the shop and find the product, then **…** and **Unpublish**.
+9. Open **…** and **Archive**, then **Undo**.
+10. Open **Practice → Products** and add a made-up product with **Add product**.

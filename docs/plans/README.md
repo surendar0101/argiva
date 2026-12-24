@@ -69,7 +69,7 @@ It replaces Stage 4 and comes before steps 5 to 8. [Design](../superpowers/specs
 
 **Order from 2026-12-14 (owner):** first the **admin redesign and speed**, so products can be entered comfortably ([brainstorm plan](../../sdd/redesign/admin/brainstorm-plan.md): mocks and owner review before any code). Then everything else: bag and checkout (Part 4), payment and orders (steps 5 and 6a), delivery and tracking (step 7), the rest.
 
-The admin redesign has five parts ([design](../superpowers/specs/2026-12-23-admin-redesign-design.md)). **Part 1, Foundation** (frame, both modes, loading screens, light reads; [plan](../superpowers/plans/2026-12-23-admin-1-foundation.md), [ADR 0025](../adr/0025-admin-frame-and-look.md)) is built and awaiting the owner's commit. Parts 2 to 5 (products, prices, Today and the rest, sign-in) follow.
+The admin redesign has five parts ([design](../superpowers/specs/2026-12-23-admin-redesign-design.md)). **Part 1, Foundation** (frame, both modes, loading screens, light reads; [plan](../superpowers/plans/2026-12-23-admin-1-foundation.md), [ADR 0025](../adr/0025-admin-frame-and-look.md)) is merged and on staging. **Part 2, Products** (new product list, Quick add, one product page that saves by itself, preview, Practice on the same screens; [plan](../superpowers/plans/2026-12-24-admin-2-products.md), [ADR 0026](../adr/0026-product-screens-and-preview.md)) is built and waiting for the owner to push. Parts 3 to 5 (prices, Today and the rest, sign-in) follow.
 
 **Before opening**, besides step 8: let Cloudflare keep copies of `/photos/`, and remove the old product tables and old pricing code.
 
