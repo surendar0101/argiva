@@ -123,14 +123,17 @@ test('a tap shows the skeleton and marks Products at once, and the menu stays', 
   await expect(menu(page)).toHaveAttribute('data-kept', 'yes');
   await page.unrouteAll({ behavior: 'wait' });
 
-  // Between two steps of one product.
+  // From a product to the one step page it still has.
   const price = fetchedAhead(page, `/admin/products/${product.id}/price`);
-  await page.goto(`/admin/products/${product.id}/check`);
+  await page.goto(`/admin/products/${product.id}`, { waitUntil: 'networkidle' });
   await expect(heading(page, product.name)).toBeVisible();
+  await page.locator('summary').filter({ hasText: 'More details' }).click();
+  // It is the last thing there, and a link is fetched in advance once it is on screen.
+  await page.getByRole('link', { name: 'Offers and charges' }).scrollIntoViewIfNeeded();
   await price();
   await menu(page).evaluate((element) => element.setAttribute('data-kept', 'yes'));
   const second = await hold(page, isMove);
-  const step = page.getByRole('navigation', { name: 'Product steps' }).getByRole('link', { name: /Price/ });
+  const step = page.getByRole('link', { name: 'Offers and charges' });
   expect(await tapAndTime(page, step)).toBeLessThan(1000);
   await expect(announcer(page)).toHaveText('Loading');
   await expect(heading(page, product.name)).toHaveCount(0);
@@ -323,11 +326,14 @@ test('after five idle minutes a product step is marked at once', async ({ page, 
   await page.clock.install();
   await signIn(page, owner);
   const ahead = fetchedAhead(page, `/admin/products/${product.id}/price`);
-  await page.goto(`/admin/products/${product.id}/check`);
+  await page.goto(`/admin/products/${product.id}`, { waitUntil: 'networkidle' });
+  await page.locator('summary').filter({ hasText: 'More details' }).click();
+  // It is the last thing there, and a link is fetched in advance once it is on screen.
+  await page.getByRole('link', { name: 'Offers and charges' }).scrollIntoViewIfNeeded();
   await ahead();
   await page.clock.fastForward('06:00');
   const held = await hold(page, (request) => Boolean(request.headers()['rsc']));
-  const step = page.getByRole('navigation', { name: 'Product steps' }).getByRole('link', { name: /Price/ });
+  const step = page.getByRole('link', { name: 'Offers and charges' });
   await step.click();
   await expect(pending(step)).toBeVisible();
   await expect(progress(page)).toBeVisible();

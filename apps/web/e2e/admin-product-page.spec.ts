@@ -238,8 +238,9 @@ test('Back to products and the browser’s Back both show the new name, also fro
   await expect(field(page, 'Name')).toBeEnabled();
   await type(page, 'Name', 'Renamed thrice');
   await expect(status(page)).toHaveText('All changes saved');
-  await page.getByRole('link', { name: 'Check and publish' }).click();
-  await expect(page).toHaveURL(/\/check$/);
+  await page.locator('summary').filter({ hasText: 'More details' }).click();
+  await page.getByRole('link', { name: 'Offers and charges' }).click();
+  await expect(page).toHaveURL(/\/price$/);
   await page.goBack();
   await expect(field(page, 'Name')).toHaveValue('Renamed thrice');
   await expect(heading(page, 'Renamed thrice')).toBeVisible();

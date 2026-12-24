@@ -136,6 +136,8 @@ test('the Owner uploads photos, arranges them and publishes', async ({ page, db 
   await expect(page.getByRole('region', { name: 'Publishing' }).getByText('Ready to publish')).toBeVisible();
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByTestId('undo-toast')).toContainText('Published');
+  // At the end of the page, where the bar and the message cover half of no button.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await accessible(page);
 
   await page.goto('/admin/products?filter=published');

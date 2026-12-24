@@ -249,10 +249,9 @@ test('"Back to products" returns to the same rows and place', async ({ page, db 
   const before = await page.evaluate(() => window.scrollY);
   await link.click();
   await expect(heading(page, products[57]!.name)).toBeVisible();
-  // The product page links to the steps; they link to each other as before.
-  await page.getByRole('link', { name: 'Check and publish' }).click();
-  await expect(page).toHaveURL(/\/check$/);
-  await page.getByRole('navigation', { name: 'Product steps' }).getByRole('link', { name: /Price/ }).click();
+  // Also by way of the step page that is left.
+  await page.locator('summary').filter({ hasText: 'More details' }).click();
+  await page.getByRole('link', { name: 'Offers and charges' }).click();
   await expect(page).toHaveURL(/\/price$/);
 
   const back = page.getByRole('link', { name: 'Back to products' });
