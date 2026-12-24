@@ -108,7 +108,7 @@ describe('what the desk is', () => {
     const { desk, quick } = setup('manager');
     const both: [ProductDesk, QuickAddDesk] = [desk, quick];
     for (const one of both) expect(one).toMatchObject({ space: 'practice', role: 'manager', person: 'asha' });
-    expect(desk.previewHref('a b')).toBe('/admin/playground/preview/products/a%20b');
+    expect(desk.previewHref('a b')).toBe('/admin/playground/preview/products/a%20b?role=manager');
     expect(desk.saves()).toBe(desk.saves());
     expect(desk.saves().send).toBe(desk.saveField);
   });
@@ -226,6 +226,13 @@ describe('the one Save of the size table', () => {
     expect(state().revision).toBe(revision);
   });
 
+  it('starts a newly ticked size at price version 1, as the server does', async () => {
+    const { desk, state } = setup();
+    const sizeValueId = state().sizeLists[0]!.values[2]!.id;
+    await table(desk, state(), [...rows(state()), { sizeValueId, ticked: true, quantity: 0, weightCentigrams: null, expectedVersion: null as unknown as number }]);
+    expect(ring(state()).sizes.find((size) => size.sizeValueId === sizeValueId)!.priceVersion).toBe(1);
+  });
+
   it('keeps the stock and names the price it refused', async () => {
     const { as, state } = setup();
     const answer = await table(as('catalog_editor'), state(), rows(state(), { 0: { quantity: 8, paise: 60000 } }));
@@ -326,7 +333,7 @@ describe('publishing and putting away', () => {
     vi.useFakeTimers({ now: Date.now() + 61_000 });
     expect(await desk.undoArchive(form(fieldsFor(state())))).toEqual({ status: 'error', message: MESSAGES.undo_expired });
     vi.useRealTimers();
-    expect(await desk.restore(form(fieldsFor(state())))).toMatchObject({ status: 'saved', message: 'Restored as a draft.' });
+    expect(await desk.restore(form(fieldsFor(state())))).toMatchObject({ status: 'saved', message: 'Brought back as a draft.' });
   });
 
   it('copies once for a token and opens the copy', async () => {

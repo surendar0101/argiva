@@ -64,6 +64,7 @@ describe('practice addresses', () => {
     expect(routeOf('/admin/products?chip=live')).toEqual({ at: 'list', params: { chip: ['live'] } });
     expect(routeOf('/admin/products/new').at).toBe('add');
     expect(routeOf('/admin/categories').at).toBe('values');
+    expect(routeOf('/admin').at).toBe('approvals');
     // A jump within the page is not one of practice's.
     expect(addressOfHash('#price')).toBeNull();
   });

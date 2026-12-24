@@ -41,7 +41,7 @@ export function ProductShell({ viewer, product, children }: { viewer: Viewer; pr
       </ul>
       {product.state === 'archived' ? (
         <div className={styles.notice}>
-          <p>This product is archived, so nothing on it can be changed. Restore it first, or copy it.</p>
+          <p>This product is archived, so nothing on it can be changed. Bring it back first, or copy it.</p>
           <ProductActions product={product} role={viewer.role} />
         </div>
       ) : null}

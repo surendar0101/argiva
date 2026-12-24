@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as keptDatabase from '../../../../lib/kept-database';
 import { MESSAGES } from '../../../../lib/refusal-messages';
+import { openPageUnsaved } from '../../../../lib/unsaved-changes';
 import { Playground } from '../playground';
 import { clearPractice } from '../clear-practice';
 import { hasTriedProducts } from '../practice-store';
@@ -12,7 +14,9 @@ import { PRODUCTS_KEY, loadProducts } from './store';
 import { ProductsPractice } from './products-practice';
 
 // The real screens ask for the router; practice gives them its own way around.
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
+// One object, as Next's router is.
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 const sent = vi.fn();
 beforeEach(() => {
@@ -247,6 +251,46 @@ describe('what the practice screens are built from', () => {
     const files = reached(join(__dirname, entry));
     expect(files.length).toBeGreaterThan(10);
     expect(files.filter((file) => file.startsWith('server/') || file.startsWith('app/'))).toEqual([]);
+  });
+});
+
+describe('typing that was not saved in practice', () => {
+  const typeCount = async () => {
+    open();
+    await openProduct('Practice toe ring');
+    const box = screen.getAllByLabelText<HTMLInputElement>(/^How many of/, { selector: 'input' })[0]!;
+    await userEvent.clear(box);
+    await userEvent.type(box, '7');
+    return box;
+  };
+
+  it.each([
+    ['Reset', () => press('Reset practice products')],
+    ['another role', () => tryAs('Manager')],
+  ])('is asked about before %s drops it', async (_, drop) => {
+    const box = await typeCount();
+    await drop();
+    const sheet = within(screen.getByRole('dialog', { name: '1 row not saved' }));
+    await userEvent.click(sheet.getByRole('button', { name: 'Stay' }));
+    expect(box).toHaveValue('7');
+    expect(screen.getByRole('radio', { name: 'Owner' })).toBeChecked();
+    await drop();
+    await press('Leave without saving');
+    expect(screen.queryByDisplayValue('7')).toBeNull();
+  });
+
+  it('is not counted by Sign out', async () => {
+    await typeCount();
+    expect(openPageUnsaved()).toEqual([]);
+  });
+
+  it('Reset also removes the practice changes kept on the device', async () => {
+    const removed = vi.spyOn(keptDatabase, 'removeKept');
+    open();
+    await press('Reset practice products');
+    const matches = removed.mock.calls[0]![1];
+    const row = { key: 'k', person: 'me', productId: 'p', order: 1 };
+    expect([matches({ ...row, space: 'practice' }), matches({ ...row, space: 'real' })]).toEqual([true, false]);
   });
 });
 

@@ -99,7 +99,7 @@ export function saveSizes(
     dropOfferRequests(next, removed.map((size) => size.id));
     product.sizes = ticked.map((one) => {
       const current = existing.find((size) => size.sizeValueId === one.sizeValueId);
-      if (!current) return { ...one, id: newId(), quantity: 0, price: null, priceVersion: 0 };
+      if (!current) return { ...one, id: newId(), quantity: 0, price: null, priceVersion: 1 };
       if (current.weightCentigrams === one.weightCentigrams) return current;
       // A calculator price was worked out from the old weight.
       const calculator = product.method === 'calculator';

@@ -124,6 +124,7 @@ export function QuickAdd({ desk, choices, pricing, uploadsOn, code, leave }: Qui
     const published = mode === 'publish' && desk.role === 'owner';
     if (mode !== 'page') {
       saySaved({
+        space: desk.space,
         words: saidWords(
           published
           ? `Published ${name}.`

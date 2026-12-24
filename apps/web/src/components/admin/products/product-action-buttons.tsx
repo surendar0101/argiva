@@ -23,7 +23,7 @@ export function ProductActionButtons({
   if (can(role, 'products.manage')) {
     buttons.push(
       product.state === 'archived'
-        ? { label: 'Restore', action: restore, fields: target }
+        ? { label: 'Bring back as a draft', action: restore, fields: target }
         : { label: 'Archive', action: archive, fields: target },
     );
   }

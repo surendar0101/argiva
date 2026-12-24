@@ -133,8 +133,6 @@ export async function uploadPhoto(
 }
 
 export interface PhotoStepActions {
-  /** Sends one file; null when it was saved, or why it was not. */
-  upload: (file: File, target: UploadTarget, onStage: (stage: UploadStage) => void) => Promise<UploadProblem | null>;
   reorder: FormAction;
   remove: FormAction;
   saveAlt: FormAction;

@@ -97,6 +97,16 @@ describe('prices of one-off pieces', () => {
     expect(screen.getAllByText('Needs a connection').length).toBeGreaterThan(0);
   });
 
+  it('counts a typed price and a typed row together when leaving', async () => {
+    const run = page();
+    await run.settle();
+    type('Price of K-1-1', '500');
+    type('Price of K-1-2', '600');
+    fireEvent.change(screen.getByLabelText('Weights in grams'), { target: { value: '4.2' } });
+    fireEvent.click(screen.getByRole('link', { name: 'Back to products' }));
+    expect(screen.getByRole('dialog', { name: '3 changes not saved' })).toBeInTheDocument();
+  });
+
   it('asks before leaving, and Save prices saves them', async () => {
     const run = page();
     await run.settle();

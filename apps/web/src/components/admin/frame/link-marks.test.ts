@@ -14,6 +14,9 @@ const EXCEPTIONS: Record<string, string> = {
   'components/admin/playground/': 'Practice',
 };
 
+/** Kept with Practice, but drawn on the real price page. */
+const ON_A_REAL_PAGE = 'components/admin/playground/products/try-in-playground.tsx';
+
 const files = ROOTS.flatMap((root) =>
   (readdirSync(join(src, root), { recursive: true }) as string[])
     .filter((name) => name.endsWith('.tsx') && !name.endsWith('.test.tsx'))
@@ -26,7 +29,7 @@ describe('admin links', () => {
   it('each show that a tap was taken', () => {
     const bare = files.flatMap((file) => {
       const name = relative(src, file);
-      if (Object.keys(EXCEPTIONS).some((one) => name.startsWith(one))) return [];
+      if (name !== ON_A_REAL_PAGE && Object.keys(EXCEPTIONS).some((one) => name.startsWith(one))) return [];
       const text = code(file);
       const links = text.match(/<(Link|ProductLink)[\s>][\s\S]*?<\/\1>/g) ?? [];
       // A plain anchor to an admin screen loads a whole page, and has no way to show the mark.

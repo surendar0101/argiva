@@ -67,7 +67,7 @@ export interface ProductDesk {
   restore: FormAction;
   undoArchive: FormAction;
   copy: FormAction;
-  photos: UploadServer & Omit<PhotoStepActions, 'upload'>;
+  photos: UploadServer & PhotoStepActions;
 }
 
 export function realDesk(viewer: { id: string; role: Viewer['role'] }): ProductDesk {

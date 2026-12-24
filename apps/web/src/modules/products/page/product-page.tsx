@@ -28,6 +28,7 @@ import { sectionId, type SectionName } from './section';
 import { PageSheets, useClosedClashes } from './sheets';
 import { PriceSection } from './price';
 import { ReadyBar } from './ready-bar';
+import { owesRead, useSafeRefresh } from './safe-refresh';
 import { SizesSection } from './sizes';
 import { PhotosSection } from './photos';
 import { ARCHIVED_LOCK, changedWords, fieldId, LABELS, LIVE_LOCK, withOwnLines } from './words';
@@ -65,8 +66,8 @@ function OneProduct(props: ProductPageProps) {
     const named = window.location.hash.slice(1);
     if (named.startsWith('section-')) document.getElementById(named)?.scrollIntoView?.({ block: 'start' });
   }, []);
-  // Sign out asks about them too.
-  useEffect(() => countsUnsaved(() => [...drafts.all().keys()]), [drafts]);
+  // Sign out asks about them too. Practice typing is not the shop's.
+  useEffect(() => (desk.space === 'real' ? countsUnsaved(() => [...drafts.all().keys()]) : undefined), [desk.space, drafts]);
   return (
     <DraftsContext.Provider value={drafts}>
     <SaveProvider
@@ -95,9 +96,10 @@ function OneProduct(props: ProductPageProps) {
 const drawn = new WeakSet<PageProduct>();
 
 /** Keeps what the engine knows and what the screen shows together. */
-function useFreshPage(product: PageProduct, values: ProductPageProps['values'], page: PageSnapshot) {
+function useFreshPage(desk: ProductDesk, product: PageProduct, values: ProductPageProps['values'], page: PageSnapshot) {
   const engine = useSaves();
   const router = useProductRouter();
+  const readAgain = useSafeRefresh(desk, product.id);
   // After the drawing, so the screen shows these values when the engine counts them as seen.
   useEffect(() => {
     engine.read(product.version, values);
@@ -111,9 +113,8 @@ function useFreshPage(product: PageProduct, values: ProductPageProps['values'], 
   // A price that waits may have been approved elsewhere: read again when the person comes back.
   const waiting = [...product.sizes, ...product.pieces].some((item) => item.waiting);
   useEffect(() => {
-    if (!waiting) return;
     const back = () => {
-      if (document.visibilityState === 'visible') router.refresh();
+      if (document.visibilityState === 'visible' && (waiting || owesRead(engine))) void readAgain();
     };
     window.addEventListener('focus', back);
     document.addEventListener('visibilitychange', back);
@@ -121,7 +122,7 @@ function useFreshPage(product: PageProduct, values: ProductPageProps['values'], 
       window.removeEventListener('focus', back);
       document.removeEventListener('visibilitychange', back);
     };
-  }, [waiting, router]);
+  }, [waiting, engine, readAgain]);
   // Once for each thing that others changed.
   const behind = page.outOfDate ? JSON.stringify([page.others, page.elsewhere]) : '';
   useEffect(() => {
@@ -130,9 +131,9 @@ function useFreshPage(product: PageProduct, values: ProductPageProps['values'], 
   // That refresh may have failed with the connection: once more for each time it comes back.
   const wasOffline = useRef(false);
   useEffect(() => {
-    if (wasOffline.current && !page.offline && page.outOfDate) router.refresh();
+    if (wasOffline.current && !page.offline && (page.outOfDate || owesRead(engine))) void readAgain();
     wasOffline.current = page.offline;
-  }, [page.offline, page.outOfDate, router]);
+  }, [page.offline, page.outOfDate, engine, readAgain]);
 }
 
 function show(field: FieldName) {
@@ -274,7 +275,7 @@ function Screen({ desk, product, values, choices: loaded, openedPiece, suggested
     const saves = desk.saves();
     return (ms: number, run: () => void) => saves.wait(ms, run);
   });
-  useFreshPage(product, values, page);
+  useFreshPage(desk, product, values, page);
   const note = useOthersNote(page);
 
   // What is kept on the page belongs to someone else now.

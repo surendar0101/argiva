@@ -168,7 +168,7 @@ export async function archiveProductAction(data: FormData): Promise<PricingFormS
 export async function restoreProductAction(data: FormData): Promise<PricingFormState> {
   return gated('products.manage', async (viewer): Promise<PricingFormState> => {
     const result = await restoreProduct(viewer, { id: text(data, 'id'), expectedVersion: version(data) });
-    return result.ok ? saved('Restored as a draft.', { id: result.id, version: result.version }) : refusedAt(result);
+    return result.ok ? saved('Brought back as a draft.', { id: result.id, version: result.version }) : refusedAt(result);
   });
 }
 

@@ -3,7 +3,7 @@
  * are waited for, nothing is done over something unsaved, field saving is held, the version the page
  * really shows is sent, and the engine is told what came back.
  */
-import { useRouter } from 'next/navigation';
+import { useProductRouter } from '../nav';
 import { isRedirect } from '../../../components/admin/products/photos-flow';
 import { useEffect, useRef, useState } from 'react';
 import type { FormAction } from '../../../components/admin/products/step-form';
@@ -28,7 +28,7 @@ export interface RunOptions {
 
 export function useProductActions(desk: ProductDesk, productId: string) {
   const engine = useSaves();
-  const router = useRouter();
+  const router = useProductRouter();
   const [clock] = useState(() => desk.saves());
   const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState<ActionSaid | null>(null);

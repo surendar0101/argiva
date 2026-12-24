@@ -121,7 +121,62 @@ describe('the product page', () => {
     });
     await run.settle();
     router.refresh.mockClear();
-    act(() => void window.dispatchEvent(new Event('focus')));
+    run.mayStillSave.mockClear();
+    // Both are told of one return.
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await run.settle();
+    expect(run.mayStillSave).toHaveBeenCalledTimes(1);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  const whileWaiting = async () => {
+    const run = page({
+      role: 'manager',
+      over: { sizes: [size('12', { quantity: 2 })], pendingPriceRequests: [{ targetType: 'size', targetId: 'z12', price: { finalPaise: 90000 } }] } as unknown as Partial<ProductView>,
+    });
+    await run.settle();
+    router.refresh.mockClear();
+    run.mayStillSave.mockClear();
+    const comeBack = async () => {
+      act(() => void window.dispatchEvent(new Event('focus')));
+      await run.settle();
+    };
+    return { run, comeBack };
+  };
+
+  it('does not read it again for someone signed out, or when nothing answers', async () => {
+    const { run, comeBack } = await whileWaiting();
+    run.mayStillSave.mockResolvedValueOnce({ ok: false, reason: 'signed_out', message: 'You are signed out.' });
+    await comeBack();
+    run.mayStillSave.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await comeBack();
+    expect(router.refresh).not.toHaveBeenCalled();
+    await comeBack();
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not ask while offline, and reads once the network is back', async () => {
+    const { run, comeBack } = await whileWaiting();
+    run.online.set(false);
+    await comeBack();
+    expect(run.mayStillSave).not.toHaveBeenCalled();
+    expect(router.refresh).not.toHaveBeenCalled();
+    run.online.set(true);
+    await run.settle();
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not read it again under an open sheet', async () => {
+    const { comeBack } = await whileWaiting();
+    const sheet = document.body.appendChild(document.createElement('dialog'));
+    sheet.setAttribute('open', '');
+    await comeBack();
+    expect(router.refresh).not.toHaveBeenCalled();
+    sheet.remove();
+    await comeBack();
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 
@@ -161,5 +216,28 @@ describe('the product page', () => {
     expect(section.queryByRole('button', { name: /again/i })).not.toBeInTheDocument();
     expect(router.refresh).toHaveBeenCalled();
     expect(run.photos.request).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a lost answer to a photo, with the network gone', () => {
+  it('reads the page only once the network is back, and keeps what it said', async () => {
+    const run = page({ over: { photos: [] } });
+    await run.settle();
+    router.refresh.mockClear();
+    run.photos.finish.mockImplementationOnce(() => {
+      run.online.set(false);
+      return Promise.reject(new TypeError('Failed to fetch'));
+    });
+    const section = within(document.getElementById('section-photos')!);
+    fireEvent.change(section.getByLabelText('Choose'), { target: { files: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })] } });
+    for (let i = 0; i < 4; i += 1) {
+      await run.settle();
+      await tick();
+    }
+    expect(router.refresh).not.toHaveBeenCalled();
+    run.online.set(true);
+    await run.settle();
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(section.getByText(/a\.jpg: No answer came/)).toBeInTheDocument();
   });
 });

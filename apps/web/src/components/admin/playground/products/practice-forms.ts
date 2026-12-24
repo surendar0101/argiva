@@ -140,7 +140,7 @@ const restoring = (host: PracticeHost) =>
   lifecycle(host, (state, product) => {
     const outcome = archive(state, host.role, { productId: product.id, restore: true });
     if (!outcome.ok) return asServer(failed(outcome.message));
-    return { state: mark(outcome.state, product.id, {}), message: 'Restored as a draft.' };
+    return { state: mark(outcome.state, product.id, {}), message: 'Brought back as a draft.' };
   });
 
 const undoing = (host: PracticeHost) =>

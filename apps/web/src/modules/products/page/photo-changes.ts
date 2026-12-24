@@ -11,6 +11,7 @@ import { MESSAGES } from '../../../lib/refusal-messages';
 import type { ProductDesk } from '../desk';
 import { useSaves } from '../saves/use-field';
 import type { Drafts } from './drafts';
+import { useSafeRefresh } from './safe-refresh';
 import { NOT_A_PHOTO } from './photo-picker';
 import { UNREACHED } from './size-table';
 
@@ -59,6 +60,7 @@ export function forget(drafts: Drafts, key: string) {
 export function useUploads(desk: ProductDesk, productId: string, drafts: Drafts) {
   const engine = useSaves();
   const router = useProductRouter();
+  const readAgain = useSafeRefresh(desk, productId);
 
   async function send(key: string) {
     const item = read(drafts, key);
@@ -114,7 +116,7 @@ export function useUploads(desk: ProductDesk, productId: string, drafts: Drafts)
     };
     if (lost.delete(key)) {
       keep('No answer came, so it may be there already. Check the photos before you add it again.');
-      router.refresh();
+      void readAgain();
     } else if (problem && NEVER.includes(problem.message)) {
       // No try could save it, so it is dropped, and why is kept.
       keep(problem.message === MESSAGES.photo_type ? NOT_A_PHOTO : problem.message);

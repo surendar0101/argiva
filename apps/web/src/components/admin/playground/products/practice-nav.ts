@@ -30,7 +30,9 @@ export function routeOf(address: string): Route {
     return { at: 'product', id: decodeURIComponent(id), piece: params.piece?.[0] };
   }
   if (section === 'prices' || section === 'lists' || section === 'approvals') return { at: section };
-  // The real admin's Today and Categories are where silver and settings are.
+  // "Sent for approval" leads to the real admin's Today, where what waits is listed.
+  if (!section) return { at: 'approvals' };
+  // The real admin's Categories are where silver and settings are.
   return { at: 'values' };
 }
 

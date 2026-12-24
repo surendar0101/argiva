@@ -47,8 +47,8 @@ function Screen({ id, role }: { id: string; role: TryAs }) {
       check={look}
       productHref={hrefOf(`/admin/products/${encodeURIComponent(id)}`)}
       frameSrc={(view, waiting) => {
-        const query = new URLSearchParams({ ...(view === 'list' ? { view } : {}), ...(waiting ? { waiting: '1' } : {}) }).toString();
-        return `${address(id)}/frame${query ? `?${query}` : ''}`;
+        const query = new URLSearchParams({ role, ...(view === 'list' ? { view } : {}), ...(waiting ? { waiting: '1' } : {}) }).toString();
+        return `${address(id)}/frame?${query}`;
       }}
     />
   );

@@ -21,6 +21,10 @@ const onGuard = () => Boolean((window.history.state as Record<string, unknown> |
  */
 const standing = new WeakMap<object, string | null>();
 
+/** The open page's guard, for what would drop its typing without being a link (Practice). */
+let guard: ((run: () => void) => void) | null = null;
+export const unlessTyped = (run: () => void) => (guard ? guard(run) : run());
+
 export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
   const engine = useSaves();
   const { drafts } = useDrafts();
@@ -67,6 +71,9 @@ export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
         else go();
       },
     };
+
+    const before = (run: () => void) => (atRisk() ? ask(run) : run());
+    guard = before;
 
     /** The page the extra history step stands on, while the person is on that step. */
     let guarded: string | null = standing.get(drafts) ?? (onGuard() ? window.location.href : null);
@@ -131,6 +138,7 @@ export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
     window.addEventListener('popstate', back);
     return () => {
       standing.set(drafts, guarded);
+      if (guard === before) guard = null;
       stop();
       stopDrafts();
       cancel();
@@ -145,10 +153,11 @@ export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
   // Saving here is offered only for what a button saves; fields and photo uploads go by themselves.
   const savable = drafts.savable();
   const own = typed.photos + typed.words;
-  const prices = typed.prices > 0 && typed.rows === 0 && count === 0 && !own;
-  const total = count + own + (prices ? typed.prices : typed.rows || typed.prices);
+  // Worded as `typedTitle` does: one kind has its own word, and a mix is "changes".
+  const total = count + own + typed.rows + typed.prices;
+  const prices = typed.prices > 0 && total === typed.prices;
   const uploadsOnly = typed.photos > 0 && total === typed.photos;
-  const thing = uploadsOnly ? 'photo' : prices ? 'price' : typed.rows && !count && !own ? 'row' : 'change';
+  const thing = uploadsOnly ? 'photo' : prices ? 'price' : typed.rows > 0 && total === typed.rows ? 'row' : 'change';
   return (
     <ModalSheet title={`${total} ${thing}${total === 1 ? '' : 's'} not saved`} onClose={() => answer.current?.stay()}>
       <p className={styles.lead}>If you leave now, what is not saved yet may be lost.</p>

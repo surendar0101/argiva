@@ -4,7 +4,7 @@
  * What Quick add says once its sheet has closed. It is kept outside the pages, as the sheet's page
  * is left for the list, which shows it for 10 seconds.
  */
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { isRedirect } from '../../../components/admin/products/photos-flow';
 import { OVER, UndoToast, type Told } from '../page/undo-toast';
 import type { QuickAddDesk } from './desk';
@@ -12,14 +12,19 @@ import styles from './quick-add.module.css';
 
 export interface Saved extends Told {
   href: string;
+  /** Whose it is: the real list and Practice never show each other's. */
+  space: QuickAddDesk['space'];
   /** Its Undo is on the way. */
   busy?: boolean;
 }
 
-let current: Saved | null = null;
+/** A list opened later than this after the words were said does not show them. */
+const NEWS_MS = 30_000;
+
+let current: (Saved & { expires: number }) | null = null;
 const listeners = new Set<() => void>();
 const set = (next: Saved | null) => {
-  current = next;
+  current = next && { ...next, expires: Date.now() + NEWS_MS };
   for (const listener of listeners) listener();
 };
 export const saySaved = (saved: Saved) => set(saved);
@@ -38,11 +43,11 @@ export function undoOfPublish(
   async function send() {
     const before = current;
     if (!before || before.busy) return;
-    const sending = { ...before, busy: true };
-    set(sending);
+    set({ ...before, busy: true });
+    const sending = current;
     // Something newer may be said by the time the answer comes: that stays.
     const say = (words: string, again: boolean, signIn = false) => {
-      if (current === sending) set({ words, href, signIn, ...(again ? { undo } : {}) });
+      if (current === sending) set({ space: desk.space, words, href, signIn, ...(again ? { undo } : {}) });
     };
     try {
       const refusal = await desk.mayStillSave(id);
@@ -70,8 +75,10 @@ const clock = {
   },
 };
 
-export function SavedToast() {
-  const saved = useSyncExternalStore(subscribe, savedNow, () => null);
+export function SavedToast({ space }: { space: QuickAddDesk['space'] }) {
+  const said = useSyncExternalStore(subscribe, savedNow, () => null);
+  const [opened] = useState(() => Date.now());
+  const saved = said && said.space === space && said.expires > opened ? said : null;
   return (
     <div className={styles.saved}>
       <UndoToast told={saved} busy={saved?.busy ?? false} clock={clock} onClose={clearSaved} />

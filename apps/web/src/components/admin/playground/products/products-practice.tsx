@@ -13,6 +13,7 @@ import { ListScreen } from '../../../../modules/products/list/list-screen';
 import { toQuery } from '../../../../modules/products/list/query';
 import { readView } from '../../../../modules/products/list/read-view';
 import { ProductLink, ProductNavProvider, type ProductNav } from '../../../../modules/products/nav';
+import { unlessTyped } from '../../../../modules/products/page/leave-guard';
 import { ProductPage } from '../../../../modules/products/page/product-page';
 import { QuickAdd } from '../../../../modules/products/quick-add/quick-add';
 import { SavedToast } from '../../../../modules/products/quick-add/saved-toast';
@@ -129,15 +130,17 @@ function Board({ userId, role, start }: { userId: string; role: AdminRole; start
             {warning}
           </p>
         ) : null}
-        <RolePanel role={tryAs} onChange={setTryAs} />
+        <RolePanel role={tryAs} onChange={(next) => unlessTyped(() => setTryAs(next))} />
         <div className={own.start}>
           <Button
             variant="outline"
-            onClick={() => {
-              reset();
-              nav.go('/admin/products');
-              setResets((count) => count + 1);
-            }}
+            onClick={() =>
+              unlessTyped(() => {
+                reset();
+                nav.go('/admin/products');
+                setResets((count) => count + 1);
+              })
+            }
           >
             Reset practice products
           </Button>
@@ -281,7 +284,7 @@ function ListAndAdd({ state, userId, role, route, apply, read, urls, nav }: Scre
           <p>This role cannot add products.</p>
         )
       ) : null}
-      <SavedToast />
+      <SavedToast space="practice" />
     </>
   );
 }

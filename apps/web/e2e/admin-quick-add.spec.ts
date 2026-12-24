@@ -3,7 +3,7 @@ import { catalogPhotos, catalogProducts, silverCategories, sizeLists, sizeValues
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
-import { accessible, expect, signIn, test } from './admin-fixtures';
+import { accessible, expect, menuLink, signIn, test } from './admin-fixtures';
 import { shopCategory } from './product-seed';
 import { addOwnPerson, type TestDatabase } from './test-people';
 
@@ -89,6 +89,24 @@ test('Home to published', async ({ page, db }, testInfo) => {
   // Add again gives a new, empty sheet.
   await page.locator('a[href="/admin/products/new"]:visible').first().click();
   await expect(sheet(page).getByLabel('Name', { exact: true })).toHaveValue('');
+});
+
+test('what was published in the shop is not offered for Undo in Practice', async ({ page, db }) => {
+  test.slow();
+  const made = await start(page, db);
+  await page.locator('a[href="/admin/products/new"]:visible').first().click();
+  await page.waitForLoadState('networkidle');
+  await fill(page, made);
+  await save(page, 'Save and publish', page.getByText(`Published ${made.name}.`));
+  // Gone there by the menu: a page loaded afresh would have forgotten the message by itself.
+  await page.evaluate(() => Object.assign(window, { sameDocument: true }));
+  await (await menuLink(page, 'Practice')).click();
+  await page.getByRole('tab', { name: 'Products' }).click();
+  await expect(page.getByRole('link', { name: 'Practice toe ring' })).toBeVisible();
+  expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true);
+  await expect(page.getByTestId('undo-toast')).toHaveCount(0);
+  await expect(page.getByText(`Published ${made.name}.`)).toHaveCount(0);
+  expect((await rows(db, made.name))[0]).toMatchObject({ state: 'published' });
 });
 
 test('a photo that fails leaves a draft, and Try again publishes it', async ({ page, db }, testInfo) => {

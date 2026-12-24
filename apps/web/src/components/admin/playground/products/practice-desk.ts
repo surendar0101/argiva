@@ -32,7 +32,7 @@ export function practiceDesk(options: PracticeDeskOptions): ProductDesk {
     saves: () => engine,
     ...saves,
     // An address of practice's own, never the real shop's preview.
-    previewHref: (productId) => `/admin/playground/preview/products/${encodeURIComponent(productId)}`,
+    previewHref: (productId) => `/admin/playground/preview/products/${encodeURIComponent(productId)}?role=${options.role}`,
     mayStillSave: () => answered(options, (message) => refuse('signed_out', message), () => null),
     ...practiceForms(options, options),
     photos: practicePhotos(options, options.urls),

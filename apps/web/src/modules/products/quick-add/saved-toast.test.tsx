@@ -7,8 +7,8 @@ const unpublish = vi.fn();
 const mayStillSave = vi.fn();
 
 function shown() {
-  render(<SavedToast />);
-  act(() => saySaved({ words: 'Published Ring.', href: '/p1', undo: undoOfPublish({ space: 'real', unpublish, mayStillSave }, { id: 'p1', name: 'Ring', href: '/p1', version: 5 }) }));
+  render(<SavedToast space="real" />);
+  act(() => saySaved({ space: 'real', words: 'Published Ring.', href: '/p1', undo: undoOfPublish({ space: 'real', unpublish, mayStillSave }, { id: 'p1', name: 'Ring', href: '/p1', version: 5 }) }));
 }
 const undo = async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -45,6 +45,25 @@ describe('what Quick add says on the list', () => {
     expect(screen.getByText('Ring is a draft again.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/p1');
+  });
+
+  it.each([
+    ['real', 'practice'],
+    ['practice', 'real'],
+  ] as const)('what was said on %s is not shown on %s, and its Undo stays its own', (said, other) => {
+    act(() => saySaved({ space: said, words: 'Published Ring.', href: '/p1', undo: () => {} }));
+    const there = render(<SavedToast space={other} />);
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    there.unmount();
+    render(<SavedToast space={said} />);
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+  });
+
+  it('a message that no list showed does not live on', () => {
+    act(() => saySaved({ space: 'real', words: 'Published Ring.', href: '/p1' }));
+    act(() => void vi.advanceTimersByTime(31_000));
+    render(<SavedToast space="real" />);
+    expect(screen.queryByText('Published Ring.')).toBeNull();
   });
 
   it('two taps send it once', async () => {

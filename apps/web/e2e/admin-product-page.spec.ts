@@ -188,6 +188,36 @@ test('a sign-in that ends during an edit keeps the change, and signing in again 
   expect((await stored(db, product.id)).name).toBe('Typed after the end');
 });
 
+test('coming back to a page where a price waits, signed out or offline, keeps what is typed', async ({ page, db, context }) => {
+  const manager = await addOwnPerson(db, 'manager');
+  const tag = randomBytes(5).toString('hex');
+  const { product } = await seedProduct(db, { tag, tracking: 'piece', method: 'piece_rate', createdBy: manager.id, priced: false });
+  await signIn(page, manager);
+  await open(page, product.id);
+  await page.getByLabel(/^Price of /).first().fill('950');
+  await page.getByRole('button', { name: 'Send for approval' }).click();
+  await expect(page.getByText(/waiting for the Owner/).first()).toBeVisible({ timeout: 30_000 });
+  await page.waitForLoadState('networkidle');
+  // A row that only a button saves: held on the page and nowhere else.
+  const typed = page.getByLabel('Weights in grams');
+  await typed.fill('4.2, 4.5');
+  const comeBack = () => page.evaluate(() => void window.dispatchEvent(new Event('focus')));
+
+  await context.setOffline(true);
+  await comeBack();
+  await page.waitForTimeout(2_000);
+  await expect(typed).toHaveValue('4.2, 4.5');
+  await context.setOffline(false);
+
+  await endSignIn(db, manager);
+  const answered = page.waitForResponse(FIELD);
+  await comeBack();
+  await answered;
+  await page.waitForTimeout(2_000);
+  await expect(page).toHaveURL(new RegExp(`/admin/products/${product.id}`));
+  await expect(typed).toHaveValue('4.2, 4.5');
+});
+
 test('another person on the same device sees nothing that was kept', async ({ page, db, context }) => {
   const owner = await addOwnPerson(db, 'owner');
   const manager = await addOwnPerson(db, 'manager');

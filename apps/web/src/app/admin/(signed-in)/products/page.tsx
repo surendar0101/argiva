@@ -43,7 +43,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         find={findPieceAction}
         count={countProductsAction}
       />
-      <SavedToast />
+      <SavedToast space="real" />
     </>
   );
 }
