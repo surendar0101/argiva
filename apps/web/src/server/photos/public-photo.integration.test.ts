@@ -68,7 +68,8 @@ describe('servePublicPhoto', () => {
       expect(response.status).toBe(200);
       expect(Buffer.from(await response.arrayBuffer()).toString()).toBe(`webp-${width}`);
       expect(response.headers.get('content-type')).toBe('image/webp');
-      expect(response.headers.get('cache-control')).toBe('public, max-age=3600');
+      // Only the shopper's own browser may keep it: a shared cache would still have it once unpublished (A16).
+      expect(response.headers.get('cache-control')).toBe('private, max-age=3600');
       expect(response.headers.get('x-content-type-options')).toBe('nosniff');
       expect(response.headers.getSetCookie()).toEqual([]);
     }

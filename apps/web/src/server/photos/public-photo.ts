@@ -55,13 +55,14 @@ export async function servePublicPhoto(key: string, deps: PublicPhotoDeps = publ
     logPhotoProblem('a stored photo could not be read', error);
     return notFound();
   }
-  // Each upload gets new names, so a file never changes.
+  // Each upload gets new names, so a file never changes. Private: a shared cache would go on serving it
+  // after the product is unpublished; a browser that has it may keep it for the hour.
   return new Response(new Uint8Array(body), {
     status: 200,
     headers: {
       'content-type': 'image/webp',
       'content-length': String(body.length),
-      'cache-control': 'public, max-age=3600',
+      'cache-control': 'private, max-age=3600',
       'x-content-type-options': 'nosniff',
     },
   });
