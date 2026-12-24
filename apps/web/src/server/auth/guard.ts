@@ -192,14 +192,13 @@ const NEXT_READ_ONLY_COOKIES = 'Cookies can only be modified in a Server Action 
  * Passes the session cookie the library refreshed (or removed) on to the browser. Next allows this
  * in server actions and route handlers; while a page renders it refuses, and the cookie keeps its
  * earlier lifetime (the database deadline is still moved).
- * `keepDead`: a removal is left out, see `openAdminSave`.
  */
-export async function forwardCookies(responseHeaders: Headers, { keepDead = false } = {}): Promise<void> {
+export async function forwardCookies(responseHeaders: Headers): Promise<void> {
   const setCookie = responseHeaders.get('set-cookie');
   if (!setCookie) return;
   const store = await cookies();
   for (const [name, value] of parseSetCookieHeader(setCookie)) {
-    if (!name || (keepDead && value['max-age'] === 0)) continue;
+    if (!name) continue;
     try {
       store.set(name, value.value, toCookieOptions(value));
     } catch (error) {
@@ -219,15 +218,19 @@ export async function forwardCookies(responseHeaders: Headers, { keepDead = fals
 const readRequestAccess = cache(async (): Promise<AccessRead> => readAccess({ auth: getAuth(), db: getDb() }, await headers()));
 
 export interface AccessOptions {
-  /** Signed out: leave the dead session cookie in the browser. Changes nothing about who is let in. */
-  keepDeadCookie?: boolean;
+  /**
+   * Set no cookie, refreshed or removed, unless the person is fully signed in (`allow` or
+   * `forbidden`), see `openAdminSave`. Changes nothing about who is let in.
+   */
+  cookieOnlyWhenSignedIn?: boolean;
 }
 
 /** The access decision for the current request, for pages that send people to sign-in or the code step. */
 export async function getAdminAccess(action: AdminAction, options: AccessOptions = {}): Promise<Omit<AdminAccess, 'responseHeaders'>> {
   const read = await readRequestAccess();
   const access = decideAccess(read, action);
-  await forwardCookies(read.responseHeaders, { keepDead: Boolean(options.keepDeadCookie) && access.outcome === 'sign_in' });
+  const signedIn = access.outcome === 'allow' || access.outcome === 'forbidden';
+  if (signedIn || !options.cookieOnlyWhenSignedIn) await forwardCookies(read.responseHeaders);
   return access;
 }
 

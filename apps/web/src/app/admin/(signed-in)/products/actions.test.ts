@@ -14,8 +14,6 @@ import {
   savePieceChargesAction,
   savePieceWeightAction,
   savePriceAction,
-  saveSizesAction,
-  setQuantityAction,
   suggestCodeAction,
 } from './actions';
 
@@ -86,8 +84,6 @@ const product = {
 const cases = [
   ['saveDetailsAction', () => saveDetailsAction(details()), 'products.edit'],
   ['suggestCodeAction', () => suggestCodeAction('c1'), 'products.edit'],
-  ['saveSizesAction', () => saveSizesAction(form({ productId: 'p1', expectedVersion: '1' })), 'products.edit'],
-  ['setQuantityAction', () => setQuantityAction(form({ sizeId: 's', expectedVersion: '1', quantity: '2' })), 'stock.edit'],
   ['addPiecesAction', () => addPiecesAction(form({ productId: 'p1', expectedVersion: '1', sizeId: 's', weights: '2' })), 'stock.edit'],
   ['movePieceAction', () => movePieceAction(form({ pieceId: 'x', expectedVersion: '1', to: 'sold' })), 'stock.edit'],
   ['savePieceWeightAction', () => savePieceWeightAction(form({ pieceId: 'x', expectedVersion: '1', weight: '2' })), 'products.edit'],
@@ -272,7 +268,6 @@ describe('a Catalog Editor and saved prices', () => {
   it.each([
     ['the details', () => m.updateProduct, () => saveDetailsAction(details(target)), 'charges_locked'],
     ['a piece weight', () => m.updatePiece, () => savePieceWeightAction(form({ pieceId: 'x', expectedVersion: '1', weight: '2' })), 'price_protected'],
-    ['the sizes', () => m.saveSizes, () => saveSizesAction(form({ productId: 'p1', expectedVersion: '1' })), 'price_protected'],
   ])('shows the service refusing %s, without redrawing', async (_name, service, run, reason) => {
     service().mockResolvedValue({ ok: false, reason, message: 'Plain words.' });
     expect(await run()).toEqual({ status: 'error', message: 'Plain words.' });

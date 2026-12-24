@@ -25,6 +25,8 @@ export interface RowDraft extends RowValues {
   base: RowBase;
   /** The stock of this row was saved and its price refused: what that save wrote, until it is read. */
   partly?: Written | undefined;
+  /** "Keep mine" kept a size someone else had removed. */
+  again?: boolean | undefined;
 }
 
 export interface Written {
@@ -86,7 +88,8 @@ export function settled(draft: RowDraft, row: TableRow): RowDraft {
 export function keptMine(draft: RowDraft, row: TableRow): RowDraft {
   const now = savedBase(row);
   const mine = (key: 'quantity' | 'weight' | 'price') => (draft[key].trim() === draft.base[key] ? now[key] : draft[key]);
-  return { ticked: draft.ticked, quantity: mine('quantity'), weight: mine('weight'), price: mine('price'), base: now };
+  const again = draft.ticked && draft.base.version !== null && row.saved === null;
+  return { ticked: draft.ticked, quantity: mine('quantity'), weight: mine('weight'), price: mine('price'), base: now, again };
 }
 
 /** The same price, however it is written: "1,200" is 1200. */
@@ -122,6 +125,11 @@ export function movedOn(draft: RowDraft, row: TableRow): boolean {
 
 export const priceChanged = (draft: RowDraft): boolean => draft.ticked && !samePrice(draft.price, draft.base.price);
 
+/** Stock, a weight or a price typed for counted stock, on a product that is now one-off pieces. */
+export const typedForCounted = (draft: RowDraft, product: PageProduct): boolean =>
+  product.tracking === 'piece' &&
+  (draft.quantity.trim() !== draft.base.quantity || draft.weight.trim() !== draft.base.weight || !samePrice(draft.price, draft.base.price));
+
 export interface Takes {
   weights: boolean;
   quantities: boolean;
@@ -153,6 +161,7 @@ export function sentRow(row: TableRow, draft: RowDraft, takes: Takes): { row: St
   }
 
   const stock: StockTableRow = { sizeValueId, ticked: true, quantity, weightCentigrams, expectedVersion };
+  if (expectedVersion !== null && weightCentigrams !== (row.saved?.weightCentigrams ?? null)) stock.seenPriceVersion = draft.base.priceVersion;
   // A new weight clears the saved price on the server, so the one in the box goes with it.
   const reweighed = takes.weights && weightCentigrams !== (row.saved?.weightCentigrams ?? null) && Boolean(row.saved?.price);
   if (!takes.prices || (!reweighed && !priceChanged(draft))) return { row: stock };

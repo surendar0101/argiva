@@ -158,7 +158,7 @@ describe('openAdminSave', () => {
   it('asks for the save’s own permission and returns the viewer', async () => {
     guard.requireAdmin.mockResolvedValue(viewer);
     await expect(openAdminSave('products.edit')).resolves.toEqual({ allowed: true, viewer });
-    expect(guard.requireAdmin).toHaveBeenCalledWith('products.edit', { keepDeadCookie: true });
+    expect(guard.requireAdmin).toHaveBeenCalledWith('products.edit', { cookieOnlyWhenSignedIn: true });
   });
 
   it('answers that the sign-in ended, without a redirect', async () => {

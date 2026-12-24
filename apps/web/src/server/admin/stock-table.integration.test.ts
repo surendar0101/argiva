@@ -489,3 +489,57 @@ describe('a value that cannot be compared', () => {
     expect(await save(f.owner, product.id, sent)).toMatchObject({ ok: false, reason: 'invalid_details' });
   });
 });
+
+describe('a new weight sent after the price was changed meanwhile', () => {
+  const STALE = 'This was changed after you opened it. Nothing was saved. Reload the page and try again.';
+  /** 5 g and no price when the page was opened; a colleague has set a price since. */
+  const pricedSince = () =>
+    f.withSize(f.calculator({ tracking: 'count' }), {
+      ...priceColumns,
+      pricedBy: f.owner.id,
+      pricedAt: new Date(),
+      priceVersion: 2,
+      weightCentigrams: 500,
+    });
+  const weigh = (over: Partial<StockTableRow> = {}) => row(null, { expectedVersion: 1, weightCentigrams: 700, ...over });
+
+  it.each(['owner', 'manager', 'editor'] as const)('refuses the row of an %s who saw the older price, with no amount in the answer', async (who) => {
+    const { product, size } = await pricedSince();
+    const result = ok(await save(f[who], product.id, [weigh({ seenPriceVersion: 1 })]));
+    expect(result).toEqual({ ok: true, version: 1, rows: [{ sizeValueId: null, ok: false, message: STALE }] });
+    expect(await f.size(size.id)).toEqual(size);
+  });
+
+  it('refuses a new weight that says nothing of the price it was typed against', async () => {
+    const { product, size } = await pricedSince();
+    const result = ok(await save(f.owner, product.id, [weigh()]));
+    expect(result.rows[0]).toEqual({ sizeValueId: null, ok: false, message: STALE });
+    expect(await f.size(size.id)).toEqual(size);
+  });
+
+  it('saves the new weight of a person who saw the price as it is, and answers a repeat the same way', async () => {
+    const { product, size } = await f.withSize(f.calculator({ tracking: 'count' }), { priceVersion: 2, weightCentigrams: 500 });
+    const token = randomUUID();
+    const rows = [weigh({ seenPriceVersion: 2 })];
+    const first = ok(await save(f.editor, product.id, rows, { token }));
+    expect(first.rows).toEqual([{ sizeValueId: null, ok: true }]);
+    expect(ok(await save(f.editor, product.id, rows, { token }))).toEqual(first);
+    expect(await f.size(size.id)).toMatchObject({ weightCentigrams: 700 });
+  });
+
+  it('does not ask for it where the weight is left as it was', async () => {
+    const { product, size } = await pricedSince();
+    const result = ok(await save(f.editor, product.id, [weigh({ quantity: 3, weightCentigrams: 500 })]));
+    expect(result.rows[0]).toEqual({ sizeValueId: null, ok: true });
+    expect(await f.size(size.id)).toMatchObject({ quantity: 3, weightCentigrams: 500 });
+  });
+
+  it.each(['2', 1.5, null, {}])('cannot read the seen price version %j', async (seenPriceVersion) => {
+    const { product, size } = await pricedSince();
+    expect(await save(f.owner, product.id, [weigh({ seenPriceVersion: seenPriceVersion as number })])).toMatchObject({
+      ok: false,
+      reason: 'invalid_sizes',
+    });
+    expect(await f.size(size.id)).toEqual(size);
+  });
+});

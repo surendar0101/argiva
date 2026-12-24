@@ -11,13 +11,14 @@ import { saveStockTable, type SaveStockTableInput, type StockTableRow } from '..
 /** Only the fields a row has. What is not a row is left for the service to refuse. */
 function rowOf(row: StockTableRow): StockTableRow {
   if (!row || typeof row !== 'object') return row;
-  const { sizeValueId, ticked, quantity, weightCentigrams, expectedVersion, price } = row;
+  const { sizeValueId, ticked, quantity, weightCentigrams, expectedVersion, seenPriceVersion, price } = row;
   return {
     sizeValueId,
     ticked,
     quantity,
     weightCentigrams,
     expectedVersion,
+    ...(seenPriceVersion === undefined ? {} : { seenPriceVersion }),
     ...(price === undefined ? {} : { price: price && { paise: price.paise, expectedVersion: price.expectedVersion } }),
   };
 }

@@ -14,8 +14,6 @@ import {
   readPieceWeightForm,
   readPiecesForm,
   readPriceForm,
-  readQuantityForm,
-  readSizesForm,
 } from '../../../../lib/product-form';
 import { PIECE_STATE_LABELS } from '../../../../lib/product-labels';
 import type { Viewer } from '../../../../server/auth/guard';
@@ -25,7 +23,6 @@ import { addPieces, movePiece, updatePiece } from '../../../../server/admin/piec
 import { savePrice } from '../../../../server/admin/prices';
 import { getProduct } from '../../../../server/admin/product-reads';
 import { archiveProduct, copyProduct, createProduct, restoreProduct, suggestProductCode, undoArchive, updateProduct } from '../../../../server/admin/products';
-import { saveSizes, setQuantity } from '../../../../server/admin/stock';
 
 /*
  * Every action asks the guard first, and each service checks the role again. A refusal never redraws
@@ -95,24 +92,6 @@ export async function saveChargesAction(data: FormData): Promise<PricingFormStat
     const result = await updateProduct(viewer, { ...current.product, lineOverrides: read.input, expectedVersion: version(data) });
     if (!result.ok) return refusedAt(result);
     return saved('Charges saved. Saved prices do not change by themselves.');
-  });
-}
-
-export async function saveSizesAction(data: FormData): Promise<PricingFormState> {
-  return gated('products.edit', async (viewer): Promise<PricingFormState> => {
-    const read = readSizesForm(data);
-    if (!read.ok) return unreadAnswer(read);
-    const result = await saveSizes(viewer, read.input);
-    return result.ok ? saved('Sizes saved.') : refusedAt(result);
-  });
-}
-
-export async function setQuantityAction(data: FormData): Promise<PricingFormState> {
-  return gated('stock.edit', async (viewer): Promise<PricingFormState> => {
-    const read = readQuantityForm(data);
-    if (!read.ok) return unreadAnswer(read);
-    const result = await setQuantity(viewer, read.input);
-    return result.ok ? saved('Quantity saved.') : refusedAt(result, { invalid_quantity: 'quantity' });
   });
 }
 

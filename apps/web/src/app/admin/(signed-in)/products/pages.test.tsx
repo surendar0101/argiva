@@ -53,8 +53,6 @@ vi.mock('./actions', () => ({
   addPiecesAction: vi.fn(),
   movePieceAction: vi.fn(),
   savePieceWeightAction: vi.fn(),
-  saveSizesAction: vi.fn(),
-  setQuantityAction: vi.fn(),
   saveChargesAction: vi.fn(),
   savePieceChargesAction: vi.fn(),
   savePriceAction: vi.fn(),

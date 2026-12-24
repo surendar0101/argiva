@@ -374,3 +374,132 @@ describe('leaving a one-off product', () => {
     expect(screen.getByRole('dialog', { name: '1 change not saved' })).toBeInTheDocument();
   });
 });
+
+const calculated = { method: 'calculator' as const, sizes: [size('12', { quantity: 2, weightCentigrams: 500, priceVersion: 3 })] };
+const sentRows = (run: ReturnType<typeof page>) => run.saveTable.mock.calls[0]![0].rows;
+
+describe('the price version that goes with a new weight', () => {
+  it.each(['owner', 'manager', 'catalog_editor'] as const)('is sent by an %s with a new weight on a size that is made', async (role) => {
+    const run = page({ role, over: calculated });
+    await run.settle();
+    type('Weight of size 12 in grams', '7');
+    await press('Save 1 size');
+    await run.settle();
+    expect(sentRows(run)[0]).toMatchObject({ weightCentigrams: 700, seenPriceVersion: 3 });
+    expect(sentRows(run)[0]).not.toHaveProperty('price');
+  });
+
+  it('is the one seen when the typing began, kept until Keep mine', async () => {
+    const run = page({ over: calculated });
+    await run.settle();
+    type('Weight of size 12 in grams', '7');
+    run.redraw({ sizes: [size('12', { quantity: 2, weightCentigrams: 500, priceVersion: 4, price: price(130000) })] });
+    await run.settle();
+    await press('Keep mine for size 12');
+    await press('Save 1 size');
+    await run.settle();
+    expect(sentRows(run)[0]).toMatchObject({ weightCentigrams: 700, seenPriceVersion: 4 });
+  });
+
+  it('is not sent with stock alone, nor for a size being made', async () => {
+    const run = page({ over: calculated });
+    await run.settle();
+    type('How many of size 12', '9');
+    fireEvent.click(box('Make size 14'));
+    type('Weight of size 14 in grams', '7');
+    await press('Save 2 sizes');
+    await run.settle();
+    for (const row of sentRows(run)) expect(row).not.toHaveProperty('seenPriceVersion');
+  });
+});
+
+describe('a typed weight whose box has since been locked', () => {
+  const LIVE = 'The weight you typed was not kept: this product is live now, so only the Owner or a Manager can change it.';
+  const PRICED = 'The weight you typed was not kept: this size has a price now, so only the Owner can change it.';
+  const colleaguePriced = { sizes: [size('12', { quantity: 2, weightCentigrams: 500, priceVersion: 4, price: price(130000) })] };
+
+  it('is let go with its reason when the product goes live for an Editor, and the stock is saved', async () => {
+    const run = page({ role: 'catalog_editor', over: calculated });
+    await run.settle();
+    type('Weight of size 12 in grams', '7');
+    type('How many of size 12', '9');
+    run.redraw({ state: 'published' });
+    await run.settle();
+    expect(box('Weight of size 12 in grams')).toBeDisabled();
+    expect(box('Weight of size 12 in grams').value).toBe('5');
+    expect(box('How many of size 12').value).toBe('9');
+    expect(screen.getAllByText(LIVE)).toHaveLength(1);
+    await press('Save 1 size');
+    await run.settle();
+    expect(sentRows(run)).toEqual([{ sizeValueId: 'v12', ticked: true, quantity: 9, weightCentigrams: 500, expectedVersion: 1 }]);
+    expect(screen.queryByText(LIVE)).not.toBeInTheDocument();
+  });
+
+  it('leaves nothing unsaved where the weight was all that was typed, and still says why', async () => {
+    const run = page({ role: 'manager', over: calculated });
+    await run.settle();
+    type('Weight of size 12 in grams', '7');
+    run.redraw(colleaguePriced);
+    await run.settle();
+    expect(screen.getByText(PRICED)).toBeInTheDocument();
+    expect(box('Weight of size 12 in grams').value).toBe('5');
+    expect(screen.queryByText('1 row changed')).not.toBeInTheDocument();
+    expect(screen.queryByText(/changed since you started/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the typed price of a Manager, who can Keep mine and save it', async () => {
+    const run = page({ role: 'manager', over: calculated });
+    await run.settle();
+    type('Weight of size 12 in grams', '7');
+    type('Price of size 12', '1400');
+    run.redraw(colleaguePriced);
+    await run.settle();
+    await press('Keep mine for size 12');
+    expect(box('Weight of size 12 in grams').value).toBe('5');
+    expect(screen.getByText(PRICED)).toBeInTheDocument();
+    await press('Save stock and send 1 price');
+    await run.settle();
+    expect(sentRows(run)[0]).toMatchObject({ weightCentigrams: 500, price: { paise: 140000, expectedVersion: 4 } });
+    expect(sentRows(run)[0]).not.toHaveProperty('seenPriceVersion');
+  });
+});
+
+describe('typing for counted stock after the product became one-off pieces', () => {
+  it('is listed as not saved and is not sent', async () => {
+    const run = page();
+    await run.settle();
+    type('How many of size 12', '9');
+    type('Price of size 12', '1300');
+    run.redraw({ tracking: 'piece' });
+    await run.settle();
+    const left = screen.getByRole('group', { name: 'Not saved' });
+    expect(within(left).getByText('12: how many 9, price 1300', { exact: false })).toBeInTheDocument();
+    expect(screen.queryByText('1 row changed')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save sizes' }));
+    await run.settle();
+    expect(run.saveTable).not.toHaveBeenCalled();
+    expect(screen.queryByText(/^Saved/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Keep mine on a size someone else removed', () => {
+  const AGAIN = 'Someone else removed this size. Saving adds it again.';
+
+  it('says that saving adds it again', async () => {
+    const run = page();
+    await run.settle();
+    type('How many of size 12', '9');
+    run.redraw({ sizes: [] });
+    await run.settle();
+    expect(screen.queryByText(AGAIN)).not.toBeInTheDocument();
+    await press('Keep mine for size 12');
+    expect(screen.getByText(AGAIN)).toBeInTheDocument();
+  });
+
+  it('says nothing of the kind for a size being made', async () => {
+    const run = page();
+    await run.settle();
+    fireEvent.click(box('Make size 14'));
+    expect(screen.queryByText(AGAIN)).not.toBeInTheDocument();
+  });
+});

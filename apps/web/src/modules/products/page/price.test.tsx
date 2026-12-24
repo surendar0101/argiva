@@ -110,6 +110,24 @@ describe('prices of one-off pieces', () => {
   });
 });
 
+describe('Save prices in the leaving sheet, where a waiting request is withdrawn', () => {
+  it('stays on the page, so that it is read', async () => {
+    const run = page({ role: 'manager' });
+    run.savePrice.mockResolvedValueOnce({ status: 'saved', message: WITHDRAWN_MESSAGE });
+    await run.settle();
+    type('Price of K-1-1', '500');
+    const link = screen.getByRole('link', { name: 'Back to products' });
+    const followed = vi.fn((event: Event) => event.preventDefault());
+    link.addEventListener('click', followed);
+    fireEvent.click(link);
+    press('Save prices');
+    await run.settle();
+    expect(followed).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText(`K-1-1: ${WITHDRAWN_MESSAGE}`)).toBeInTheDocument();
+  });
+});
+
 describe('adding pieces', () => {
   it('reads the weights back and adds them with one button', async () => {
     const run = page();

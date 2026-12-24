@@ -50,6 +50,11 @@ export interface StockTableRow {
   weightCentigrams: number | null;
   /** The size's `version` as the person saw it; null for a size that was not ticked. */
   expectedVersion: number | null;
+  /**
+   * The size's `priceVersion` as the person saw it, sent with a new weight on a size that is made. A
+   * calculator product's new weight clears the price, so it must not clear one they never saw.
+   */
+  seenPriceVersion?: number | undefined;
   /** Left out to leave the price alone. */
   price?: {
     paise: number;
@@ -82,10 +87,11 @@ function readRows(input: unknown): StockTableRow[] | null {
   const rows: StockTableRow[] = [];
   for (const sent of input) {
     if (!sent || typeof sent !== 'object') return null;
-    const { sizeValueId, ticked, quantity, weightCentigrams, expectedVersion, price } = sent as StockTableRow;
+    const { sizeValueId, ticked, quantity, weightCentigrams, expectedVersion, seenPriceVersion, price } = sent as StockTableRow;
     if (sizeValueId !== null && !isId(sizeValueId)) return null;
     if (typeof ticked !== 'boolean') return null;
     if (expectedVersion !== null && !Number.isSafeInteger(expectedVersion)) return null;
+    if (seenPriceVersion !== undefined && !Number.isSafeInteger(seenPriceVersion)) return null;
     if (price !== undefined && (!price || typeof price !== 'object' || !Number.isSafeInteger(price.expectedVersion))) return null;
     rows.push({
       sizeValueId: sizeValueId?.toLowerCase() ?? null,
@@ -93,6 +99,7 @@ function readRows(input: unknown): StockTableRow[] | null {
       quantity,
       weightCentigrams: weightCentigrams ?? null,
       expectedVersion,
+      ...(seenPriceVersion === undefined ? {} : { seenPriceVersion }),
       ...(price ? { price: { paise: price.paise, expectedVersion: price.expectedVersion } } : {}),
     });
   }
@@ -119,8 +126,12 @@ async function saveRowStock(tx: AuditTransaction, actor: Actor, product: Row, ro
     weight = row.weightCentigrams;
   }
   // A new weight clears the price worked out from the old one (`changeSizes`). Where the price has
-  // changed since the person looked, the whole row is refused, so that nobody's newer price goes.
-  if (current && price && weight !== current.weightCentigrams && price.expectedVersion !== current.priceVersion) stop('stale');
+  // changed since the person looked, or a calculator product's row does not say what they saw, the
+  // whole row is refused, so that nobody's newer price goes.
+  if (current && ticked && weight !== current.weightCentigrams) {
+    const seen = [row.seenPriceVersion, price?.expectedVersion].filter((version) => version !== undefined);
+    if (seen.some((version) => version !== current.priceVersion) || (!seen.length && product.method === 'calculator')) stop('stale');
+  }
   const others: TickedSizes = existing
     .filter((size) => size.sizeValueId !== sizeValueId)
     .map((size) => ({ sizeValueId: size.sizeValueId, weightCentigrams: size.weightCentigrams }));

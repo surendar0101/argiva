@@ -11,7 +11,7 @@ import type { PageProduct } from './page-product';
 import styles from './page.module.css';
 import { weightLocked, type TypedWeight } from './piece-table';
 import { targetsOf } from './price';
-import { tableRows, type RowDraft } from './rows';
+import { tableRows, typedForCounted, type RowDraft } from './rows';
 
 interface Left {
   key: string;
@@ -28,8 +28,8 @@ function leftOver(key: string, draft: Draft, desk: ProductDesk, product: PagePro
   const stock = !archived && can(desk.role, 'stock.edit');
   if (kind === 'size') {
     const row = tableRows(product, choices).find((one) => one.key === id);
-    if (row && !archived) return null;
     const data = draft.data as RowDraft;
+    if (row && !archived && !typedForCounted(data, product)) return null;
     const typed = [
       data.quantity === data.base.quantity ? '' : `how many ${data.quantity}`,
       data.weight === data.base.weight ? '' : `weight ${data.weight}`,

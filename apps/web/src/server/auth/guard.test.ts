@@ -395,6 +395,36 @@ describe('a save that must keep what was typed', () => {
     expect(next.set).toHaveBeenCalledWith('better-auth.session_token', 'x', expect.objectContaining({ maxAge: 1800 }));
   });
 
+  /** An Editor's row as it is at each step short of being let in, and the step's name. */
+  const held = [
+    ['the code step', { authenticatorEnrolled: true, mfaVerifiedAt: null }],
+    ['a password change', { mustChangePassword: true }],
+    ['a deactivated person', { active: false }],
+    ['the authenticator set-up', { role: 'owner', authenticatorEnrolled: false }],
+  ] as const;
+
+  it.each(held)('passes no cookie on at all to someone held at %s', async (_, over) => {
+    for (const cookie of [REFRESH, REMOVAL]) {
+      database.rows = [{ ...editorRow(), ...over }];
+      session(cookie, 'token');
+      await expect(openAdminSave('products.edit')).resolves.toMatchObject({ allowed: false, answer: { status: 'signed_out' } });
+    }
+    expect(next.set).not.toHaveBeenCalled();
+  });
+
+  it.each(held)('still passes it on from every other page to someone held at %s', async (_, over) => {
+    database.rows = [{ ...editorRow(), ...over }];
+    session(REFRESH, 'token');
+    await expect(openAdminAction('products.edit')).rejects.toThrow('REDIRECT');
+    expect(next.set).toHaveBeenCalledWith('better-auth.session_token', 'x', expect.objectContaining({ maxAge: 1800 }));
+  });
+
+  it('passes the refreshed cookie on to someone signed in whose role may not', async () => {
+    session(REFRESH, 'token');
+    await expect(openAdminSave('staff.manage')).resolves.toMatchObject({ allowed: false, answer: { status: 'refused' } });
+    expect(next.set).toHaveBeenCalledWith('better-auth.session_token', 'x', expect.objectContaining({ maxAge: 1800 }));
+  });
+
   it('leaves every other action and page removing a dead cookie', async () => {
     session(REMOVAL, null);
     await expect(openAdminAction('products.edit')).rejects.toThrow('REDIRECT /admin/sign-in');

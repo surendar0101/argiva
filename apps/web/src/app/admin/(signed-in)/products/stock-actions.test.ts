@@ -25,7 +25,8 @@ vi.mock('../../../../server/admin/stock-table', () => ({ saveStockTable: m.saveS
 
 const viewer = { id: 'u1', name: 'Asha', email: 'asha@example.test', role: 'owner' as const };
 const row = { sizeValueId: 's', ticked: true, quantity: 2, weightCentigrams: null, expectedVersion: 1 };
-const input = { person: 'u1', productId: 'p1', expectedVersion: 2, token: 't', rows: [row, { ...row, price: { paise: 100, expectedVersion: 3 } }] };
+const reweighed = { ...row, seenPriceVersion: 4 };
+const input = { person: 'u1', productId: 'p1', expectedVersion: 2, token: 't', rows: [row, { ...row, price: { paise: 100, expectedVersion: 3 } }, reweighed] };
 
 const service = Object.fromEntries(Object.entries(input).filter(([key]) => key !== 'person'));
 
@@ -45,7 +46,7 @@ describe('saveStockTableAction', () => {
   it('asks the guard first and saves nothing when the role does not allow it', async () => {
     m.requireAdmin.mockRejectedValue(new AdminAccessError('forbidden'));
     expect(await saveStockTableAction(input)).toEqual({ ok: false, reason: 'forbidden', message: 'Your role does not allow this.' });
-    expect(m.requireAdmin).toHaveBeenCalledWith('stock.edit', { keepDeadCookie: true });
+    expect(m.requireAdmin).toHaveBeenCalledWith('stock.edit', { cookieOnlyWhenSignedIn: true });
     nothingSaved();
   });
 
@@ -79,7 +80,7 @@ describe('saveStockTableAction', () => {
     const sent = {
       ...input,
       extra: 1,
-      rows: [{ ...row, extra: 1 }, { ...row, price: { paise: 100, expectedVersion: 3, extra: 1 } }],
+      rows: [{ ...row, extra: 1 }, { ...row, price: { paise: 100, expectedVersion: 3, extra: 1 } }, { ...reweighed, extra: 1 }],
     };
     expect(await saveStockTableAction(sent)).toEqual({ ok: true, version: 3, rows: [] });
     expect(m.saveStockTable).toHaveBeenCalledWith(viewer, service);

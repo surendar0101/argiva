@@ -160,7 +160,8 @@ function PiecePrices({ desk, product, suggested }: { desk: ProductDesk; product:
       }
       setProblems({ ...found });
       say();
-      return !left();
+      // What the server said of a price is read before the page is left.
+      return !left() && !told.length;
     } catch (error) {
       if (isRedirect(error)) throw error;
       setProblems({ ...found });

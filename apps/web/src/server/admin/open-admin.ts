@@ -97,12 +97,13 @@ export type AdminSaveGate =
 /**
  * For a save made while the person types: a redirect would throw away what is on the screen, so an
  * ended sign-in is answered, and so is one still waiting for its code or a password change: signing
- * in is what mends it. The checks are those of `openAdminAction`. Signed out, the dead cookie stays:
- * removing it in a server action makes Next draw the page again, which then sends the person away.
+ * in is what mends it. The checks are those of `openAdminAction`. Until they are fully signed in no
+ * cookie is set or removed: either one in a server action makes Next draw the page again, which then
+ * sends the person away.
  */
 export async function openAdminSave(action: AdminAction): Promise<AdminSaveGate> {
   try {
-    return { allowed: true, viewer: await requireAdmin(action, { keepDeadCookie: true }) };
+    return { allowed: true, viewer: await requireAdmin(action, { cookieOnlyWhenSignedIn: true }) };
   } catch (error) {
     if (!(error instanceof AdminAccessError)) throw error;
     if (error.outcome !== 'forbidden') return { allowed: false, answer: { status: 'signed_out' } };
