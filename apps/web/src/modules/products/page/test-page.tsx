@@ -21,11 +21,12 @@ export interface Given {
   role?: Role;
   over?: Partial<ProductView>;
   piece?: string;
+  suggested?: Record<string, number>;
   /** A change already kept on the device when the page opens. */
   kept?: KeptChange;
 }
 
-export function setup({ role = 'owner', over = {}, piece, kept }: Given = {}) {
+export function setup({ role = 'owner', over = {}, piece, kept, suggested }: Given = {}) {
   const clock = madeUpClock();
   const db = fakeIndexedDb();
   if (kept) void createKeptStore({ factory: db.factory, person: 'u1' }).put(kept);
@@ -34,6 +35,12 @@ export function setup({ role = 'owner', over = {}, piece, kept }: Given = {}) {
   const server = fakeServer();
   const act_ = vi.fn(() => Promise.resolve({ status: 'saved', message: 'ok' } as const));
   const saveSetup = vi.fn<ProductDesk['saveSetup']>(() => Promise.resolve({ status: 'saved', version: 9 }));
+  const saveTable = vi.fn<ProductDesk['saveTable']>((input) =>
+    Promise.resolve({ ok: true, version: 2, rows: input.rows.map((row) => ({ sizeValueId: row.sizeValueId, ok: true })) }),
+  );
+  const mayStillSave = vi.fn<ProductDesk['mayStillSave']>(() => Promise.resolve(null));
+  const savePrice = vi.fn<ProductDesk['savePrice']>(() => Promise.resolve({ status: 'saved', message: 'ok' }));
+  const addPieces = vi.fn<ProductDesk['addPieces']>(() => Promise.resolve({ status: 'saved', message: 'Added 2 pieces.' }));
   let tokens = 0;
   const desk: ProductDesk = {
     space: 'real',
@@ -52,9 +59,12 @@ export function setup({ role = 'owner', over = {}, piece, kept }: Given = {}) {
     }),
     saveField: server.send,
     saveSetup,
-    addPieces: act_,
+    saveTable,
+    mayStillSave,
+    saveWeight: act_,
+    addPieces,
     movePiece: act_,
-    savePrice: act_,
+    savePrice,
     saveOffer: act_,
     publish: act_,
     unpublish: act_,
@@ -66,7 +76,14 @@ export function setup({ role = 'owner', over = {}, piece, kept }: Given = {}) {
   };
   const full = { ...view, ...over };
   const page = (next: ProductView = full) => (
-    <ProductPage desk={desk} product={toPageProduct(next, role)} values={fieldValues(next)} choices={loaded} openedPiece={piece} />
+    <ProductPage
+      desk={desk}
+      product={toPageProduct(next, role)}
+      values={fieldValues(next)}
+      choices={loaded}
+      openedPiece={piece}
+      suggested={suggested}
+    />
   );
   const drawn = render(page());
   const settle = () => act(() => clock.settle());
@@ -78,6 +95,10 @@ export function setup({ role = 'owner', over = {}, piece, kept }: Given = {}) {
     identity,
     server,
     saveSetup,
+    saveTable,
+    mayStillSave,
+    savePrice,
+    addPieces,
     settle,
     advance: (ms: number) => act(() => clock.advance(ms)),
     answer: (given = saved(3)) =>
@@ -93,5 +114,6 @@ export function setup({ role = 'owner', over = {}, piece, kept }: Given = {}) {
 export const control = (label: string) => screen.getByLabelText(label, { selector: 'input, select, textarea' });
 export const type = (label: string, value: string) => fireEvent.change(control(label), { target: { value } });
 export const blur = (label: string) => fireEvent.blur(control(label));
-export const status = () => screen.getByRole('status');
+/** The header's words. Buttons elsewhere on the page answer through status lines of their own. */
+export const status = () => screen.getByTestId('save-status');
 export const openMore = () => fireEvent.click(screen.getByText('More details', { selector: 'summary h2' }));

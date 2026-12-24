@@ -72,7 +72,7 @@ export function AddPiecesForm({ action, product }: { action: FormAction; product
 }
 
 /** What this person may do with a piece as it is now. */
-export function PieceMoves({ action, piece, role }: { action: FormAction; piece: ProductPieceView; role: string }) {
+export function PieceMoves({ action, piece, role }: { action: FormAction; piece: Pick<ProductPieceView, 'id' | 'code' | 'state' | 'version'>; role: string }) {
   const { id, code, state, version } = piece;
   const buttons: ActionButton[] = (
     [
@@ -86,7 +86,7 @@ export function PieceMoves({ action, piece, role }: { action: FormAction; piece:
   return <ActionButtons buttons={buttons} />;
 }
 
-export function PieceWeightForm({ action, piece, calculator }: { action: FormAction; piece: ProductPieceView; calculator: boolean }) {
+export function PieceWeightForm({ action, piece, calculator }: { action: FormAction; piece: Pick<ProductPieceView, 'id' | 'code' | 'version' | 'weightCentigrams'>; calculator: boolean }) {
   return (
     <StepForm action={action} submitLabel={`Save weight of ${piece.code}`}>
       <input type="hidden" name="pieceId" value={piece.id} />

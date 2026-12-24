@@ -1,0 +1,65 @@
+/**
+ * What is typed on the page and saved only by a button: table rows, prices, new pieces. It is kept
+ * above the sections and above the saving engine, so that a redraw loses nothing, and so that
+ * leaving the page can ask.
+ */
+import { createContext, useContext, useState, useSyncExternalStore } from 'react';
+
+export interface Draft {
+  /** What this adds to "2 rows not saved" and "2 prices not saved". */
+  rows: number;
+  prices: number;
+  data: unknown;
+}
+
+/** Saves one section; true when nothing of it is left unsaved. */
+export type SectionSave = () => Promise<boolean>;
+
+export function createDrafts() {
+  let drafts: ReadonlyMap<string, Draft> = new Map();
+  const listeners = new Set<() => void>();
+  const savers = new Map<string, SectionSave>();
+  return {
+    all: () => drafts,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    set: (key: string, draft: Draft | null) => {
+      if (!draft && !drafts.has(key)) return;
+      const next = new Map(drafts);
+      if (draft) next.set(key, draft);
+      else next.delete(key);
+      drafts = next;
+      for (const listener of listeners) listener();
+    },
+    count: () => {
+      let rows = 0;
+      let prices = 0;
+      for (const draft of drafts.values()) {
+        rows += draft.rows;
+        prices += draft.prices;
+      }
+      return { rows, prices, any: drafts.size > 0 };
+    },
+    savers,
+    /** Saves every section that has something to save. */
+    saveAll: async (): Promise<boolean> => {
+      let done = true;
+      for (const save of [...savers.values()]) done = (await save()) && done;
+      return done && drafts.size === 0;
+    },
+  };
+}
+
+export type Drafts = ReturnType<typeof createDrafts>;
+
+export const DraftsContext = createContext<Drafts | null>(null);
+
+export function useDrafts() {
+  const given = useContext(DraftsContext);
+  const [own] = useState(createDrafts);
+  const drafts = given ?? own;
+  const all = useSyncExternalStore(drafts.subscribe, drafts.all, drafts.all);
+  return { drafts, all };
+}

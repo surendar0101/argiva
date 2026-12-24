@@ -220,7 +220,7 @@ describe('product pages', () => {
   it('shows the product on one page, linking to the steps that are still their own', async () => {
     render(await DetailsPage(at));
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
-    for (const step of ['photos', 'sizes', 'price', 'check']) expect(hrefs).toContain(`/admin/products/p1/${step}`);
+    for (const step of ['photos', 'check']) expect(hrefs).toContain(`/admin/products/p1/${step}`);
     expect(screen.getByRole('option', { name: 'Hand-made: 80% oxidised' })).toBeInTheDocument();
   });
 
@@ -231,7 +231,8 @@ describe('product pages', () => {
     as(role);
     found({ state });
     render(await DetailsPage(at));
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    // Stock stays in reach on a live product; the details are read, not typed.
+    expect(screen.queryAllByRole('textbox').filter((box) => !box.closest('#section-sizes'))).toEqual([]);
     expect(screen.getByText(`Hand-made (${generateCompositionLabel(silver)})`)).toBeInTheDocument();
   });
 

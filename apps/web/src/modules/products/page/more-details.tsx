@@ -1,4 +1,6 @@
 /** More details: what a product may hold besides what publishing needs. Closed until asked for. */
+import Link from 'next/link';
+import { LinkPending } from '../../../components/admin/frame/waiting';
 import { useEffect, useState } from 'react';
 import type { ShownFields } from '@argiva/db';
 import type { ProductChoices } from '../../../components/admin/products/choices';
@@ -222,6 +224,14 @@ export function MoreDetails({
             <Shown product={product} choices={choices} />
           </>
         )}
+        {product.prices ? (
+          <p className={styles.stepLink}>
+            <Link href={`/admin/products/${product.id}/price`} className={styles.button}>
+              Offers and charges
+              <LinkPending />
+            </Link>
+          </p>
+        ) : null}
       </details>
     </section>
   );

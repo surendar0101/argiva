@@ -1,0 +1,132 @@
+/**
+ * The size table's rows: what is saved, what is typed over it, and what one Save sends. No React.
+ */
+import type { ProductChoices } from '../../../components/admin/products/choices';
+import { MAX_AMOUNT_PAISE, MAX_QUANTITY, MAX_WEIGHT_CENTIGRAMS } from '../../../lib/pricing-limits';
+import { sizeName } from '../../../lib/product-labels';
+import { formatRupees, parseRupees, parseWeight, rupeesText, weightText } from '../../../lib/rupees';
+import type { StockTableRow } from '../../../server/admin/stock-table';
+import type { PagePrice, PageProduct, PageSize } from './page-product';
+
+export interface RowValues {
+  ticked: boolean;
+  quantity: string;
+  weight: string;
+  price: string;
+}
+
+/** What the person started typing over. */
+export interface RowBase extends RowValues {
+  version: number | null;
+  priceVersion: number;
+}
+
+export interface RowDraft extends RowValues {
+  base: RowBase;
+  /** The stock of this row was saved and its price refused. */
+  partly?: boolean;
+}
+
+export interface TableRow {
+  key: string;
+  sizeValueId: string | null;
+  name: string;
+  saved: PageSize | null;
+}
+
+export const priceTyped = (price: PagePrice | null): string => (price ? rupeesText(price.beforeGstPaise) : '');
+
+/** Every size the product has or could have, in the list's order. */
+export function tableRows(product: PageProduct, choices: ProductChoices | null): TableRow[] {
+  const saved = new Map(product.sizes.map((size) => [size.sizeValueId, size]));
+  const list = choices?.sizeLists.find((one) => one.id === product.sizeListId);
+  const offered = list
+    ? list.values.filter((value) => !value.retired || saved.has(value.id)).map((value) => ({ id: value.id, label: value.label }))
+    : product.sizeListId
+      ? product.sizes.map((size) => ({ id: size.sizeValueId, label: size.label }))
+      : [{ id: null, label: null }];
+  return offered.map(({ id, label }) => ({ key: id ?? 'one', sizeValueId: id, name: sizeName(label), saved: saved.get(id) ?? null }));
+}
+
+export function savedBase(row: TableRow): RowBase {
+  const size = row.saved;
+  return {
+    ticked: size !== null,
+    quantity: String(size?.quantity ?? 0),
+    weight: size?.weightCentigrams == null ? '' : weightText(size.weightCentigrams),
+    price: priceTyped(size?.price ?? null),
+    version: size?.version ?? null,
+    priceVersion: size?.priceVersion ?? 1,
+  };
+}
+
+/** The draft as it stands against what is saved now. A row saved in part builds on what was saved. */
+export function settled(draft: RowDraft, row: TableRow): RowDraft {
+  if (!draft.partly || draft.base.version === (row.saved?.version ?? null)) return draft;
+  const now = savedBase(row);
+  const priceVersion = draft.base.version === null ? now.priceVersion : draft.base.priceVersion;
+  return { ...draft, base: { ...now, price: draft.base.version === null ? now.price : draft.base.price, priceVersion } };
+}
+
+const same = (a: RowValues, b: RowValues) =>
+  a.ticked === b.ticked && (!a.ticked || (a.quantity.trim() === b.quantity && a.weight.trim() === b.weight && a.price.trim() === b.price));
+
+export const untouched = (draft: RowDraft): boolean => same(draft, draft.base);
+/** What is typed is what is saved now: there is nothing left to send. */
+export const alreadySaved = (draft: RowDraft, row: TableRow): boolean => same(draft, savedBase(row));
+
+/** Someone else changed this row, or its price, since the typing began. */
+export function movedOn(draft: RowDraft, row: TableRow): boolean {
+  if (draft.base.version !== (row.saved?.version ?? null)) return true;
+  return draft.price.trim() !== draft.base.price && draft.base.version !== null && draft.base.priceVersion !== row.saved?.priceVersion;
+}
+
+export const priceChanged = (draft: RowDraft): boolean => draft.ticked && draft.price.trim() !== draft.base.price;
+
+export interface Takes {
+  weights: boolean;
+  quantities: boolean;
+  prices: boolean;
+}
+
+/** The row to send, or why it cannot be sent. */
+export function sentRow(row: TableRow, draft: RowDraft, takes: Takes): { row: StockTableRow } | { problem: string } {
+  const sizeValueId = row.sizeValueId;
+  const expectedVersion = draft.base.version;
+  if (!draft.ticked) return { row: { sizeValueId, ticked: false, quantity: 0, weightCentigrams: null, expectedVersion } };
+
+  let quantity = row.saved?.quantity ?? 0;
+  if (takes.quantities) {
+    const typed = draft.quantity.trim();
+    quantity = /^\d+$/.test(typed) ? Number(typed) : -1;
+    if (quantity < 0 || quantity > MAX_QUANTITY) return { problem: `Enter a whole number from 0 to ${MAX_QUANTITY}.` };
+  }
+
+  let weightCentigrams = row.saved?.weightCentigrams ?? null;
+  if (takes.weights && draft.weight.trim() !== draft.base.weight) {
+    const typed = draft.weight.trim();
+    const parsed = typed ? parseWeight(typed) : null;
+    if (parsed && !parsed.ok) return { problem: parsed.message };
+    if (parsed && (parsed.centigrams < 1 || parsed.centigrams > MAX_WEIGHT_CENTIGRAMS)) {
+      return { problem: `Enter a weight of more than zero and at most ${weightText(MAX_WEIGHT_CENTIGRAMS)} g.` };
+    }
+    weightCentigrams = parsed ? parsed.centigrams : null;
+  }
+
+  const stock: StockTableRow = { sizeValueId, ticked: true, quantity, weightCentigrams, expectedVersion };
+  if (!takes.prices || !priceChanged(draft)) return { row: stock };
+  const price = readPrice(draft.price);
+  if ('problem' in price) return price;
+  // The same amount written another way is no change.
+  if (price.paise === row.saved?.price?.beforeGstPaise) return { row: stock };
+  return { row: { ...stock, price: { paise: price.paise, expectedVersion: draft.base.priceVersion } } };
+}
+
+export function readPrice(typed: string): { paise: number } | { problem: string } {
+  if (!typed.trim()) return { problem: 'Type a price. A price cannot be removed here.' };
+  const parsed = parseRupees(typed);
+  if (!parsed.ok) return { problem: parsed.message };
+  if (parsed.paise === 0) return { problem: 'Enter a price of more than zero.' };
+  if (parsed.paise > MAX_AMOUNT_PAISE) return { problem: `Enter a price of at most ${formatRupees(MAX_AMOUNT_PAISE)}.` };
+  return { paise: parsed.paise };
+}

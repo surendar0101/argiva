@@ -6,9 +6,10 @@
  */
 import { mayEditDetails } from '@argiva/domain';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ProductChoices } from '../../../components/admin/products/choices';
 import { ProductActionButtons } from '../../../components/admin/products/product-action-buttons';
+import { countsUnsaved } from '../../../lib/unsaved-changes';
 import type { ProductDesk } from '../desk';
 import { BackToProducts } from '../list/back-link';
 import list from '../list/list.module.css';
@@ -16,6 +17,7 @@ import { createSaveEngine, type Elsewhere, type FieldName, type PageSnapshot } f
 import { SaveStatus } from '../saves/save-status';
 import { SaveProvider, useField, useSavePage, useSaves } from '../saves/use-field';
 import { Basics } from './basics';
+import { createDrafts, DraftsContext } from './drafts';
 import { CompareContext } from './field';
 import { JumpStrip } from './jump-strip';
 import { LeaveGuard } from './leave-guard';
@@ -24,7 +26,9 @@ import type { PageProduct } from './page-product';
 import styles from './page.module.css';
 import { sectionId, type SectionName } from './section';
 import { PageSheets, useClosedClashes } from './sheets';
-import { PhotosSummary, PriceSummary, PublishSummary, SizesSummary } from './summaries';
+import { PriceSection } from './price';
+import { SizesSection } from './sizes';
+import { PhotosSummary, PublishSummary } from './summaries';
 import { ARCHIVED_LOCK, changedWords, fieldId, LABELS, LIVE_LOCK, withOwnLines } from './words';
 
 export interface ProductPageProps {
@@ -36,6 +40,8 @@ export interface ProductPageProps {
   choices: ProductChoices | null;
   /** The piece the list was asked for by code. */
   openedPiece?: string | undefined;
+  /** The calculator's price for each size or piece id, before GST; only for those who may set prices. */
+  suggested?: Record<string, number> | undefined;
 }
 
 /** The engine lives as long as this product's page: another product gets its own. */
@@ -43,7 +49,12 @@ export function ProductPage(props: ProductPageProps) {
   const { desk, product, values } = props;
   // A product that moved leaves its engine holding everything; a new one starts from the page as it is.
   const [engine, setEngine] = useState(0);
+  // Typed rows and prices outlive the engine, so that a renewed page still holds them.
+  const [drafts] = useState(createDrafts);
+  // Sign out asks about them too.
+  useEffect(() => countsUnsaved(() => [...drafts.all().keys()]), [drafts]);
   return (
+    <DraftsContext.Provider value={drafts}>
     <SaveProvider
       key={`${product.id}:${engine}`}
       create={() =>
@@ -59,6 +70,7 @@ export function ProductPage(props: ProductPageProps) {
     >
       <Screen {...props} onRenew={() => setEngine((before) => before + 1)} />
     </SaveProvider>
+    </DraftsContext.Provider>
   );
 }
 
@@ -87,6 +99,12 @@ function useFreshPage(product: PageProduct, values: ProductPageProps['values'], 
   useEffect(() => {
     if (behind) router.refresh();
   }, [behind, router]);
+  // That refresh may have failed with the connection: once more for each time it comes back.
+  const wasOffline = useRef(false);
+  useEffect(() => {
+    if (wasOffline.current && !page.offline && page.outOfDate) router.refresh();
+    wasOffline.current = page.offline;
+  }, [page.offline, page.outOfDate, router]);
 }
 
 function show(field: FieldName) {
@@ -219,7 +237,7 @@ function useMoved(product: PageProduct, page: PageSnapshot, onRenew: () => void)
   };
 }
 
-function Screen({ desk, product, values, choices: loaded, openedPiece, onRenew }: ProductPageProps & { onRenew: () => void }) {
+function Screen({ desk, product, values, choices: loaded, openedPiece, suggested = {}, onRenew }: ProductPageProps & { onRenew: () => void }) {
   const choices = withOwnLines(loaded, product);
   const page = useSavePage();
   const moved = useMoved(product, page, onRenew);
@@ -286,8 +304,15 @@ function Screen({ desk, product, values, choices: loaded, openedPiece, onRenew }
           <Basics product={product} choices={choices} lock={lock} />
         </div>
         <div data-column="2">
-          <SizesSummary desk={desk} product={product} choices={choices} openedPiece={openedPiece} mayChangeSetup={editable} />
-          <PriceSummary product={product} />
+          <SizesSection
+            desk={desk}
+            product={product}
+            choices={choices}
+            openedPiece={openedPiece}
+            editable={editable}
+            suggested={suggested}
+          />
+          <PriceSection desk={desk} product={product} suggested={suggested} />
           <MoreDetails desk={desk} product={product} choices={choices} lock={lock} />
           <PublishSummary product={product} />
         </div>

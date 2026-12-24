@@ -1,0 +1,249 @@
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { product } from '../../../components/admin/products/fixtures';
+import type { ProductSizeView, ProductView } from '../../../server/admin/product-reads';
+import { toPageProduct } from './page-product';
+import { setup, type Given } from './test-page';
+
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+const router = { refresh: vi.fn(), push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() };
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+const price = (before: number) =>
+  ({ beforeGstPaise: before, finalPaise: before, handSet: true, input: { gst: { enabled: false } } }) as unknown as ProductSizeView['price'];
+const size = (value: string, over: Partial<ProductSizeView> = {}): ProductSizeView => ({
+  id: `z${value}`,
+  sizeValueId: `v${value}`,
+  label: value,
+  quantity: 0,
+  weightCentigrams: null,
+  price: null,
+  version: 1,
+  priceVersion: 1,
+  ...over,
+});
+const counted: Partial<ProductView> = { tracking: 'count', method: 'piece_rate', silverCategoryId: null, pieces: [] };
+// Size 12 is made; 14 is on the list and not made yet.
+const two = [size('12', { quantity: 2, price: price(120000) })];
+const page = (given: Given = {}) => setup({ ...given, over: { ...counted, sizes: two, ...given.over } });
+
+const box = (name: string) => screen.getByLabelText<HTMLInputElement>(name, { selector: 'input' });
+const type = (name: string, value: string) => fireEvent.change(box(name), { target: { value } });
+const press = async (name: string | RegExp) => {
+  fireEvent.click(screen.getByRole('button', { name }));
+  await Promise.resolve();
+};
+
+describe('the size table', () => {
+  it('saves every changed row with one Save and counts them', async () => {
+    const run = page();
+    await run.settle();
+    type('How many of size 12', '5');
+    fireEvent.click(box('Make size 14'));
+    type('How many of size 14', '3');
+    type('Price of size 14', '1,500');
+    await press('Save 2 sizes');
+    await run.settle();
+    expect(run.saveTable).toHaveBeenCalledTimes(1);
+    expect(run.saveTable.mock.calls[0]![0]).toMatchObject({
+      productId: 'p1',
+      expectedVersion: 2,
+      rows: [
+        { sizeValueId: 'v12', ticked: true, quantity: 5, expectedVersion: 1 },
+        { sizeValueId: 'v14', ticked: true, quantity: 3, expectedVersion: null, price: { paise: 150000 } },
+      ],
+    });
+    // A price that was not touched is not sent.
+    expect(run.saveTable.mock.calls[0]![0].rows[0]).not.toHaveProperty('price');
+    expect(screen.getByText('Saved 2 sizes.')).toBeInTheDocument();
+  });
+
+  it('tells a Manager that prices are sent', async () => {
+    const run = page({ role: 'manager' });
+    await run.settle();
+    type('Price of size 12', '1300');
+    type('Price of size 14', '1400');
+    fireEvent.click(box('Make size 14'));
+    type('Price of size 14', '1400');
+    expect(screen.getByRole('button', { name: 'Save stock and send 2 prices' })).toBeInTheDocument();
+  });
+
+  it('shows an Editor no price and sends none', async () => {
+    const run = page({ role: 'catalog_editor', over: { state: 'published' } });
+    await run.settle();
+    expect(screen.queryByLabelText('Price of size 12')).not.toBeInTheDocument();
+    expect(screen.queryByText(/₹/)).not.toBeInTheDocument();
+    expect(box('Make size 14')).toBeDisabled();
+    type('How many of size 12', '7');
+    await press('Save 1 size');
+    await run.settle();
+    expect(run.saveTable.mock.calls[0]![0].rows).toEqual([
+      { sizeValueId: 'v12', ticked: true, quantity: 7, weightCentigrams: null, expectedVersion: 1 },
+    ]);
+  });
+
+  it('will not untick a size that has stock', async () => {
+    const run = page();
+    await run.settle();
+    expect(box('Make size 12')).toBeDisabled();
+    expect(screen.getByText('Has stock')).toBeInTheDocument();
+  });
+
+  it('keeps a refused row as typed with its message and saves the others', async () => {
+    const run = page();
+    run.saveTable.mockResolvedValueOnce({
+      ok: true,
+      version: 2,
+      rows: [
+        { sizeValueId: 'v12', ok: false, message: 'Enter a price of at most ₹1.' },
+        { sizeValueId: 'v14', ok: true },
+      ],
+    });
+    await run.settle();
+    type('Price of size 12', '9999');
+    fireEvent.click(box('Make size 14'));
+    type('How many of size 14', '1');
+    await press('Save 2 sizes');
+    await run.settle();
+    expect(screen.getByText('Enter a price of at most ₹1.')).toBeInTheDocument();
+    expect(screen.getByText('Saved 1. Size 12: Enter a price of at most ₹1.')).toBeInTheDocument();
+    expect(box('Price of size 12').value).toBe('9999');
+  });
+
+  it('names a row that cannot be read and sends the rest', async () => {
+    const run = page();
+    await run.settle();
+    type('How many of size 12', '1.5');
+    fireEvent.click(box('Make size 14'));
+    await press('Save 2 sizes');
+    await run.settle();
+    expect(screen.getByText('Enter a whole number from 0 to 100000.')).toBeInTheDocument();
+    expect(run.saveTable.mock.calls[0]![0].rows).toHaveLength(1);
+  });
+
+  it('keeps what was typed when the sign-in has ended or another person is signed in', async () => {
+    const run = page();
+    run.saveTable.mockResolvedValueOnce({ ok: false, reason: 'signed_out', message: 'You are signed out, so nothing was saved.' });
+    await run.settle();
+    type('How many of size 12', '9');
+    await press('Save 1 size');
+    await run.settle();
+    expect(screen.getByText('You are signed out, so nothing was saved.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in again' })).toBeInTheDocument();
+    expect(box('How many of size 12').value).toBe('9');
+  });
+
+  it('asks who is signed in before the Save, and sends nothing if nobody is', async () => {
+    const run = page();
+    run.mayStillSave.mockResolvedValueOnce({ ok: false, reason: 'signed_out', message: 'You are signed out.' });
+    await run.settle();
+    type('How many of size 12', '9');
+    await press('Save 1 size');
+    await run.settle();
+    expect(run.saveTable).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: 'Sign in again' })).toBeInTheDocument();
+    expect(box('How many of size 12').value).toBe('9');
+  });
+
+  it('sends the same Save again, token and all, after no answer', async () => {
+    const run = page();
+    run.saveTable.mockRejectedValueOnce(new Error('network'));
+    await run.settle();
+    type('How many of size 12', '9');
+    await press('Save 1 size');
+    await run.settle();
+    expect(screen.getByText(/could not be reached/)).toBeInTheDocument();
+    await press('Save 1 size');
+    await run.settle();
+    expect(run.saveTable.mock.calls[1]![0]).toEqual(run.saveTable.mock.calls[0]![0]);
+  });
+
+  it('does not write over a row someone else changed until the person says so', async () => {
+    const run = page();
+    await run.settle();
+    type('How many of size 12', '9');
+    run.redraw({ version: 2, sizes: [size('12', { quantity: 4, price: price(120000), version: 2 })] });
+    await run.settle();
+    const row = box('How many of size 12').closest('tr')!;
+    expect(within(row).getByText(/changed since you started typing. Saved now: 4 in stock/)).toBeInTheDocument();
+    await press('Save 1 size');
+    await run.settle();
+    expect(run.saveTable).not.toHaveBeenCalled();
+    fireEvent.click(within(row).getByRole('button', { name: 'Keep mine for size 12' }));
+    await press('Save 1 size');
+    await run.settle();
+    expect(run.saveTable.mock.calls[0]![0].rows[0]).toMatchObject({ quantity: 9, expectedVersion: 2 });
+  });
+
+  it('fills every ticked row with the same price', async () => {
+    const run = page();
+    await run.settle();
+    fireEvent.click(box('Make size 14'));
+    type('Same price for all ticked', '999');
+    await press('Fill');
+    expect(box('Price of size 12').value).toBe('999');
+    expect(box('Price of size 14').value).toBe('999');
+  });
+
+  it('cannot be saved offline', async () => {
+    const run = page();
+    await run.settle();
+    type('How many of size 12', '9');
+    run.online.set(false);
+    await run.settle();
+    expect(screen.getByRole('button', { name: 'Save 1 size' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getAllByText('Needs a connection').length).toBeGreaterThan(0);
+  });
+
+  it('asks before leaving with unsaved rows and says nothing otherwise', async () => {
+    const run = page();
+    await run.settle();
+    const leave = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(leave()).toBe(false);
+    type('How many of size 12', '9');
+    expect(leave()).toBe(true);
+    type('How many of size 12', '2');
+    expect(leave()).toBe(false);
+  });
+});
+
+describe('what the table is given and asks for', () => {
+  it('gives an Editor’s page no amount at all', () => {
+    const view = { ...product, tracking: 'count' as const, sizes: [size('12', { price: price(120000) })], pieces: [] };
+    const given = toPageProduct(view, 'catalog_editor');
+    expect(JSON.stringify(given)).not.toContain('120000');
+    expect(given.sizes[0]).toMatchObject({ priced: true, price: null, waiting: null });
+  });
+
+  it('asks for the page again after a refusal that says it is out of date', async () => {
+    const run = page();
+    run.saveTable.mockResolvedValueOnce({ ok: false, reason: 'stale', message: 'This was changed. Reload.' });
+    await run.settle();
+    type('How many of size 12', '9');
+    await press('Save 1 size');
+    await run.settle();
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(box('How many of size 12').value).toBe('9');
+  });
+
+  it('saves from the leaving sheet, and stays where a row is refused', async () => {
+    const run = page();
+    run.saveTable.mockResolvedValueOnce({ ok: true, version: 2, rows: [{ sizeValueId: 'v12', ok: false, message: 'No.' }] });
+    await run.settle();
+    type('How many of size 12', '9');
+    fireEvent.click(screen.getByRole('link', { name: 'Back to products' }));
+    expect(screen.getByRole('dialog', { name: '1 row not saved' })).toBeInTheDocument();
+    await press('Save changes');
+    await run.settle();
+    expect(run.saveTable).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('No.')).toBeInTheDocument();
+  });
+});

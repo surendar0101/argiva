@@ -620,3 +620,207 @@ textarea.input {
     }
   }
 }
+
+/* The size table: a table on a wide screen, one block for each size on a phone. */
+.tableBlock {
+  margin-top: 8px;
+  container-type: inline-size;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table thead {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+}
+
+.table tbody,
+.table tr,
+.table td,
+.table th {
+  display: block;
+  padding: 0;
+  text-align: start;
+}
+
+.table .tick {
+  min-width: 44px;
+}
+
+.table tr {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  padding-block: 8px;
+  border-top: 1px solid var(--admin-hair);
+}
+
+.table tbody th {
+  align-self: center;
+  font-weight: 600;
+}
+
+.table td[data-cell='tick'] {
+  grid-column: 1;
+}
+
+.table td:not([data-cell='tick']) {
+  grid-column: 2;
+  padding-top: 6px;
+}
+
+.table td[data-cell]:not([data-cell='tick'], [data-cell='now'])::before {
+  content: attr(data-cell);
+  display: block;
+  font-size: 0.875rem;
+  color: var(--admin-ink-soft);
+}
+
+.table .input {
+  min-width: 0;
+}
+
+.rowNote,
+.rowProblem {
+  display: block;
+  font-weight: 400;
+}
+
+.rowNote {
+  font-size: 0.875rem;
+  color: var(--admin-ink-soft);
+}
+
+.rowProblem {
+  color: var(--admin-problem);
+}
+
+.stepper {
+  display: flex;
+  gap: 4px;
+  max-width: 16rem;
+}
+
+.now {
+  display: inline-block;
+  margin-inline-end: 8px;
+}
+
+.fillRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block: 8px;
+}
+
+.fillRow .input {
+  width: 10rem;
+}
+
+.tableFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-block: 8px;
+  border-top: 1.5px solid var(--admin-ink);
+  background: var(--admin-surface);
+}
+
+/* Kept in reach while something is typed and not saved. */
+.tableFoot[data-changed] {
+  position: sticky;
+  bottom: calc(64px + env(safe-area-inset-bottom));
+  z-index: 1;
+}
+
+.result:empty {
+  margin: 0;
+}
+
+.pieces,
+.priceRows {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.piece,
+.priceRows li {
+  padding-block: 8px;
+  border-top: 1px solid var(--admin-hair);
+  scroll-margin-block: 11rem;
+}
+
+.piece h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.piece[data-opened] {
+  border-inline-start: 4px solid var(--admin-mark);
+  padding-inline-start: 8px;
+}
+
+.priceRows .input {
+  max-width: 16rem;
+}
+
+/* By the room the section has: the second column of a computer screen is as narrow as a phone. */
+@container (min-width: 600px) {
+  .table thead {
+    position: static;
+    display: table-header-group;
+    clip-path: none;
+    width: auto;
+    height: auto;
+  }
+
+  .table {
+    display: table;
+  }
+
+  .table tbody {
+    display: table-row-group;
+  }
+
+  .table tr {
+    display: table-row;
+  }
+
+  .table td,
+  .table th {
+    display: table-cell;
+    padding: 6px 4px;
+    vertical-align: middle;
+    border-top: 1px solid var(--admin-hair);
+  }
+
+  .table thead th {
+    border-top: 0;
+    border-bottom: 1.5px solid var(--admin-ink);
+    font-size: 0.875rem;
+  }
+
+  .table td[data-cell]::before {
+    display: none !important;
+  }
+}
+
+.table .input,
+.priceRows .input {
+  /* So that the box being typed in is not under the foot. */
+  scroll-margin-block: 11rem;
+}
+
+@media (min-width: 900px) {
+  .tableFoot[data-changed] {
+    bottom: 0;
+  }
+}

@@ -41,16 +41,19 @@ describe('the frame of the product page', () => {
     const { settle, container } = setup();
     await settle();
     const fields = [...container.querySelectorAll('input, select, textarea, [aria-pressed]')].filter(
-      (control) => !control.closest('details, dialog'),
+      // The size and price tables are what the two step pages were; the limit is for the fields.
+      (control) => !control.closest('details, dialog, table, #section-price, [aria-label="Add pieces"]'),
     );
     expect(fields.length).toBeLessThanOrEqual(9);
   });
 
-  it('links to the step pages for photos, sizes, price and publishing', async () => {
+  it('links to the step pages for photos and publishing, and keeps offers and charges in reach', async () => {
     const { settle } = setup();
     await settle();
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
-    for (const step of ['photos', 'sizes', 'price', 'check']) expect(hrefs).toContain(`/admin/products/p1/${step}`);
+    for (const step of ['photos', 'check']) expect(hrefs).toContain(`/admin/products/p1/${step}`);
+    expect(hrefs).not.toContain('/admin/products/p1/sizes');
+    expect(screen.getByRole('link', { name: 'Offers and charges', hidden: true }).closest('#section-details')).not.toBeNull();
     expect(screen.getByRole('link', { name: 'Back to products' })).toHaveAttribute('href', '/admin/products');
   });
 
@@ -324,7 +327,7 @@ describe('the section strip', () => {
       expect(fireEvent.click(strip.getByRole('link', { name: name.startsWith('More') ? name : /Basics/ }))).toBe(false);
       expect(screen.getByRole('heading', { name: title })).toHaveFocus();
     }
-    expect(container.querySelector('details')).toHaveAttribute('open');
+    expect(container.querySelector('#section-details details')).toHaveAttribute('open');
     expect(strip.getByRole('link', { name: 'More' })).toHaveAttribute('href', '#section-details');
   });
 });

@@ -3,6 +3,37 @@ import { can, missingForPublishing, structureLocked, type PublishItem } from '@a
 import type { ProductDetails } from '../../../server/admin/product-draft';
 import type { ProductView } from '../../../server/admin/product-reads';
 
+/** A saved price as the page shows it. */
+export interface PagePrice {
+  finalPaise: number;
+  beforeGstPaise: number;
+  gst: boolean;
+}
+
+interface Priceable {
+  id: string;
+  version: number;
+  priceVersion: number;
+  weightCentigrams: number | null;
+  /** Said to everyone, as it decides what may be changed; the amounts below are not. */
+  priced: boolean;
+  price: PagePrice | null;
+  /** A price waiting for the Owner; its amount is null if it cannot be read. */
+  waiting: { paise: number | null } | null;
+}
+
+export interface PageSize extends Priceable {
+  sizeValueId: string | null;
+  label: string | null;
+  quantity: number;
+}
+
+export interface PagePiece extends Priceable {
+  code: string;
+  sizeId: string;
+  state: ProductView['pieces'][number]['state'];
+}
+
 export interface PageProduct extends Omit<ProductDetails, 'lineOverrides'> {
   /**
    * The product's own charges, as far as the page needs them: whether there are any, and the names it
@@ -18,7 +49,8 @@ export interface PageProduct extends Omit<ProductDetails, 'lineOverrides'> {
   sizeCount: number;
   /** In stock, counted by size. */
   quantity: number;
-  pieces: { id: string; code: string }[];
+  sizes: PageSize[];
+  pieces: PagePiece[];
   availablePieces: number;
   /** Null when this role is not shown prices. */
   prices: { range: { fromPaise: number; toPaise: number } | null; waiting: number } | null;
@@ -36,6 +68,21 @@ export function toPageProduct(view: ProductView, role: string): PageProduct {
   const priced = can(role, 'products.price');
   const saved = (view.tracking === 'count' ? sizes : pieces.filter((piece) => piece.state !== 'sold'))
     .flatMap((item) => (item.price ? [item.price.finalPaise] : []));
+  const priceable = (item: ProductView['sizes'][number] | ProductView['pieces'][number]): Priceable => {
+    const waiting = priced ? pendingPriceRequests.find((request) => request.targetId === item.id) : undefined;
+    return {
+      id: item.id,
+      version: item.version,
+      priceVersion: item.priceVersion,
+      weightCentigrams: item.weightCentigrams,
+      priced: item.price !== null,
+      price:
+        priced && item.price
+          ? { finalPaise: item.price.finalPaise, beforeGstPaise: item.price.beforeGstPaise, gst: item.price.input.gst.enabled }
+          : null,
+      waiting: waiting ? { paise: waiting.price?.finalPaise ?? null } : null,
+    };
+  };
   return {
     ...product,
     ownCharges: {
@@ -46,7 +93,8 @@ export function toPageProduct(view: ProductView, role: string): PageProduct {
     photoCount: photos.filter((photo) => !photo.pieceId).length,
     sizeCount: sizes.length,
     quantity: sizes.reduce((sum, size) => sum + size.quantity, 0),
-    pieces: pieces.map(({ id, code }) => ({ id, code })),
+    sizes: sizes.map((size) => ({ ...priceable(size), sizeValueId: size.sizeValueId, label: size.label, quantity: size.quantity })),
+    pieces: pieces.map((piece) => ({ ...priceable(piece), code: piece.code, sizeId: piece.sizeId, state: piece.state })),
     availablePieces: pieces.filter((piece) => piece.state === 'available').length,
     prices: priced
       ? {

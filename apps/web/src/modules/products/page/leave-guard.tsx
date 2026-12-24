@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ModalSheet } from '../../../components/admin/frame/more-sheet';
 import type { SaveEngineOptions } from '../saves/engine';
 import { useSaves } from '../saves/use-field';
+import { useDrafts } from './drafts';
 import styles from './page.module.css';
 
 /** A save that arrives within this is waited for without a sheet. */
@@ -16,14 +17,16 @@ const onGuard = () => Boolean((window.history.state as Record<string, unknown> |
 
 export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
   const engine = useSaves();
+  const { drafts } = useDrafts();
   const [count, setCount] = useState<number | null>(null);
   const answer = useRef<{ stay: () => void; leave: () => void } | null>(null);
 
   useEffect(() => {
-    const atRisk = () => {
+    const fieldsAtRisk = () => {
       const page = engine.page();
-      return !page.gone && (page.sending || (page.unsaved > 0 && !page.keptOnDevice));
+      return page.sending || (page.unsaved > 0 && !page.keptOnDevice);
     };
+    const atRisk = () => !engine.page().gone && (drafts.count().any || fieldsAtRisk());
     /** Where the person asked to go, while they are held here. */
     let going: (() => void) | null = null;
     let cancel = () => {};
@@ -38,11 +41,11 @@ export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
       forget();
       run?.();
     };
-    const open = () => setCount(Math.max(1, engine.page().unsaved));
+    const open = () => setCount(Math.max(drafts.count().any ? 0 : 1, engine.page().unsaved));
     const ask = (run: () => void) => {
       forget();
       going = run;
-      if (engine.page().keptOnDevice) cancel = wait(QUICK_MS, open);
+      if (engine.page().keptOnDevice && !drafts.count().any) cancel = wait(QUICK_MS, open);
       else open();
     };
     answer.current = { stay: forget, leave: go };
@@ -99,24 +102,45 @@ export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
       }, 0);
     };
     const stop = engine.subscribe(changed);
+    const stopDrafts = drafts.subscribe(changed);
     window.addEventListener('beforeunload', unload);
     window.addEventListener('click', click, true);
     window.addEventListener('popstate', back);
     return () => {
       stop();
+      stopDrafts();
       cancel();
       window.removeEventListener('beforeunload', unload);
       window.removeEventListener('click', click, true);
       window.removeEventListener('popstate', back);
     };
-  }, [engine, wait]);
+  }, [engine, drafts, wait]);
 
   if (count === null) return null;
+  const typed = drafts.count();
+  // Saving here is offered only for what a button saves; fields save by themselves.
+  const prices = typed.prices > 0 && typed.rows === 0 && count === 0;
+  const total = count + (prices ? typed.prices : typed.rows || typed.prices);
+  const thing = prices ? 'price' : typed.rows && !count ? 'row' : 'change';
   return (
-    <ModalSheet title={`${count} ${count === 1 ? 'change' : 'changes'} not saved`} onClose={() => answer.current?.stay()}>
+    <ModalSheet title={`${total} ${thing}${total === 1 ? '' : 's'} not saved`} onClose={() => answer.current?.stay()}>
       <p className={styles.lead}>If you leave now, what is not saved yet may be lost.</p>
       <div className={styles.sheetActions}>
-        <button type="button" className={styles.primary} onClick={() => answer.current?.stay()}>
+        {typed.any ? (
+          <button
+            type="button"
+            className={styles.primary}
+            onClick={() => {
+              const current = answer.current;
+              setCount(null);
+              // What could not be saved says why at its row.
+              void drafts.saveAll().then((saved) => (saved ? current?.leave() : current?.stay()));
+            }}
+          >
+            {typed.prices && !typed.rows ? 'Save prices' : 'Save changes'}
+          </button>
+        ) : null}
+        <button type="button" className={typed.any ? styles.button : styles.primary} onClick={() => answer.current?.stay()}>
           Stay
         </button>
         <button type="button" className={styles.button} onClick={() => answer.current?.leave()}>
