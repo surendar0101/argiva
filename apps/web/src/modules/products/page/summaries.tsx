@@ -1,14 +1,11 @@
 /**
- * Photos, and check and publish: what there is, with a link to the step page that changes it,
- * until those move onto this page.
+ * Check and publish: a link to the step page that does it, until it moves onto this page.
  */
 import Link from 'next/link';
 import { LinkPending } from '../../../components/admin/frame/waiting';
 import type { PageProduct } from './page-product';
 import styles from './page.module.css';
 import { Section } from './section';
-
-const count = (number: number, one: string, many = `${one}s`) => `${number} ${number === 1 ? one : many}`;
 
 function StepLink({ product, step, children }: { product: PageProduct; step: string; children: string }) {
   return (
@@ -18,17 +15,6 @@ function StepLink({ product, step, children }: { product: PageProduct; step: str
         <LinkPending />
       </Link>
     </p>
-  );
-}
-
-export function PhotosSummary({ product, mayChange }: { product: PageProduct; mayChange: boolean }) {
-  return (
-    <Section name="photos" title="Photos">
-      <p>{product.photoCount ? count(product.photoCount, 'photo') : 'No photos yet.'}</p>
-      <StepLink product={product} step="photos">
-        {mayChange ? 'Add or change photos' : 'See photos'}
-      </StepLink>
-    </Section>
   );
 }
 

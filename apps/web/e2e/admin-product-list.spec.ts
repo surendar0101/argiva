@@ -250,8 +250,8 @@ test('"Back to products" returns to the same rows and place', async ({ page, db 
   await link.click();
   await expect(heading(page, products[57]!.name)).toBeVisible();
   // The product page links to the steps; they link to each other as before.
-  await page.getByRole('link', { name: 'Add or change photos' }).click();
-  await expect(page).toHaveURL(/\/photos$/);
+  await page.getByRole('link', { name: 'Check and publish' }).click();
+  await expect(page).toHaveURL(/\/check$/);
   await page.getByRole('navigation', { name: 'Product steps' }).getByRole('link', { name: /Price/ }).click();
   await expect(page).toHaveURL(/\/price$/);
 

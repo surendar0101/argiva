@@ -137,7 +137,7 @@ describe('saving details', () => {
   it('creates a draft and moves on to photos', async () => {
     await saveDetailsAction(details());
     expect(m.createProduct).toHaveBeenCalledWith(viewer, expect.objectContaining({ name: 'Toe ring' }));
-    expect(m.redirect).toHaveBeenCalledWith('/admin/products/new/photos');
+    expect(m.redirect).toHaveBeenCalledWith('/admin/products/new#section-photos');
   });
 
   it('keeps the charge changes while the silver category stays, and drops them when it changes', async () => {

@@ -14,6 +14,7 @@ export function SizesSection({
   openedPiece,
   editable,
   suggested,
+  uploadsOn,
 }: {
   desk: ProductDesk;
   product: PageProduct;
@@ -21,6 +22,7 @@ export function SizesSection({
   openedPiece: string | undefined;
   editable: boolean;
   suggested: Record<string, number>;
+  uploadsOn: boolean;
 }) {
   return (
     <Section name="sizes" title="Sizes and stock">
@@ -38,7 +40,7 @@ export function SizesSection({
         />
       ) : null}
       <SizeTable desk={desk} product={product} choices={choices} editable={editable} suggested={suggested} />
-      {product.tracking === 'piece' ? <PieceTable desk={desk} product={product} editable={editable} openedPiece={openedPiece} /> : null}
+      {product.tracking === 'piece' ? <PieceTable desk={desk} product={product} editable={editable} openedPiece={openedPiece} uploadsOn={uploadsOn} /> : null}
     </Section>
   );
 }

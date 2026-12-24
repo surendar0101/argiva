@@ -31,7 +31,7 @@ test('a Manager cannot clear a saved price, and the Owner can', async ({ page, d
   });
   const piece = pieces[0]!;
   const stored = async () => (await db.select().from(catalogPieces).where(eq(catalogPieces.id, piece.id)))[0]!;
-  const path = `/admin/products/${product.id}/sizes`;
+  const path = `/admin/products/${product.id}`;
 
   // The Manager is told to ask, and has no form to change the weight with.
   const asManager = await signedIn(openBrowser, manager);
@@ -98,14 +98,14 @@ test('a Catalog Editor cannot change a published product, however the request is
   const refusedTo = (who: string, extra = {}) => ({ wrongRoles: [{ who, page: asEditor }], withoutCode, stranger, ...extra });
 
   // Two real photos, added on the Owner's screen, so that they load for everyone who looks.
-  await page.goto(`${path}/photos`, { waitUntil: 'networkidle' });
+  await page.goto(path, { waitUntil: 'networkidle' });
   await page
-    .getByLabel('Add photos', { exact: true })
+    .getByLabel('Choose', { exact: true })
     .setInputFiles([
       { name: 'one.jpg', mimeType: 'image/jpeg', buffer: await jpeg(200) },
       { name: 'two.jpg', mimeType: 'image/jpeg', buffer: await jpeg(40) },
     ]);
-  await expect(page.getByText('Added 2 of 2 photos.')).toBeVisible();
+  await expect(page.getByText('2 of 5')).toBeVisible();
   const [first, second] = await photoIds(mine.product.id);
   expect(second).toBeDefined();
 
@@ -117,19 +117,20 @@ test('a Catalog Editor cannot change a published product, however the request is
 
   // What the Editor sees: the photos, and no way to change them.
   await asEditor.emulateMedia({ reducedMotion: 'reduce' });
-  await asEditor.goto(`${path}/photos`, { waitUntil: 'networkidle' });
+  await asEditor.goto(path, { waitUntil: 'networkidle' });
   await expect(asEditor.getByText('This product is published. Only the Owner and Managers can change its photos.')).toBeVisible();
-  await expect(asEditor.getByRole('region', { name: 'Product photos' }).getByRole('img')).toHaveCount(2);
-  await expect(asEditor.getByLabel('Add photos', { exact: true })).toHaveCount(0);
-  await expect(asEditor.getByRole('button', { name: /^(Remove|Move) photo/ })).toHaveCount(0);
+  await expect(asEditor.getByRole('region', { name: 'Photos', exact: true }).getByRole('img')).toHaveCount(2);
+  await expect(asEditor.getByLabel('Choose', { exact: true })).toHaveCount(0);
+  await expect(asEditor.getByRole('button', { name: /^(Options for|Remove|Move) photo/ })).toHaveCount(0);
   await accessible(asEditor);
   await asEditor.goto(`${path}/check`, { waitUntil: 'networkidle' });
   await expect(asEditor.getByText('Only the Owner or a Manager can publish or unpublish.')).toBeVisible();
   await accessible(asEditor);
 
   // Between products: this product's screen, but another product's photos, changes nothing.
-  await page.goto(`${path}/photos`, { waitUntil: 'networkidle' });
-  const reorder = await captureAction(page, page.getByRole('button', { name: 'Move photo 2 up' }));
+  await page.goto(path, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Options for photo 2' }).click();
+  const reorder = await captureAction(page, page.getByRole('button', { name: 'Move photo 2 earlier' }));
   const swapped: CapturedAction = {
     ...reorder,
     body: Buffer.from(
@@ -145,7 +146,8 @@ test('a Catalog Editor cannot change a published product, however the request is
   expect(await photoIds(other.product.id)).toEqual([otherFirst, otherSecond]);
   expect(await photoIds(mine.product.id)).toEqual([first, second]);
 
-  await page.goto(`${path}/photos`, { waitUntil: 'networkidle' });
+  await page.goto(path, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Options for photo 2' }).click();
   const remove = await captureAction(page, async () => {
     await page.getByRole('button', { name: 'Remove photo 2' }).click();
     await page.getByRole('button', { name: 'Yes, remove photo 2' }).click();
@@ -162,9 +164,9 @@ test('a Catalog Editor cannot change a published product, however the request is
   expect(await photoIds(mine.product.id)).toEqual([first]);
 
   // Adding a photo: the request starts with asking for a place to put it.
-  await page.goto(`${path}/photos`, { waitUntil: 'networkidle' });
+  await page.goto(path, { waitUntil: 'networkidle' });
   const picture = { name: 'new.jpg', mimeType: 'image/jpeg', buffer: await jpeg(60) };
-  const upload = await captureAction(page, () => page.getByLabel('Add photos', { exact: true }).setInputFiles(picture));
+  const upload = await captureAction(page, () => page.getByLabel('Choose', { exact: true }).setInputFiles(picture));
   await expectRefused(upload, refusedTo('a Catalog Editor'), async () => expect(await photoIds(mine.product.id)).toEqual([first]), NOT_ALLOWED);
 
   // Unpublishing, then publishing: the Owner's or a Manager's alone.

@@ -8,7 +8,7 @@ import { asc, eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { expect, signIn, test, violationsOn } from './admin-fixtures';
 import { addOwnPerson } from './test-people';
-import { shopCategory } from './product-seed';
+import { seedProduct, shopCategory } from './product-seed';
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
@@ -27,9 +27,12 @@ async function accessible(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 }
 
+const photoSection = (page: Page) => page.getByRole('region', { name: 'Photos', exact: true });
+const choose = (page: Page) => page.getByLabel('Choose', { exact: true });
+
 /** Every photo on screen has really loaded from the staff-only route. */
 async function loaded(page: Page, count: number) {
-  const images = page.getByRole('region', { name: 'Product photos' }).getByRole('img');
+  const images = photoSection(page).getByRole('img');
   await expect(images).toHaveCount(count);
   for (const image of await images.all()) {
     await image.scrollIntoViewIfNeeded();
@@ -73,52 +76,64 @@ test('the Owner uploads photos, arranges them and publishes', async ({ page, db 
     db.select().from(catalogPhotos).where(eq(catalogPhotos.productId, product!.id)).orderBy(asc(catalogPhotos.position));
 
   await signIn(page, owner);
-  await page.goto(`${path}/photos`);
+  await page.goto(path);
   await page.waitForLoadState('networkidle');
   await accessible(page);
+  const section = photoSection(page);
+  await expect(section.getByText('0 of 5')).toBeVisible();
 
-  // A file that does not reach storage holds no place afterwards.
+  // A file that does not reach storage holds no place afterwards, and stays to be tried again.
   const pending = () => db.select().from(catalogPhotoUploads).where(eq(catalogPhotoUploads.productId, product!.id));
   await page.route('**/admin/photo-files/pending/**', (route) => route.abort());
-  await page.getByLabel('Add photos', { exact: true }).setInputFiles(await picture('lost.jpg', 10));
-  await expect(page.getByRole('main').getByRole('alert')).toContainText('lost.jpg: The photo did not upload completely.');
+  await choose(page).setInputFiles(await picture('lost.jpg', 10));
+  await expect(section.getByRole('alert')).toContainText('The photo did not upload completely.');
   expect(await pending()).toEqual([]);
   await page.unroute('**/admin/photo-files/pending/**');
+  await section.getByRole('button', { name: 'Discard lost.jpg' }).click();
 
   // Two real photos and a file that is not one: the bad file says why and the others are saved.
-  await page
-    .getByLabel('Add photos', { exact: true })
-    .setInputFiles([
-      await picture('first.jpg', 200),
-      { name: 'notes.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a picture at all') },
-      await picture('second.jpg', 40),
-    ]);
-  await expect(page.getByText('Added 2 of 3 photos.')).toBeVisible();
-  await expect(page.getByRole('main').getByRole('alert')).toContainText('notes.jpg:');
-  await loaded(page, 2);
+  await choose(page).setInputFiles([
+    await picture('first.jpg', 200),
+    { name: 'notes.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a picture at all') },
+    await picture('second.jpg', 40),
+  ]);
+  await expect(section.getByText('2 of 5')).toBeVisible({ timeout: 30_000 });
+  await expect(section.getByRole('alert')).toContainText('notes.jpg: ');
+  await expect(section.getByRole('button', { name: /notes\.jpg/ })).toHaveCount(0);
   await accessible(page);
+  await loaded(page, 2);
   const [first, second] = await photos();
 
+  await section.getByRole('button', { name: 'Options for photo 2' }).click();
   await page.getByLabel('Description of photo 2').fill('Side view');
-  await page.getByRole('button', { name: 'Save description of photo 2' }).click();
-  await expect(page.getByText('Description saved.')).toBeVisible();
-  await page.getByRole('button', { name: 'Move photo 2 up' }).click();
-  await expect(page.getByText('Order saved. That photo is now photo 1 of 2.')).toBeVisible();
+  await page.getByRole('button', { name: 'Save description' }).click();
+  await expect(section.getByText('Description saved.')).toBeVisible();
+  // By keyboard: the second photo becomes the main one, and the focus stays on the button.
+  await page.getByRole('button', { name: 'Move photo 2 earlier' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(section.getByText('That photo is now photo 1 of 2.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Move photo 1 earlier' })).toBeFocused();
+  const main = section.getByRole('listitem').filter({ hasText: 'MAIN' });
+  await expect(main.getByRole('img')).toHaveAccessibleName('Side view');
+  await expect(section.getByRole('listitem').first()).toContainText('MAIN');
   expect((await photos()).map((photo) => photo.id)).toEqual([second!.id, first!.id]);
-  await expect(page.getByRole('button', { name: 'Move photo 1 up' })).toBeFocused();
+  await accessible(page);
 
+  await section.getByRole('button', { name: 'Options for photo 2' }).click();
   await page.getByLabel('Replace photo 2').setInputFiles(await picture('newer.jpg', 90));
-  await expect(page.getByText('Replaced photo 2.')).toBeVisible();
-  expect((await photos())[1]!.keyPrefix).not.toBe(first!.keyPrefix);
+  await expect.poll(async () => (await photos())[1]!.keyPrefix, { timeout: 30_000 }).not.toBe(first!.keyPrefix);
   await loaded(page, 2);
 
+  if (!(await page.getByRole('button', { name: 'Remove photo 2' }).isVisible())) {
+    await section.getByRole('button', { name: 'Options for photo 2' }).click();
+  }
   await page.getByRole('button', { name: 'Remove photo 2' }).click();
   await accessible(page);
   await page.getByRole('button', { name: 'Yes, remove photo 2' }).click();
-  await expect(page.getByText('Photo removed.')).toBeFocused();
+  await expect(section.getByText('Photo removed.')).toBeVisible();
   await loaded(page, 1);
 
-  await page.getByRole('link', { name: '5 Check and publish' }).click();
+  await page.getByRole('link', { name: 'Check and publish' }).click();
   await expect(page.getByRole('heading', { name: 'Ready to publish' })).toBeVisible();
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByText('Published. It is now in the shop.')).toBeVisible();
@@ -133,4 +148,40 @@ test('the Owner uploads photos, arranges them and publishes', async ({ page, db 
   await page.getByRole('button', { name: 'Unpublish' }).click();
   await expect(page.getByText('Unpublished. It is a draft again.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Publish', exact: true })).toBeVisible();
+});
+
+test('the old addresses lead to their sections, a wrong file is refused and the guide opens once', async ({ page, db }) => {
+  const owner = await addOwnPerson(db, 'owner');
+  const { product } = await seedProduct(db, { tracking: 'count', method: 'piece_rate', tag: owner.id.slice(0, 8), createdBy: owner.id });
+  const path = `/admin/products/${product.id}`;
+  await signIn(page, owner);
+
+  for (const [old, section] of [
+    ['sizes', 'Sizes and stock'],
+    ['photos', 'Photos'],
+  ] as const) {
+    await page.goto(`${path}/${old}`, { waitUntil: 'networkidle' });
+    await expect(page).toHaveURL(new RegExp(`${path}#section-${old}$`));
+    await expect(page.getByRole('heading', { name: section, exact: true })).toBeInViewport();
+  }
+
+  await choose(page).setInputFiles({ name: 'bill.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+  await expect(photoSection(page).getByRole('alert')).toHaveText(
+    'bill.pdf: This file is not a photo (JPEG, PNG or WebP). HEIC and PDF cannot be used.',
+  );
+
+  const guide = page.getByRole('dialog', { name: 'How to take a good photo' });
+  const takePhoto = photoSection(page).getByText('Take photo', { exact: true });
+  await takePhoto.click();
+  await expect(guide).toBeVisible();
+  await accessible(page);
+  await guide.getByRole('button', { name: 'Close' }).click();
+  // The second time the camera (here, the file chooser) opens at once, also after a reload.
+  await page.reload({ waitUntil: 'networkidle' });
+  const chooser = page.waitForEvent('filechooser');
+  await takePhoto.click();
+  await chooser;
+  await expect(guide).toBeHidden();
+  await photoSection(page).getByRole('button', { name: 'How to take a good photo' }).click();
+  await expect(guide).toBeVisible();
 });

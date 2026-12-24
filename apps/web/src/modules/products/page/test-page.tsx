@@ -22,13 +22,14 @@ export interface Given {
   over?: Partial<ProductView>;
   piece?: string;
   suggested?: Record<string, number>;
+  uploadsOn?: boolean;
   /** A change already kept on the device when the page opens. */
   kept?: KeptChange;
   /** A browser that keeps nothing on the device. */
   noDevice?: boolean;
 }
 
-export function setup({ role = 'owner', over = {}, piece, kept, suggested, noDevice }: Given = {}) {
+export function setup({ role = 'owner', over = {}, piece, kept, suggested, noDevice, uploadsOn = true }: Given = {}) {
   const clock = madeUpClock();
   const db = fakeIndexedDb();
   if (kept) void createKeptStore({ factory: db.factory, person: 'u1' }).put(kept);
@@ -43,6 +44,16 @@ export function setup({ role = 'owner', over = {}, piece, kept, suggested, noDev
   const mayStillSave = vi.fn<ProductDesk['mayStillSave']>(() => Promise.resolve(null));
   const savePrice = vi.fn<ProductDesk['savePrice']>(() => Promise.resolve({ status: 'saved', message: 'ok' }));
   const addPieces = vi.fn<ProductDesk['addPieces']>(() => Promise.resolve({ status: 'saved', message: 'Added 2 pieces.' }));
+  const saved_ = () => Promise.resolve({ status: 'saved', message: 'ok' } as const);
+  const photos = {
+    request: vi.fn<ProductDesk['photos']['request']>(() => Promise.resolve({ status: 'ready', uploadId: 'up1', url: '/test-storage/x', headers: {} })),
+    finish: vi.fn<ProductDesk['photos']['finish']>(saved_),
+    cancel: vi.fn<ProductDesk['photos']['cancel']>(() => Promise.resolve()),
+    reorder: vi.fn<ProductDesk['photos']['reorder']>(saved_),
+    remove: vi.fn<ProductDesk['photos']['remove']>(saved_),
+    saveAlt: vi.fn<ProductDesk['photos']['saveAlt']>(saved_),
+    pause: () => Promise.resolve(),
+  };
   let tokens = 0;
   const desk: ProductDesk = {
     space: 'real',
@@ -75,7 +86,7 @@ export function setup({ role = 'owner', over = {}, piece, kept, suggested, noDev
     restore: act_,
     undoArchive: act_,
     copy: act_,
-    photos: {} as ProductDesk['photos'],
+    photos,
   };
   const full = { ...view, ...over };
   const page = (next: ProductView = full) => (
@@ -86,6 +97,7 @@ export function setup({ role = 'owner', over = {}, piece, kept, suggested, noDev
       choices={loaded}
       openedPiece={piece}
       suggested={suggested}
+      uploadsOn={uploadsOn}
     />
   );
   const drawn = render(page());
@@ -97,6 +109,7 @@ export function setup({ role = 'owner', over = {}, piece, kept, suggested, noDev
     online,
     identity,
     server,
+    photos,
     saveSetup,
     act: act_,
     saveTable,

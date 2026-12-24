@@ -9,6 +9,9 @@ export interface Draft {
   /** What this adds to "2 rows not saved" and "2 prices not saved". */
   rows: number;
   prices: number;
+  /** Photo uploads not yet saved, and typed descriptions. */
+  photos?: number;
+  words?: number;
   data: unknown;
 }
 
@@ -38,11 +41,15 @@ export function createDrafts() {
     count: () => {
       let rows = 0;
       let prices = 0;
+      let photos = 0;
+      let words = 0;
       for (const draft of drafts.values()) {
         rows += draft.rows;
         prices += draft.prices;
+        photos += draft.photos ?? 0;
+        words += draft.words ?? 0;
       }
-      return { rows, prices, any: drafts.size > 0 };
+      return { rows, prices, photos, words, any: drafts.size > 0 };
     },
     savers,
     /** Saves every section that has something to save. */

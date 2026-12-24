@@ -37,7 +37,7 @@ function ProductList({
   empty: string;
   hint: string;
   /** The product step where this is dealt with. */
-  step?: '' | '/price' | '/sizes' | '/check';
+  step?: '' | '/price' | '#section-sizes' | '/check';
   detail?: (product: ProductSummary) => ReactNode;
 }) {
   const id = `home-${filter}`;
@@ -129,7 +129,7 @@ export function HomeProducts({ role, products }: { role: string; products: Produ
           products={products.filter((product) => product.lowStock)}
           empty="Nothing is low on stock."
           hint="Open one to update its stock."
-          step="/sizes"
+          step="#section-sizes"
           detail={lowDetail}
         />
       ) : null}

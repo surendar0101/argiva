@@ -22,6 +22,8 @@ interface Left {
 /** The draft's name and words, or null while its own section can still save it. */
 function leftOver(key: string, draft: Draft, desk: ProductDesk, product: PageProduct, choices: ProductChoices | null, editable: boolean): Left | null {
   const [kind, id] = key.split(':');
+  // The Photos section lists its own.
+  if (kind === 'photo') return null;
   const archived = product.state === 'archived';
   const stock = !archived && can(desk.role, 'stock.edit');
   if (kind === 'size') {

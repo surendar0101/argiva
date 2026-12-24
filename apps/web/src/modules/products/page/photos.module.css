@@ -1,0 +1,196 @@
+/* The photo tiles, the two ways to add, and the photo guide. --admin-* tokens only. */
+
+.count {
+  color: var(--admin-ink-soft);
+  font-size: 0.875rem;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--admin-hair);
+  border-radius: var(--admin-r-field);
+  background: var(--admin-bg);
+  overflow-wrap: anywhere;
+}
+
+.tile[draggable='true'] {
+  cursor: grab;
+}
+
+.picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--admin-r-field);
+}
+
+.main {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: var(--admin-surface);
+}
+
+.more {
+  align-self: flex-end;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1.5px solid var(--admin-field);
+  border-radius: var(--admin-r-btn);
+  background: var(--admin-surface);
+  color: var(--admin-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.more[aria-expanded='true'] {
+  background: var(--admin-ink);
+  color: var(--admin-surface);
+}
+
+.fileName {
+  font-size: 0.8125rem;
+}
+
+.progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--admin-ink);
+}
+
+.options {
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--admin-ink);
+  border-radius: var(--admin-r-field);
+}
+
+.pickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The input is there for the keyboard and screen readers, the size of its label, which lies over it
+   and is what is seen and tapped. */
+.control {
+  position: relative;
+  display: inline-flex;
+}
+
+.file {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+
+.control .pick {
+  position: relative;
+}
+
+.pick,
+.take {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1.5px solid var(--admin-field);
+  border-radius: var(--admin-r-btn);
+  background: var(--admin-surface);
+  color: var(--admin-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.file:focus-visible + .pick {
+  outline: 2px solid var(--admin-ink);
+  outline-offset: 2px;
+}
+
+.file:disabled + .pick {
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--admin-ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.panels {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panels li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.drawing {
+  flex: none;
+  width: 72px;
+  height: 68px;
+  fill: none;
+  stroke: var(--admin-ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.tick input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--admin-ink);
+}
+
+.take {
+  border-color: var(--admin-btn-primary-bg);
+  background: var(--admin-btn-primary-bg);
+  color: var(--admin-btn-primary-fg);
+}

@@ -125,7 +125,7 @@ test('a tap shows the skeleton and marks Products at once, and the menu stays', 
 
   // Between two steps of one product.
   const price = fetchedAhead(page, `/admin/products/${product.id}/price`);
-  await page.goto(`/admin/products/${product.id}/sizes`);
+  await page.goto(`/admin/products/${product.id}/check`);
   await expect(heading(page, product.name)).toBeVisible();
   await price();
   await menu(page).evaluate((element) => element.setAttribute('data-kept', 'yes'));
@@ -323,7 +323,7 @@ test('after five idle minutes a product step is marked at once', async ({ page, 
   await page.clock.install();
   await signIn(page, owner);
   const ahead = fetchedAhead(page, `/admin/products/${product.id}/price`);
-  await page.goto(`/admin/products/${product.id}/sizes`);
+  await page.goto(`/admin/products/${product.id}/check`);
   await ahead();
   await page.clock.fastForward('06:00');
   const held = await hold(page, (request) => Boolean(request.headers()['rsc']));

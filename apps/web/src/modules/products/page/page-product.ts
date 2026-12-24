@@ -44,6 +44,8 @@ export interface PageProduct extends Omit<ProductDetails, 'lineOverrides'> {
   state: ProductView['state'];
   version: number;
   composition: ProductView['composition'];
+  /** The product's photos and its pieces', the main one first. */
+  photos: ProductView['photos'];
   /** Photos of the product itself. */
   photoCount: number;
   sizeCount: number;
@@ -85,6 +87,7 @@ export function toPageProduct(view: ProductView, role: string): PageProduct {
   };
   return {
     ...product,
+    photos,
     ownCharges: {
       any: lineOverrides.length > 0,
       added: lineOverrides.flatMap((item) => (item.kind === 'add' ? [{ id: item.line.id, name: item.line.name }] : [])),

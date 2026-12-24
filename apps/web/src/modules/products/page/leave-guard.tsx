@@ -141,11 +141,13 @@ export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
 
   if (count === null) return null;
   const typed = drafts.count();
-  const savable = [...drafts.all().keys()].some((key) => !drafts.stuck.has(key));
-  // Saving here is offered only for what a button saves; fields save by themselves.
-  const prices = typed.prices > 0 && typed.rows === 0 && count === 0;
-  const total = count + (prices ? typed.prices : typed.rows || typed.prices);
-  const thing = prices ? 'price' : typed.rows && !count ? 'row' : 'change';
+  // Saving here is offered only for what a button saves; fields and photo uploads go by themselves.
+  const savable = [...drafts.all()].some(([key, draft]) => !draft.photos && !drafts.stuck.has(key));
+  const own = typed.photos + typed.words;
+  const prices = typed.prices > 0 && typed.rows === 0 && count === 0 && !own;
+  const total = count + own + (prices ? typed.prices : typed.rows || typed.prices);
+  const uploadsOnly = typed.photos > 0 && total === typed.photos;
+  const thing = uploadsOnly ? 'photo' : prices ? 'price' : typed.rows && !count && !own ? 'row' : 'change';
   return (
     <ModalSheet title={`${total} ${thing}${total === 1 ? '' : 's'} not saved`} onClose={() => answer.current?.stay()}>
       <p className={styles.lead}>If you leave now, what is not saved yet may be lost.</p>
@@ -162,7 +164,7 @@ export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
               void drafts.saveAll().then((all) => current?.saved(all));
             }}
           >
-            {typed.prices && !typed.rows ? 'Save prices' : 'Save changes'}
+            {typed.prices && !typed.rows && !typed.words ? 'Save prices' : 'Save changes'}
           </button>
         ) : null}
         <button type="button" className={savable ? styles.button : styles.primary} onClick={() => answer.current?.stay()}>

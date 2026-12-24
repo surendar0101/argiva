@@ -16,6 +16,7 @@ import type { ProductDesk } from '../desk';
 import { useSavePage, useSaves } from '../saves/use-field';
 import { useDrafts } from './drafts';
 import type { PagePiece, PageProduct } from './page-product';
+import { PiecePhotos } from './photos';
 import styles from './page.module.css';
 import { priceNow, Waiting } from './price-words';
 import { UNREACHED } from './size-table';
@@ -194,7 +195,9 @@ function Piece({
   piece,
   editable,
   opened,
+  uploadsOn,
 }: {
+  uploadsOn: boolean;
   desk: ProductDesk;
   product: PageProduct;
   piece: PagePiece;
@@ -284,6 +287,7 @@ function Piece({
           {problem ? <p className={styles.rowProblem}>{problem}</p> : null}
         </details>
       ) : null}
+      <PiecePhotos desk={desk} product={product} pieceId={piece.id} code={piece.code} editable={editable} uploadsOn={uploadsOn} />
     </li>
   );
 }
@@ -293,7 +297,9 @@ export function PieceTable({
   product,
   editable,
   openedPiece,
+  uploadsOn,
 }: {
+  uploadsOn: boolean;
   desk: ProductDesk;
   product: PageProduct;
   editable: boolean;
@@ -306,7 +312,7 @@ export function PieceTable({
       {product.pieces.length ? (
         <ul className={styles.pieces} aria-label="Pieces">
           {product.pieces.map((piece) => (
-            <Piece key={piece.id} desk={desk} product={product} piece={piece} editable={editable} opened={piece.id === openedPiece} />
+            <Piece key={piece.id} desk={desk} product={product} piece={piece} editable={editable} opened={piece.id === openedPiece} uploadsOn={uploadsOn} />
           ))}
         </ul>
       ) : (

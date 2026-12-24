@@ -1,5 +1,5 @@
 /** A section of the product page, with when its fields were last saved beside its title. */
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Sheet } from '../../../components/admin/frame/more-sheet';
 import { clock } from '../list/words';
 import type { FieldName } from '../saves/engine';
@@ -39,6 +39,11 @@ export function Section({
   fields?: readonly FieldName[];
   children: ReactNode;
 }) {
+  // The page arrives after the browser has looked for the address's "#section-…", as after the
+  // redirect from an old step page, so the section named there brings itself into view.
+  useEffect(() => {
+    if (window.location.hash === `#${sectionId(name)}`) document.getElementById(sectionId(name))?.scrollIntoView?.({ block: 'start' });
+  }, [name]);
   return (
     <section className={styles.section} id={sectionId(name)} aria-labelledby={`${sectionId(name)}-title`}>
       <div className={styles.sectionHead}>

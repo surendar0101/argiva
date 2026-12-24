@@ -56,7 +56,7 @@ export default async function PricePage({ params }: { params: Promise<{ id: stri
         stale={stale}
         actions={ACTIONS}
         offers={offers.ok ? offers : undefined}
-        sizesLink={<Link href={`/admin/products/${product.id}/sizes`}>step 3</Link>}
+        sizesLink={<Link href={`/admin/products/${product.id}#section-sizes`}>step 3</Link>}
         decideLink={(label) => (
           <Link className={styles.cardLink} href="/admin">
             {label} on Today

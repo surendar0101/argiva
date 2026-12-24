@@ -30,7 +30,8 @@ import { sectionId, type SectionName } from './section';
 import { PageSheets, useClosedClashes } from './sheets';
 import { PriceSection } from './price';
 import { SizesSection } from './sizes';
-import { PhotosSummary, PublishSummary } from './summaries';
+import { PhotosSection } from './photos';
+import { PublishSummary } from './summaries';
 import { ARCHIVED_LOCK, changedWords, fieldId, LABELS, LIVE_LOCK, withOwnLines } from './words';
 
 export interface ProductPageProps {
@@ -44,6 +45,8 @@ export interface ProductPageProps {
   openedPiece?: string | undefined;
   /** The calculator's price for each size or piece id, before GST; only for those who may set prices. */
   suggested?: Record<string, number> | undefined;
+  /** Photo storage is set up. */
+  uploadsOn?: boolean;
 }
 
 /** What is typed belongs to one product: another starts afresh. */
@@ -245,7 +248,7 @@ function useMoved(product: PageProduct, page: PageSnapshot, role: ProductDesk['r
   };
 }
 
-function Screen({ desk, product, values, choices: loaded, openedPiece, suggested = {}, onRenew }: ProductPageProps & { onRenew: () => void }) {
+function Screen({ desk, product, values, choices: loaded, openedPiece, suggested = {}, uploadsOn = false, onRenew }: ProductPageProps & { onRenew: () => void }) {
   const choices = withOwnLines(loaded, product);
   const page = useSavePage();
   const moved = useMoved(product, page, desk.role, onRenew);
@@ -320,7 +323,7 @@ function Screen({ desk, product, values, choices: loaded, openedPiece, suggested
       <Leftovers desk={desk} product={product} choices={choices} editable={editable} />
       <div className={styles.columns}>
         <div data-column="1">
-          <PhotosSummary product={product} mayChange={editable} />
+          <PhotosSection desk={desk} product={product} editable={editable} uploadsOn={uploadsOn} />
           <Basics product={product} choices={choices} lock={lock} />
         </div>
         <div data-column="2">
@@ -331,6 +334,7 @@ function Screen({ desk, product, values, choices: loaded, openedPiece, suggested
             openedPiece={openedPiece}
             editable={editable}
             suggested={suggested}
+            uploadsOn={uploadsOn}
           />
           <PriceSection desk={desk} product={product} suggested={suggested} />
           <MoreDetails desk={desk} product={product} choices={choices} lock={lock} />

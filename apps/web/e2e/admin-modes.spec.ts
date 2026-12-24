@@ -144,8 +144,8 @@ const SCREENS: Screen[] = [
     },
   },
   { name: 'product-details', shows: (page) => page.getByLabel('Category', { exact: true }), heading: PRODUCT, signedIn: true, arrive: withProducts(step('')) },
-  { name: 'product-photos', shows: (page) => page.locator('main details[open]').getByLabel(/^Add photos/), heading: PRODUCT, signedIn: true, arrive: withProducts(step('/photos'), (page) => open(page, /^Photos of/)) },
-  { name: 'product-sizes', shows: words(/^Withdrawn$/), heading: PRODUCT, signedIn: true, arrive: withProducts(step('/sizes'), (page) => open(page, /^Change the weight of/)) },
+  { name: 'product-photos', shows: (page) => page.locator('main details[open]').getByLabel('Choose'), heading: PRODUCT, signedIn: true, arrive: withProducts(step(''), (page) => open(page, /^Photos of/)) },
+  { name: 'product-sizes', shows: words(/Withdrawn$/), heading: PRODUCT, signedIn: true, arrive: withProducts(step(''), (page) => open(page, /^Change the weight of/)) },
   {
     name: 'product-price', shows: words(/is waiting for the Owner/),
     heading: PRODUCT,

@@ -5,6 +5,7 @@ import { toPageProduct } from '../../../../../modules/products/page/page-product
 import { RealProductPage } from '../../../../../modules/products/page/real-product-page';
 import { openAdminPage } from '../../../../../server/admin/open-admin';
 import { suggestPrices } from '../../../../../server/admin/prices';
+import { photoStorage } from '../../../../../server/storage';
 import { fieldValues } from '../../../../../server/admin/product-fields';
 
 export const metadata = { title: 'Product details' };
@@ -35,6 +36,7 @@ export default async function ProductDetailsPage({
       product={toPageProduct(opened.product, viewer.role)}
       values={fieldValues(opened.product)}
       choices={result.ok ? result.choices : null}
+      uploadsOn={photoStorage() !== null}
       openedPiece={typeof piece === 'string' ? piece : undefined}
       suggested={Object.fromEntries(
         Object.entries(suggestions?.ok ? suggestions.results : {}).flatMap(([id, one]) => (one.ok ? [[id, one.suggestedPaise!]] : [])),

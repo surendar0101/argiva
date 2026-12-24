@@ -1,8 +1,9 @@
 import { generateCompositionLabel } from '@argiva/domain';
 import { cleanup, render as draw, screen, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { choices, product, silver } from '../../../../components/admin/products/fixtures';
+import { SizesStep } from '../../../../components/admin/products/sizes-step';
 import ListsPage from '../lists/page';
 import CheckPage from './[id]/check/page';
 import DetailsPage from './[id]/page';
@@ -81,6 +82,9 @@ vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NOT FOUND');
   },
+  redirect: (address: string) => {
+    throw new Error(`REDIRECT ${address}`);
+  },
 }));
 
 type Role = 'owner' | 'manager' | 'catalog_editor';
@@ -146,6 +150,17 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+
+/** The sizes screen that Practice still shows, drawn with what the page reads. */
+async function sizesScreen() {
+  const [{ viewer }, read, lists] = (await Promise.all([m.openAdminPage(), m.getProduct(), m.listLists()])) as [
+    { viewer: { role: string } },
+    { product: typeof product },
+    ComponentProps<typeof SizesStep>['lists'],
+  ];
+  const actions = { saveSizes: vi.fn(), setQuantity: vi.fn(), addPieces: vi.fn(), movePiece: vi.fn(), saveWeight: vi.fn() };
+  return <SizesStep product={read.product} role={viewer.role} lists={lists} actions={actions} next={null} />;
+}
 
 describe('product pages', () => {
   it.each([
@@ -217,10 +232,18 @@ describe('product pages', () => {
     expect(screen.getByText('No products yet.')).toBeInTheDocument();
   });
 
-  it('shows the product on one page, linking to the steps that are still their own', async () => {
+  it.each([
+    ['sizes', SizesPage],
+    ['photos', PhotosPage],
+  ])('sends the old %s address to its section of the one page', async (name, page) => {
+    await expect(page(at)).rejects.toThrow(`REDIRECT /admin/products/p1#section-${name}`);
+  });
+
+  it('shows the product on one page, linking to the step that is still its own', async () => {
     render(await DetailsPage(at));
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
-    for (const step of ['photos', 'check']) expect(hrefs).toContain(`/admin/products/p1/${step}`);
+    expect(hrefs).toContain('/admin/products/p1/check');
+    for (const step of ['photos', 'sizes']) expect(hrefs).not.toContain(`/admin/products/p1/${step}`);
     expect(screen.getByRole('option', { name: 'Hand-made: 80% oxidised' })).toBeInTheDocument();
   });
 
@@ -236,17 +259,10 @@ describe('product pages', () => {
     expect(screen.getByText(`Hand-made (${generateCompositionLabel(silver)})`)).toBeInTheDocument();
   });
 
-  it('offers only restore and copy on an archived product', async () => {
-    found({ state: 'archived' });
-    render(await SizesPage(at));
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button').map((button) => button.textContent).filter((name) => !name?.startsWith('More'))).toEqual(['Sign out', 'Copy this product', 'Restore']);
-  });
-
   it('lets a Catalog Editor restock a published product but not change its sizes', async () => {
     as('catalog_editor');
     found({ state: 'published' });
-    render(await SizesPage(at));
+    render(await sizesScreen());
     expect(screen.getByRole('button', { name: 'Add pieces' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Withdraw K-1-1' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save sizes' })).not.toBeInTheDocument();
@@ -255,7 +271,7 @@ describe('product pages', () => {
 
   it('asks for sizes before pieces', async () => {
     found({ sizes: [], pieces: [] });
-    render(await SizesPage(at));
+    render(await sizesScreen());
     expect(screen.queryByRole('button', { name: 'Add pieces' })).not.toBeInTheDocument();
     expect(screen.getByText(/Save at least one size first/)).toBeInTheDocument();
   });
@@ -392,25 +408,6 @@ describe('product pages', () => {
     expect(screen.getByText('Only the Owner or a Manager can publish or unpublish.')).toBeInTheDocument();
   });
 
-  it('shows an Editor the photos of a published product read-only', async () => {
-    as('catalog_editor');
-    found({ ...complete, state: 'published' });
-    render(await PhotosPage(at));
-    expect(screen.getByRole('img', { name: 'Kada' })).toHaveAttribute('src', complete.photos[0]!.src);
-    expect(screen.getByText(/Only the Owner and Managers can change its photos/)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Add photos|Replace|Description of/)).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button').map((button) => button.textContent).filter((name) => !name?.startsWith('More'))).toEqual(['Sign out']);
-  });
-
-  it('says why uploading is off', async () => {
-    m.photoStorage.mockReturnValue(null);
-    found(complete);
-    render(await PhotosPage(at));
-    expect(screen.getByText(/Photo uploads are switched off/)).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Kada' })).toBeInTheDocument();
-    expect(screen.queryByLabelText('Add photos')).not.toBeInTheDocument();
-  });
-
   it('offers a Catalog Editor copy but not archive', async () => {
     as('catalog_editor');
     render(await CheckPage(at));
@@ -454,7 +451,7 @@ describe('what a Catalog Editor sees where a price is saved', () => {
 
   it('keeps a priced size ticked with its weight, with no way to change either', async () => {
     found(counted);
-    const { container } = render(await SizesPage(at));
+    const { container } = render(await sizesScreen());
     expect(screen.queryByLabelText('Size 12')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Weight of Size 12 (grams)')).not.toBeInTheDocument();
     expect(screen.getByText(/Size 12 has a saved price/)).toBeInTheDocument();
@@ -465,7 +462,7 @@ describe('what a Catalog Editor sees where a price is saved', () => {
 
   it('offers no weight change for a priced piece-rate piece', async () => {
     found({ method: 'piece_rate', silverCategoryId: null, pieces: [{ ...product.pieces[0]!, price: priced, state: 'available' }] });
-    render(await SizesPage(at));
+    render(await sizesScreen());
     expect(screen.queryByRole('button', { name: 'Save weight of K-1-1' })).not.toBeInTheDocument();
     expect(screen.getByText(/Only the Owner or a Manager can change the weight/)).toBeInTheDocument();
   });
@@ -483,7 +480,7 @@ describe('what a Catalog Editor sees where a price is saved', () => {
   it('lets an Owner change all of it', async () => {
     as('owner');
     found({ ...counted, lineOverrides: [{ kind: 'remove', id: 'design' }] });
-    render(await SizesPage(at));
+    render(await sizesScreen());
     expect(screen.getByLabelText('Weight of Size 12 (grams)')).toBeInTheDocument();
     cleanup();
     render(await DetailsPage(at));
@@ -501,7 +498,7 @@ describe.each(['manager', 'catalog_editor'] as const)('what a %s sees where a ca
 
   it('keeps a priced size ticked with its weight, saying to ask the Owner', async () => {
     found({ tracking: 'count', sizes: [{ ...product.sizes[0]!, weightCentigrams: 1000, price: calculatorPrice }], pieces: [] });
-    const { container } = render(await SizesPage(at));
+    const { container } = render(await sizesScreen());
     expect(screen.queryByLabelText('Size 12')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Weight of Size 12 (grams)')).not.toBeInTheDocument();
     expect(
@@ -512,7 +509,7 @@ describe.each(['manager', 'catalog_editor'] as const)('what a %s sees where a ca
 
   it('offers no weight change for a priced piece, saying to ask the Owner', async () => {
     found({ pieces: [pricedPiece] });
-    render(await SizesPage(at));
+    render(await sizesScreen());
     expect(screen.queryByRole('button', { name: 'Save weight of K-1-1' })).not.toBeInTheDocument();
     expect(
       screen.getByText('This piece has a saved price, so only the Owner can change its weight. Ask the Owner to make this change.'),
@@ -546,13 +543,13 @@ describe('a Manager where a calculator price is saved', () => {
 
   it('may change the weight of a priced piece-rate piece, which keeps its price', async () => {
     found({ method: 'piece_rate', silverCategoryId: null, pieces: [{ ...pricedPiece, price: priced }] });
-    render(await SizesPage(at));
+    render(await sizesScreen());
     expect(screen.getByRole('button', { name: 'Save weight of K-1-1' })).toBeInTheDocument();
   });
 
   it('may change an unpriced piece, with a price waiting for it', async () => {
     found({ pendingPriceRequests: [waiting] });
-    render(await SizesPage(at));
+    render(await sizesScreen());
     expect(screen.getByRole('button', { name: 'Save weight of K-1-1' })).toBeInTheDocument();
     cleanup();
     render(await PricePage(at));
@@ -562,7 +559,7 @@ describe('a Manager where a calculator price is saved', () => {
   it('is read-only for nothing the Owner may do', async () => {
     as('owner');
     found({ pieces: [pricedPiece] });
-    render(await SizesPage(at));
+    render(await sizesScreen());
     expect(screen.getByRole('button', { name: 'Save weight of K-1-1' })).toBeInTheDocument();
     cleanup();
     render(await PricePage(at));

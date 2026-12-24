@@ -173,9 +173,9 @@ export async function seedProducts(page: Page, db: TestDatabase, openBrowser: ()
   removeLater(removeRequest);
 
   await signIn(page, owner);
-  await page.goto(`/admin/products/${id}/photos`, { waitUntil: 'networkidle' });
-  await page.getByLabel('Add photos', { exact: true }).setInputFiles([await picture('first.jpg', 200), await picture('second.jpg', 40)]);
-  await expect(page.getByRole('region', { name: 'Product photos' }).getByRole('img')).toHaveCount(2, { timeout: 30_000 });
+  await page.goto(`/admin/products/${id}`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Choose', { exact: true }).setInputFiles([await picture('first.jpg', 200), await picture('second.jpg', 40)]);
+  await expect(page.getByRole('region', { name: 'Photos', exact: true }).getByRole('img')).toHaveCount(2, { timeout: 30_000 });
 
   const theirs = await openBrowser();
   await signIn(theirs, manager);

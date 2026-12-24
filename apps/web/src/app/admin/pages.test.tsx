@@ -714,8 +714,8 @@ describe('products on home', () => {
     expect(links('Drafts')).toEqual([['Draft ring', '/admin/products/d']]);
     expect(links('Waiting for a price')).toEqual([['Draft ring', '/admin/products/d/price']]);
     expect(links('Low stock')).toEqual([
-      ['Counted ring', '/admin/products/c/sizes'],
-      ['Pieced kada', '/admin/products/k/sizes'],
+      ['Counted ring', '/admin/products/c#section-sizes'],
+      ['Pieced kada', '/admin/products/k#section-sizes'],
     ]);
   });
 
