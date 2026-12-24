@@ -50,9 +50,9 @@ export function forget(drafts: Drafts, key: string) {
   drafts.set(key, null);
 }
 
-/** `onRefused` is told of a file that is dropped because no try could save it. */
-export function useUploads(desk: ProductDesk, productId: string, drafts: Drafts, onRefused: (words: string) => void) {
+export function useUploads(desk: ProductDesk, productId: string, drafts: Drafts) {
   const engine = useSaves();
+  const router = useRouter();
 
   async function send(key: string) {
     const item = read(drafts, key);
@@ -95,9 +95,16 @@ export function useUploads(desk: ProductDesk, productId: string, drafts: Drafts,
       problem = { message: UNREACHED };
     }
     if (problem && NEVER.includes(problem.message)) {
-      onRefused(`${item.file.name}: ${problem.message === MESSAGES.photo_type ? NOT_A_PHOTO : problem.message}`);
+      // No try could save it, so it is dropped, and why is kept.
+      const of = item.pieceId ?? '';
+      const words = `${item.file.name}: ${problem.message === MESSAGES.photo_type ? NOT_A_PHOTO : problem.message}`;
+      drafts.setRefusals(of, [...new Set([...(drafts.refusals().get(of) ?? []), words])]);
       forget(drafts, key);
-    } else if (problem) write(drafts, key, { stage: null, problem: { ...problem, signIn } });
+    } else if (problem) {
+      write(drafts, key, { stage: null, problem: { ...problem, signIn } });
+      // The photo it was to replace may be gone: read the page to see.
+      if (item.replaces && problem.message === MESSAGES.not_found) router.refresh();
+    }
     else forget(drafts, key);
   }
 

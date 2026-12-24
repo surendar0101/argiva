@@ -30,7 +30,7 @@ import { saveOffer } from './offers';
 import { getPreviewPage } from './preview';
 import { defaultDeps } from './pricing-shared';
 import { savePrice } from './prices';
-import { publishProduct } from './publishing';
+import { getGoLiveBlockers, publishProduct } from './publishing';
 
 const f = catalogFixtures('preview');
 const extraCategories: string[] = [];
@@ -472,6 +472,12 @@ describe('whether customers see it, and what stands in the way of publishing', (
     await db.update(catalogProducts).set({ categoryId: await retiredCategory() }).where(eq(catalogProducts.id, one.product.id));
     const both = await preview(one.product.id);
     await db.update(silverCategories).set({ active: true }).where(eq(silverCategories.id, f.silverId));
+    // The product page's bar asks the same, without the preview.
+    await db.update(silverCategories).set({ active: false }).where(eq(silverCategories.id, f.silverId));
+    const forBar = await getGoLiveBlockers(f.editor, one.product.id);
+    await db.update(silverCategories).set({ active: true }).where(eq(silverCategories.id, f.silverId));
+    expect(forBar).toEqual(['category_off', 'silver_retired']);
+    expect(await getGoLiveBlockers(f.editor, 'not-an-id')).toEqual([]);
     expect(silver.blockers).toEqual(['silver_retired']);
     expect(both.blockers).toEqual(['category_off', 'silver_retired']);
     expect(await publishProduct(f.owner, { id: one.product.id, expectedVersion: (await f.product(one.product.id)).version })).toMatchObject({ reason: 'invalid_category' });

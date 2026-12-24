@@ -2,6 +2,7 @@
 import { can, missingForPublishing, structureLocked, type PublishItem } from '@argiva/domain';
 import type { ProductDetails } from '../../../server/admin/product-draft';
 import type { ProductView } from '../../../server/admin/product-reads';
+import type { GoLiveBlocker } from '../../../server/admin/publishing';
 
 /** A saved price as the page shows it. */
 export interface PagePrice {
@@ -58,13 +59,15 @@ export interface PageProduct extends Omit<ProductDetails, 'lineOverrides'> {
   /** Null when this role is not shown prices. */
   prices: { range: { fromPaise: number; toPaise: number } | null; waiting: number } | null;
   missing: PublishItem[];
+  /** Why the server would refuse to put it on sale, besides what is missing. */
+  blockers: GoLiveBlocker[];
   /** "Are the pieces different?" and how the price is set can no longer change. */
   locked: boolean;
   /** This person may not drop charge changes, and the product has some. */
   chargesFixed: boolean;
 }
 
-export function toPageProduct(view: ProductView, role: string): PageProduct {
+export function toPageProduct(view: ProductView, role: string, blockers: GoLiveBlocker[] = []): PageProduct {
   const { photos, sizes, pieces, pendingPriceRequests, createdAt, updatedAt, lineOverrides, ...product } = view;
   void createdAt;
   void updatedAt;
@@ -107,6 +110,7 @@ export function toPageProduct(view: ProductView, role: string): PageProduct {
         }
       : null,
     missing: missingForPublishing({ ...view }),
+    blockers,
     locked: structureLocked(view.state, pieces.length, sizes.some((size) => size.quantity > 0 || size.price !== null)),
     chargesFixed: !priced && (view.lineOverrides.length > 0 || pieces.some((piece) => piece.lineOverrides.length > 0)),
   };

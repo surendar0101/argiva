@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { product as view } from '../../../components/admin/products/fixtures';
 import type { ProductView } from '../../../server/admin/product-reads';
 import { saved } from '../saves/test-kit';
+import { MESSAGES, PUBLISH_CATEGORY_DEACTIVATED } from '../../../lib/refusal-messages';
 import { COPIED } from './ready-bar';
 import { setup, type, type Given } from './test-page';
 
@@ -299,5 +300,194 @@ describe('archive and copy', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve)));
     expect(toast()).toHaveTextContent(`Copied as ${view.code}`);
     expect(window.sessionStorage.getItem(COPIED)).toBeNull();
+  });
+});
+
+const ok = (version = 7) => Promise.resolve({ status: 'saved' as const, message: 'ok', target: { version } });
+const refusal = (message: string, reload?: boolean) => Promise.resolve({ status: 'error' as const, message, ...(reload ? { reload } : {}) });
+const noAnswer = () => Promise.reject(new Error('lost'));
+const withDesk = async (desk: object, given: Given = { over: complete }) => {
+  const page = setup(given);
+  Object.assign(page.desk, desk);
+  await page.settle();
+  return page;
+};
+const later = <T,>() => {
+  let done!: (value: T) => void;
+  const promise = new Promise<T>((resolve) => (done = resolve));
+  return { promise, done };
+};
+const typePrice = () => fireEvent.change(screen.getByLabelText(`Price of ${view.pieces[0]!.code}`), { target: { value: '999' } });
+const pressUndo = async (page: Awaited<ReturnType<typeof withDesk>>) => {
+  await press(within(toast()!).getByRole('button', { name: 'Undo' }));
+  await page.settle();
+};
+
+describe('the bar, when things go wrong', () => {
+  it('does not publish over a change typed while the sign-in is being asked about', async () => {
+    const publish = vi.fn(() => ok());
+    const page = await withDesk({ publish });
+    const asked = later<null>();
+    page.mayStillSave.mockReturnValueOnce(asked.promise);
+    await press(button('Publish'));
+    await page.settle();
+    type('Name', 'Kada, new');
+    await act(() => Promise.resolve(asked.done(null)));
+    await page.settle();
+    expect(publish).not.toHaveBeenCalled();
+    expect(bar().getByRole('alert')).toHaveTextContent('Something on this page is not saved yet, so nothing was published.');
+  });
+
+  it('shows the sheet’s save as busy, and never goes on after giving up', async () => {
+    const publish = vi.fn(() => ok());
+    const page = await withDesk({ publish });
+    const price = later<{ status: 'saved'; message: string }>();
+    page.savePrice.mockReturnValueOnce(price.promise);
+    typePrice();
+    await press(button('Publish'));
+    await press(screen.getByRole('button', { name: 'Save prices' }));
+    await page.settle();
+    expect(button('Saving…')).toHaveAttribute('aria-disabled', 'true');
+    expect(button('More actions')).toHaveAttribute('aria-disabled', 'true');
+    await press(button('Saving…'));
+    await page.advance(10_000);
+    expect(bar().getByRole('alert')).toHaveTextContent('still being saved, so nothing was published');
+    await act(() => Promise.resolve(price.done({ status: 'saved', message: 'ok' })));
+    await page.settle();
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it('never goes on after the sheet’s save once the page was left', async () => {
+    const publish = vi.fn(() => ok());
+    const page = await withDesk({ publish });
+    const price = later<{ status: 'saved'; message: string }>();
+    page.savePrice.mockReturnValueOnce(price.promise);
+    typePrice();
+    await press(button('Publish'));
+    await press(screen.getByRole('button', { name: 'Save prices' }));
+    page.unmount();
+    await act(() => Promise.resolve(price.done({ status: 'saved', message: 'ok' })));
+    await page.settle();
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it('keeps Undo after a refusal that can be tried again', async () => {
+    for (const first of [noAnswer, () => refusal('Someone else changed this at the same moment. Please try again.')]) {
+      const unpublish = vi.fn(() => ok(8)).mockImplementationOnce(first as never);
+      const page = await withDesk({ publish: () => ok(), unpublish });
+      await press(button('Publish'));
+      await page.settle();
+      await page.advance(9000);
+      await pressUndo(page);
+      expect(toast()).toHaveTextContent('Published Kada.');
+      await page.advance(9000);
+      await pressUndo(page);
+      expect(unpublish).toHaveBeenCalledTimes(2);
+      expect(toast()).toHaveTextContent('Kada is a draft again.');
+      cleanup();
+    }
+  });
+
+  it('removes Undo once it can no longer work', async () => {
+    for (const [message, reload] of [[MESSAGES.stale, true], [MESSAGES.nothing_changed, false], [MESSAGES.undo_expired, false]] as const) {
+      const page = await withDesk({ archive: () => ok(), undoArchive: () => refusal(message, reload) }, { over: complete });
+      await menu('Archive');
+      await page.settle();
+      await pressUndo(page);
+      expect(toast()).not.toBeInTheDocument();
+      cleanup();
+    }
+  });
+
+  it('never offers Undo of archive for as long as the server’s minute', async () => {
+    const page = await withDesk({ archive: () => ok(), undoArchive: noAnswer });
+    await menu('Archive');
+    await page.settle();
+    fireEvent.pointerEnter(toast()!);
+    await page.advance(45_000);
+    fireEvent.pointerLeave(toast()!);
+    await page.advance(1000);
+    await pressUndo(page);
+    await page.advance(5000);
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+  });
+
+  it('keeps one token for a copy until it is made or clearly refused', async () => {
+    const copy = vi
+      .fn<(data: FormData) => Promise<unknown>>()
+      .mockImplementationOnce(noAnswer)
+      .mockImplementationOnce(() => refusal('This could not be done.'))
+      .mockImplementation(() => new Promise(() => {}));
+    const page = await withDesk({ copy }, {});
+    const sheet = () => screen.getByRole('dialog', { name: 'Copy Kada?' });
+    const make = async () => {
+      await menu('Copy product');
+      await press(within(sheet()).getByRole('button', { name: 'Make a copy' }));
+      await page.settle();
+    };
+    await make();
+    expect(within(sheet()).getByRole('alert')).toHaveTextContent('No answer came. Try again here: it will not make a second copy.');
+    await press(within(sheet()).getByRole('button', { name: 'Close' }));
+    await make();
+    await press(within(sheet()).getByRole('button', { name: 'Close' }));
+    await make();
+    const tokens = copy.mock.calls.map(([data]) => data.get('token'));
+    expect(tokens[1]).toBe(tokens[0]);
+    expect(tokens[2]).not.toBe(tokens[1]);
+  });
+
+  it('forgets the copy mark when no copy was made', async () => {
+    const copy = vi.fn(() => refusal('This could not be done.'));
+    const page = await withDesk({ copy }, {});
+    await menu('Copy product');
+    await press(screen.getByRole('button', { name: 'Make a copy' }));
+    await page.settle();
+    expect(copy).toHaveBeenCalled();
+    expect(window.sessionStorage.getItem(COPIED)).toBeNull();
+  });
+
+  it('forgets the copy mark when the page was left while waiting', async () => {
+    const copy = vi.fn(() => ok());
+    const page = await withDesk({ copy }, {});
+    type('Name', 'Kada, new');
+    await menu('Copy product');
+    await press(screen.getByRole('button', { name: 'Make a copy' }));
+    expect(window.sessionStorage.getItem(COPIED)).toBe('p1');
+    page.unmount();
+    await page.advance(10_000);
+    expect(copy).not.toHaveBeenCalled();
+    expect(window.sessionStorage.getItem(COPIED)).toBeNull();
+  });
+
+  it('says why the server would refuse, in place of Ready and Publish', async () => {
+    await open({ over: complete, blockers: ['category_off', 'sample_photo'] });
+    expect(bar().queryByText(/Ready to publish/)).not.toBeInTheDocument();
+    expect(bar().getByText(PUBLISH_CATEGORY_DEACTIVATED)).toBeInTheDocument();
+    expect(bar().getByText(MESSAGES.sample_photo)).toBeInTheDocument();
+    expect(bar().queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the focus on Publish while busy and after a refusal', async () => {
+    const answer = later<{ status: 'error'; message: string }>();
+    const page = await withDesk({ publish: () => answer.promise });
+    const publish = button('Publish');
+    publish.focus();
+    await press(publish);
+    await page.settle();
+    expect(publish).not.toBeDisabled();
+    expect(publish).toHaveAttribute('aria-disabled', 'true');
+    await act(() => Promise.resolve(answer.done({ status: 'error', message: 'No.' })));
+    await page.settle();
+    expect(publish).toHaveFocus();
+  });
+
+  it('puts the focus on the bar’s title when the toast is closed', async () => {
+    const page = await withDesk({ publish: () => ok() });
+    await press(button('Publish'));
+    await page.settle();
+    const close = within(toast()!).getByRole('button', { name: 'Close this message' });
+    act(() => close.focus());
+    await press(close);
+    expect(bar().getByRole('heading', { name: 'Publishing' })).toHaveFocus();
   });
 });

@@ -23,6 +23,11 @@ export function createDrafts() {
   const listeners = new Set<() => void>();
   const savers = new Map<string, SectionSave>();
   const stuck = new Set<string>();
+  /** Why files were refused, by piece ('' for the product): kept until read, and not unsaved. */
+  let refusals: ReadonlyMap<string, string[]> = new Map();
+  const tell = () => {
+    for (const listener of listeners) listener();
+  };
   return {
     /** The drafts no section can save any more (leftovers.tsx). */
     stuck,
@@ -37,7 +42,16 @@ export function createDrafts() {
       if (draft) next.set(key, draft);
       else next.delete(key);
       drafts = next;
-      for (const listener of listeners) listener();
+      tell();
+    },
+    refusals: () => refusals,
+    setRefusals: (of: string, words: string[]) => {
+      if (!words.length && !refusals.has(of)) return;
+      const next = new Map(refusals);
+      if (words.length) next.set(of, words);
+      else next.delete(of);
+      refusals = next;
+      tell();
     },
     count: () => {
       let rows = 0;
@@ -73,5 +87,6 @@ export function useDrafts() {
   const [own] = useState(createDrafts);
   const drafts = given ?? own;
   const all = useSyncExternalStore(drafts.subscribe, drafts.all, drafts.all);
-  return { drafts, all };
+  const refusals = useSyncExternalStore(drafts.subscribe, drafts.refusals, drafts.refusals);
+  return { drafts, all, refusals };
 }

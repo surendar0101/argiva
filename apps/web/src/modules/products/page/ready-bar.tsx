@@ -5,11 +5,13 @@
 import { can, type PublishItem } from '@argiva/domain';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { LinkPending } from '../../../components/admin/frame/waiting';
+import { newToken } from '../../../lib/new-token';
 import { formatRupees } from '../../../lib/rupees';
 import type { ProductDesk } from '../desk';
 import { changedWhen, MISSING } from '../list/words';
+import { BLOCKERS } from '../preview/facts';
 import { PreviewButton } from '../preview/preview-button';
 import { useSavePage, useSaves } from '../saves/use-field';
 import { useDrafts } from './drafts';
@@ -17,16 +19,18 @@ import { filled } from './jump-strip';
 import { FIELD_OF, jumpTo, targetId } from './missing';
 import type { PageProduct } from './page-product';
 import styles from './page.module.css';
-import { useProductActions, type ActionDone } from './product-actions';
+import { ACTION_WAIT_MS, useProductActions, type ActionDone, type RunOptions } from './product-actions';
 import { CopySheet, ProductMenu, type MenuChoice } from './product-menu';
 import own from './ready-bar.module.css';
 import { sectionId } from './section';
 import { TypedSheet } from './typed-sheet';
-import { UndoToast, type Told } from './undo-toast';
+import { OVER, UndoToast, type Told } from './undo-toast';
 
 /** Set while a copy is being made, so that the copy's page can say its code. */
 export const COPIED = 'argiva.admin.copied';
 const forgetCopy = () => window.sessionStorage.removeItem(COPIED);
+/** Less than the server's minute, to allow for a slow answer. */
+const UNDO_ARCHIVE_MS = 50_000;
 
 /** Autosave does not redraw the page: once a needed field and the missing list differ, it is read again. */
 function useFreshMissing(product: PageProduct) {
@@ -35,7 +39,14 @@ function useFreshMissing(product: PageProduct) {
   const read = () => {
     const page = engine.page();
     if (page.unsaved || page.offline || page.signedOut || page.moved || page.outOfDate) return '';
-    return FIELD_OF.filter(([item, field]) => filled(engine.field(field).value) === product.missing.includes(item)).join(';');
+    const changed = FIELD_OF.filter(([item, field]) => filled(engine.field(field).value) === product.missing.includes(item)).map(([, field]) => field as string);
+    if (product.blockers.length) {
+      const category = engine.field('categoryId').value as string | null;
+      const silver = (engine.field('silver').value as { silverCategoryId?: string | null } | null)?.silverCategoryId;
+      if (category && category !== product.categoryId) changed.push(`category ${category}`);
+      if (silver && silver !== product.silverCategoryId) changed.push(`silver ${silver}`);
+    }
+    return changed.join(';');
   };
   const differs = useSyncExternalStore(engine.subscribe, read, read);
   const asked = useRef('');
@@ -110,15 +121,27 @@ function setAsideWords({ prices, offers }: { prices: number; offers: number }): 
 }
 
 type Ask = 'publish' | 'copy' | 'archive';
+const NOTHING: Record<Ask, string> = { publish: 'nothing was published', copy: 'no copy was made', archive: 'nothing was archived' };
 
-export function ReadyBar({ desk, product }: { desk: ProductDesk; product: PageProduct }) {
+/** `above` is said over the bar, as the Undo message is. */
+export function ReadyBar({ desk, product, above }: { desk: ProductDesk; product: PageProduct; above?: ReactNode }) {
   const page = useSavePage();
   const { drafts } = useDrafts();
   const [clock] = useState(() => desk.saves());
   const { run, busy, said, setSaid } = useProductActions(desk, product.id);
   const [told, setTold] = useState<Told | null>(null);
   const [asking, setAsking] = useState<Ask | null>(null);
+  /** The sheet's Save is running. */
+  const [saving, setSaving] = useState(false);
   const [copying, setCopying] = useState(false);
+  /** Kept until a copy is made or refused, so that trying again cannot make a second one. */
+  const copyToken = useRef<string | null>(null);
+  const sending = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => void (alive.current = false);
+  }, []);
   const title = useRef<HTMLHeadingElement>(null);
   useFreshMissing(product);
 
@@ -144,15 +167,32 @@ export function ReadyBar({ desk, product }: { desk: ProductDesk; product: PagePr
   }
   const after = (words: string, undo?: () => void): Told => ({ words: `${prefix}${words}`, ...(undo ? { undo } : {}) });
 
+  const focusTitle = () => title.current?.focus({ preventScroll: true });
+  /** After a refusal the button that was pressed may be gone, or about to go. */
+  const focusIfLost = () => {
+    if (alive.current && document.activeElement === document.body) focusTitle();
+  };
+
   async function publish() {
     setTold(null);
-    if (await run('publish', 'nothing was published', desk.publish)) tell(after(`Published ${name}.`, () => void undoPublish()));
+    let reload = false;
+    if (await run('publish', 'nothing was published', desk.publish, {}, { refused: (answer) => void (reload = Boolean(answer.reload)) })) {
+      tell(after(`Published ${name}.`, () => void undoPublish()));
+    } else if (reload) focusTitle();
+    else focusIfLost();
   }
-  async function undoPublish() {
-    const done = await run('unpublish', 'nothing was undone', desk.unpublish);
-    if (done) tell(after(`${name} is a draft again.`));
-    else setTold(null);
+  /** An Undo that may still work stays, with its 10 seconds again. */
+  async function undo(what: string, action: ProductDesk['publish'], done: (answer: ActionDone) => Told) {
+    let over = false;
+    const refused: RunOptions['refused'] = (answer) => void (over = Boolean(answer.reload) || OVER.includes(answer.message));
+    const answer = await run(what, 'nothing was undone', action, {}, { refused });
+    if (answer) tell(done(answer));
+    else if (over) {
+      setTold(null);
+      focusTitle();
+    } else setTold((shown) => shown && { ...shown });
   }
+  const undoPublish = () => undo('unpublish', desk.unpublish, () => after(`${name} is a draft again.`));
   async function unpublish() {
     setTold(null);
     if (await run('unpublish', 'nothing was unpublished', desk.unpublish)) tell(after(`Unpublished ${name}. It is a draft again.`));
@@ -162,13 +202,9 @@ export function ReadyBar({ desk, product }: { desk: ProductDesk; product: PagePr
     const done: ActionDone | null = await run('archive', 'nothing was archived', desk.archive);
     if (!done) return;
     const aside = done.setAside ?? { prices: 0, offers: 0 };
-    tell(after(`Archived ${name}.${setAsideWords(aside)}`, () => void undoArchive(aside.prices + aside.offers)));
-  }
-  async function undoArchive(aside: number) {
-    const done = await run('restore', 'nothing was undone', desk.undoArchive);
-    if (!done) return setTold(null);
-    const again = aside ? ` What was set aside needs sending again.` : '';
-    tell(after(`${done.message}${again}`));
+    const again = aside.prices + aside.offers ? ` What was set aside needs sending again.` : '';
+    const undoArchive = () => void undo('restore', desk.undoArchive, (answer) => after(`${answer.message}${again}`));
+    tell({ ...after(`Archived ${name}.${setAsideWords(aside)}`, undoArchive), until: clock.now() + UNDO_ARCHIVE_MS });
   }
   async function restore() {
     setTold(null);
@@ -176,16 +212,44 @@ export function ReadyBar({ desk, product }: { desk: ProductDesk; product: PagePr
     const done = await run('restore', 'nothing was brought back', desk.restore, { expectedVersion: String(product.version) }, { past: true });
     if (done) tell(after(`${name} is a draft again.`));
   }
-  async function copy(token: string) {
+  async function copy() {
+    // A second tap: the first one's mark must stay.
+    if (sending.current) return;
+    sending.current = true;
+    const token = (copyToken.current ??= newToken());
     window.sessionStorage.setItem(COPIED, product.id);
-    const done = await run('copy', 'no copy was made', desk.copy, { token });
-    // With no answer the page has moved on to the copy.
-    if (done) setCopying(false);
+    let made = false;
+    try {
+      const done = await run(
+        'copy',
+        'no copy was made',
+        // With no answer to read, the page has moved on to the copy.
+        async (data) => {
+          const answer = await desk.copy(data);
+          made = !answer || answer.status === 'saved';
+          return answer;
+        },
+        { token },
+        {
+          noAnswer: 'No answer came. Try again here: it will not make a second copy.',
+          refused: () => void (copyToken.current = null),
+        },
+      );
+      if (done) {
+        copyToken.current = null;
+        setCopying(false);
+      }
+    } catch (error) {
+      // Gone to the copy.
+      made = true;
+      copyToken.current = null;
+      throw error;
+    } finally {
+      sending.current = false;
+      // Nothing to announce later.
+      if (!made) forgetCopy();
+    }
   }
-  // A refused copy leaves nothing to announce later.
-  useEffect(() => {
-    if (copying && said) forgetCopy();
-  }, [copying, said]);
 
   const does: Record<Ask, () => void> = {
     publish: () => void publish(),
@@ -195,17 +259,47 @@ export function ReadyBar({ desk, product }: { desk: ProductDesk; product: PagePr
     },
     archive: () => void archive(),
   };
+  const working = busy !== null || saving;
   function start(what: Ask) {
-    if (busy) return;
+    if (working) return;
     if (drafts.count().any) setAsking(what);
     else does[what]();
   }
-  const choose = (choice: MenuChoice) => (choice === 'unpublish' ? void unpublish() : start(choice));
+  /** The sheet's Save: the bar shows it, and nothing goes on once it is given up or the page left. */
+  async function saveThen(what: Ask) {
+    setAsking(null);
+    setTold(null);
+    setSaid(null);
+    setSaving(true);
+    focusTitle();
+    let stop = () => {};
+    const saved = await Promise.race([
+      drafts.saveAll().catch(() => false),
+      new Promise<null>((resolve) => {
+        stop = clock.wait(ACTION_WAIT_MS, () => resolve(null));
+      }),
+    ]);
+    stop();
+    if (!alive.current) return;
+    setSaving(false);
+    if (saved === null) setSaid({ words: `Your changes are still being saved, so ${NOTHING[what]}. Try again in a moment.` });
+    else if (saved) does[what]();
+    // Only what no Save button saves is left: asked again without one. Anything else says why at
+    // its row, and nothing goes on.
+    else if (!drafts.savable()) setAsking(what);
+  }
+  const choose = (choice: MenuChoice) => {
+    if (choice !== 'unpublish') start(choice);
+    else if (!working) void unpublish();
+  };
 
   const archived = product.state === 'archived';
   const live = product.state === 'published';
   const manage = can(desk.role, 'products.manage');
   const ready = product.state === 'draft' && product.missing.length === 0;
+  // Nothing missing, and the server would still say no.
+  const blockers = ready ? product.blockers : [];
+  const publishable = ready && !blockers.length;
   const waiting = live ? waitingWords(product) : null;
   const off = page.offline || page.gone !== null;
 
@@ -219,14 +313,30 @@ export function ReadyBar({ desk, product }: { desk: ProductDesk; product: PagePr
       <h2 ref={title} id={`${sectionId('publish')}-title`} tabIndex={-1} className="argiva-visually-hidden">
         Publishing
       </h2>
-      <UndoToast told={told} busy={busy !== null} clock={clock} onClose={() => setTold(null)} />
+      <div className={own.over}>
+        {above}
+        <UndoToast
+          told={told}
+          busy={working}
+          clock={clock}
+          onClose={() => {
+            // The toast goes with whatever in it had the focus.
+            if (document.activeElement?.closest('[data-testid="undo-toast"]')) focusTitle();
+            setTold(null);
+          }}
+        />
+      </div>
       <div className={own.words}>
         {archived ? <p>Archived. Customers cannot see it.</p> : null}
         {live ? (
           <p>{product.publishedAt ? `Live since ${changedWhen(new Date(product.publishedAt), new Date()).replace('Yesterday', 'yesterday')}` : 'Live'}</p>
         ) : null}
         {waiting ? <p className={styles.waiting}>{waiting}</p> : null}
-        {ready ? <p>{manage ? 'Ready to publish' : 'Ready to publish. The Owner or a Manager publishes it.'}</p> : null}
+        {publishable ? <p>{manage ? 'Ready to publish' : 'Ready to publish. The Owner or a Manager publishes it.'}</p> : null}
+        {blockers.map((blocker) => (
+          <p key={blocker}>{BLOCKERS[blocker]}</p>
+        ))}
+        {saving && !(publishable && manage) ? <p role="status">Saving…</p> : null}
         {product.state === 'draft' && !ready ? <MissingWords product={product} role={desk.role} /> : null}
         {page.offline && manage ? <p>Needs a connection</p> : null}
         {said && !copying ? (
@@ -241,18 +351,21 @@ export function ReadyBar({ desk, product }: { desk: ProductDesk; product: PagePr
         ) : null}
       </div>
       <div className={own.buttons}>
-        <PreviewButton href={desk.previewHref(product.id)} inBar />
-        {ready && manage ? (
-          <button type="button" className={styles.primary} disabled={busy !== null || off} onClick={() => start('publish')}>
-            {busy === 'publish' ? 'Publishing…' : 'Publish'}
+        <span className={own.preview} inert={saving}>
+          <PreviewButton href={desk.previewHref(product.id)} inBar />
+        </span>
+        {publishable && manage ? (
+          // Not `disabled` while busy: that would drop the focus.
+          <button type="button" className={styles.primary} disabled={off} aria-disabled={working || undefined} onClick={() => start('publish')}>
+            {saving ? 'Saving…' : busy === 'publish' ? 'Publishing…' : 'Publish'}
           </button>
         ) : null}
         {archived && manage ? (
-          <button type="button" className={styles.button} disabled={busy !== null || off} onClick={() => void restore()}>
+          <button type="button" className={styles.button} disabled={off} aria-disabled={working || undefined} onClick={() => !working && void restore()}>
             Bring back as a draft
           </button>
         ) : null}
-        <ProductMenu product={product} role={desk.role} disabled={busy !== null || off} choose={choose} />
+        <ProductMenu product={product} role={desk.role} disabled={working || off} choose={choose} />
       </div>
       {asking ? (
         <TypedSheet
@@ -264,19 +377,7 @@ export function ReadyBar({ desk, product }: { desk: ProductDesk; product: PagePr
                 ? 'What you typed is saved only with its Save button.'
                 : 'It is still being sent, or can no longer be saved. The page shows which.'
           }
-          save={
-            drafts.savable()
-              ? () => {
-                  setAsking(null);
-                  void drafts.saveAll().then((saved) => {
-                    if (saved) does[asking]();
-                    // Only what no Save button saves is left: asked again without one. Anything else
-                    // says why at its row, and nothing goes on.
-                    else if (!drafts.savable()) setAsking(asking);
-                  });
-                }
-              : undefined
-          }
+          save={drafts.savable() ? () => void saveThen(asking) : undefined}
           goOn={{
             words: asking === 'publish' ? 'Publish without saving' : asking === 'copy' ? 'Copy without saving' : 'Archive without saving',
             run: () => {
@@ -292,7 +393,7 @@ export function ReadyBar({ desk, product }: { desk: ProductDesk; product: PagePr
           name={name}
           busy={busy === 'copy'}
           said={said?.words ?? null}
-          make={(token) => void copy(token)}
+          make={() => void copy()}
           onClose={() => {
             setCopying(false);
             setSaid(null);

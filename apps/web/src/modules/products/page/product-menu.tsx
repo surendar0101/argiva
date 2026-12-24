@@ -1,7 +1,6 @@
 /** The "…" menu: unpublish, copy and archive, as far as this role may; and the sheet before a copy. */
 import { can } from '@argiva/domain';
 import { useState } from 'react';
-import { newToken } from '../../../lib/new-token';
 import { ModalSheet } from '../../../components/admin/frame/more-sheet';
 import styles from './page.module.css';
 import own from './ready-bar.module.css';
@@ -64,7 +63,7 @@ export function ProductMenu({
   );
 }
 
-/** Mounted when asked for: its token is made then, so that two taps make one copy. */
+/** The sheet before a copy. */
 export function CopySheet({
   name,
   busy,
@@ -75,10 +74,9 @@ export function CopySheet({
   name: string;
   busy: boolean;
   said: string | null;
-  make: (token: string) => void;
+  make: () => void;
   onClose: () => void;
 }) {
-  const [token] = useState(newToken);
   return (
     <ModalSheet title={`Copy ${name}?`} onClose={onClose}>
       <p className={styles.lead}>The copy is a new draft.</p>
@@ -90,7 +88,7 @@ export function CopySheet({
         </p>
       ) : null}
       <div className={styles.sheetActions}>
-        <button type="button" className={styles.primary} disabled={busy} onClick={() => make(token)}>
+        <button type="button" className={styles.primary} disabled={busy} onClick={make}>
           {busy ? 'Copying…' : 'Make a copy'}
         </button>
       </div>

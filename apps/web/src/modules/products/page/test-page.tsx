@@ -27,9 +27,11 @@ export interface Given {
   kept?: KeptChange;
   /** A browser that keeps nothing on the device. */
   noDevice?: boolean;
+  /** Why the server would refuse to put it on sale, besides what is missing. */
+  blockers?: Parameters<typeof toPageProduct>[2];
 }
 
-export function setup({ role = 'owner', over = {}, piece, kept, suggested, noDevice, uploadsOn = true }: Given = {}) {
+export function setup({ role = 'owner', over = {}, piece, kept, suggested, noDevice, uploadsOn = true, blockers }: Given = {}) {
   const clock = madeUpClock();
   const db = fakeIndexedDb();
   if (kept) void createKeptStore({ factory: db.factory, person: 'u1' }).put(kept);
@@ -92,7 +94,7 @@ export function setup({ role = 'owner', over = {}, piece, kept, suggested, noDev
   const page = (next: ProductView = full) => (
     <ProductPage
       desk={desk}
-      product={toPageProduct(next, role)}
+      product={toPageProduct(next, role, blockers)}
       values={fieldValues(next)}
       choices={loaded}
       openedPiece={piece}

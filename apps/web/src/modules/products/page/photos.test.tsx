@@ -275,4 +275,134 @@ describe('photos on the product page', () => {
     await settle(page);
     expect(page.photos.request).toHaveBeenCalledWith(expect.objectContaining({ pieceId: 'pc1' }));
   });
+
+  const describe2 = (value: string) => fireEvent.change(section().getByLabelText('Description of photo 2'), { target: { value } });
+  const piece = { id: 'pc1', code: 'R-1', sizeId: view.sizes[0]?.id ?? 's', state: 'available' as const, weightCentigrams: 420, version: 1, priceVersion: 1, price: null, lineOverrides: [] };
+  const pieceRow = () => screen.getByText(/^Photos of R-1/).closest('details')!;
+  const toggle = (open: boolean) => {
+    pieceRow().open = open;
+    fireEvent(pieceRow(), new Event('toggle'));
+  };
+
+  it('keeps words typed while the leaving sheet’s save is on its way', async () => {
+    const page = setup({ over: { photos: two } });
+    await settle(page);
+    options(2);
+    describe2('Left');
+    let done!: () => void;
+    page.photos.saveAlt.mockImplementationOnce(() => new Promise((resolve) => (done = () => resolve({ status: 'saved', message: 'ok' }))));
+    const link = document.createElement('a');
+    link.href = '/admin/products';
+    document.body.append(link);
+    fireEvent.click(link);
+    press('Save changes');
+    await settle(page);
+    describe2('Left side, and more');
+    await act(() => Promise.resolve(done()));
+    await settle(page);
+    expect(section().getByLabelText('Description of photo 2')).toHaveValue('Left side, and more');
+    expect(openPageUnsaved().length).toBe(1);
+    link.remove();
+  });
+
+  it('shows a piece’s failed upload where its photos can no longer be changed', async () => {
+    const page = setup({ over: { tracking: 'piece', pieces: [piece], photos: [] } });
+    page.photos.request.mockResolvedValue({ status: 'error', message: 'No room.' });
+    toggle(true);
+    fireEvent.change(within(pieceRow()).getByLabelText('Choose'), { target: { files: [jpeg()] } });
+    await settle(page);
+    page.redraw({ state: 'archived' });
+    await settle(page);
+    expect(within(pieceRow()).getByText('No room.')).toBeInTheDocument();
+    fireEvent.click(within(pieceRow()).getByRole('button', { name: 'Discard ring.jpg' }));
+    await settle(page);
+    expect(openPageUnsaved().length).toBe(0);
+  });
+
+  it('does not count a description that is the stored one, also after a refresh', async () => {
+    const page = setup({ over: { photos: two } });
+    await settle(page);
+    options(2);
+    describe2('Side ');
+    expect(section().getByLabelText('Description of photo 2')).toHaveValue('Side ');
+    fireEvent.blur(section().getByLabelText('Description of photo 2'));
+    expect(openPageUnsaved().length).toBe(0);
+    describe2('From above ');
+    expect(openPageUnsaved().length).toBe(1);
+    page.redraw({ photos: [two[0]!, photo('p2', 'From above')] });
+    await settle(page);
+    expect(openPageUnsaved().length).toBe(0);
+  });
+
+  it('offers to discard words that can no longer be saved, and no Save for them', async () => {
+    const page = setup({ over: { photos: two } });
+    await settle(page);
+    options(2);
+    describe2('Left');
+    page.redraw({ state: 'archived', photos: two });
+    await settle(page);
+    const link = document.createElement('a');
+    link.href = '/admin/products';
+    document.body.append(link);
+    fireEvent.click(link);
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+    press('Stay');
+    link.remove();
+    fireEvent.click(section().getByRole('button', { name: 'Discard your words for photo 2' }));
+    expect(openPageUnsaved().length).toBe(0);
+  });
+
+  it('says when the photo to replace is gone, and can add it as a new one', async () => {
+    const page = setup({ over: { photos: two } });
+    await settle(page);
+    page.photos.request.mockResolvedValueOnce({ status: 'error', message: MESSAGES.not_found });
+    options(2);
+    pick('Replace photo 2', jpeg());
+    await settle(page);
+    page.redraw({ photos: [two[0]!] });
+    await settle(page);
+    expect(section().getByText('The photo it was to replace is gone.')).toBeInTheDocument();
+    expect(section().queryByText(/photo 0/)).toBeNull();
+    expect(section().queryByRole('button', { name: 'Try again with ring.jpg' })).toBeNull();
+    expect(section().getByRole('button', { name: 'Discard ring.jpg' })).toBeInTheDocument();
+    press('Add as a new photo');
+    await settle(page);
+    expect(page.photos.request).toHaveBeenLastCalledWith(expect.objectContaining({ replacesPhotoId: null }));
+  });
+
+  it('keeps why a file was refused until it is closed, without counting it', async () => {
+    const page = setup({ over: { tracking: 'piece', pieces: [piece], photos: [] } });
+    page.photos.request.mockResolvedValue({ status: 'error', message: MESSAGES.photo_unreadable });
+    toggle(true);
+    fireEvent.change(within(pieceRow()).getByLabelText('Choose'), { target: { files: [jpeg()] } });
+    toggle(false);
+    await settle(page);
+    expect(openPageUnsaved().length).toBe(0);
+    toggle(false);
+    toggle(true);
+    const words = `ring.jpg: ${MESSAGES.photo_unreadable}`;
+    expect(within(pieceRow()).getByText(words)).toBeInTheDocument();
+    fireEvent.click(within(pieceRow()).getByRole('button', { name: 'Close this message' }));
+    expect(screen.queryByText(words)).toBeNull();
+  });
+
+  it('puts the focus somewhere near after Keep, Remove and Discard', async () => {
+    const page = setup({ over: { photos: two } });
+    const title = () => section().getByRole('heading', { name: 'Photos' });
+    await settle(page);
+    options(2);
+    press('Remove photo 2');
+    press('Keep photo 2');
+    expect(screen.getByRole('button', { name: 'Remove photo 2' })).toHaveFocus();
+    press('Remove photo 2');
+    press('Yes, remove photo 2');
+    await settle(page);
+    expect(title()).toHaveFocus();
+    page.photos.request.mockResolvedValue({ status: 'error', message: 'No room.' });
+    pick('Choose', jpeg());
+    await settle(page);
+    (document.activeElement as HTMLElement).blur();
+    press('Discard ring.jpg');
+    expect(title()).toHaveFocus();
+  });
 });

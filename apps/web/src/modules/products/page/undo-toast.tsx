@@ -2,15 +2,25 @@
  * What was just done, with Undo where there is one. It goes after 10 seconds, but not while it has
  * the focus or the pointer is on it. The status region is always there, so that screen readers hear it.
  */
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { MESSAGES } from '../../../lib/refusal-messages';
 import type { SaveEngineOptions } from '../saves/engine';
 import styles from './ready-bar.module.css';
+import { SignInAgain } from './size-table';
 
 export const UNDO_MS = 10_000;
+/** After one of these, Undo cannot work however often it is pressed. */
+export const OVER: readonly string[] = [MESSAGES.nothing_changed, MESSAGES.undo_expired, MESSAGES.archived, MESSAGES.forbidden];
 
 export interface Told {
   words: string;
   undo?: () => void;
+  /** Where to see it, when that is another page. */
+  href?: string;
+  signIn?: boolean;
+  /** By the clock: the toast closes then, whatever is on it. */
+  until?: number;
 }
 
 export function UndoToast({
@@ -46,6 +56,10 @@ export function UndoToast({
       left.current = Math.max(0, left.current - (clock.now() - from));
     };
   }, [told, paused, clock]);
+  useEffect(() => {
+    if (told?.until === undefined) return;
+    return clock.wait(Math.max(0, told.until - clock.now()), () => close.current());
+  }, [told, clock]);
   // A toast that went away was not left by the pointer or the focus.
   if (!told && (focused || pointed)) {
     setFocused(false);
@@ -70,6 +84,8 @@ export function UndoToast({
               Undo
             </button>
           ) : null}
+          {told.href ? <Link href={told.href}>Open</Link> : null}
+          {told.signIn ? <SignInAgain /> : null}
           <button type="button" aria-label="Close this message" onClick={onClose}>
             ×
           </button>

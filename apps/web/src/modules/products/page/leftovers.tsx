@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import type { ProductChoices } from '../../../components/admin/products/choices';
 import type { ProductDesk } from '../desk';
 import { useDrafts, type Draft } from './drafts';
+import { altKey } from './photo-changes';
 import type { PageProduct } from './page-product';
 import styles from './page.module.css';
 import { weightLocked, type TypedWeight } from './piece-table';
@@ -66,10 +67,15 @@ export function Leftovers({
 }) {
   const { drafts, all } = useDrafts();
   const left = [...all].flatMap(([key, draft]) => leftOver(key, draft, desk, product, choices, editable) ?? []);
+  // Typed descriptions the Photos section can no longer save: it lists them itself.
+  const described = [...all.keys()].filter(
+    (key) => key.startsWith(altKey('')) && (!editable || !product.photos.some((photo) => altKey(photo.id) === key)),
+  );
   // The leaving sheet offers no Save for these.
   useEffect(() => {
     drafts.stuck.clear();
     for (const { key } of left) drafts.stuck.add(key);
+    for (const key of described) drafts.stuck.add(key);
   });
   if (!left.length) return null;
   return (

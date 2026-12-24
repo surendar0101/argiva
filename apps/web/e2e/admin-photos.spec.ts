@@ -100,6 +100,9 @@ test('the Owner uploads photos, arranges them and publishes', async ({ page, db 
   await expect(section.getByText('2 of 5')).toBeVisible({ timeout: 30_000 });
   await expect(section.getByRole('alert')).toContainText('notes.jpg: ');
   await expect(section.getByRole('button', { name: /notes\.jpg/ })).toHaveCount(0);
+  // Read, and put away.
+  await section.getByRole('button', { name: 'Close this message' }).click();
+  await expect(section.getByRole('alert')).toHaveCount(0);
   await accessible(page);
   await loaded(page, 2);
   const [first, second] = await photos();

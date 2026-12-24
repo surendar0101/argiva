@@ -832,8 +832,3 @@ textarea.input {
     padding-inline-start: 10px;
   }
 }
-
-/* The save message sits above the Ready bar and its toast, not over them. */
-.screen .toast {
-  bottom: calc(200px + env(safe-area-inset-bottom));
-}

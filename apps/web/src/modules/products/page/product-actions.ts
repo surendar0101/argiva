@@ -17,6 +17,15 @@ export const ACTION_WAIT_MS = 10_000;
 export type ActionSaid = { words: string; signIn?: boolean };
 export type ActionDone = Extract<PricingFormState, { status: 'saved' }>;
 
+export interface RunOptions {
+  /** For bringing an archived product back: see `run`. */
+  past?: boolean;
+  /** Said when the action was sent and nothing came back. */
+  noAnswer?: string;
+  /** The server answered the action, and said no. */
+  refused?: (answer: Extract<PricingFormState, { status: 'error' }>) => void;
+}
+
 export function useProductActions(desk: ProductDesk, productId: string) {
   const engine = useSaves();
   const router = useRouter();
@@ -40,7 +49,7 @@ export function useProductActions(desk: ProductDesk, productId: string) {
     nothing: string,
     action: FormAction,
     fields: Record<string, string> = {},
-    { past = false } = {},
+    { past = false, noAnswer = 'No answer came. Reload the page to see how the product is now.', refused }: RunOptions = {},
   ): Promise<ActionDone | null> {
     if (running.current) return null;
     running.current = true;
@@ -62,10 +71,12 @@ export function useProductActions(desk: ProductDesk, productId: string) {
         setSaid({ words: `Your changes are still being saved, so ${nothing}. Try again in a moment.` });
         return null;
       }
-      if (!past && engine.page().unsaved > 0) {
+      const unsaved = () => {
+        if (past || !engine.page().unsaved) return false;
         setSaid({ words: `Something on this page is not saved yet, so ${nothing}. Save it, then try again.` });
-        return null;
-      }
+        return true;
+      };
+      if (unsaved()) return null;
       release = engine.hold();
       const refusal = await desk.mayStillSave(productId);
       if (!alive.current) return null;
@@ -73,6 +84,8 @@ export function useProductActions(desk: ProductDesk, productId: string) {
         setSaid({ words: refusal.message, signIn: refusal.reason === 'signed_out' });
         return null;
       }
+      // Something may have been typed while that was being asked.
+      if (unsaved()) return null;
       const data = new FormData();
       data.set('id', productId);
       data.set('expectedVersion', String(engine.page().actionVersion));
@@ -86,11 +99,12 @@ export function useProductActions(desk: ProductDesk, productId: string) {
       if (answer?.status === 'error') {
         setSaid({ words: answer.message });
         if (answer.reload) router.refresh();
+        refused?.(answer);
       }
       return null;
     } catch (error) {
       if (isRedirect(error)) throw error;
-      setSaid({ words: 'No answer came. Reload the page to see how the product is now.' });
+      setSaid({ words: noAnswer });
       return null;
     } finally {
       release();

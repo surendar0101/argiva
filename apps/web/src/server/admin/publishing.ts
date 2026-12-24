@@ -21,7 +21,7 @@ import {
 } from './pricing-shared';
 import { detailsOf, findRow, type Row } from './product-reads';
 import type { ProductTarget } from './products';
-import type { Reader } from './read';
+import { readFor, type Reader } from './read';
 import { bumpProduct } from './product-writes';
 
 /**
@@ -77,6 +77,13 @@ export async function goLiveBlockers(tx: Reader, row: Row, deps: PricingDeps): P
   if (await silverRetired(tx, row)) found.push('silver_retired');
   if (await sampleInTheWay(tx, row, deps)) found.push('sample_photo');
   return found;
+}
+
+/** The same, for the product page to say before Publish is pressed. None where it cannot be read. */
+export function getGoLiveBlockers(viewer: Viewer, id: string, deps: PricingDeps = defaultDeps()): Promise<GoLiveBlocker[]> {
+  return readFor<GoLiveBlocker[] | PricingRefusal>(deps, viewer, 'products.view', async (db) =>
+    goLiveBlockers(db, await findRow(db, id), deps),
+  ).then((found) => (Array.isArray(found) ? found : []));
 }
 
 /**

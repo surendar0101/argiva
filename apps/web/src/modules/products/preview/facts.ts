@@ -21,7 +21,7 @@ export const factsOf = ({ state, customersSee, missing, blockers, hasWaiting, sa
   samplesLeftOut,
 });
 
-const BLOCKERS: Record<Facts['blockers'][number], string> = {
+export const BLOCKERS: Record<Facts['blockers'][number], string> = {
   category_off: PUBLISH_CATEGORY_DEACTIVATED,
   silver_retired: PUBLISH_SILVER_DEACTIVATED,
   sample_photo: MESSAGES.sample_photo,

@@ -77,6 +77,29 @@
   margin-top: 12px;
 }
 
+/* What is said over the bar, one above the other: the save message, then what was just done. */
+.over {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + 8px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.over > [data-testid='save-toast'] {
+  position: static;
+  max-width: none;
+}
+
+.over > .toastPlace {
+  position: static;
+}
+
+.preview {
+  display: contents;
+}
+
 .toastPlace {
   position: absolute;
   inset-inline: 0;
@@ -99,7 +122,8 @@
   flex: 1 1 12rem;
 }
 
-.toast button {
+.toast button,
+.toast a {
   min-width: 44px;
   min-height: 44px;
   border: 0;
@@ -111,7 +135,14 @@
   cursor: pointer;
 }
 
-.toast button:focus-visible {
+.toast a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toast button:focus-visible,
+.toast a:focus-visible {
   outline: 2px solid var(--admin-toast-action);
 }
 

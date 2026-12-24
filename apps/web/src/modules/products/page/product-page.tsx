@@ -336,8 +336,7 @@ function Screen({ desk, product, values, choices: loaded, openedPiece, suggested
           <MoreDetails desk={desk} product={product} choices={choices} lock={lock} />
         </div>
       </div>
-      <ReadyBar desk={desk} product={product} />
-      <Toast />
+      <ReadyBar desk={desk} product={product} above={<Toast />} />
       <PageSheets page={page} choices={choices} clashes={clashes} moved={moved} />
       <LeaveGuard wait={wait} />
     </div>
