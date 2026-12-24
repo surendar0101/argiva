@@ -1,8 +1,8 @@
 /** The rows on screen: the server's first page, the pages added since, and those kept for Back. */
 import { useEffect, useRef, useState } from 'react';
 import type { ListQuery, ListRow } from '../../../server/admin/product-list';
-import { forgetList, keepList, keptList } from './memory';
-import { toQuery, type ListView } from './query';
+import { forgetList, keepList, keptList, markSeen, seenBefore } from './memory';
+import { addressOf, toQuery, type ListView } from './query';
 
 export type Page = { rows: ListRow[]; next: string | null; total: number };
 export type LoadMore = (query: ListQuery) => Promise<({ ok: true } & Page) | { ok: false }>;
@@ -22,30 +22,39 @@ const unseen = (rows: ListRow[], more: ListRow[]) => {
   return more.filter((row) => !seen.has(row.id));
 };
 
-/** The first rows: the server's, with those shown before a product was opened after them. */
-function firstRows(key: string, result: Page | null) {
-  const kept = result && keptList(key);
+/**
+ * The first rows: the server's, with those shown before a product was opened after them. `back` is
+ * set when the person is returning, kept rows or not: the browser may then draw the screen it
+ * remembers instead of asking the server, so the rows are read again.
+ */
+function firstRows(owner: string, view: string, result: Page | null) {
+  const kept = result && keptList(owner, view);
   // Only while there are more than one page: otherwise the server's rows are all there is.
   const later = kept && result.next ? unseen(result.rows, kept.rows.slice(result.rows.length)) : [];
   const list: Listed = {
-    key,
+    key: `${owner} ${view}`,
     source: result,
     rows: [...(result?.rows ?? []), ...later],
-    next: result?.next ?? null,
+    // The next page starts after the last row on screen.
+    next: later.length ? kept!.next : (result?.next ?? null),
     total: result?.total ?? 0,
     marked: kept?.opened,
   };
-  return { list, back: kept ? { loaded: kept.rows.length, scrollY: kept.scrollY } : null };
+  const back = result && (kept || seenBefore()) ? { loaded: kept?.rows.length ?? 0, scrollY: kept?.scrollY } : null;
+  return { list, back };
 }
 
 export function useRows(
-  key: string,
+  owner: string,
+  address: string,
   result: Page | null,
   view: ListView,
   loadMore: LoadMore,
   onBack: () => void,
 ) {
-  const [first] = useState(() => firstRows(key, result));
+  // The address as this device would write it; `key` is the same list however it is written.
+  const key = `${owner} ${addressOf(view)}`;
+  const [first] = useState(() => firstRows(owner, addressOf(view), result));
   const [list, setList] = useState(first.list);
   const [more, setMore] = useState<'idle' | 'loading' | 'failed'>('idle');
   if (list.source !== result || list.key !== key) {
@@ -62,20 +71,26 @@ export function useRows(
     setMore('idle');
   }
 
+  useEffect(() => {
+    markSeen();
+  }, [result, key]);
+
   const shown = useRef(key);
   useEffect(() => {
     shown.current = key;
   }, [key]);
 
-  // Kept rows are used once. Coming back, every page is read again: the first one too, because the
-  // browser may draw the screen it remembers instead of asking the server.
+  // Kept rows are used once. Coming back, every page is read again, the first one too.
+  /** The list whose pages are being read again; "Show 50 more" waits for that. */
+  const [reading, setReading] = useState(first.back ? key : null);
   const back = useRef(first.back);
   useEffect(() => {
     forgetList();
     const from = back.current;
     back.current = null;
     if (!from) return;
-    requestAnimationFrame(() => window.scrollTo(0, from.scrollY));
+    const { scrollY } = from;
+    if (scrollY !== undefined) requestAnimationFrame(() => window.scrollTo(0, scrollY));
     onBack();
     void (async () => {
       let rows: ListRow[] = [];
@@ -83,12 +98,14 @@ export function useRows(
       let total = 0;
       do {
         const answer = await loadMore(toQuery(view, after)).catch(() => null);
-        if (!answer?.ok) return;
+        // What is on screen stays, and stays usable.
+        if (!answer?.ok) return setReading(null);
         rows = [...rows, ...unseen(rows, answer.rows)];
         total = answer.total;
         after = answer.rows.length ? (answer.next ?? undefined) : undefined;
       } while (after && rows.length < from.loaded);
       setList((current) => (current.key === key ? { ...current, rows, next: after ?? null, total } : current));
+      setReading(null);
     })();
     // Once, when the screen comes back.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -98,7 +115,7 @@ export function useRows(
   const [focusRow, setFocusRow] = useState<number | null>(null);
 
   const showMore = async () => {
-    if (!list.next || more === 'loading') return;
+    if (!list.next || more === 'loading' || reading === key) return;
     const asked = key;
     const before = list.rows.length;
     setMore('loading');
@@ -116,7 +133,15 @@ export function useRows(
     if (!answer.next) setFocusRow(before);
   };
 
-  const open = (id: string) => keepList({ key, rows: list.rows, opened: id, scrollY: window.scrollY });
+  const open = (id: string) =>
+    keepList({ owner, address, view: addressOf(view), rows: list.rows, next: list.next, opened: id, scrollY: window.scrollY });
 
-  return { list, more, showMore, open, focusRow };
+  return {
+    list,
+    more: reading === key ? ('loading' as const) : more,
+    showMore,
+    open,
+    focusRow,
+    focused: () => setFocusRow(null),
+  };
 }

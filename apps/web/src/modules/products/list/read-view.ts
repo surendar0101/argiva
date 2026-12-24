@@ -28,7 +28,7 @@ export function readView(params: Params, remembered: string | undefined, canPric
   const old = known(one('filter'), OLD_FILTERS);
   const chip = known(one('chip'), CHIP_LABELS) ?? (old ? OLD_FILTERS[old] : 'all');
   // Repeats are dropped and the rest cut off, so that the server never refuses a long address.
-  const silver = [...new Set(all('silver'))].flatMap((value) => {
+  const silver = all('silver').flatMap((value) => {
     const [purity, finish] = value.split(':');
     const found = {
       purity: PURITIES.find((known) => known === purity),
@@ -42,7 +42,7 @@ export function readView(params: Params, remembered: string | undefined, canPric
     chip: chip === 'waiting' && !canPrice ? 'all' : chip,
     sort: known(one('sort'), SORT_LABELS) ?? known(remembered, SORT_LABELS) ?? 'changed',
     categoryIds: [...new Set(all('category').filter(isId))].slice(0, MAX_CATEGORIES),
-    silver: silver.slice(0, MAX_SILVER),
+    silver: [...new Map(silver.map((one) => [`${one.purity}:${one.finish}`, one])).values()].slice(0, MAX_SILVER),
     ...(method ? { method } : {}),
     noPhoto: one('nophoto') === '1',
   };

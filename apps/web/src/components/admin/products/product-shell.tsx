@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { PRODUCT_STEPS, type ProductStep } from '../../../lib/product-steps';
 import { STATE_LABELS, STATE_TONES } from '../../../lib/product-labels';
+import { BackToProducts } from '../../../modules/products/list/back-link';
 import type { ProductView } from '../../../server/admin/product-reads';
 import type { Viewer } from '../../../server/auth/guard';
 import { archiveProductAction, copyProductAction, restoreProductAction } from '../../../app/admin/(signed-in)/products/actions';
@@ -30,7 +31,7 @@ export function ProductShell({ viewer, product, step, children }: { viewer: View
     <>
       <PageHeader title={product.name} />
       <p className={styles.links}>
-        <Link href="/admin/products">Back to products<LinkPending /></Link>
+        <BackToProducts viewer={{ id: viewer.id, role: viewer.role }} />
       </p>
       <ul className={styles.facts}>
         <li>{product.code}</li>

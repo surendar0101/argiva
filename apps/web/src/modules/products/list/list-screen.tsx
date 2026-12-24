@@ -12,6 +12,7 @@ import { LinkPending } from '../../../components/admin/frame/waiting';
 import type { ListChip, ListQuery, ListSort } from '../../../server/admin/product-list';
 import { ActiveFilters, FilterSheet, SortSheet } from './controls';
 import styles from './list.module.css';
+import { ownerOf } from './memory';
 import { Nothing } from './nothing';
 import { addressOf, CHIP_LABELS, cleanSearch, filterCount, SORT_LABELS, toQuery, type ListView } from './query';
 import { ProductRows } from './rows';
@@ -62,7 +63,8 @@ export function ListScreen(props: ListScreenProps) {
   const offline = !useSyncExternalStore(onLine, () => navigator.onLine, () => true);
   const asked = useView(view, remembered, offline, find);
   const { current } = asked;
-  const key = `${viewer.id} ${viewer.role} ${addressOf(view)}`;
+  const owner = ownerOf(viewer);
+  const key = `${owner} ${addressOf(view)}`;
 
   // Counts arrive after the rows. The ones before stay on the chips until then.
   const [counted, setCounted] = useState<{ of: Promise<Counts | null>; value: Counts | null }>();
@@ -79,13 +81,22 @@ export function ListScreen(props: ListScreenProps) {
     void count(toQuery(view))
       .then((value) => value && setCounted({ of: counts, value }))
       .catch(() => {});
-  const { list, more, showMore, open, focusRow } = useRows(key, result, view, loadMore, recount);
+  const { list, more, showMore, open, focusRow, focused } = useRows(
+    owner,
+    addressOf(view, remembered),
+    result,
+    view,
+    loadMore,
+    recount,
+  );
 
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (focusRow === null || document.activeElement !== document.body) return;
-    root.current?.querySelectorAll<HTMLElement>('tbody a')[focusRow]?.focus();
-  }, [focusRow]);
+    if (focusRow === null) return;
+    // Used up, so that the same place can be asked for again.
+    focused();
+    if (document.activeElement === document.body) root.current?.querySelectorAll<HTMLElement>('tbody a')[focusRow]?.focus();
+  }, [focusRow, focused]);
   /** The place of the filter chip just removed. */
   const removed = useRef<number | null>(null);
   useEffect(() => {
@@ -157,6 +168,7 @@ export function ListScreen(props: ListScreenProps) {
                 scroll={false}
                 aria-current={chip === current.chip ? 'true' : undefined}
                 aria-disabled={offline || undefined}
+                data-list-request=""
                 onClick={(event) => {
                   if (offline) event.preventDefault();
                   else if (!elsewhere(event)) asked.record({ ...current, chip });

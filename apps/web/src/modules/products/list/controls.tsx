@@ -6,6 +6,7 @@ import { Sheet } from '../../../components/admin/frame/more-sheet';
 import type { ListSort } from '../../../server/admin/product-list';
 import styles from './list.module.css';
 import {
+  addressOf,
   filterCount,
   FINISHES,
   METHOD_NAMES,
@@ -203,7 +204,8 @@ export function ActiveFilters({
     <div className={styles.active} role="group" aria-label="Active filters">
       {active.map(([name, next], place) => (
         <button
-          key={name}
+          // Two filters can have the same name; what is left without each cannot be the same.
+          key={addressOf(next)}
           type="button"
           className={styles.chip}
           aria-label={`Remove filter ${name}`}

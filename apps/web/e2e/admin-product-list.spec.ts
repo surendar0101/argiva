@@ -232,3 +232,73 @@ test('a name changed on the product page shows in the list after Back', async ({
   await expect(page.getByRole('link', { name: renamed, exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: product!.name, exact: true })).toHaveCount(0);
 });
+
+test('"Back to products" returns to the same rows and place', async ({ page, db }) => {
+  const owner = await addOwnPerson(db, 'owner');
+  const tag = newTag();
+  const products = await addDrafts(db, tag, 60);
+  await signIn(page, owner);
+  const address = `/admin/products?q=${tag}&chip=draft&sort=name`;
+  await page.goto(address, { waitUntil: 'networkidle' });
+  const rows = page.getByRole('row').filter({ hasText: tag.toUpperCase() });
+  await page.getByRole('button', { name: 'Show 50 more' }).click();
+  await expect(rows).toHaveCount(60);
+
+  const link = page.getByRole('link', { name: products[57]!.name, exact: true });
+  await link.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  await link.click();
+  await expect(heading(page, products[57]!.name)).toBeVisible();
+  const steps = page.getByRole('navigation', { name: 'Product steps' });
+  await steps.getByRole('link', { name: /Photos/ }).click();
+  await expect(page).toHaveURL(/\/photos$/);
+  await steps.getByRole('link', { name: /Price/ }).click();
+  await expect(page).toHaveURL(/\/price$/);
+
+  const back = page.getByRole('link', { name: 'Back to products' });
+  await expect(back).toHaveAttribute('href', address);
+  await back.click();
+  await expect(rows).toHaveCount(60);
+  await expect(page.locator('tr[data-marked]')).toContainText(products[57]!.name);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before - 60);
+  expect(await page.evaluate(() => window.scrollY)).toBeLessThan(before + 60);
+
+  // A product opened straight from its address has nothing to go back to but the plain list.
+  await page.goto(`/admin/products/${products[0]!.id}`, { waitUntil: 'networkidle' });
+  await expect(back).toHaveAttribute('href', '/admin/products');
+});
+
+test('after a code and Enter, Back reads the list again', async ({ page, db }) => {
+  const owner = await addOwnPerson(db, 'owner');
+  const tag = newTag();
+  const [product] = await addDrafts(db, tag, 1);
+  await signIn(page, owner);
+  await page.goto(`/admin/products?chip=draft`, { waitUntil: 'networkidle' });
+  const search = page.getByRole('searchbox', { name: 'Search name or code' });
+  await search.fill(product!.code);
+  await search.press('Enter');
+  await expect(heading(page, product!.name)).toBeVisible();
+  const renamed = `Listed ${tag} renamed`;
+  await db.update(catalogProducts).set({ name: renamed }).where(eq(catalogProducts.id, product!.id));
+  await page.goBack();
+  await expect(page.getByRole('link', { name: renamed, exact: true })).toBeVisible();
+});
+
+test('the menu gives the plain list while a chip is still loading', async ({ page, db }) => {
+  const owner = await addOwnPerson(db, 'owner');
+  await addDrafts(db, newTag(), 1);
+  await signIn(page, owner);
+  await page.goto('/admin/products', { waitUntil: 'networkidle' });
+  // The chip's screen is slow to come.
+  await page.route('**/admin/products?*chip=draft*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    await route.continue().catch(() => {});
+  });
+  const chips = page.getByRole('group', { name: 'Show' });
+  await chips.getByRole('link', { name: /^Drafts/ }).click();
+  await page.getByRole('link', { name: 'Products', exact: true }).filter({ visible: true }).first().click();
+  await expect(chips.locator('[aria-current]')).toHaveText(/^All/);
+  await page.waitForTimeout(4000);
+  await expect(chips.locator('[aria-current]')).toHaveText(/^All/);
+  await expect(page).toHaveURL(/\/admin\/products$/);
+});

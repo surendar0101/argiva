@@ -5,7 +5,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type FormEvent } from 'react';
 import type { ListSort } from '../../../server/admin/product-list';
-import { addressOf, cleanSearch, SORT_COOKIE, type ListView } from './query';
+import { addressOf, cleanSearch, PATH, SORT_COOKIE, type ListView } from './query';
 
 const SEARCH_AFTER = 250;
 const SPINNER_AFTER = 400;
@@ -58,13 +58,29 @@ export function useView(drawn: ListView, remembered: ListSort | undefined, offli
   // Tapping anything or going Back means the person has moved on: a late answer must not move them.
   useEffect(() => {
     const movedOn = () => void (entering.current = null);
-    document.addEventListener('click', movedOn, true);
-    window.addEventListener('popstate', movedOn);
+    // The plain list was asked for from outside, so it is not a late answer to anything asked here.
+    const startOver = () => setAsked((state) => ({ ...state, older: [] }));
+    const clicked = (event: MouseEvent) => {
+      movedOn();
+      const link = (event.target as Element).closest('a');
+      if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      // A search still waiting to be asked for would pull the person back here.
+      clearTimeout(timer.current);
+      // The list's own chips ask through `record`; any other link to the list is a fresh start.
+      if (!link.hasAttribute('data-list-request') && link.pathname === PATH) startOver();
+    };
+    const wentBack = () => {
+      movedOn();
+      clearTimeout(timer.current);
+      startOver();
+    };
+    document.addEventListener('click', clicked, true);
+    window.addEventListener('popstate', wentBack);
     return () => {
       movedOn();
       clearTimeout(timer.current);
-      document.removeEventListener('click', movedOn, true);
-      window.removeEventListener('popstate', movedOn);
+      document.removeEventListener('click', clicked, true);
+      window.removeEventListener('popstate', wentBack);
     };
   }, []);
 

@@ -20,6 +20,10 @@ describe('an address read back', () => {
     ]);
   });
 
+  it('drops silver that is the same once read', () => {
+    expect(read({ silver: ['92.5:plain', '92.5:plain:again'] }).silver).toEqual([{ purity: '92.5', finish: 'plain' }]);
+  });
+
   it('keeps no more categories than the server takes', () => {
     expect(read({ category: Array.from({ length: 130 }, (_, index) => id(index)) }).categoryIds).toHaveLength(100);
   });

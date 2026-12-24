@@ -49,7 +49,7 @@ export function Nothing({
         {archived ? (
           <p>
             {archived} archived {archived === 1 ? 'product matches.' : 'products match.'}{' '}
-            <Link className={styles.link} href={addressOf(shown, remembered)} replace scroll={false} onClick={() => record(shown)}>
+            <Link className={styles.link} href={addressOf(shown, remembered)} replace scroll={false} data-list-request="" onClick={() => record(shown)}>
               {archived === 1 ? 'Show it.' : 'Show them.'}
             </Link>
           </p>

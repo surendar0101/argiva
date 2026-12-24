@@ -104,6 +104,8 @@ const waiting = {
 };
 
 beforeEach(() => {
+  // Each test is a new visit, not Back to the one before.
+  window.history.pushState(null, '');
   vi.resetAllMocks();
   as('owner');
   found();
