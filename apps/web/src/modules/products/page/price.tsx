@@ -17,7 +17,7 @@ import { useDrafts } from './drafts';
 import type { PagePrice, PageProduct } from './page-product';
 import styles from './page.module.css';
 import { priceNow, Waiting } from './price-words';
-import { pieceKey, sizeKey } from './prices-seen';
+import { pieceKey, savedVersion, sizeKey } from './prices-seen';
 import { priceTyped, readPrice, samePrice } from './rows';
 import { Section } from './section';
 import { SignInAgain, UNREACHED } from './size-table';
@@ -153,7 +153,7 @@ function PiecePrices({ desk, product, suggested }: { desk: ProductDesk; product:
               const typed = readPrice(draft.text);
               if (!manager && 'paise' in typed) {
                 const key = target.type === 'piece' ? pieceKey(target.id) : sizeKey(product.sizes.find((size) => size.id === target.id)?.sizeValueId ?? null);
-                drafts.ownPrices.set(key, { paise: typed.paise, over: target.priceVersion });
+                drafts.ownPrices.set(key, { paise: typed.paise, version: savedVersion({ priceVersion: target.priceVersion, priced: target.price !== null }) });
               }
             }
             if (drafts.all().get(`price:${target.id}`)?.data === draft) drafts.set(`price:${target.id}`, null);

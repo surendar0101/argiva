@@ -15,7 +15,7 @@ import { useDrafts } from './drafts';
 import type { PageProduct } from './page-product';
 import styles from './page.module.css';
 import { priceNow, Waiting } from './price-words';
-import { sizeKey } from './prices-seen';
+import { savedVersion, sizeKey } from './prices-seen';
 import {
   alreadySaved,
   keptMine,
@@ -196,7 +196,8 @@ export function SizeTable({
           if (result?.ok) {
             if (!sent.ticked) drafts.ownPrices.delete(sizeKey(row.sizeValueId));
             else if (sent.price && desk.role === 'owner') {
-              drafts.ownPrices.set(sizeKey(row.sizeValueId), { paise: Number(sent.price.paise), over: row.saved?.priceVersion ?? null });
+              const reweighed = takes.weights && sent.weightCentigrams !== (row.saved?.weightCentigrams ?? null);
+              drafts.ownPrices.set(sizeKey(row.sizeValueId), { paise: Number(sent.price.paise), version: savedVersion(row.saved, reweighed) });
             }
             setDropped(({ [row.key]: gone, ...rest }) => (void gone, rest));
             if (untyped) drafts.set(draftKey(row), null);

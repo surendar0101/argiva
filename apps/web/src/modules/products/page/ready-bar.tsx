@@ -19,7 +19,7 @@ import { filled } from './jump-strip';
 import { FIELD_OF, jumpTo, targetId } from './missing';
 import type { PageProduct } from './page-product';
 import styles from './page.module.css';
-import { markToSend, pageBehind } from './prices-seen';
+import { markToSend, notShown } from './prices-seen';
 import { ACTION_WAIT_MS, useProductActions, type ActionDone, type RunOptions } from './product-actions';
 import { CopySheet, ProductMenu, type MenuChoice } from './product-menu';
 import own from './ready-bar.module.css';
@@ -188,18 +188,20 @@ export function ReadyBar({ desk, product, above }: { desk: ProductDesk; product:
    */
   async function publish() {
     const own = drafts.ownPrices;
-    if (pageBehind(shown.current, own)) {
+    if (notShown(shown.current, own).length) {
       setSaving(true);
       await new Promise<void>((resolve) => {
         const stop = clock.wait(REDRAW_WAIT_MS, resolve);
         redrawn.current = () => {
-          if (pageBehind(shown.current, own)) return;
+          if (notShown(shown.current, own).length) return;
           stop();
           resolve();
         };
       });
       redrawn.current = () => {};
       if (!alive.current) return;
+      // Not there after the wait, it was taken away meanwhile: never waited for again.
+      for (const key of notShown(shown.current, own)) own.delete(key);
       setSaving(false);
     }
     const seenPrices = () => markToSend(product, shown.current, own);

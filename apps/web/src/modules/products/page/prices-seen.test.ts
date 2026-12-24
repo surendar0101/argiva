@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { priceMark } from '../../../lib/price-mark';
 import type { PagePiece, PageSize } from './page-product';
-import { markToSend, pageBehind, pieceKey, sizeKey, type OwnPrice } from './prices-seen';
+import { markToSend, notShown, pieceKey, savedVersion, sizeKey, type OwnPrice } from './prices-seen';
 
 const item = (id: string, priceVersion: number, paise: number | null) => ({
   id,
@@ -21,23 +21,38 @@ const A = sizeKey('v-a');
 describe('the prices to publish with', () => {
   it('takes this person’s own new price', () => {
     const now = page([size('a', 2, 500)]);
-    expect(markToSend(page([size('a', 1, null)]), now, own([A, { paise: 500, over: 1 }]))).toBe(now.priceMark);
+    expect(markToSend(page([size('a', 1, null)]), now, own([A, { paise: 500, version: 2 }]))).toBe(now.priceMark);
   });
 
   it('does not take a colleague’s price that came with it', () => {
     const seen = page([size('a', 1, null), size('b', 1, null)]);
     const now = page([size('a', 2, 500), size('b', 2, 700)]);
-    expect(markToSend(seen, now, own([A, { paise: 500, over: 1 }]))).toBe(seen.priceMark);
+    expect(markToSend(seen, now, own([A, { paise: 500, version: 2 }]))).toBe(seen.priceMark);
   });
 
   it('does not take a colleague’s price put over this person’s own', () => {
     const seen = page([size('a', 1, 400)]);
-    expect(markToSend(seen, page([size('a', 3, 900)]), own([A, { paise: 500, over: 1 }]))).toBe(seen.priceMark);
+    expect(markToSend(seen, page([size('a', 3, 900)]), own([A, { paise: 500, version: 2 }]))).toBe(seen.priceMark);
+  });
+
+  it('does not take the same amount saved again by someone else with other GST', () => {
+    const seen = page([size('a', 1, null)]);
+    const again = size('a', 3, 500);
+    const now = page([{ ...again, price: { finalPaise: 515, beforeGstPaise: 500, gst: true } }]);
+    expect(markToSend(seen, now, own([A, { paise: 500, version: 2 }]))).toBe(seen.priceMark);
+  });
+
+  it('counts the versions as the server does', () => {
+    expect(savedVersion({ priceVersion: 4, priced: true })).toBe(5);
+    expect(savedVersion({ priceVersion: 4, priced: true }, true)).toBe(6);
+    expect(savedVersion({ priceVersion: 4, priced: false }, true)).toBe(5);
+    // A size just ticked starts at 1.
+    expect(savedVersion(null, true)).toBe(2);
   });
 
   it('takes a size just ticked and priced, a new weight with its price, and prices that went', () => {
-    const now = page([size('a', 3, 500), size('b', 0, 700)]);
-    const mine = own([A, { paise: 500, over: 1 }], [sizeKey('v-b'), { paise: 700, over: null }]);
+    const now = page([size('a', 3, 500), size('b', 2, 700)]);
+    const mine = own([A, { paise: 500, version: 3 }], [sizeKey('v-b'), { paise: 700, version: 2 }]);
     expect(markToSend(page([size('a', 1, 400), size('c', 1, 300)]), now, mine)).toBe(now.priceMark);
   });
 
@@ -54,9 +69,9 @@ describe('the prices to publish with', () => {
   });
 
   it('knows that the page is behind until every own save is on it', () => {
-    const mine = own([A, { paise: 500, over: 1 }], [pieceKey('p'), { paise: 600, over: 1 }], [sizeKey('v-b'), { paise: 700, over: null }]);
-    expect(pageBehind(page([size('a', 2, 500)], [piece('p', 1, null)]), mine)).toBe(true);
-    expect(pageBehind(page([size('a', 2, 500)], [piece('p', 2, 600)]), mine)).toBe(true);
-    expect(pageBehind(page([size('a', 2, 500), size('b', 0, 700)], [piece('p', 2, 600)]), mine)).toBe(false);
+    const mine = own([A, { paise: 500, version: 2 }], [pieceKey('p'), { paise: 600, version: 2 }], [sizeKey('v-b'), { paise: 700, version: 2 }]);
+    expect(notShown(page([size('a', 2, 500)], [piece('p', 1, null)]), mine).length > 0).toBe(true);
+    expect(notShown(page([size('a', 2, 500)], [piece('p', 2, 600)]), mine).length > 0).toBe(true);
+    expect(notShown(page([size('a', 2, 500), size('b', 2, 700)], [piece('p', 2, 600)]), mine).length > 0).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { catalogFixtures, db, NOWHERE, ok, priceColumns } from '../../../test/catalog-fixtures';
 import { MAX_SIZE_VALUES } from '../../lib/pricing-limits';
+import { savedVersion } from '../../modules/products/page/prices-seen';
 import type { Viewer } from '../auth/guard';
 import { saveStockTable, type SaveStockTableInput, type StockTableRow } from './stock-table';
 
@@ -179,6 +180,7 @@ describe('saving the whole table', () => {
     const result = ok(await save(f.owner, product.id, [row(values[0]!, { price: price(50000, 99) })]));
     expect(result.rows[0]).toEqual({ sizeValueId: values[0], ok: true });
     expect((await sizeOf(product.id, values[0]!)).priceInput).toMatchObject({ typedPricePaise: 50000 });
+    expect((await sizeOf(product.id, values[0]!)).priceVersion).toBe(savedVersion(null));
   });
 
   it('prices a size whose weight the same save changes, on a calculator product', async () => {
@@ -209,7 +211,8 @@ describe('saving the whole table', () => {
     const after = await f.size(size.id);
     expect(after).toMatchObject({ weightCentigrams: 700, priceBeforeGstPaise: priceColumns.priceBeforeGstPaise });
     expect(after.priceInput).toMatchObject({ weightCentigrams: 700, typedPricePaise: priceColumns.priceBeforeGstPaise });
-    expect(after.priceVersion).toBeGreaterThan(size.priceVersion);
+    // The page counts on these steps (savedVersion in modules/products/page/prices-seen.ts).
+    expect(after.priceVersion).toBe(savedVersion(size.priceInput ? { priceVersion: size.priceVersion, priced: true } : null, true));
   });
 
   it.each([

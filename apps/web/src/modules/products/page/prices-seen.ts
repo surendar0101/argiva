@@ -4,12 +4,18 @@
  */
 import type { PageProduct } from './page-product';
 
-/** A price this person saved: its amount as typed, and the `priceVersion` it took the place of. */
+/**
+ * A price this person saved: its amount as typed, and the `priceVersion` that save gave it. Both must
+ * match: the same amount saved again with other GST has another final price, and another version.
+ */
 export interface OwnPrice {
   paise: number;
-  /** Null for a size the same save ticked. */
-  over: number | null;
+  version: number;
 }
+
+/** The version a price save gives: one up, and one more where a new weight clears the old price first. */
+export const savedVersion = (was: { priceVersion: number; priced: boolean } | null, reweighed = false) =>
+  (was?.priceVersion ?? 1) + (reweighed && was?.priced ? 2 : 1);
 
 type Prices = Pick<PageProduct, 'sizes' | 'pieces' | 'priceMark'>;
 
@@ -23,10 +29,10 @@ const byKey = ({ sizes, pieces }: Prices) =>
     ...pieces.map((piece) => [pieceKey(piece.id), piece] as const),
   ]);
 
-/** The page does not show all of this person's own saves yet. */
-export function pageBehind(shown: Prices, own: ReadonlyMap<string, OwnPrice>): boolean {
+/** This person's own saves that the page does not show yet. */
+export function notShown(shown: Prices, own: ReadonlyMap<string, OwnPrice>): string[] {
   const items = byKey(shown);
-  return [...own].some(([key, { over }]) => (items.get(key)?.priceVersion ?? null) === over);
+  return [...own].filter(([key, { version }]) => (items.get(key)?.priceVersion ?? 0) < version).map(([key]) => key);
 }
 
 /** The `priceMark` to publish with: of the prices as they are now if all are known, else of those seen. */
@@ -36,7 +42,7 @@ export function markToSend(seen: Prices, now: Prices, own: ReadonlyMap<string, O
     const was = before.get(key);
     if (was?.priced && was.id === item.id && was.priceVersion === item.priceVersion) return true;
     const saved = own.get(key);
-    return saved !== undefined && item.price?.beforeGstPaise === saved.paise;
+    return saved !== undefined && item.priceVersion === saved.version && item.price?.beforeGstPaise === saved.paise;
   };
   const sizes = new Map(now.sizes.map((size) => [size.id, size]));
   const all =
