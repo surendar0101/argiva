@@ -870,10 +870,15 @@ describe('rules for every admin screen', () => {
 
   it('getPricingSettings is only called after a check', () => {
     const callers = sources('..').filter((f) => /getPricingSettings\(/.test(readFileSync(f, 'utf8')));
-    expect(callers).toEqual([join(__dirname, '(signed-in)/settings/page.tsx')]);
-    const source = readFileSync(callers[0]!, 'utf8');
-    expect(source.indexOf("openAdminPage('settings.edit')")).toBeGreaterThan(0);
-    expect(source.indexOf("openAdminPage('settings.edit')")).toBeLessThan(source.indexOf('getPricingSettings('));
+    // Quick add reads rounding and GST, to work a price out, only for those who may set prices.
+    const checked = { 'products/new': 'products.edit', settings: 'settings.edit' };
+    expect(callers.sort()).toEqual(Object.keys(checked).map((at) => join(__dirname, `(signed-in)/${at}/page.tsx`)));
+    for (const [at, action] of Object.entries(checked)) {
+      const source = readFileSync(join(__dirname, `(signed-in)/${at}/page.tsx`), 'utf8');
+      expect(source.indexOf(`openAdminPage('${action}')`)).toBeGreaterThan(0);
+      expect(source.indexOf(`openAdminPage('${action}')`)).toBeLessThan(source.indexOf('getPricingSettings('));
+    }
+    expect(readFileSync(callers[0]!, 'utf8')).toContain("can(viewer.role, 'products.price') ? getPricingSettings()");
   });
 
   it('getShopSettings is only called after a check', () => {

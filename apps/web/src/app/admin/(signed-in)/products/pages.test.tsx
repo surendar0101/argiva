@@ -41,6 +41,7 @@ vi.mock('../../../../server/admin/product-reads', () => ({
 vi.mock('../../../../server/admin/categories', () => ({ listCategories: m.listCategories }));
 vi.mock('../../../../server/admin/lists', () => ({ listLists: m.listLists }));
 vi.mock('../../../../server/admin/change-requests', () => ({ listPendingRequests: m.listPendingRequests }));
+vi.mock('../../../../server/admin/publishing', () => ({ getGoLiveBlockers: () => Promise.resolve([]) }));
 vi.mock('../../../../server/admin/prices', () => ({ suggestPrices: m.suggestPrices }));
 vi.mock('../../../../server/admin/offers', () => ({ listOffers: m.listOffers }));
 vi.mock('../../../../server/admin/stock', () => ({ getLowStockLimit: m.getLowStockLimit }));
@@ -60,6 +61,10 @@ vi.mock('./actions', () => ({
   undoArchiveAction: vi.fn(),
 }));
 vi.mock('./setup-actions', () => ({ saveSetupAction: vi.fn() }));
+vi.mock('./quick-add-actions', () => ({ quickAddAction: vi.fn(), careFromLastAction: vi.fn(), codeTakenAction: vi.fn(), nextCodeAction: vi.fn() }));
+vi.mock('../../../../server/admin/settings', () => ({
+  getPricingSettings: () => Promise.resolve({ rounding: { stepPaise: 100, mode: 'nearest' }, gst: { enabled: false, rateBasisPoints: 0 } }),
+}));
 vi.mock('../lists/actions', () => ({ saveSizeListAction: vi.fn(), saveTagAction: vi.fn(), saveLowStockLimitAction: vi.fn() }));
 vi.mock('../../actions', () => ({ signOutAction: vi.fn() }));
 vi.mock('../../../../server/storage', () => ({ photoStorage: m.photoStorage }));
@@ -163,7 +168,7 @@ async function sizesScreen() {
 describe('product pages', () => {
   it.each([
     ['the list', () => ProductsPage({ searchParams: Promise.resolve({}) }), 'products.view'],
-    ['new product', () => NewProductPage(), 'products.edit'],
+    ['new product', () => NewProductPage({ searchParams: Promise.resolve({}) }), 'products.edit'],
     ['details', () => DetailsPage(at), 'products.view'],
     ['photos', () => PhotosPage(at), 'products.view'],
     ['sizes', () => SizesPage(at), 'products.view'],
@@ -372,7 +377,7 @@ describe('product pages', () => {
 
   it('says to add a shop category when there is none to choose', async () => {
     m.listShopCategories.mockResolvedValue({ ok: true, categories: [] });
-    render(await NewProductPage());
+    render(await NewProductPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByText(/no shop categories/i)).toBeInTheDocument();
   });
 });

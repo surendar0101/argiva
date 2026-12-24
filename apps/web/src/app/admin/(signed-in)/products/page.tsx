@@ -5,6 +5,7 @@ import { Refused } from '../../../../components/admin/refused';
 import { ListScreen } from '../../../../modules/products/list/list-screen';
 import { SORT_COOKIE, SORT_LABELS, toQuery } from '../../../../modules/products/list/query';
 import { readView } from '../../../../modules/products/list/read-view';
+import { SavedToast } from '../../../../modules/products/quick-add/saved-toast';
 import { openAdminPage } from '../../../../server/admin/open-admin';
 import { countProducts, listProductPage, type ListSort } from '../../../../server/admin/product-list';
 import { listShopCategories } from '../../../../server/admin/product-reads';
@@ -42,6 +43,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         find={findPieceAction}
         count={countProductsAction}
       />
+      <SavedToast />
     </>
   );
 }

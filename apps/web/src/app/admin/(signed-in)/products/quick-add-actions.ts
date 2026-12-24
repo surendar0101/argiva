@@ -7,6 +7,7 @@
 import { revalidatePath } from 'next/cache';
 import type { ProductDraft } from '../../../../lib/product-schema';
 import { openAdminSave, openAdminSaveAs } from '../../../../server/admin/open-admin';
+import { suggestProductCode } from '../../../../server/admin/products';
 import { careFromLast, codeTaken, quickAdd, type QuickAddInput } from '../../../../server/admin/quick-add';
 
 /** Every field a new product may be given; anything else sent is dropped. */
@@ -75,4 +76,12 @@ export async function careFromLastAction(categoryId: string) {
 export async function codeTakenAction(code: string) {
   const gate = await openAdminSave('products.edit');
   return gate.allowed ? codeTaken(gate.viewer, code) : false;
+}
+
+/** The next free code of a category, to fill the box in. `suggestCodeAction` would redirect. */
+export async function nextCodeAction(categoryId: string) {
+  const gate = await openAdminSave('products.edit');
+  if (!gate.allowed) return null;
+  const result = await suggestProductCode(gate.viewer, categoryId);
+  return result.ok ? result.code : null;
 }

@@ -108,6 +108,30 @@ const practiceScreen = (page: Page, name: string | RegExp) =>
 
 const PRODUCT = /^Modes ring /;
 
+const sheet = (page: Page) => page.getByRole('dialog', { name: 'Add a product' });
+/** An Owner with Quick add open, and whatever is done there. */
+const quickAdd =
+  (then?: (page: Page) => Promise<unknown>, seed?: (db: TestDatabase) => Promise<unknown>): Arrive =>
+  async (page, db, openBrowser) => {
+    await seedPricing(db);
+    await seed?.(db);
+    await asOwner('/admin/products/new')(page, db, openBrowser);
+    await page.waitForLoadState('networkidle');
+    await then?.(page);
+  };
+const fillQuickAdd = async (page: Page) => {
+  const within = sheet(page);
+  await within.getByLabel('Choose').setInputFiles({ name: 'ring.png', mimeType: 'image/png', buffer: PICTURE });
+  await within.getByLabel('Name', { exact: true }).fill('Plain toe ring');
+  await within.getByLabel('Category', { exact: true }).selectOption({ index: 1 });
+  await within.getByLabel('Silver', { exact: true }).selectOption({ index: 1 });
+  await within.getByLabel('Price', { exact: true }).fill('1,240');
+  await within.getByLabel('Description', { exact: true }).fill('A plain toe ring.');
+  await expect(within.getByLabel('Code', { exact: true })).not.toHaveValue('');
+};
+/** A one-dot picture. */
+const PICTURE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+P+/HgAFhAJ/wlseKgAAAABJRU5ErkJggg==', 'base64');
+
 interface Screen {
   name: string;
   heading: string | RegExp;
@@ -132,16 +156,31 @@ const SCREENS: Screen[] = [
   { name: 'today', heading: 'Today', signedIn: true, arrive: asOwner('/admin') },
   { name: 'help', heading: 'Help', signedIn: true, arrive: asOwner('/admin/help') },
   { name: 'products', shows: (page) => page.locator('main [data-s="needs"]').filter({ visible: true }).first(), heading: 'Products', signedIn: true, arrive: withProducts(({ tag }) => `/admin/products?q=${tag}`) },
+  { name: 'new-product', shows: (page) => sheet(page).getByLabel('Silver', { exact: true }), heading: 'Products', signedIn: true, arrive: quickAdd() },
+  { name: 'new-product-filled', shows: (page) => sheet(page).getByText('1 of 5'), heading: 'Products', signedIn: true, arrive: quickAdd(fillQuickAdd) },
   {
-    name: 'new-product', shows: (page) => page.getByLabel('Silver category'),
-    heading: 'Add a product',
-    signedIn: true,
-    arrive: async (page, db, openBrowser) => {
-      await asOwner('/admin/products/new')(page, db, openBrowser);
-      await page.waitForLoadState('networkidle');
-      await page.getByLabel('Name', { exact: true }).fill('Plain toe ring');
-      await page.getByLabel('How the price is set').selectOption('calculator');
+    name: 'new-product-sizes', shows: (page) => sheet(page).getByLabel(/^Price of size/).first(), heading: 'Products', signedIn: true,
+    arrive: quickAdd(async (page) => {
+      await fillQuickAdd(page);
+      await sheet(page).getByRole('button', { name: /^Modes rings / }).first().click();
+      await sheet(page).getByRole('checkbox', { name: /^Make size/ }).first().check();
+      await sheet(page).getByText('More details').click();
+      await sheet(page).getByRole('button', { name: 'Work it out from the weight' }).click();
+    }, seedLists),
+  },
+  {
+    name: 'new-product-editor', shows: (page) => sheet(page).getByRole('button', { name: 'Save draft', exact: true }), heading: 'Products', signedIn: true,
+    arrive: async (page, db) => {
+      await signIn(page, await addOwnPerson(db, 'catalog_editor'));
+      await page.goto('/admin/products/new', { waitUntil: 'networkidle' });
     },
+  },
+  {
+    name: 'new-product-keep', shows: (page) => page.getByRole('dialog', { name: 'Keep this as a draft?' }), heading: 'Products', signedIn: true,
+    arrive: quickAdd(async (page) => {
+      await sheet(page).getByLabel('Name', { exact: true }).fill('Plain toe ring');
+      await sheet(page).getByRole('button', { name: 'Close' }).click();
+    }),
   },
   { name: 'product-details', shows: (page) => page.getByLabel('Category', { exact: true }), heading: PRODUCT, signedIn: true, arrive: withProducts(step('')) },
   { name: 'product-photos', shows: (page) => page.locator('main details[open]').getByLabel('Choose'), heading: PRODUCT, signedIn: true, arrive: withProducts(step(''), (page) => open(page, /^Photos of/)) },
@@ -294,7 +333,8 @@ for (const screen of SCREENS) {
       await page.screenshot({ path: testInfo.outputPath(`${screen.name}-${mode}-${phone ? 390 : DESKTOP.width}.png`), fullPage: true, style: '[data-frame="bar"] { position: static !important; }' });
       await accessible(page);
       expect(await smallControls(page)).toEqual([]);
-      if (phone && screen.signedIn) await expectEndClearOfBar(page);
+      // With a sheet open the bar is behind it.
+      if (phone && screen.signedIn && !(await page.getByRole('dialog').count())) await expectEndClearOfBar(page);
     });
   }
 }

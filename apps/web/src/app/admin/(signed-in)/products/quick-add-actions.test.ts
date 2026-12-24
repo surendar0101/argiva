@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminAccessError } from '../../../../server/auth/guard';
-import { careFromLastAction, codeTakenAction, quickAddAction } from './quick-add-actions';
+import { careFromLastAction, codeTakenAction, nextCodeAction, quickAddAction } from './quick-add-actions';
 
 const m = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
@@ -10,6 +10,7 @@ const m = vi.hoisted(() => ({
   quickAdd: vi.fn(),
   careFromLast: vi.fn(),
   codeTaken: vi.fn(),
+  suggestProductCode: vi.fn(),
 }));
 vi.mock('../../../../server/auth/guard', async (original) => ({
   ...(await original<typeof import('../../../../server/auth/guard')>()),
@@ -22,6 +23,7 @@ vi.mock('next/navigation', () => ({
     throw new Error(`REDIRECT ${path}`);
   },
 }));
+vi.mock('../../../../server/admin/products', () => ({ suggestProductCode: m.suggestProductCode }));
 vi.mock('next/cache', () => ({ revalidatePath: m.revalidatePath }));
 vi.mock('../../../../server/admin/quick-add', () => ({ quickAdd: m.quickAdd, careFromLast: m.careFromLast, codeTaken: m.codeTaken }));
 
@@ -95,5 +97,15 @@ describe('quick add actions', () => {
     expect(await codeTakenAction('TR-1')).toBe(true);
     expect(m.careFromLast).toHaveBeenCalledWith(viewer, 'c');
     expect(m.codeTaken).toHaveBeenCalledWith(viewer, 'TR-1');
+  });
+});
+
+describe('the next code', () => {
+  it('is the free one of the category, and nothing for someone signed out', async () => {
+    m.suggestProductCode.mockResolvedValue({ ok: true, code: 'RNG-0002' });
+    expect(await nextCodeAction('c')).toBe('RNG-0002');
+    m.requireAdmin.mockRejectedValue(new AdminAccessError('sign_in'));
+    expect(await nextCodeAction('c')).toBeNull();
+    expect(m.suggestProductCode).toHaveBeenCalledTimes(1);
   });
 });

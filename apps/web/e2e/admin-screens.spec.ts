@@ -219,7 +219,8 @@ test('the product and list screens', async ({ page, db }) => {
   await check(page, 'Today');
   await visit(page, '/admin/lists', 'Size lists and tags');
   await visit(page, '/admin/products', 'Products');
-  await visit(page, '/admin/products/new', 'Add a product');
+  await visit(page, '/admin/products/new', 'Products');
+  await expect(page.getByRole('dialog', { name: 'Add a product' }).getByLabel('Silver', { exact: true })).toBeVisible();
   for (const step of ['', '/photos', '/sizes', '/price']) {
     await visit(page, `/admin/products/${product!.id}${step}`, product!.name);
   }
