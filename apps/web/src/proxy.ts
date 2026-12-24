@@ -46,7 +46,7 @@ export function proxy(request: NextRequest): NextResponse {
 
 /**
  * The admin-only behaviour (content security policy, cookie refresh) applies to /admin and
- * everything under it except the photo route, which checks the session itself. The photo route
+ * everything under it, and /api/admin/, except the photo route, which checks the session itself. The photo route
  * still passes through the edge gate above, so Next buffers its PUT upload bodies in the proxy up
  * to the proxy body limit (10 MiB by default; larger bodies are truncated). That is acceptable:
  * PUT uploads exist only with the local storage driver (online, uploads go straight to R2), and
@@ -55,7 +55,7 @@ export function proxy(request: NextRequest): NextResponse {
  */
 export function isAdminRequest(request: NextRequest): boolean {
   const { pathname } = request.nextUrl;
-  if (pathname !== '/admin' && !pathname.startsWith('/admin/')) return false;
+  if (pathname !== '/admin' && !pathname.startsWith('/admin/') && !pathname.startsWith('/api/admin/')) return false;
   if (pathname === '/admin/photo-files' || pathname.startsWith('/admin/photo-files/')) return false;
   if (request.headers.has('next-router-prefetch')) return false;
   return request.headers.get('purpose') !== 'prefetch';

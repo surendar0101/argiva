@@ -28,13 +28,21 @@ describe('securityHeaders', () => {
   });
 
   it('leaves the admin policy to the proxy, which adds the storage address at run time', () => {
-    const [everywhere, admin, photos] = headerRules();
+    const [everywhere, admin, , photos] = headerRules();
     expect(everywhere!.headers).toEqual(securityHeaders);
     expect(admin!.headers).toBe(otherSecurityHeaders);
     expect(admin!.headers.some((h) => h.key === 'Content-Security-Policy')).toBe(false);
     expect(photos!.headers.map((h) => h.key)).toEqual(['Content-Security-Policy']);
     // Only while developing, the hot-reload sockets are allowed.
-    expect(headerRules(true)[2]!.headers[0]!.value).toMatch(/connect-src 'self' ws: wss:$/);
+    expect(headerRules(true)[3]!.headers[0]!.value).toMatch(/connect-src 'self' ws: wss:$/);
     expect(photos!.headers[0]!.value).not.toContain('ws:');
+  });
+});
+
+describe('the admin addresses under /api', () => {
+  it('get the headers of the admin: the policy from the proxy, everything else from here', () => {
+    const rules = headerRules();
+    expect(rules[0]!.source).toBe('/((?!(?:api/)?admin(?:/|$)).*)');
+    expect(rules).toContainEqual({ source: '/api/admin/:path*', headers: otherSecurityHeaders });
   });
 });

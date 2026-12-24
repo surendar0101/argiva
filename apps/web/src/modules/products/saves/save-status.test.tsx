@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { renderToString } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PageSnapshot } from './engine';
 import { SaveStatus, statusLine } from './save-status';
 import { device, saved } from './test-kit';
@@ -15,7 +16,9 @@ const page = (over: Partial<PageSnapshot> = {}): PageSnapshot => ({
   offline: false,
   signedOut: false,
   moved: null,
-  gone: false,
+  gone: null,
+  ready: true,
+  otherTab: false,
   keptOnDevice: true,
   savedAt: null,
   actionVersion: 1,
@@ -33,8 +36,14 @@ describe('the words of the status line', () => {
     [{ notSaved: 1, unsaved: 1 }, '1 change not saved'],
     [{ notSaved: 2, unsaved: 2 }, '2 changes not saved'],
     [{ offline: true }, 'You are offline. Changes are kept on this phone and saved when you are back.'],
-    [{ offline: true, keptOnDevice: false }, 'You are offline. Changes are not kept on this device. Keep this page open.'],
-    [{ keptOnDevice: false }, 'All changes saved. Changes are not kept on this device.'],
+    [{ offline: true, keptOnDevice: false }, 'You are offline. Keep this page open, or your changes will be lost.'],
+    [
+      { keptOnDevice: false },
+      'All changes saved. Keep this page open while you type: this device cannot hold unsaved changes.',
+    ],
+    [{ unsaved: 1 }, 'Saving…'],
+    [{ otherTab: true }, 'You have changes to this product open in another tab.'],
+    [{ signedOut: true, unsaved: 1, keptOnDevice: false }, 'Your sign-in ended. Your 1 change is kept. Keep this page open.'],
     [{ signedOut: true, unsaved: 3 }, 'Your sign-in ended. Your 3 changes are kept.'],
     [{ signedOut: true, unsaved: 1 }, 'Your sign-in ended. Your 1 change is kept.'],
     [
@@ -43,9 +52,10 @@ describe('the words of the status line', () => {
     ],
     [
       { moved: { state: 'published' as const, by: null, at: null }, unsaved: 1 },
-      'This was published. Your 1 change is kept on this page.',
+      'This was published. Your 1 change is kept on this page. Copy your text, then reload.',
     ],
-    [{ gone: true }, 'You are no longer signed in as the same person. Reload this page.'],
+    [{ gone: 'other_person' as const }, 'Someone else signed in on this device. Reload this page.'],
+    [{ gone: 'signed_out' as const }, 'You signed out. Sign in again.'],
   ])('%o', (over, words) => {
     expect(statusLine(page(over))).toBe(words);
   });
@@ -92,6 +102,33 @@ describe('the page', () => {
     act(() => void (name === 'pagehide' ? window : document).dispatchEvent(new Event(name)));
     delete (document as { visibilityState?: string }).visibilityState;
     expect(d.server.values()).toEqual(['Band']);
+    // The request may outlive the page.
+    expect(d.server.inits[0]!.keepalive).toBe(true);
+  });
+
+  it('takes its listeners off the window and the document when it closes', () => {
+    const d = device();
+    const engine = d.engine();
+    const flush = vi.spyOn(engine, 'flush');
+    const drawn = render(<SaveProvider create={() => engine} />);
+    drawn.unmount();
+    flush.mockClear();
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    window.dispatchEvent(new Event('pagehide'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete (document as { visibilityState?: string }).visibilityState;
+    expect(flush).not.toHaveBeenCalled();
+  });
+
+  it('draws the same first on the server and in a browser that is offline', () => {
+    const d = device();
+    d.online.set(false);
+    const html = renderToString(
+      <SaveProvider create={() => d.engine()}>
+        <SaveStatus />
+      </SaveProvider>,
+    );
+    expect(html).toContain('All changes saved');
   });
 
   it('leaves nothing listening when it closes', async () => {

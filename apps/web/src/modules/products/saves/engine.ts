@@ -1,17 +1,32 @@
 import { canonical } from '@argiva/domain';
-import type { Elsewhere, Moved, OtherChange, SaveAnswer, SaveRequest } from './answer';
-import type { KeptStore } from './kept-store';
+import { LEAVING } from '../../../lib/kept-database';
+import type { FieldAnswer, FieldName, FieldSave } from '../../../server/admin/product-fields';
+import type { KeptChange, KeptStore } from './kept-store';
+import { createVersions } from './versions';
 
 /**
  * Saving a product's fields by themselves, one product at a time. No React and no browser: everything
  * it needs is given to it. What it must hold to:
- * - one save in flight per field; newer typing replaces the waiting one, with a new token;
+ * - one save on its way at a time for the whole product; newer typing replaces the waiting one, with
+ *   a new token;
  * - a save that got no answer may be stored, so it is sent again, as it was, before anything newer;
  * - what was typed is never dropped, except when the person is no longer the one signed in;
- * - changes that waited (offline, signed out, an earlier visit) go one at a time, oldest first.
+ * - a clash is always the person's to settle: nothing is written over before they choose;
+ * - changes go oldest first.
  */
 
+// Types only, so that no server code reaches the browser.
+export type { FieldName };
+type Saved = Extract<FieldAnswer, { status: 'saved' }>;
+export type OtherChange = Saved['others'][number];
+export type Elsewhere = Saved['elsewhere'][number];
+export type Moved = Omit<Extract<FieldAnswer, { status: 'moved' }>, 'status'>;
+
 export const TYPING_PAUSE_MS = 800;
+/** A request with no answer by now is given up, and counts as unanswered. */
+export const SEND_LIMIT_MS = 20_000;
+/** How long the fields wait for the device's kept changes before they can be typed in. */
+export const LOAD_LIMIT_MS = 3000;
 const RETRY_MS = [1000, 3000, 9000];
 const SAVING_AFTER_MS = 400;
 const SLOW_AFTER_MS = 8000;
@@ -22,26 +37,33 @@ export interface Signal<T> {
   subscribe(listener: () => void): () => void;
 }
 
-/** The part of the browser's Web Locks that is used. */
+/** The part of the browser's Web Locks that is used. It takes `signal` or `ifAvailable`, not both. */
 export interface Locks {
-  request(name: string, options: { signal: AbortSignal }, work: () => Promise<unknown>): Promise<unknown>;
+  request(
+    name: string,
+    options: { signal?: AbortSignal; ifAvailable?: boolean },
+    work: (lock: unknown) => Promise<unknown>,
+  ): Promise<unknown>;
 }
 
 export interface SaveEngineOptions {
   productId: string;
   person: string;
   space: 'real' | 'practice';
+  /** Kept with each change, to name the product while it waits. */
+  productName?: string | undefined;
   /** The product's version and field values from the page read. */
   version: number;
-  values: Record<string, unknown>;
-  send: (request: SaveRequest) => Promise<SaveAnswer>;
+  values: Partial<Record<FieldName, unknown>>;
+  /** `signal` ends the request; `keepalive` lets it outlive a page that is closing. */
+  send: (save: FieldSave, init: { signal: AbortSignal; keepalive: boolean }) => Promise<FieldAnswer>;
   store: KeptStore;
   now: () => number;
   /** Runs `run` after `ms`; the result cancels it. */
   wait: (ms: number, run: () => void) => () => void;
   token: () => string;
   online: Signal<boolean>;
-  /** Who is signed in on this device: null when not known, empty after signing out. */
+  /** Who is signed in on this device: null when not known, empty after signing out, or `LEAVING`. */
   identity: Signal<string | null>;
   locks?: Locks | undefined;
 }
@@ -50,8 +72,12 @@ export type FieldState = 'idle' | 'editing' | 'saving' | 'slow' | 'saved' | 'fai
 
 export interface Conflict {
   theirs: unknown;
+  /** The stored value is the person's own, saved somewhere else. */
+  mine: boolean;
   by: string | null;
   at: string | null;
+  /** `theirs` was never saved: it is the person's earlier typing, kept on this device. */
+  kept?: boolean;
 }
 
 export interface FieldSnapshot {
@@ -61,6 +87,10 @@ export interface FieldSnapshot {
   message: string | null;
   conflict: Conflict | null;
   savedAt: string | null;
+  /** Failed, and "Try again" can do something. */
+  canRetry: boolean;
+  /** Until the kept changes have loaded, and once the page is gone. */
+  readOnly: boolean;
 }
 
 export interface PageSnapshot {
@@ -72,7 +102,11 @@ export interface PageSnapshot {
   signedOut: boolean;
   moved: Moved | null;
   /** Someone else signed in, or this person signed out: nothing more happens on this page. */
-  gone: boolean;
+  gone: 'other_person' | 'signed_out' | null;
+  /** The kept changes have loaded, or have had their time. */
+  ready: boolean;
+  /** Another tab holds changes to this product. */
+  otherTab: boolean;
   keptOnDevice: boolean;
   savedAt: string | null;
   /** For everything that is not a field save: sizes, charges, publish, archive. */
@@ -87,32 +121,39 @@ export interface SaveEngine {
   /** Restores, listens and sends; returns how to stop. Can be started again. */
   start: () => () => void;
   subscribe: (listener: () => void) => () => void;
-  field: (name: string) => FieldSnapshot;
+  field: (name: FieldName) => FieldSnapshot;
   page: () => PageSnapshot;
+  /** The page as the server draws it, for the first drawing in the browser. */
+  firstPage: () => PageSnapshot;
   /** `now` for choices and ticks; text waits for a pause in the typing. */
-  set: (name: string, value: unknown, options?: { now?: boolean }) => void;
-  blur: (name: string) => void;
-  flush: () => void;
+  set: (name: FieldName, value: unknown, options?: { now?: boolean }) => void;
+  blur: (name: FieldName) => void;
+  /** Sends what is still waiting for a pause. `leaving`: the page may be closing. */
+  flush: (leaving?: boolean) => void;
+  /** Sends what is typed and resolves when nothing more is on its way. Then look at `page().unsaved`. */
+  idle: () => Promise<void>;
+  /** Saves wait until the result is called, so that none runs beside an action such as Publish. */
+  hold: () => () => void;
   /** One failed field, or all of them. */
-  retry: (name?: string) => void;
-  keepMine: (name: string) => void;
-  useTheirs: (name: string) => void;
+  retry: (name?: FieldName) => void;
+  keepMine: (name: FieldName) => void;
+  useTheirs: (name: FieldName) => void;
   /** After an action of the person's own (publish, a table save), with the version it gave. */
   seen: (version: number) => void;
   /** The page has loaded this version, with these values. */
-  read: (version: number, values: Record<string, unknown>) => void;
+  read: (version: number, values: Partial<Record<FieldName, unknown>>) => void;
   signedIn: (person: string) => void;
 }
 
 interface Field {
-  name: string;
-  /** What the server keeps, as far as this page knows. */
+  name: FieldName;
+  /** What the server keeps, as far as what is typed here builds on it. */
   base: unknown;
   value: unknown;
-  change: { value: unknown; token: string; at: number; held: boolean } | null;
+  change: { value: unknown; token: string; at: number; order: number; held: boolean } | null;
   /** Sent, with no answer yet. */
   sent: { value: unknown; base: unknown; token: string } | null;
-  busy: boolean;
+  sending: boolean;
   status: 'queued' | 'failed' | 'conflict' | null;
   message: string | null;
   conflict: Conflict | null;
@@ -121,9 +162,11 @@ interface Field {
   visible: 'saving' | 'slow' | null;
   /** The person has left the field, so it may show what the server keeps. */
   left: boolean;
-  resolvedOwn: boolean;
+  /** Typed in on this visit. */
+  typed: boolean;
+  tries: number;
+  triedToken: string;
   debounce: (() => void) | null;
-  wake: (() => void) | null;
   slow: (() => void)[];
   tick: (() => void) | null;
   snapshot: FieldSnapshot | null;
@@ -138,61 +181,75 @@ const latest = <T>(list: T[], added: T[], keyOf: (item: T) => string) => [
 
 export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
   const { productId, person, space, store, online, identity } = options;
-  const fields = new Map<string, Field>();
-  const values = { ...options.values };
+  const fields = new Map<FieldName, Field>();
+  const versions = createVersions(options.version, options.values);
   const listeners = new Set<() => void>();
-  let seenVersion = options.version;
-  let actionVersion = options.version;
-  let valuesVersion = options.version;
-  /** The newest version that held a change by someone else that the page has not loaded; 0 if none. */
-  let staleAt = 0;
+  /** Tokens made here, which are what a tab without the lock may write over. */
+  const own = new Set<string>();
+  const waiters: (() => void)[] = [];
+  let order = 0;
   let others: OtherChange[] = [];
-  let elsewhere: Elsewhere[] = [];
   let savedAt: string | null = null;
   let moved: Moved | null = null;
   let signedOut = false;
-  let gone = false;
+  let gone: PageSnapshot['gone'] = null;
+  let ready = false;
+  let otherTab = false;
+  /** This tab has the lock, or the browser has none. */
+  let holder = !options.locks;
   let stopped = false;
-  let draining = false;
+  let held = 0;
+  let running = false;
+  let keepalive = false;
+  /** Ends the request on its way, and the pause before the next try. */
+  let abort: (() => void) | null = null;
+  let wake: (() => void) | null = null;
   /** Changes at every start and stop, so that work from before can tell. */
   let generation = 0;
   let pageSnapshot: PageSnapshot | null = null;
+  let firstSnapshot: PageSnapshot | null = null;
 
   const emit = () => {
     for (const listener of [...listeners]) listener();
   };
 
-  function get(name: string): Field {
+  function get(name: FieldName): Field {
     let field = fields.get(name);
     if (!field) {
-      const base = values[name] ?? null;
+      const base = gone ? null : versions.value(name);
       field = {
-        name, base, value: base, change: null, sent: null, busy: false, status: null, message: null, conflict: null,
-        savedAt: null, justSaved: false, visible: null, left: false, resolvedOwn: false, debounce: null, wake: null,
-        slow: [], tick: null, snapshot: null,
+        name, base, value: base, change: null, sent: null, sending: false, status: null, message: null, conflict: null,
+        savedAt: null, justSaved: false, visible: null, left: false, typed: false, tries: 0, triedToken: '',
+        debounce: null, slow: [], tick: null, snapshot: null,
       };
       fields.set(name, field);
     }
     return field;
   }
 
-  function persist(field: Field) {
-    const { change, sent } = field;
-    if (!change || gone) return;
-    void store.put({
-      person, space, productId, field: field.name, base: field.base, value: change.value, token: change.token,
-      seenVersion, at: change.at,
-      ...(change.held ? { held: true } : {}),
-      ...(sent ? { sent } : {}),
-    });
+  function newChange(value: unknown, at = options.now()) {
+    const token = options.token();
+    own.add(token);
+    return { value, token, at, order: (order += 1), held: moved !== null };
   }
 
-  /** The change is saved or given up. */
-  function drop(field: Field) {
-    if (field.change) void store.remove(space, productId, field.name, field.change.token);
-    field.change = null;
-    field.status = null;
-    field.message = null;
+  /** Another person, or nobody, is signed in on this device. */
+  const notTheirs = (who: string | null) => who !== null && who !== person && who !== LEAVING;
+
+  function persist(field: Field) {
+    const { change, sent, conflict } = field;
+    // Asked again here: signing out in another tab may not have been heard yet.
+    if (!change || gone || notTheirs(identity.get())) return;
+    const kept: KeptChange = {
+      person, space, productId, field: field.name, base: field.base, value: change.value, token: change.token,
+      seenVersion: versions.seen(), at: change.at, order: change.order,
+      ...(options.productName ? { productName: options.productName } : {}),
+      ...(change.held ? { held: true } : {}),
+      ...(field.message ? { message: field.message } : {}),
+      ...(conflict?.kept ? { earlier: conflict.theirs } : {}),
+      ...(sent ? { sent } : {}),
+    };
+    void store.put(kept, holder ? undefined : (token) => own.has(token));
   }
 
   function stopDebounce(field: Field) {
@@ -225,29 +282,35 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
     });
   }
 
-  const pause = (field: Field, ms: number) =>
-    new Promise<void>((resolve) => {
-      const done = () => {
-        field.wake = null;
-        resolve();
-      };
-      const cancel = options.wait(ms, done);
-      field.wake = () => {
-        cancel();
-        done();
-      };
-    });
+  /** The change is saved or given up. */
+  function drop(field: Field) {
+    if (field.change) void store.remove(space, productId, field.name, field.change.token);
+    field.change = null;
+    field.status = null;
+    field.message = null;
+  }
 
-  function goGone() {
-    gone = true;
+  /** With nothing of the person's left in a field, it holds the newest value the page knows. */
+  function takeCurrent(field: Field, show: boolean) {
+    const current = versions.value(field.name);
+    if (show || !equal(current, field.base)) field.value = current;
+    field.base = current;
+    versions.shows(field.name);
+  }
+
+  function goGone(why: NonNullable<PageSnapshot['gone']>) {
+    gone = why;
     signedOut = false;
     moved = null;
+    others = [];
+    otherTab = false;
     for (const field of fields.values()) {
       stopDebounce(field);
       stopSlow(field);
-      field.wake?.();
-      Object.assign(field, { change: null, sent: null, status: null, conflict: null, message: null, value: field.base });
+      Object.assign(field, { change: null, sent: null, status: null, conflict: null, message: null, base: null, value: null });
     }
+    abort?.();
+    wake?.();
     void store.clear();
     emit();
   }
@@ -256,46 +319,43 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
   function samePerson(): boolean {
     if (gone) return false;
     const who = identity.get();
-    if (who === null || who === person) return true;
-    goGone();
-    return false;
+    if (notTheirs(who)) goGone(who === '' ? 'signed_out' : 'other_person');
+    return !gone && who !== LEAVING;
   }
 
-  function onSaved(field: Field, sent: NonNullable<Field['sent']>, answer: Extract<SaveAnswer, { status: 'saved' }>) {
-    seenVersion = Math.max(seenVersion, answer.version);
-    valuesVersion = Math.max(valuesVersion, answer.version);
-    if (answer.others.length || answer.elsewhere.length) {
-      // The action version stays: nothing may be saved over a change the person has not seen.
-      staleAt = Math.max(staleAt, answer.version);
-      others = latest(others, answer.others, (change) => change.field);
-      elsewhere = latest(elsewhere, answer.elsewhere, (change) => change.what);
-    } else if (!staleAt) {
-      actionVersion = Math.max(actionVersion, answer.version);
-    }
-    for (const [name, stored] of Object.entries(answer.stored)) {
-      values[name] = stored;
+  function onSaved(field: Field, sent: NonNullable<Field['sent']>, answer: Saved) {
+    others = latest(others, answer.others, (change) => change.field);
+    versions.answered(answer.version, answer.others, answer.elsewhere, answer.unexplained);
+    // The field sent is always among them, whatever the answer lists.
+    const all = { [field.name]: sent.value, ...answer.stored };
+    for (const [name, stored] of Object.entries(all) as [FieldName, unknown][]) {
+      // A replayed or late answer says nothing about a field the page has read since.
+      if (!versions.offer(name, answer.version, stored)) continue;
       const other = fields.get(name);
-      if (!other || other === field) continue;
-      other.base = stored;
-      if (other.change) persist(other);
-      else other.value = stored;
+      if (other === field) continue;
+      if (!other) versions.shows(name);
+      else if (!other.change) takeCurrent(other, false);
+      else if (other.status !== 'conflict') {
+        other.base = stored;
+        persist(other);
+      }
     }
-    field.base = Object.hasOwn(answer.stored, field.name) ? answer.stored[field.name] : sent.value;
-    values[field.name] = field.base;
+    const stored = all[field.name];
+    field.base = stored;
     field.sent = null;
-    field.resolvedOwn = false;
     field.savedAt = savedAt = answer.savedAt;
-    const change = field.change;
-    if (change && (change.token === sent.token || (!field.debounce && equal(change.value, field.base)))) {
+    const change = field.change!;
+    if (change.token === sent.token || (!field.debounce && equal(change.value, stored))) {
       drop(field);
-      if (field.left) field.value = field.base;
+      // The text stays as typed (trimmed or not) until the person leaves it, unless it is out of date.
+      takeCurrent(field, field.left);
       tick(field);
     } else {
       persist(field);
     }
   }
 
-  function hold(state: Moved) {
+  function holdAll(state: Moved) {
     moved = state;
     for (const field of fields.values()) {
       if (!field.change) continue;
@@ -317,193 +377,284 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
     }
   }
 
-  /** Sends until there is nothing more that may be sent for this field. */
-  async function attempts(field: Field) {
-    let tries = 0;
-    let token = '';
-    while (field.change && !field.debounce && field.status !== 'conflict' && field.status !== 'failed') {
-      if (moved || !samePerson()) return;
-      if (signedOut || !online.get()) {
-        field.status = 'queued';
-        return;
-      }
-      const before = field.sent;
-      const sent = before ?? { value: field.change.value, base: field.base, token: field.change.token };
-      if (sent.token !== token) {
-        token = sent.token;
-        tries = 0;
-      }
-      field.sent = sent;
-      field.status = null;
+  async function request(field: Field, sent: NonNullable<Field['sent']>): Promise<FieldAnswer> {
+    const controller = new AbortController();
+    const aborted = new Promise<never>((_, reject) => {
+      controller.signal.addEventListener('abort', () => reject(new Error('The save was given up.')));
+    });
+    abort = () => controller.abort();
+    const limit = options.wait(SEND_LIMIT_MS, abort);
+    try {
+      const input = { person, productId, field: field.name, base: sent.base, value: sent.value, token: sent.token, seenVersion: versions.seen() };
+      // A sender that takes no notice of the signal is left behind all the same.
+      return await Promise.race([options.send(input, { signal: controller.signal, keepalive }), aborted]);
+    } catch {
+      return { status: 'unavailable' };
+    } finally {
+      limit();
+      abort = null;
+    }
+  }
+
+  const pause = (ms: number) =>
+    new Promise<void>((resolve) => {
+      const done = () => {
+        wake = null;
+        resolve();
+      };
+      const cancel = options.wait(ms, done);
+      wake = () => {
+        cancel();
+        done();
+      };
+    });
+
+  /** One try for one field. What is left to do is picked up by `pump`. */
+  async function sendOne(field: Field) {
+    const before = field.sent;
+    const sent = before ?? { value: field.change!.value, base: field.base, token: field.change!.token };
+    if (sent.token !== field.triedToken) {
+      field.triedToken = sent.token;
+      field.tries = 0;
+    }
+    field.sent = sent;
+    field.status = null;
+    field.sending = true;
+    persist(field);
+    startSlow(field);
+    emit();
+    const answer = await request(field, sent);
+    field.sending = false;
+    // The page may have stopped being this person's while it waited.
+    if (gone || !field.change) return;
+    const who = identity.get();
+    if (notTheirs(who)) return goGone(who === '' ? 'signed_out' : 'other_person');
+
+    if (answer.status === 'saved') {
+      onSaved(field, sent, answer);
+    } else if (answer.status === 'other_person') {
+      return goGone('other_person');
+    } else if (answer.status === 'signed_out') {
+      // This try did not reach the save; an earlier one may have.
+      field.sent = before;
       persist(field);
-      startSlow(field);
-      emit();
-      let answer: SaveAnswer;
-      try {
-        answer = await options.send({ productId, field: field.name, base: sent.base, value: sent.value, token: sent.token, seenVersion });
-      } catch {
-        answer = { status: 'unavailable' };
-      }
-      // The page may have stopped being this person's while it waited.
-      if (gone || !field.change) return;
-      if (answer.status === 'saved') {
-        onSaved(field, sent, answer);
-        emit();
-        continue;
-      }
-      if (answer.status === 'signed_out') {
-        // This try did not reach the save; an earlier one may have.
-        field.sent = before;
-        persist(field);
-        park();
+      park();
+      field.status = 'queued';
+    } else if (answer.status === 'unavailable') {
+      if (!online.get() || stopped || who === LEAVING) {
         field.status = 'queued';
+      } else if (field.tries < RETRY_MS.length) {
+        emit();
+        await pause(RETRY_MS[field.tries++]!);
         return;
+      } else {
+        field.status = 'failed';
       }
-      if (answer.status === 'unavailable') {
-        if (online.get() && !stopped && tries < RETRY_MS.length) {
-          await pause(field, RETRY_MS[tries++]!);
-          if (!stopped) continue;
-        }
-        field.status = online.get() && !stopped ? 'failed' : 'queued';
-        return;
-      }
+    } else {
       field.sent = null;
       if (answer.status === 'moved') {
-        hold({ state: answer.state, by: answer.by, at: answer.at });
-        return;
-      }
-      if (answer.status === 'conflict') {
-        field.base = answer.mine ? answer.theirs : field.base;
-        if (answer.mine && !field.resolvedOwn) {
-          field.resolvedOwn = true;
-          continue;
-        }
+        holdAll({ state: answer.state, by: answer.by, at: answer.at });
+      } else if (answer.status === 'conflict') {
         stopDebounce(field);
+        versions.learned(field.name, answer.theirs);
         field.status = 'conflict';
-        field.conflict = { theirs: answer.theirs, by: answer.by, at: answer.at };
+        field.conflict = { theirs: answer.theirs, mine: answer.mine, by: answer.by, at: answer.at };
         persist(field);
-        return;
-      }
-      // Refused. Newer typing is another matter, and is sent.
-      if (field.change.token !== sent.token) {
+      } else if (field.change.token !== sent.token) {
+        // Refused, but there is newer typing, which is another matter.
         persist(field);
-        continue;
+      } else {
+        field.change.held = true;
+        field.status = 'failed';
+        field.message = answer.message;
+        persist(field);
       }
-      field.change.held = true;
-      field.status = 'failed';
-      field.message = answer.message;
-      persist(field);
-      return;
     }
+    if (!field.change || field.status !== null || field.debounce) stopSlow(field);
+    emit();
   }
 
-  async function deliver(field: Field) {
-    if (field.busy || field.debounce || !field.change) return;
-    field.busy = true;
+  const nextDue = () =>
+    [...fields.values()]
+      .filter((field) => field.change && !field.debounce && (field.status === null || field.status === 'queued'))
+      .sort((a, b) => a.change!.order - b.change!.order)[0];
+
+  /** Sends what is due, one save at a time, oldest first. */
+  async function pump() {
+    if (running) return;
+    running = true;
     try {
-      await attempts(field);
+      while (ready && !stopped && !moved && !signedOut && !held && online.get() && samePerson()) {
+        const field = nextDue();
+        if (!field) break;
+        await sendOne(field);
+      }
     } finally {
-      field.busy = false;
-      stopSlow(field);
+      running = false;
+      const waitingNow = signedOut || !online.get();
+      for (const field of fields.values()) {
+        // Nothing is on its way, so a field between tries is waiting, not saving.
+        if (waitingNow && field.change && field.status === null && !field.debounce) field.status = 'queued';
+        if (stopped || field.status !== null || !field.sent) stopSlow(field);
+      }
       emit();
-    }
-  }
-
-  async function drain() {
-    if (draining) return;
-    draining = true;
-    try {
-      while (!stopped && !gone && !moved && !signedOut && online.get()) {
-        const [next] = [...fields.values()]
-          .filter((field) => field.status === 'queued' && field.change && !field.busy && !field.debounce)
-          .sort((a, b) => a.change!.at - b.change!.at);
-        if (!next) break;
-        await deliver(next);
-      }
-    } finally {
-      draining = false;
+      // A listener may have started another send.
+      if (!running) for (const resolve of waiters.splice(0)) resolve();
     }
   }
 
   function resume() {
-    if (!samePerson() || !signedOut) return;
+    if (!samePerson()) return;
     signedOut = false;
     emit();
-    void drain();
+    void pump();
   }
+
+  /** An earlier kept value meets what has been typed on this visit: both are shown. */
+  function meet(field: Field, kept: KeptChange) {
+    if (equal(kept.value, field.value) || field.conflict) return;
+    stopDebounce(field);
+    field.change ??= newChange(field.value);
+    field.sent ??= kept.sent ?? null;
+    field.status = 'conflict';
+    field.conflict = { theirs: kept.value, mine: true, by: null, at: new Date(kept.at).toISOString(), kept: true };
+    persist(field);
+  }
+
+  function takeUp(kept: KeptChange) {
+    const field = get(kept.field);
+    if (field.change || field.typed) {
+      if (!own.has(kept.token)) meet(field, kept);
+      return;
+    }
+    field.base = kept.base;
+    field.value = kept.value;
+    field.change = { value: kept.value, token: kept.token, at: kept.at, order: kept.order, held: kept.held ?? false };
+    field.sent = kept.sent ?? null;
+    field.message = kept.message ?? null;
+    field.status = kept.held || moved ? 'failed' : 'queued';
+    if (kept.earlier !== undefined) {
+      field.status = 'conflict';
+      field.conflict = { theirs: kept.earlier, mine: true, by: null, at: null, kept: true };
+    }
+  }
+
+  const mineOnly = (rows: KeptChange[]) =>
+    rows.filter((row) => row.person === person && row.space === space && row.productId === productId);
 
   async function restore(mine: number) {
     if (!samePerson()) return;
-    await store.removeOthers();
-    const kept = await store.list(space, productId);
+    // Both are asked for at once, so that they run before anything typed after the time limit.
+    void store.removeOthers();
+    const kept = mineOnly(await store.list(space, productId));
     if (mine !== generation || gone) return;
-    for (const change of kept) {
-      const field = get(change.field);
-      // What has been typed on this page is newer.
-      if (change.person !== person || field.change) continue;
-      field.base = change.base;
-      field.value = change.value;
-      field.change = { value: change.value, token: change.token, at: change.at, held: change.held ?? false };
-      field.sent = change.sent ?? null;
-      field.status = change.held || moved ? 'failed' : 'queued';
-    }
+    otherTab = false;
+    order = Math.max(order, ...kept.map((row) => row.order));
+    for (const row of kept) takeUp(row);
+    ready = true;
     emit();
-    void drain();
+    void pump();
   }
 
-  function flush() {
+  /** Without the lock the other tab's changes are left alone; only their being there is said. */
+  async function peek(mine: number) {
+    const kept = mineOnly(await store.list(space, productId));
+    if (mine !== generation || gone || holder) return;
+    otherTab = kept.some((row) => !own.has(row.token));
+    order = Math.max(order, ...kept.map((row) => row.order));
+    ready = true;
+    emit();
+    void pump();
+  }
+
+  function flush(leaving = false) {
+    keepalive = leaving;
     for (const field of fields.values()) {
       if (!field.debounce) continue;
       stopDebounce(field);
-      void deliver(field);
+      void pump();
     }
+    keepalive = false;
   }
 
   function start() {
     stopped = false;
     const mine = (generation += 1);
-    const abort = new AbortController();
+    const waiting = new AbortController();
     let release = () => {};
     const leave = [
       online.subscribe(() => {
+        if (online.get()) {
+          // Those that ran out of tries get another go.
+          for (const field of fields.values()) {
+            if (field.status !== 'failed' || !field.change || field.change.held) continue;
+            field.status = 'queued';
+            field.tries = 0;
+          }
+        }
         emit();
-        void drain();
+        void pump();
       }),
       identity.subscribe(() => {
-        if (samePerson()) resume();
+        if (identity.get() === LEAVING) abort?.();
+        else resume();
       }),
       store.subscribe(emit),
     ];
+    const limit = ready
+      ? () => {}
+      : options.wait(LOAD_LIMIT_MS, () => {
+          ready = true;
+          emit();
+          void pump();
+        });
+
     // Kept changes are taken up by one tab at a time, so that two do not send the same one. Without
     // locks both send it, and the server does it once for its token.
-    if (options.locks) {
-      options.locks
-        .request(`argiva.saves:${JSON.stringify([person, space, productId])}`, { signal: abort.signal }, () => {
-          if (mine !== generation) return Promise.resolve();
-          return new Promise<void>((resolve) => {
-            release = resolve;
-            void restore(mine);
-          });
-        })
-        .catch(() => {
-          if (mine === generation) void restore(mine);
+    const { locks } = options;
+    if (locks) {
+      const name = `argiva.saves:${JSON.stringify([person, space, productId])}`;
+      holder = false;
+      const have = () => {
+        holder = true;
+        return new Promise<void>((resolve) => {
+          release = resolve;
+          void restore(mine);
         });
+      };
+      const unlocked = () => {
+        if (mine !== generation) return;
+        holder = true;
+        void restore(mine);
+      };
+      locks
+        .request(name, { ifAvailable: true }, (lock) => {
+          if (mine !== generation) return Promise.resolve();
+          if (lock) return have();
+          void peek(mine);
+          locks
+            .request(name, { signal: waiting.signal }, () => (mine === generation ? have() : Promise.resolve()))
+            .catch(unlocked);
+          return Promise.resolve();
+        })
+        .catch(unlocked);
     } else {
       void restore(mine);
     }
-    void drain();
+    void pump();
 
     return () => {
       flush();
       stopped = true;
       generation += 1;
+      limit();
+      wake?.();
       for (const field of fields.values()) {
-        field.wake?.();
         field.tick?.();
         field.justSaved = false;
         stopSlow(field);
       }
-      abort.abort();
+      waiting.abort();
       release();
       for (const unsubscribe of leave) unsubscribe();
     };
@@ -514,6 +665,27 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
     if (field.visible) return field.visible;
     if (field.change) return 'editing';
     return field.justSaved ? 'saved' : 'idle';
+  }
+
+  function pageNow(): PageSnapshot {
+    const changed = [...fields.values()].filter((field) => field.change);
+    return {
+      unsaved: changed.length,
+      notSaved: changed.filter((field) => field.status === 'failed' || field.status === 'conflict').length,
+      saving: changed.some((field) => field.visible === 'slow') ? 'slow' : changed.some((field) => field.visible) ? 'saving' : null,
+      offline: !online.get(),
+      signedOut,
+      moved,
+      gone,
+      ready,
+      otherTab,
+      keptOnDevice: store.working(),
+      savedAt,
+      actionVersion: versions.action(),
+      outOfDate: versions.outOfDate(),
+      others,
+      elsewhere: versions.parts(),
+    };
   }
 
   return {
@@ -528,56 +700,47 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
       const field = get(name);
       const next: FieldSnapshot = {
         value: field.value, state: stateOf(field), message: field.message, conflict: field.conflict, savedAt: field.savedAt,
+        canRetry: field.status === 'failed' && !moved, readOnly: !ready || gone !== null,
       };
       if (!field.snapshot || !unchanged(next, field.snapshot)) field.snapshot = next;
       return field.snapshot;
     },
     page() {
-      const changed = [...fields.values()].filter((field) => field.change);
-      const next: PageSnapshot = {
-        unsaved: changed.length,
-        notSaved: changed.filter((field) => field.status === 'failed' || field.status === 'conflict').length,
-        saving: changed.some((field) => field.visible === 'slow') ? 'slow' : changed.some((field) => field.visible) ? 'saving' : null,
-        offline: !online.get(),
-        signedOut,
-        moved,
-        gone,
-        keptOnDevice: store.working(),
-        savedAt,
-        actionVersion,
-        outOfDate: staleAt > 0,
-        others,
-        elsewhere,
-      };
+      const next = pageNow();
       if (!pageSnapshot || !unchanged(next, pageSnapshot)) pageSnapshot = next;
       return pageSnapshot;
     },
+    // The server cannot know the connection, so the first drawing does not say.
+    firstPage: () => (firstSnapshot ??= { ...pageNow(), offline: false }),
     set(name, value, { now = false } = {}) {
-      if (gone) return;
+      // Nothing is typed over changes that are still being loaded.
+      if (!ready || gone) return;
       const field = get(name);
       field.left = now;
       if (equal(value, field.value)) return;
       field.value = value;
+      field.typed = true;
       field.justSaved = false;
       stopDebounce(field);
       // Typed back to what is stored, with nothing on its way: there is nothing to save.
-      if (!field.busy && !field.sent && field.status !== 'conflict' && equal(value, field.base)) {
+      if (!field.sending && !field.sent && field.status !== 'conflict' && equal(value, field.base)) {
         drop(field);
+        takeCurrent(field, false);
         emit();
         return;
       }
-      field.change = { value, token: options.token(), at: options.now(), held: moved !== null };
+      field.change = newChange(value);
       if (field.status !== 'conflict') {
         field.message = null;
         field.status = moved ? 'failed' : signedOut || !online.get() ? 'queued' : null;
       }
       persist(field);
       if (field.status === null) {
-        if (now) void deliver(field);
+        if (now) void pump();
         else {
           field.debounce = options.wait(TYPING_PAUSE_MS, () => {
             field.debounce = null;
-            void deliver(field);
+            void pump();
           });
         }
       }
@@ -588,11 +751,25 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
       field.left = true;
       if (field.debounce) {
         stopDebounce(field);
-        void deliver(field);
-      } else if (!field.change) {
+        void pump();
+      } else if (!field.change && ready && !gone) {
         field.value = field.base;
       }
       emit();
+    },
+    idle() {
+      flush();
+      return running ? new Promise<void>((resolve) => waiters.push(resolve)) : Promise.resolve();
+    },
+    hold() {
+      held += 1;
+      let done = false;
+      return () => {
+        if (done) return;
+        done = true;
+        held -= 1;
+        void pump();
+      };
     },
     retry(name) {
       if (gone || moved) return;
@@ -601,57 +778,68 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
         field.change.held = false;
         field.status = null;
         field.message = null;
+        field.tries = 0;
         persist(field);
-        void deliver(field);
       }
+      void pump();
       emit();
     },
     keepMine(name) {
       const field = get(name);
-      if (!field.conflict) return;
-      field.base = field.conflict.theirs;
+      const { conflict } = field;
+      if (!conflict) return;
+      // An earlier kept value was never saved, so what mine builds on does not change.
+      if (!conflict.kept) {
+        field.base = conflict.theirs;
+        field.sent = null;
+      }
       field.conflict = null;
       field.status = null;
-      field.resolvedOwn = false;
       // A new thing meant, so a new token.
-      field.change = { value: field.value, token: options.token(), at: options.now(), held: false };
+      field.change = newChange(field.value);
       persist(field);
-      void deliver(field);
+      void pump();
       emit();
     },
     useTheirs(name) {
       const field = get(name);
-      if (!field.conflict) return;
-      field.base = field.value = field.conflict.theirs;
+      const { conflict } = field;
+      if (!conflict) return;
+      field.value = conflict.theirs;
       field.conflict = null;
-      drop(field);
+      if (conflict.kept) {
+        field.status = null;
+        field.change = newChange(field.value);
+        persist(field);
+        void pump();
+      } else {
+        field.base = conflict.theirs;
+        field.sent = null;
+        drop(field);
+        takeCurrent(field, false);
+      }
       emit();
     },
     seen(version) {
-      seenVersion = Math.max(seenVersion, version);
-      if (!staleAt) actionVersion = Math.max(actionVersion, version);
+      versions.acted(version);
       emit();
     },
     read(version, fresh) {
-      if (version >= staleAt) {
-        staleAt = 0;
-        elsewhere = [];
+      if (gone) return;
+      versions.loaded(version);
+      for (const [name, value] of Object.entries(fresh) as [FieldName, unknown][]) {
+        if (!versions.offer(name, version, value)) continue;
+        const field = fields.get(name);
+        // A field with typing in it takes the value when the typing is given up.
+        if (!field) versions.shows(name);
+        else if (!field.change) takeCurrent(field, false);
       }
-      seenVersion = Math.max(seenVersion, version);
-      if (!staleAt) actionVersion = Math.max(actionVersion, version);
-      if (version >= valuesVersion) {
-        valuesVersion = version;
-        for (const [name, value] of Object.entries(fresh)) {
-          values[name] = value;
-          const field = fields.get(name);
-          if (!field || field.change || equal(value, field.base)) continue;
-          field.base = field.value = value;
-        }
-      }
+      others = others.filter((change) => versions.stale(change.field));
       emit();
     },
     signedIn(who) {
-      if (who !== person) goGone();
+      if (gone) return;
+      if (who !== person) goGone('other_person');
       else resume();
     },
   };

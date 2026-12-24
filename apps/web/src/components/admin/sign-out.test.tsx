@@ -1,0 +1,145 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderToString } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeIndexedDb } from '../../../test/fake-indexed-db';
+import { signOutAction } from '../../app/admin/actions';
+import { currentPerson, LEAVING, noteSignedIn, openKeptDatabase, runKept } from '../../lib/kept-database';
+import { AdminFrame } from './frame/admin-frame';
+import { clearPractice } from './playground/clear-practice';
+import { ClearPracticeOnLoad } from './playground/clear-on-sign-in';
+import { SignOutButton } from './sign-out-button';
+
+vi.mock('../../app/admin/actions', () => ({ signOutAction: vi.fn() }));
+const route = vi.hoisted(() => ({ pathname: '/admin' }));
+vi.mock('next/navigation', () => ({ usePathname: () => route.pathname, useRouter: () => ({ refresh: vi.fn() }), redirect: vi.fn() }));
+
+let fake: ReturnType<typeof fakeIndexedDb>;
+beforeEach(() => {
+  fake = fakeIndexedDb();
+  vi.stubGlobal('indexedDB', fake.factory);
+  window.localStorage.clear();
+  vi.mocked(signOutAction).mockReset();
+  route.pathname = '/admin';
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+async function keep(...rows: { key: string; [more: string]: unknown }[]) {
+  const db = await openKeptDatabase(fake.factory);
+  await runKept(db, 'readwrite', (store) => {
+    for (const row of rows) store.put({ person: 'asha', space: 'real', productId: 'p1', order: 1, ...row });
+    return () => undefined;
+  });
+}
+const keys = () => fake.rows().map((row) => row.key);
+const press = () => userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+const later = () => new Promise((done) => setTimeout(done, 10));
+
+describe('Sign out', () => {
+  beforeEach(() => noteSignedIn('asha'));
+
+  it('stops saves at the tap, and clears when the sign-out has happened', async () => {
+    await keep({ key: 'a' });
+    let finish = () => {};
+    vi.mocked(signOutAction).mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    render(<SignOutButton />);
+    await press();
+    expect(currentPerson()).toBe(LEAVING);
+    expect(keys()).toEqual(['a']);
+    finish();
+    await waitFor(() => expect(keys()).toEqual([]));
+    expect(currentPerson()).toBe('');
+  });
+
+  it('clears when the answer is the move to the sign-in page', async () => {
+    await keep({ key: 'a' });
+    vi.mocked(signOutAction).mockRejectedValue(Object.assign(new Error('moved'), { digest: 'NEXT_REDIRECT;replace;/admin/sign-in' }));
+    render(<SignOutButton />);
+    await press();
+    await waitFor(() => expect(keys()).toEqual([]));
+  });
+
+  it('that fails clears nothing, notes the person again and says so', async () => {
+    await keep({ key: 'a' });
+    vi.mocked(signOutAction).mockRejectedValue(new Error('down'));
+    render(<SignOutButton />);
+    await press();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out. Try again.');
+    expect(currentPerson()).toBe('asha');
+    expect(keys()).toEqual(['a']);
+  });
+
+  it('offline says it needs a connection and clears nothing', async () => {
+    await keep({ key: 'a' });
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    window.localStorage.setItem('argiva.practice.v1', 'practice');
+    render(<SignOutButton />);
+    await press();
+    expect(screen.getByRole('alert')).toHaveTextContent('Needs a connection');
+    expect(signOutAction).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem('argiva.practice.v1')).toBe('practice');
+    expect(currentPerson()).toBe('asha');
+    expect(keys()).toEqual(['a']);
+  });
+
+  it('before the page is ready posts to an address that leads to a clearing sign-in page', async () => {
+    const html = renderToString(<SignOutButton />);
+    expect(html).toContain('<form');
+    await keep({ key: 'a' });
+    render(<ClearPracticeOnLoad signedOut />);
+    await waitFor(() => expect(keys()).toEqual([]));
+    expect(currentPerson()).toBe('');
+  });
+
+  it('that was cut off by a full page load is finished by the sign-in page', async () => {
+    await keep({ key: 'a' });
+    window.localStorage.setItem('argiva.admin.person', `${LEAVING}|1`);
+    render(<ClearPracticeOnLoad />);
+    await waitFor(() => expect(keys()).toEqual([]));
+  });
+
+  it('removes the note if it cannot be written', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full');
+    });
+    noteSignedIn('ravi');
+    expect(window.localStorage.getItem('argiva.admin.person')).toBeNull();
+  });
+});
+
+describe('practice', () => {
+  it('takes its kept changes with it', async () => {
+    await keep({ key: 'real' }, { key: 'practice', space: 'practice' });
+    clearPractice(window.localStorage);
+    await waitFor(() => expect(keys()).toEqual(['real']));
+  });
+});
+
+describe('changes waiting for a product that is not open', () => {
+  const viewer = { id: 'asha', name: 'Asha', email: 'asha', role: 'owner' as const };
+  const draw = () =>
+    render(
+      <AdminFrame viewer={viewer}>
+        <p>page</p>
+      </AdminFrame>,
+    );
+
+  it('are named on every signed-in screen, with a link', async () => {
+    await keep({ key: 'a', productName: 'Kada' }, { key: 'b', productName: 'Kada' });
+    draw();
+    expect(await screen.findByRole('link', { name: 'Open Kada' })).toHaveAttribute('href', '/admin/products/p1');
+    expect(screen.getByText(/2 changes are waiting\./)).toBeInTheDocument();
+  });
+
+  it('are not mentioned on that product’s own page, or when another person’s or practice', async () => {
+    route.pathname = '/admin/products/p1';
+    await keep({ key: 'a', productName: 'Kada' }, { key: 'b', productId: 'p2', space: 'practice' }, { key: 'c', productId: 'p3', person: 'ravi' });
+    draw();
+    await later();
+    expect(screen.queryByText(/waiting/)).not.toBeInTheDocument();
+  });
+});

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { SaveAnswer } from './answer';
-import type { SaveEngine } from './engine';
+import type { FieldAnswer } from '../../../server/admin/product-fields';
+import type { FieldName, SaveEngine } from './engine';
 import { device, saved } from './test-kit';
 
 /** A choice, or the page typing and leaving the field at once. */
-const enter = (engine: SaveEngine, field: string, value: unknown) => engine.set(field, value, { now: true });
+const enter = (engine: SaveEngine, field: FieldName, value: unknown) => engine.set(field, value, { now: true });
 const AT = '2026-12-24T05:10:00.000Z';
-const conflict = (theirs: unknown, over: Partial<Extract<SaveAnswer, { status: 'conflict' }>> = {}): SaveAnswer => ({
+const conflict = (theirs: unknown, over: Partial<Extract<FieldAnswer, { status: 'conflict' }>> = {}): FieldAnswer => ({
   status: 'conflict',
   theirs,
   mine: false,
@@ -27,7 +27,7 @@ describe('when a field saves', () => {
     expect(d.server.requests).toEqual([]);
     await d.clock.advance(1);
     expect(d.server.requests).toEqual([
-      { productId: 'p1', field: 'name', base: 'Ring', value: 'Ring, wide', token: 't2', seenVersion: 1 },
+      { person: 'asha', productId: 'p1', field: 'name', base: 'Ring', value: 'Ring, wide', token: 't2', seenVersion: 1 },
     ]);
   });
 
@@ -37,6 +37,10 @@ describe('when a field saves', () => {
     engine.set('name', 'Band');
     engine.blur('name');
     enter(engine, 'soldAsPair', true);
+    // One save at a time for the whole product.
+    expect(d.server.values()).toEqual(['Band']);
+    d.server.answer();
+    await d.clock.settle();
     expect(d.server.values()).toEqual(['Band', true]);
     await d.clock.advance(5000);
     expect(d.server.requests).toHaveLength(2);
@@ -145,10 +149,10 @@ describe('what the server keeps', () => {
 });
 
 describe('the two versions', () => {
-  const others = [{ field: 'careInstructions', by: 'Ravi', at: AT }];
+  const others = [{ field: 'careInstructions' as const, by: 'Ravi', at: AT }];
   const elsewhere = [{ what: 'sizes' as const, by: null, at: AT }];
 
-  async function saveWith(engine: SaveEngine, d: ReturnType<typeof device>, value: string, answer: SaveAnswer) {
+  async function saveWith(engine: SaveEngine, d: ReturnType<typeof device>, value: string, answer: FieldAnswer) {
     enter(engine, 'name', value);
     d.server.answer(answer);
     await d.clock.settle();
@@ -176,10 +180,11 @@ describe('the two versions', () => {
     expect(d.server.requests[1]!.seenVersion).toBe(5);
     engine.seen(6);
     expect(engine.page()).toMatchObject({ actionVersion: 1, outOfDate: true });
-    engine.read(4, {});
+    engine.read(4, { careInstructions: 'Old.' });
     expect(engine.page()).toMatchObject({ actionVersion: 1, outOfDate: true });
-    engine.read(6, {});
-    expect(engine.page()).toMatchObject({ actionVersion: 6, outOfDate: false, elsewhere: [] });
+    engine.read(6, { careInstructions: 'Ravi’s care.' });
+    expect(engine.field('careInstructions').value).toBe('Ravi’s care.');
+    expect(engine.page()).toMatchObject({ actionVersion: 6, outOfDate: false, elsewhere: [], others: [] });
   });
 
   it('moves both after an action of the person’s own', async () => {
@@ -358,7 +363,7 @@ describe('offline', () => {
     d.server.always(saved(8));
     const again = await d.open({ version: 7 });
     expect(d.server.requests).toEqual([
-      { productId: 'p1', field: 'name', base: 'Ring', value: 'Band', token: 't1', seenVersion: 7 },
+      { person: 'asha', productId: 'p1', field: 'name', base: 'Ring', value: 'Band', token: 't1', seenVersion: 7 },
     ]);
     expect(again.engine.field('name').value).toBe('Band');
     expect(d.db.rows()).toEqual([]);
@@ -428,22 +433,18 @@ describe('a conflict', () => {
     enter(engine, 'name', 'My name');
     d.server.answer(conflict('x', { by: null, at: null }));
     await d.clock.settle();
-    expect(engine.field('name').conflict).toEqual({ theirs: 'x', by: null, at: null });
+    expect(engine.field('name').conflict).toEqual({ theirs: 'x', mine: false, by: null, at: null });
   });
 
-  it('with the person’s own earlier save is settled by itself, once', async () => {
+  it('with the person’s own earlier save waits for them too, and moves nothing', async () => {
     const d = device();
     const { engine } = await d.open();
-    enter(engine, 'name', 'Two');
-    d.server.answer(conflict('One', { mine: true }));
-    await d.clock.settle();
-    expect(d.server.requests[1]).toMatchObject({ base: 'One', value: 'Two' });
-    expect(engine.field('name').conflict).toBeNull();
-    expect(engine.page().notSaved).toBe(0);
-    d.server.answer(conflict('Other tab', { mine: true }));
-    await d.clock.settle();
-    expect(d.server.requests).toHaveLength(2);
-    expect(engine.field('name')).toMatchObject({ state: 'conflict', conflict: { theirs: 'Other tab' } });
+    enter(engine, 'name', 'A');
+    d.server.answer(conflict('B', { mine: true, at: AT }));
+    await d.clock.advance(60_000);
+    expect(d.server.requests).toHaveLength(1);
+    expect(engine.field('name')).toMatchObject({ state: 'conflict', value: 'A', conflict: { theirs: 'B', mine: true, at: AT } });
+    expect(d.db.rows()).toMatchObject([{ value: 'A', base: 'Ring' }]);
   });
 });
 
@@ -515,8 +516,8 @@ describe('a sign-in that ended', () => {
     engine.retry();
     await d.clock.advance(60_000);
     expect(d.server.requests).toHaveLength(1);
-    expect(engine.page()).toMatchObject({ gone: true, unsaved: 0, notSaved: 0 });
-    expect(engine.field('name').value).toBe('Ring');
+    expect(engine.page()).toMatchObject({ gone: 'other_person', unsaved: 0, notSaved: 0 });
+    expect(engine.field('name')).toMatchObject({ value: null, readOnly: true });
     expect(d.db.rows()).toEqual([]);
   });
 });
@@ -548,7 +549,7 @@ describe('a shared phone', () => {
     const d = await leftByAsha();
     d.identity.set('ravi');
     const stale = await d.open();
-    expect(stale.engine.page()).toMatchObject({ gone: true, unsaved: 0 });
+    expect(stale.engine.page()).toMatchObject({ gone: 'other_person', unsaved: 0 });
     expect(d.server.requests).toEqual([]);
   });
 
@@ -560,7 +561,7 @@ describe('a shared phone', () => {
     who = 'ravi';
     await d.clock.advance(800);
     expect(d.server.requests).toEqual([]);
-    expect(engine.page().gone).toBe(true);
+    expect(engine.page().gone).toBe('other_person');
   });
 
   it('forgets everything at sign-out in another tab and writes none of it back', async () => {
@@ -571,7 +572,7 @@ describe('a shared phone', () => {
     await d.clock.advance(5000);
     expect(d.server.requests).toEqual([]);
     expect(d.db.rows()).toEqual([]);
-    expect(engine.page().gone).toBe(true);
+    expect(engine.page().gone).toBe('signed_out');
   });
 });
 
@@ -634,7 +635,8 @@ describe('closing the page', () => {
     expect(d.server.values()).toEqual(['Band']);
     await d.clock.settle();
     expect(d.db.rows()).toHaveLength(1);
-    expect(d.clock.pending()).toBe(0);
+    // Only the limit on the save that is on its way.
+    expect(d.clock.pending()).toBe(1);
     expect(d.online.listening() + d.identity.listening()).toBe(0);
     d.server.answer(new Error('gone'));
     await d.clock.settle();

@@ -7,7 +7,6 @@ import {
   copyProductAction,
   movePieceAction,
   restoreProductAction,
-  saveFieldAction,
   undoArchiveAction,
   saveChargesAction,
   saveDetailsAction,
@@ -22,8 +21,6 @@ import {
 
 const m = vi.hoisted(() => ({
   openAdminAction: vi.fn(),
-  openAdminSave: vi.fn(),
-  saveProductField: vi.fn(),
   undoArchive: vi.fn(),
   revalidatePath: vi.fn(),
   redirect: vi.fn(),
@@ -45,8 +42,7 @@ const m = vi.hoisted(() => ({
   saveSizeList: vi.fn(),
   saveTag: vi.fn(),
 }));
-vi.mock('../../../../server/admin/open-admin', () => ({ openAdminAction: m.openAdminAction, openAdminSave: m.openAdminSave }));
-vi.mock('../../../../server/admin/product-fields', () => ({ saveProductField: m.saveProductField }));
+vi.mock('../../../../server/admin/open-admin', () => ({ openAdminAction: m.openAdminAction }));
 vi.mock('next/cache', () => ({ revalidatePath: m.revalidatePath }));
 vi.mock('next/navigation', () => ({ redirect: m.redirect }));
 vi.mock('../../../../server/admin/products', () => ({
@@ -280,32 +276,6 @@ describe('a Catalog Editor and saved prices', () => {
   ])('shows the service refusing %s, without redrawing', async (_name, service, run, reason) => {
     service().mockResolvedValue({ ok: false, reason, message: 'Plain words.' });
     expect(await run()).toEqual({ status: 'error', message: 'Plain words.' });
-    expect(m.revalidatePath).not.toHaveBeenCalled();
-  });
-});
-
-describe('saveFieldAction', () => {
-  const input = { person: 'u1', productId: 'p1', field: 'name' as const, base: 'a', value: 'b', token: 't', seenVersion: 1 };
-
-  it.each([{ status: 'signed_out' }, { status: 'refused', message: 'Your role does not allow this.' }])(
-    'answers $status from the gate and saves nothing',
-    async (answer) => {
-      m.openAdminSave.mockResolvedValue({ allowed: false, answer });
-      expect(await saveFieldAction(input)).toEqual(answer);
-      expect(m.saveProductField).not.toHaveBeenCalled();
-      expect(m.redirect).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([
-    { status: 'saved', version: 2, savedAt: 'now', stored: {}, others: [], elsewhere: [] },
-    { status: 'conflict', theirs: 'c', mine: false, by: null, at: null },
-  ])('passes on a $status answer without redrawing the admin, which every autosave would do', async (answer) => {
-    m.openAdminSave.mockResolvedValue({ allowed: true, viewer });
-    m.saveProductField.mockResolvedValue(answer);
-    expect(await saveFieldAction(input)).toEqual(answer);
-    expect(m.openAdminSave).toHaveBeenCalledWith('products.edit');
-    expect(m.saveProductField).toHaveBeenCalledWith(viewer, input);
     expect(m.revalidatePath).not.toHaveBeenCalled();
   });
 });

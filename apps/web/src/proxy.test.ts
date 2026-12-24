@@ -176,3 +176,17 @@ describe('the edge gate', () => {
     expect(send('/cart').status).toBe(200);
   });
 });
+
+describe('the field save address', () => {
+  it('is admin: it gets the admin policy, and no cookie of its own', () => {
+    expect(isAdminRequest(new NextRequest(`${settings.baseUrl}/api/admin/products/field`, { method: 'POST' }))).toBe(true);
+    expect(policyOf('/api/admin/products/field', 'POST')).toContain("frame-ancestors 'none'");
+    expect(run(`better-auth.session_token=${VALUE}`, 'POST', '/api/admin/products/field')).toEqual([]);
+  });
+
+  it('leaves the other api addresses as they were', () => {
+    for (const path of ['/api/auth/sign-in', '/api/administer']) {
+      expect(isAdminRequest(new NextRequest(`${settings.baseUrl}${path}`))).toBe(false);
+    }
+  });
+});

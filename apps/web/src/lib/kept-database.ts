@@ -4,10 +4,24 @@
  * module. Nothing here throws to the person: signing out must not depend on the browser's storage.
  */
 
+/** What this file needs of a kept change; the rest is `KeptChange` (modules/products/saves). */
+export interface KeptRow {
+  key: string;
+  person: string;
+  space: string;
+  productId: string;
+  productName?: string;
+  order: number;
+}
+
 const DATABASE = 'argiva.admin.kept';
 const STORE = 'changes';
 /** `person|time`: the person is empty after signing out, and the time makes every note a change. */
 export const PERSON_KEY = 'argiva.admin.person';
+/** Told to this tab when the note changes; other tabs get the browser's `storage` event. */
+export const PERSON_EVENT = 'argiva:person';
+/** Noted while a sign-out is on its way: nothing is sent, and nothing is removed yet. */
+export const LEAVING = '?';
 
 export function deviceDatabase(): IDBFactory | null {
   try {
@@ -51,21 +65,40 @@ export function runKept<T>(db: IDBDatabase, mode: IDBTransactionMode, work: (sto
   });
 }
 
-/** Removes every kept change, or every one that is not `keep`'s. */
-export async function clearKeptChanges(factory: IDBFactory | null, keep?: string): Promise<void> {
+/** Removes the kept changes that match. */
+export async function removeKept(factory: IDBFactory | null, matches: (row: KeptRow) => boolean): Promise<void> {
   if (!factory) return;
   try {
     const db = await openKeptDatabase(factory);
     await runKept(db, 'readwrite', (store) => {
       const all = store.getAll();
       all.onsuccess = () => {
-        for (const row of all.result as { key: string; person: string }[]) if (row.person !== keep) store.delete(row.key);
+        for (const row of all.result as KeptRow[]) if (matches(row)) store.delete(row.key);
       };
       return () => undefined;
     });
     db.close();
   } catch {
     // Nothing can be read from a database that cannot be written, and the next sign-in tries again.
+  }
+}
+
+/** Removes every kept change, or every one that is not `keep`'s. */
+export const clearKeptChanges = (factory: IDBFactory | null, keep?: string) => removeKept(factory, (row) => row.person !== keep);
+
+/** This person's kept changes, in the order they were made. */
+export async function listKept(factory: IDBFactory | null, person: string): Promise<KeptRow[]> {
+  if (!factory) return [];
+  try {
+    const db = await openKeptDatabase(factory);
+    const rows = await runKept(db, 'readonly', (store) => {
+      const all = store.getAll();
+      return () => all.result as KeptRow[];
+    });
+    db.close();
+    return rows.filter((row) => row.person === person).sort((a, b) => a.order - b.order);
+  } catch {
+    return [];
   }
 }
 
@@ -78,11 +111,21 @@ export function currentPerson(storage: Pick<Storage, 'getItem'> | null = deviceN
   }
 }
 
-function note(storage: Pick<Storage, 'setItem'> | null, person: string): void {
+function note(storage: Pick<Storage, 'setItem' | 'removeItem'> | null, person: string): void {
   try {
     storage?.setItem(PERSON_KEY, `${person}|${Date.now()}`);
   } catch {
-    // Open pages are not told; the server still refuses a save without a sign-in.
+    // An old name left behind would be worse than none.
+    try {
+      storage?.removeItem(PERSON_KEY);
+    } catch {
+      // Open pages are not told; the server still refuses a save for someone else.
+    }
+  }
+  try {
+    window.dispatchEvent(new Event(PERSON_EVENT));
+  } catch {
+    // Drawn on the server: nobody to tell.
   }
 }
 
@@ -97,4 +140,14 @@ export function noteSignedIn(person: string, storage: Storage | null = deviceNot
 export function noteSignedOut(storage: Storage | null = deviceNotes(), factory = deviceDatabase()): void {
   note(storage, '');
   void clearKeptChanges(factory);
+}
+
+/** Sign out has been tapped. The result is for when it fails: the person is noted again. */
+export function noteLeaving(storage: Storage | null = deviceNotes()): () => void {
+  const person = currentPerson(storage);
+  note(storage, LEAVING);
+  // Not known before is not known after: an empty name would read as signed out.
+  return () => {
+    if (person) note(storage, person);
+  };
 }

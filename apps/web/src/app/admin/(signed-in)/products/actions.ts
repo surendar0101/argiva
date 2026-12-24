@@ -20,10 +20,9 @@ import {
 import { PIECE_STATE_LABELS } from '../../../../lib/product-labels';
 import type { Viewer } from '../../../../server/auth/guard';
 import { saveOffer } from '../../../../server/admin/offers';
-import { openAdminAction, openAdminSave } from '../../../../server/admin/open-admin';
+import { openAdminAction } from '../../../../server/admin/open-admin';
 import { addPieces, movePiece, updatePiece } from '../../../../server/admin/pieces';
 import { savePrice } from '../../../../server/admin/prices';
-import { saveProductField, type FieldAnswer, type FieldSave } from '../../../../server/admin/product-fields';
 import { getProduct } from '../../../../server/admin/product-reads';
 import { archiveProduct, copyProduct, createProduct, restoreProduct, suggestProductCode, undoArchive, updateProduct } from '../../../../server/admin/products';
 import { saveSizes, setQuantity } from '../../../../server/admin/stock';
@@ -212,18 +211,6 @@ export async function restoreProductAction(data: FormData): Promise<PricingFormS
     const result = await restoreProduct(viewer, { id: text(data, 'id'), expectedVersion: version(data) });
     return result.ok ? saved('Restored as a draft.') : refusedAt(result);
   });
-}
-
-/**
- * One field, saved as the person types. It answers instead of redirecting (see `openAdminSave`).
- *
- * It refreshes nothing: redrawing the whole admin after every autosave would read every screen again
- * while the person types. The page refreshes on leaving, and the list when the person comes back.
- */
-export async function saveFieldAction(input: FieldSave): Promise<FieldAnswer> {
-  const gate = await openAdminSave('products.edit');
-  if (!gate.allowed) return gate.answer;
-  return saveProductField(gate.viewer, input);
 }
 
 export async function undoArchiveAction(data: FormData): Promise<PricingFormState> {

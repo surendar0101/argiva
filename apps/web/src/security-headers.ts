@@ -41,8 +41,9 @@ export const securityHeaders: { key: string; value: string }[] = [policyHeader([
 export function headerRules(developing = false) {
   const policy = policyHeader(developing ? DEV_SOCKETS : []);
   return [
-    { source: '/((?!admin(?:/|$)).*)', headers: [policy, ...otherSecurityHeaders] },
+    { source: '/((?!(?:api/)?admin(?:/|$)).*)', headers: [policy, ...otherSecurityHeaders] },
     { source: '/admin/:path*', headers: otherSecurityHeaders },
+    { source: '/api/admin/:path*', headers: otherSecurityHeaders },
     { source: '/admin/photo-files/:path*', headers: [policy] },
   ];
 }

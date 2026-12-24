@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import { fakeIndexedDb } from '../../../../test/fake-indexed-db';
-import type { SaveAnswer, SaveRequest } from './answer';
+import type { FieldAnswer, FieldSave } from '../../../server/admin/product-fields';
 import { createSaveEngine, type SaveEngine, type SaveEngineOptions } from './engine';
 import { createKeptStore } from './kept-store';
 
@@ -55,7 +55,7 @@ export function signal<T>(first: T) {
   };
 }
 
-type Saved = Extract<SaveAnswer, { status: 'saved' }>;
+type Saved = Extract<FieldAnswer, { status: 'saved' }>;
 
 export const saved = (version = 2, over: Partial<Saved> = {}): Saved => ({
   status: 'saved',
@@ -69,13 +69,35 @@ export const saved = (version = 2, over: Partial<Saved> = {}): Saved => ({
 
 /** A server whose answers the test gives, or which saves everything. As the real one, it says what it keeps. */
 export function fakeServer() {
-  const requests: SaveRequest[] = [];
-  const answers: ((answer: SaveAnswer | Error) => void)[] = [];
-  let auto: SaveAnswer | Error | null = null;
-  const send = vi.fn((request: SaveRequest) => {
+  const requests: FieldSave[] = [];
+  const answers: ((answer: FieldAnswer | Error) => void)[] = [];
+  let auto: FieldAnswer | Error | null = null;
+  const inits: { signal: AbortSignal; keepalive: boolean }[] = [];
+  /** The server as it behaves, once `keeps` has given it its values. */
+  let kept: { values: Partial<Record<string, unknown>>; version: number; done: Map<string, FieldAnswer> } | null = null;
+  const send = vi.fn((request: FieldSave, init?: { signal: AbortSignal; keepalive: boolean }) => {
     requests.push(request);
-    return new Promise<SaveAnswer>((resolve, reject) => {
-      const answer = (given: SaveAnswer | Error) => {
+    if (init) inits.push(init);
+    return new Promise<FieldAnswer>((resolve, reject) => {
+      if (kept) {
+        const before = kept.done.get(request.token);
+        const stored = kept.values[request.field] ?? null;
+        const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+        const answer: FieldAnswer =
+          before ??
+          (same(stored, request.value) || same(stored, request.base)
+            ? saved((kept.version += 1), { stored: { [request.field]: request.value } })
+            : { status: 'conflict', theirs: stored, mine: true, by: 'Asha', at: null });
+        if (answer.status === 'saved' && !before) {
+          kept.values[request.field] = request.value;
+          kept.done.set(request.token, answer);
+        }
+        const give = (given: FieldAnswer | Error) => (given instanceof Error ? reject(given) : resolve(answer));
+        if (auto) give(auto instanceof Error ? auto : answer);
+        else answers.push(give);
+        return;
+      }
+      const answer = (given: FieldAnswer | Error) => {
         if (given instanceof Error) reject(given);
         else if (given.status === 'saved') resolve({ ...given, stored: { [request.field]: request.value, ...given.stored } });
         else resolve(given);
@@ -87,11 +109,17 @@ export function fakeServer() {
   return {
     send,
     requests,
+    inits,
+    keeps(values: Record<string, unknown>) {
+      kept = { values: { ...values }, version: 1, done: new Map() };
+      return kept;
+    },
+    waiting: () => answers.length,
     values: () => requests.map((request) => request.value),
-    always(answer: SaveAnswer | Error) {
+    always(answer: FieldAnswer | Error) {
       auto = answer;
     },
-    answer(given: SaveAnswer | Error = saved()) {
+    answer(given: FieldAnswer | Error = saved()) {
       const next = answers.shift();
       if (!next) throw new Error('nothing is waiting for an answer');
       next(given);
@@ -102,10 +130,15 @@ export function fakeServer() {
 /** Locks as the browser gives them out: one holder of a name at a time, in the order asked. */
 export function fakeLocks() {
   const tails = new Map<string, Promise<unknown>>();
+  const held = new Map<string, number>();
   return {
-    request(name: string, options: { signal: AbortSignal }, work: () => Promise<unknown>) {
+    request(name: string, options: { signal?: AbortSignal; ifAvailable?: boolean }, work: (lock: unknown) => Promise<unknown>) {
+      if (options.ifAvailable && held.get(name)) return Promise.resolve().then(() => work(null));
+      held.set(name, (held.get(name) ?? 0) + 1);
       const before = tails.get(name) ?? Promise.resolve();
-      const mine = before.then(() => (options.signal.aborted ? Promise.reject(new Error('AbortError')) : work()));
+      const mine = before
+        .then(() => (options.signal?.aborted ? Promise.reject(new Error('AbortError')) : work({ name })))
+        .finally(() => held.set(name, held.get(name)! - 1));
       tails.set(
         name,
         mine.catch(() => undefined),

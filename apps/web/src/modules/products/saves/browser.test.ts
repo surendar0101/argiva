@@ -31,3 +31,17 @@ describe('what a browser gives the engine', () => {
     leave();
   });
 });
+
+describe('asking again who is signed in', () => {
+  it('happens when the page comes back into use, and when this tab notes a change', () => {
+    const told = vi.fn();
+    const leave = browserSaves('asha').identity.subscribe(told);
+    for (const name of ['pageshow', 'focus', 'argiva:person']) window.dispatchEvent(new Event(name));
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(told).toHaveBeenCalledTimes(4);
+    leave();
+    window.dispatchEvent(new Event('focus'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(told).toHaveBeenCalledTimes(4);
+  });
+});

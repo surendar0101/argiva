@@ -12,13 +12,14 @@ const change = (over: Partial<KeptChange> = {}): KeptChange => ({
   token: 't1',
   seenVersion: 3,
   at: 100,
+  order: 1,
   ...over,
 });
 
 describe('the kept store', () => {
   it('gives back what was put, for this person, space and product, oldest first', async () => {
     const store = createKeptStore({ factory: fakeIndexedDb().factory, person: 'asha' });
-    await store.put(change({ field: 'description', at: 200 }));
+    await store.put(change({ field: 'description', order: 2 }));
     await store.put(change({ at: 100 }));
     await store.put(change({ space: 'practice' }));
     await store.put(change({ productId: 'p2' }));
@@ -27,11 +28,28 @@ describe('the kept store', () => {
     expect(store.working()).toBe(true);
   });
 
-  it('keeps one change per field, the newest', async () => {
+  it('keeps one change per field, the last written, whatever the device clock says', async () => {
     const store = createKeptStore({ factory: fakeIndexedDb().factory, person: 'asha' });
-    await store.put(change({ value: 'new', token: 't2', at: 200 }));
-    await store.put(change({ value: 'old', at: 100 }));
-    expect((await store.list('real', 'p1')).map((kept) => kept.value)).toEqual(['new']);
+    await store.put(change({ value: 'first', token: 't1', at: 200 }));
+    await store.put(change({ value: 'second', token: 't2', at: 100 }));
+    expect((await store.list('real', 'p1')).map((kept) => kept.value)).toEqual(['second']);
+  });
+
+  it('writes over another tab’s change only if told it may', async () => {
+    const store = createKeptStore({ factory: fakeIndexedDb().factory, person: 'asha' });
+    await store.put(change({ value: 'theirs', token: 'other' }));
+    await store.put(change({ value: 'mine', token: 't2' }), (token) => token === 't2');
+    expect((await store.list('real', 'p1')).map((kept) => kept.value)).toEqual(['theirs']);
+  });
+
+  it('opens a database the browser closed once more', async () => {
+    const fake = fakeIndexedDb();
+    const store = createKeptStore({ factory: fake.factory, person: 'asha' });
+    await store.put(change());
+    fake.failures.droppedOnce = true;
+    await store.put(change({ value: 'after', token: 't2' }));
+    expect((await store.list('real', 'p1')).map((kept) => kept.value)).toEqual(['after']);
+    expect(store.working()).toBe(true);
   });
 
   it('removes a change only when it still has that token', async () => {
@@ -73,11 +91,13 @@ describe('the kept store', () => {
   ])('answers, and says it is not keeping, when the database %s', async (_name, fake, failures) => {
     if (fake) Object.assign(fake.failures, failures);
     const store = createKeptStore({ factory: fake?.factory ?? null, person: 'asha' });
+    // Not said before anything was tried, so the first drawing is the same everywhere.
+    expect(store.working()).toBe(true);
     let told = 0;
     store.subscribe(() => (told += 1));
     await expect(store.put(change())).resolves.toBeUndefined();
     await expect(store.list('real', 'p1')).resolves.toEqual([]);
     expect(store.working()).toBe(false);
-    if (fake) expect(told).toBe(1);
+    expect(told).toBe(1);
   });
 });

@@ -17,7 +17,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
 
   return (
     <StepShell title="Sign in" signedIn={false}>
-      <ClearPracticeOnLoad />
+      <ClearPracticeOnLoad signedOut={query.signedOut !== undefined} />
       {query.problem === 'google' ? (
         <p className={styles.error} role="alert">
           Google sign-in did not work. Sign in with your email and password, or ask the Owner for help.

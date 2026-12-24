@@ -10,6 +10,8 @@ export interface FakeFailures {
   full?: boolean;
   /** Asking for a transaction throws, as after the browser drops the database. */
   dropped?: boolean;
+  /** The same, the next time only. */
+  droppedOnce?: boolean;
 }
 
 type Callback = (() => void) | null;
@@ -67,7 +69,10 @@ export function fakeIndexedDb() {
       stores.set(name, { keyPath: options.keyPath, rows: new Map() });
     },
     transaction: () => {
-      if (failures.dropped) throw new Error('InvalidStateError');
+      if (failures.dropped || failures.droppedOnce) {
+        failures.droppedOnce = false;
+        throw new Error('InvalidStateError');
+      }
       return transaction();
     },
     close: () => {},

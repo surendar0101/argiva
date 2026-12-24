@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, createElement, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import type { SaveEngine } from './engine';
+import type { FieldName, SaveEngine } from './engine';
 
 const Saves = createContext<SaveEngine | null>(null);
 
@@ -14,9 +14,9 @@ export function SaveProvider({ create, children }: { create: () => SaveEngine; c
   useEffect(() => {
     const stop = engine.start();
     // A tab being closed or put away may get no later chance to keep what was just typed.
-    const leaving = () => engine.flush();
+    const leaving = () => engine.flush(true);
     const hidden = () => {
-      if (document.visibilityState === 'hidden') engine.flush();
+      if (document.visibilityState === 'hidden') engine.flush(true);
     };
     window.addEventListener('pagehide', leaving);
     document.addEventListener('visibilitychange', hidden);
@@ -37,10 +37,10 @@ export function useSaves(): SaveEngine {
 
 export function useSavePage() {
   const engine = useSaves();
-  return useSyncExternalStore(engine.subscribe, engine.page, engine.page);
+  return useSyncExternalStore(engine.subscribe, engine.page, engine.firstPage);
 }
 
-export function useField(field: string) {
+export function useField(field: FieldName) {
   const engine = useSaves();
   const read = () => engine.field(field);
   const snapshot = useSyncExternalStore(engine.subscribe, read, read);
