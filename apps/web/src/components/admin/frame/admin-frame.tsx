@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Viewer } from '../../../server/auth/guard';
+import { OwnKeptChanges } from '../own-kept-changes';
 import { SignOutButton } from '../sign-out-button';
 import { BottomBar } from './bottom-bar';
 import styles from './frame.module.css';
@@ -26,6 +27,7 @@ export function AdminFrame({
         Skip to the page
       </a>
       <Waiting />
+      {viewer ? <OwnKeptChanges person={viewer.id} /> : null}
       <header className={styles.top} data-frame="top">
         <p className={styles.brand}>
           ARGIVA Silvers <span>Admin</span>

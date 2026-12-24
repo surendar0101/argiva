@@ -5,6 +5,7 @@ import { useRef, type ReactNode } from 'react';
 import { AdminForm } from '../admin-form';
 import styles from '../admin.module.css';
 import type { PricingFormState } from '../form-state';
+import { newToken } from '../../../lib/new-token';
 import { ReloadOffer, SaveStatus } from '../pricing/save-status';
 import { useAdminAction } from '../use-admin-action';
 import { useHydrated } from '../use-hydrated';
@@ -54,7 +55,7 @@ export function ActionButtons({ buttons }: { buttons: ActionButton[] }) {
     for (const [name, value] of Object.entries(button.fields)) data.set(name, String(value));
     if (button.once) {
       const key = JSON.stringify(button.fields);
-      const token = tokens.current.get(key) ?? crypto.randomUUID();
+      const token = tokens.current.get(key) ?? newToken();
       tokens.current.set(key, token);
       data.set('token', token);
     }
