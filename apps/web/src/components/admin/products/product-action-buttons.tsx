@@ -11,7 +11,7 @@ export function ProductActionButtons({
   archive,
   restore,
 }: {
-  product: ProductView;
+  product: Pick<ProductView, 'id' | 'version' | 'state'>;
   role: string;
   copy: FormAction;
   archive: FormAction;

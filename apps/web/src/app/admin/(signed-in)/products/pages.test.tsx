@@ -58,7 +58,9 @@ vi.mock('./actions', () => ({
   savePieceChargesAction: vi.fn(),
   savePriceAction: vi.fn(),
   saveOfferAction: vi.fn(),
+  undoArchiveAction: vi.fn(),
 }));
+vi.mock('./setup-actions', () => ({ saveSetupAction: vi.fn() }));
 vi.mock('../lists/actions', () => ({ saveSizeListAction: vi.fn(), saveTagAction: vi.fn(), saveLowStockLimitAction: vi.fn() }));
 vi.mock('../../actions', () => ({ signOutAction: vi.fn() }));
 vi.mock('../../../../server/storage', () => ({ photoStorage: m.photoStorage }));
@@ -215,18 +217,11 @@ describe('product pages', () => {
     expect(screen.getByText('No products yet.')).toBeInTheDocument();
   });
 
-  it('shows the five steps, each openable, and the generated label', async () => {
+  it('shows the product on one page, linking to the steps that are still their own', async () => {
     render(await DetailsPage(at));
-    const steps = within(screen.getByRole('navigation', { name: 'Product steps' })).getAllByRole('link');
-    expect(steps.map((link) => link.getAttribute('href'))).toEqual([
-      '/admin/products/p1',
-      '/admin/products/p1/photos',
-      '/admin/products/p1/sizes',
-      '/admin/products/p1/price',
-      '/admin/products/p1/check',
-    ]);
-    expect(steps[0]).toHaveAttribute('aria-current', 'step');
-    expect(screen.getByTestId('composition')).toHaveTextContent(generateCompositionLabel(silver));
+    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    for (const step of ['photos', 'sizes', 'price', 'check']) expect(hrefs).toContain(`/admin/products/p1/${step}`);
+    expect(screen.getByRole('option', { name: 'Hand-made: 80% oxidised' })).toBeInTheDocument();
   });
 
   it.each([
@@ -237,7 +232,7 @@ describe('product pages', () => {
     found({ state });
     render(await DetailsPage(at));
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    expect(screen.getByText(generateCompositionLabel(silver))).toBeInTheDocument();
+    expect(screen.getByText(`Hand-made (${generateCompositionLabel(silver)})`)).toBeInTheDocument();
   });
 
   it('offers only restore and copy on an archived product', async () => {
@@ -480,8 +475,8 @@ describe('what a Catalog Editor sees where a price is saved', () => {
   ])('fixes the silver category while there are charge changes %s', async (_name, over) => {
     found(over);
     render(await DetailsPage(at));
-    expect(screen.queryByLabelText('Silver category')).not.toBeInTheDocument();
-    expect(screen.getByText(/Only the Owner or a Manager can change the silver category/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Silver', { selector: 'select' })).toBeDisabled();
+    expect(screen.getByText('Only the Owner or a Manager can change this, because the product has its own charges.', { selector: 'p:not([id])' })).toBeInTheDocument();
   });
 
   it('lets an Owner change all of it', async () => {
@@ -491,7 +486,8 @@ describe('what a Catalog Editor sees where a price is saved', () => {
     expect(screen.getByLabelText('Weight of Size 12 (grams)')).toBeInTheDocument();
     cleanup();
     render(await DetailsPage(at));
-    expect(screen.getByLabelText('Silver category')).toBeInTheDocument();
+    // The fields wait for the device's kept changes.
+    await vi.waitFor(() => expect(screen.getByLabelText('Silver', { selector: 'select' })).toBeEnabled());
   });
 });
 

@@ -143,7 +143,7 @@ const SCREENS: Screen[] = [
       await page.getByLabel('How the price is set').selectOption('calculator');
     },
   },
-  { name: 'product-details', shows: (page) => page.getByLabel('Shop category'), heading: PRODUCT, signedIn: true, arrive: withProducts(step('')) },
+  { name: 'product-details', shows: (page) => page.getByLabel('Category', { exact: true }), heading: PRODUCT, signedIn: true, arrive: withProducts(step('')) },
   { name: 'product-photos', shows: (page) => page.locator('main details[open]').getByLabel(/^Add photos/), heading: PRODUCT, signedIn: true, arrive: withProducts(step('/photos'), (page) => open(page, /^Photos of/)) },
   { name: 'product-sizes', shows: words(/^Withdrawn$/), heading: PRODUCT, signedIn: true, arrive: withProducts(step('/sizes'), (page) => open(page, /^Change the weight of/)) },
   {
