@@ -26,7 +26,7 @@ import { bumpProduct } from './product-writes';
 /**
  * Publishing and unpublishing (`products.manage`). What publishing requires is
  * `missingForPublishing`; keeping it while published is up to products.ts and photos.ts. The shop
- * does not read these products yet, so nothing shoppers see changes.
+ * reads the published ones (lib/catalog.ts), so what is done here changes what shoppers see.
  */
 
 type Saved = PricingResult<{ id: string; version: number }>;

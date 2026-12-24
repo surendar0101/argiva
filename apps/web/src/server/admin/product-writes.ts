@@ -37,14 +37,17 @@ export async function touchProduct(tx: AuditTransaction, productId: string, acto
   await tx.update(catalogProducts).set({ updatedAt: sql`now()`, updatedBy: actorId }).where(eq(catalogProducts.id, productId));
 }
 
-/** Sets aside the requests (prices or offers) still waiting for these sizes, pieces or products, and records that. */
+/**
+ * Sets aside the requests (prices or offers) still waiting for these sizes, pieces or products, and
+ * records that. Returns how many it set aside.
+ */
 export async function supersedePriceRequests(
   tx: AuditTransaction,
   targetType: ChangeTargetType,
   ids: string[],
   actorId: string,
-): Promise<void> {
-  if (!ids.length) return;
+): Promise<number> {
+  if (!ids.length) return 0;
   const superseded = await tx
     .update(changeRequests)
     .set({ status: 'superseded', decidedAt: sql`now()` })
@@ -53,6 +56,7 @@ export async function supersedePriceRequests(
   for (const request of superseded) {
     await auditSuperseded(tx, [request.id], actorId, { replacedBy: null, targetType, itemId: request.itemId });
   }
+  return superseded.length;
 }
 
 /** The columns of a size or piece with no saved price. */

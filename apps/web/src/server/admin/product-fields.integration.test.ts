@@ -1,14 +1,19 @@
 // Field saves (product-fields.ts), Undo of Archive and one copy per tap (products.ts). Runs against
 // the throwaway Postgres (pnpm test:integration).
-import { adminOnce, catalogPhotos, catalogProducts, categories, changeRequests, users } from '@argiva/db';
+import { adminOnce, catalogPhotos, catalogProducts, catalogProductSizes, categories, changeRequests, occasions, silverCategories, sizeLists, users } from '@argiva/db';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { catalogFixtures, db, NOWHERE, ok, priceColumns } from '../../../test/catalog-fixtures';
 import type { Viewer } from '../auth/guard';
 import type { ProductDraft } from './product-draft';
 import { saveProductField, type FieldAnswer, type FieldSave } from './product-fields';
-import { archiveProduct, copyProduct, restoreProduct, undoArchive, updateProduct } from './products';
+import { PUBLISH_SILVER_DEACTIVATED } from '../../lib/refusal-messages';
+import { readGuide } from './guide';
+import { setPhotoAlt } from './photos';
+import { archiveProduct, copyProduct, createProduct, restoreProduct, undoArchive, updateProduct } from './products';
 import { publishProduct, unpublishProduct } from './publishing';
+import { saveSizes } from './stock';
+import { addPieces } from './pieces';
 
 const f = catalogFixtures('fields');
 beforeAll(() => f.setUp());
@@ -29,7 +34,7 @@ async function save(
   over: Partial<FieldSave> = {},
 ): Promise<FieldAnswer> {
   const seenVersion = (await f.product(productId)).version;
-  return saveProductField(who, { productId, field, base, value, token: crypto.randomUUID(), seenVersion, ...over });
+  return saveProductField(who, { person: who.id, productId, field, base, value, token: crypto.randomUUID(), seenVersion, ...over });
 }
 const saves = async (id: string) => (await f.audit(id)).filter((row) => row.action === 'product.saved').length;
 
@@ -79,7 +84,7 @@ describe('saveProductField', () => {
     const writtenBefore = await saves(product.id);
     const token = crypto.randomUUID();
     const answer = await save(f.owner, product.id, 'name', 'Ring', 'Mine', { token });
-    expect(answer).toEqual({ status: 'conflict', theirs: 'Theirs', by: f.manager.name, at: expect.any(String) as string });
+    expect(answer).toEqual({ status: 'conflict', theirs: 'Theirs', mine: false, by: f.manager.name, at: expect.any(String) as string });
     expect((await f.product(product.id)).name).toBe('Theirs');
     expect(await saves(product.id)).toBe(writtenBefore);
     // The conflict is not the token's answer.
@@ -101,6 +106,7 @@ describe('saveProductField', () => {
     expect(await save(f.owner, product.id, 'name', 'Ring', 'Mine')).toEqual({
       status: 'conflict',
       theirs: 'Changed by hand',
+      mine: false,
       by: null,
       at: null,
     });
@@ -128,7 +134,7 @@ describe('saveProductField', () => {
 
   it('writes once for a repeated token, also when both arrive together, with one History entry', async () => {
     const product = await f.make(f.draft({ name: 'Ring' }));
-    const input = { productId: product.id, field: 'name' as const, base: 'Ring', value: 'Once', token: crypto.randomUUID(), seenVersion: 1 };
+    const input = { person: f.owner.id, productId: product.id, field: 'name' as const, base: 'Ring', value: 'Once', token: crypto.randomUUID(), seenVersion: 1 };
     const [first, second] = await Promise.all([saveProductField(f.owner, input), saveProductField(f.owner, input)]);
     expect(first).toMatchObject({ status: 'saved', version: 2 });
     expect(second).toEqual(first);
@@ -139,7 +145,7 @@ describe('saveProductField', () => {
     for (const other of [
       saveProductField(f.owner, { ...input, value: 'Twice' }),
       saveProductField(f.owner, { ...input, field: 'description' }),
-      saveProductField(f.manager, input),
+      saveProductField(f.manager, { ...input, person: f.manager.id }),
     ]) {
       expect(await other).toMatchObject({ status: 'refused' });
     }
@@ -224,21 +230,33 @@ describe('saveProductField', () => {
     const [closed] = await db.insert(categories).values({ name: f.next(), slug: `${f.next()}-${Date.now()}`, isActive: false }).returning();
     expect(await message('categoryId', f.categoryId, closed!.id)).toBeTruthy();
     // Silver that this way of pricing does not use would be dropped, so it is refused, not "saved".
-    expect(await message('silverCategoryId', null, f.silverId)).toBeTruthy();
+    expect(await message('silver', { purity: '925', finish: 'plain' }, { silverCategoryId: f.silverId })).toBeTruthy();
     expect((await f.product(product.id)).version).toBe(1);
     await db.delete(categories).where(eq(categories.id, closed!.id));
   });
 
-  it.each(['tracking', 'method', 'sizeListId', 'lineOverrides', 'state', 'toString', '__proto__'])('refuses the field %s', async (field) => {
-    const product = await f.make();
+  it.each<[string, () => unknown]>([
+    ['tracking', () => 'count'],
+    ['method', () => 'calculator'],
+    ['sizeListId', async () => (await db.insert(sizeLists).values({ name: f.next() }).returning())[0]!.id],
+    ['lineOverrides', () => [{ kind: 'remove', id: 'design' }]],
+    ['purity', () => '80'],
+    ['finish', () => 'oxidised'],
+    ['silverCategoryId', () => f.silverId],
+    ['state', () => 'published'],
+    ['toString', () => 'x'],
+    ['__proto__', () => 'x'],
+  ])('refuses the field %s, also with a value that would be valid', async (field, value) => {
+    const product = await f.make(field === 'silverCategoryId' || field === 'lineOverrides' ? f.calculator() : f.draft());
     const before = await f.product(product.id);
-    expect(await save(f.owner, product.id, field as FieldSave['field'], null, 'count')).toMatchObject({ status: 'refused' });
+    const stored = (before as unknown as Record<string, unknown>)[field] ?? null;
+    expect(await save(f.owner, product.id, field as FieldSave['field'], stored, await value())).toMatchObject({ status: 'refused' });
     expect(await f.product(product.id)).toEqual(before);
   });
 
   it('refuses a request with something missing or misshapen, rather than clearing the field', async () => {
     const product = await f.make(f.draft({ description: 'Plain.' }));
-    const input = { productId: product.id, field: 'description' as const, base: 'Plain.', value: 'New', token: crypto.randomUUID(), seenVersion: 1 };
+    const input = { person: f.owner.id, productId: product.id, field: 'description' as const, base: 'Plain.', value: 'New', token: crypto.randomUUID(), seenVersion: 1 };
     for (const bad of [
       { value: undefined },
       { base: undefined },
@@ -262,6 +280,273 @@ describe('saveProductField', () => {
   });
 });
 
+/** Another silver category, with a charge of its own name. */
+async function otherSilver(lines = [{ id: 'other', name: 'Other charge', basis: 'fixed' as const, value: 100, customerVisible: true }]) {
+  const [row] = await db
+    .insert(silverCategories)
+    .values({ name: f.next(), ratePaisePerGram: 9000, purity: '60', finish: 'plain', lines })
+    .returning();
+  return row!.id;
+}
+
+describe('what else changed', () => {
+  it.each<[string, (id: string, version: number) => Promise<unknown>]>([
+    ['sizes', async (id, version) => ok(await saveSizes(f.manager, { productId: id, expectedVersion: version, sizes: [{ sizeValueId: null }] }))],
+    ['photos', async (id, version) => {
+      await addPhotoRow(id);
+      const [photo] = await db.select().from(catalogPhotos).where(eq(catalogPhotos.productId, id));
+      ok(await setPhotoAlt(f.manager, { photoId: photo!.id, expectedVersion: version, alt: 'A ring' }, { db, storage: null }));
+    }],
+    ['setup', async (id, version) => {
+      const current = f.draft({ tracking: 'count', name: 'Ring' });
+      ok(await updateProduct(f.manager, { ...current, code: (await f.product(id)).code, id, expectedVersion: version }));
+    }],
+    ['state', async (id, version) => {
+      ok(await archiveProduct(f.manager, { id, expectedVersion: version }));
+      ok(await restoreProduct(f.manager, { id, expectedVersion: version + 1 }));
+    }],
+  ])('says another person changed the %s', async (what, change) => {
+    const product = await f.make(f.draft({ name: 'Ring' }));
+    await change(product.id, product.expectedVersion);
+    const answer = await save(f.owner, product.id, 'packageNote', null, 'Box', { seenVersion: product.expectedVersion });
+    expect(answer).toMatchObject({ status: 'saved', elsewhere: [{ what, by: f.manager.name, at: expect.any(String) as string }] });
+    expect(answer).not.toHaveProperty('unexplained');
+  });
+
+  it('says another person changed the charges', async () => {
+    const product = await f.make(f.calculator());
+    ok(await updateProduct(f.manager, { ...product, lineOverrides: [{ kind: 'remove', id: 'design' }] }));
+    const answer = await save(f.owner, product.id, 'packageNote', null, 'Box', { seenVersion: product.expectedVersion });
+    expect(answer).toMatchObject({ status: 'saved', elsewhere: [{ what: 'charges', by: f.manager.name }] });
+  });
+
+  it('reports pieces added, and an unpublish by someone else', async () => {
+    const live = await published();
+    ok(await unpublishProduct(f.manager, { id: live.product.id, expectedVersion: live.version }));
+    expect(await save(f.editor, live.product.id, 'packageNote', null, 'Box', { seenVersion: live.version })).toMatchObject({
+      status: 'saved',
+      elsewhere: [{ what: 'state', by: f.manager.name }],
+    });
+    const byPiece = await f.make(f.draft({ tracking: 'piece' }));
+    const sized = ok(await saveSizes(f.owner, { productId: byPiece.id, expectedVersion: byPiece.expectedVersion, sizes: [{ sizeValueId: null }] }));
+    const [size] = await db.select().from(catalogProductSizes).where(eq(catalogProductSizes.productId, byPiece.id));
+    ok(await addPieces(f.manager, { productId: byPiece.id, expectedVersion: sized.version, sizeId: size!.id, count: 1 }));
+    expect(await save(f.owner, byPiece.id, 'packageNote', null, 'Box', { seenVersion: sized.version })).toMatchObject({
+      status: 'saved',
+      elsewhere: [{ what: 'pieces', by: f.manager.name }],
+    });
+  });
+
+  it('does not report the person’s own changes, and says when History cannot explain a version', async () => {
+    const live = await published();
+    ok(await unpublishProduct(f.owner, { id: live.product.id, expectedVersion: live.version }));
+    const own = await save(f.owner, live.product.id, 'packageNote', null, 'Box', { seenVersion: live.version });
+    expect(own).toMatchObject({ status: 'saved', others: [], elsewhere: [] });
+    expect(own).not.toHaveProperty('unexplained');
+    const before = await f.product(live.product.id);
+    await db.update(catalogProducts).set({ version: before.version + 1 }).where(eq(catalogProducts.id, live.product.id));
+    expect(await save(f.owner, live.product.id, 'packageNote', 'Box', 'Bag', { seenVersion: before.version })).toMatchObject({
+      status: 'saved',
+      unexplained: true,
+    });
+  });
+
+  it('gives back the value as kept, and every other field the save changed', async () => {
+    const product = await f.make(f.calculator({ shownFields: { weight: true, perPair: false, breakdownLineIds: ['design'] } }));
+    expect(await save(f.owner, product.id, 'name', 'Kada', '  Kada wide ')).toMatchObject({ status: 'saved', stored: { name: 'Kada wide' } });
+    const other = await otherSilver();
+    const answer = await save(f.owner, product.id, 'silver', { silverCategoryId: f.silverId }, { silverCategoryId: other });
+    expect((answer as { stored: unknown }).stored).toEqual({
+      silver: { silverCategoryId: other },
+      shownFields: { weight: true, perPair: false, breakdownLineIds: [] },
+    });
+  });
+});
+
+describe('a conflict with oneself', () => {
+  it('says the stored value is the person’s own', async () => {
+    const product = await f.make(f.draft({ name: 'Ring' }));
+    await save(f.owner, product.id, 'name', 'Ring', 'First');
+    expect(await save(f.owner, product.id, 'name', 'Ring', 'Second')).toMatchObject({ status: 'conflict', theirs: 'First', mine: true });
+    expect(await save(f.manager, product.id, 'name', 'Ring', 'Second')).toMatchObject({ status: 'conflict', mine: false });
+  });
+});
+
+describe('the silver field', () => {
+  const plain = { purity: '92.5', finish: 'plain' };
+  const dark = { purity: '60', finish: 'oxidised' };
+
+  it('sets purity and finish together, with one History entry, and tells others of it', async () => {
+    const product = await f.make(f.draft(plain as Partial<ProductDraft>));
+    const before = await saves(product.id);
+    const stored = await f.product(product.id);
+    const base = { purity: stored.purity, finish: stored.finish };
+    const answer = await save(f.owner, product.id, 'silver', base, dark);
+    expect(answer).toMatchObject({ status: 'saved', stored: { silver: dark } });
+    expect(await f.product(product.id)).toMatchObject(dark);
+    expect(await saves(product.id)).toBe(before + 1);
+    expect(await save(f.manager, product.id, 'packageNote', null, 'Box', { seenVersion: stored.version })).toMatchObject({
+      others: [{ field: 'silver', by: f.owner.name }],
+    });
+    expect(await save(f.manager, product.id, 'silver', base, { purity: '80', finish: 'plain' })).toMatchObject({
+      status: 'conflict',
+      theirs: dark,
+      mine: false,
+      by: f.owner.name,
+    });
+  });
+
+  it('refuses half a choice, or the silver of the other pricing method', async () => {
+    const product = await f.make();
+    for (const value of [{ purity: '60' }, { ...dark, silverCategoryId: f.silverId }, { silverCategoryId: f.silverId }, 'x', null]) {
+      expect(await save(f.owner, product.id, 'silver', null, value)).toMatchObject({ status: 'refused' });
+    }
+    expect((await f.product(product.id)).version).toBe(1);
+  });
+
+  it('refuses an Editor a category that would drop charge changes, in the words of a full save', async () => {
+    const product = await f.make(f.calculator({ lineOverrides: [{ kind: 'remove', id: 'design' }] }));
+    const other = await otherSilver();
+    const full = await updateProduct(f.editor, { ...product, silverCategoryId: other });
+    expect(full).toMatchObject({ reason: 'charges_locked' });
+    expect(await save(f.editor, product.id, 'silver', { silverCategoryId: f.silverId }, { silverCategoryId: other })).toEqual({
+      status: 'refused',
+      message: (full as { message: string }).message,
+    });
+  });
+});
+
+describe('the low-stock limit', () => {
+  it('is at most 100000 however it is saved, and an older larger one can still be read and worked beside', async () => {
+    expect(await createProduct(f.owner, f.draft({ lowStockLimit: 100_001 }))).toMatchObject({ reason: 'invalid_limit' });
+    const product = await f.make(f.draft({ lowStockLimit: 100_000 }));
+    expect(await save(f.owner, product.id, 'lowStockLimit', 100_000, 100_001)).toMatchObject({ status: 'refused' });
+    await db.update(catalogProducts).set({ lowStockLimit: 200_000 }).where(eq(catalogProducts.id, product.id));
+    expect(await save(f.owner, product.id, 'packageNote', null, 'Box')).toMatchObject({ status: 'saved' });
+    expect((await f.product(product.id)).lowStockLimit).toBe(200_000);
+    expect(await save(f.owner, product.id, 'lowStockLimit', 200_000, 100_000)).toMatchObject({ status: 'saved' });
+  });
+});
+
+describe('a save that cannot be read', () => {
+  it('is refused for a version the product has not reached, or a value that cannot be compared', async () => {
+    const product = await f.make(f.draft({ name: 'Ring' }));
+    expect(await save(f.owner, product.id, 'name', 'Ring', 'Mine', { seenVersion: 2 })).toMatchObject({ status: 'refused' });
+    const loop: Record<string, unknown> = {};
+    loop.self = loop;
+    for (const [base, value] of [['Ring', 1n], [1n, 'Mine'], ['Ring', loop], ['Ring', () => 'x']]) {
+      expect(await save(f.owner, product.id, 'name', base, value)).toMatchObject({ status: 'refused' });
+    }
+    expect((await f.product(product.id)).name).toBe('Ring');
+  });
+});
+
+describe('lists and two people at once', () => {
+  it('treats tags and shown charges in another order as equal', async () => {
+    const made = await db.insert(occasions).values([{ name: f.next() }, { name: f.next() }]).returning();
+    const [first, second] = made.map((row) => row.id).sort();
+    const product = await f.make(f.draft({ occasionIds: [first!, second!] }));
+    const before = await f.product(product.id);
+    expect(await save(f.owner, product.id, 'occasionIds', [], [second, first])).toMatchObject({ status: 'saved', version: before.version });
+    expect(await save(f.owner, product.id, 'occasionIds', [second, first], [first])).toMatchObject({ status: 'saved', version: before.version + 1 });
+    const polish = { id: 'polish', name: 'Polish', basis: 'fixed' as const, value: 100, customerVisible: true };
+    const calc = await f.make(
+      f.calculator({ lineOverrides: [{ kind: 'add', line: polish }], shownFields: { weight: false, perPair: false, breakdownLineIds: ['polish', 'design'] } }),
+    );
+    const shown = (await f.product(calc.id)).shownFields;
+    const turned = { ...shown, breakdownLineIds: [...shown.breakdownLineIds].reverse() };
+    expect(shown.breakdownLineIds).toHaveLength(2);
+    expect(await save(f.owner, calc.id, 'shownFields', turned, turned)).toMatchObject({ status: 'saved', version: calc.expectedVersion });
+  });
+
+  it('gives one of two different values saved at the same moment, and a conflict to the other', async () => {
+    const product = await f.make(f.draft({ name: 'Ring' }));
+    const at = { seenVersion: product.expectedVersion };
+    const answers = await Promise.all([
+      save(f.owner, product.id, 'name', 'Ring', 'One', at),
+      save(f.manager, product.id, 'name', 'Ring', 'Two', at),
+    ]);
+    expect(answers.map((answer) => answer.status).sort()).toEqual(['conflict', 'saved']);
+    const winner = answers[0].status === 'saved' ? 'One' : 'Two';
+    expect((await f.product(product.id)).name).toBe(winner);
+    expect(answers.find((answer) => answer.status === 'conflict')).toMatchObject({ theirs: winner });
+  });
+
+  it('answers moved to a draft page when an Undo has put the product back on the shop', async () => {
+    const { product } = await ready();
+    const { version } = ok(await publishProduct(f.owner, { id: product.id, expectedVersion: product.expectedVersion }));
+    ok(await undoArchive(f.manager, await archive(product.id, version)));
+    expect(await save(f.editor, product.id, 'name', 'Toe ring', 'Mine', { seenVersion: product.expectedVersion })).toEqual({
+      status: 'moved',
+      state: 'published',
+      by: f.manager.name,
+      at: expect.any(String) as string,
+    });
+  });
+});
+
+describe('a page left open on a shared phone', () => {
+  it('saves nothing under another person’s sign-in: no History, and the token stays free', async () => {
+    const product = await f.make(f.draft({ name: 'Ring' }));
+    const token = crypto.randomUUID();
+    const open = { token, seenVersion: product.expectedVersion, person: f.owner.id };
+    expect(await save(f.manager, product.id, 'name', 'Ring', 'Mine', open)).toEqual({ status: 'other_person' });
+    expect(await f.product(product.id)).toMatchObject({ name: 'Ring', version: product.expectedVersion });
+    expect(await saves(product.id)).toBe(1);
+    expect(await db.select().from(adminOnce).where(eq(adminOnce.token, token))).toEqual([]);
+    expect(await save(f.owner, product.id, 'name', 'Ring', 'Mine', open)).toMatchObject({ status: 'saved' });
+    // Nor is the first person's kept answer given to the second.
+    expect(await save(f.manager, product.id, 'name', 'Ring', 'Mine', open)).toEqual({ status: 'other_person' });
+  });
+
+  it('gives no rights to an id that was made up or borrowed', async () => {
+    const live = await published();
+    for (const who of [f.editor, f.support]) {
+      for (const person of [f.owner.id, NOWHERE]) {
+        expect(await save(who, live.product.id, 'name', 'Toe ring', 'Mine', { person })).toEqual({ status: 'other_person' });
+      }
+    }
+    expect(await save(f.editor, live.product.id, 'name', 'Toe ring', 'Mine')).toMatchObject({ status: 'refused' });
+    expect((await f.product(live.product.id)).name).toBe('Toe ring');
+  });
+
+  it.each([undefined, null, '', 'me', 7, {}])('refuses the person %j', async (person) => {
+    const product = await f.make();
+    expect(await save(f.owner, product.id, 'name', 'Toe ring', 'Mine', { person: person as never })).toMatchObject({ status: 'refused' });
+    expect((await f.product(product.id)).name).toBe('Toe ring');
+  });
+});
+
+describe('the person’s own publishing', () => {
+  it('does not stop their own save from a page opened before it', async () => {
+    const { product } = await ready();
+    ok(await publishProduct(f.owner, { id: product.id, expectedVersion: product.expectedVersion }));
+    const old = { seenVersion: product.expectedVersion };
+    expect(await save(f.owner, product.id, 'name', 'Toe ring', 'Mine', old)).toMatchObject({ status: 'saved', elsewhere: [] });
+    // Somebody else's page from then is still told.
+    expect(await save(f.manager, product.id, 'packageNote', null, 'Box', old)).toMatchObject({ status: 'moved', by: f.owner.name });
+  });
+
+  it('still refuses someone who may no longer change a live product', async () => {
+    const person = await f.addPerson('manager');
+    const { product } = await ready();
+    ok(await publishProduct(person, { id: product.id, expectedVersion: product.expectedVersion }));
+    await db.update(users).set({ role: 'catalog_editor' }).where(eq(users.id, person.id));
+    const answer = await save(person, product.id, 'name', 'Toe ring', 'Mine', { seenVersion: product.expectedVersion });
+    expect(answer).toMatchObject({ status: 'refused' });
+    expect((await f.product(product.id)).name).toBe('Toe ring');
+  });
+
+  it('keeps an archived product moved, whoever archived it', async () => {
+    const product = await f.make();
+    ok(await archiveProduct(f.owner, { id: product.id, expectedVersion: product.expectedVersion }));
+    expect(await save(f.owner, product.id, 'name', 'Toe ring', 'Mine', { seenVersion: product.expectedVersion })).toMatchObject({
+      status: 'moved',
+      state: 'archived',
+    });
+  });
+});
+
 /** Archives as `who`, then says what an Undo needs. */
 async function archive(id: string, expectedVersion: number, who = f.owner) {
   const gone = ok(await archiveProduct(who, { id, expectedVersion }));
@@ -272,6 +557,7 @@ const archivedSince = (id: string, seconds: number) =>
     .update(catalogProducts)
     .set({ archivedAt: sql`clock_timestamp() - make_interval(secs => ${seconds})` })
     .where(eq(catalogProducts.id, id));
+const publishedAt = async (id: string) => (await f.product(id)).publishedAt;
 const where = async (id: string) => {
   const { state, archivedFrom, archivedAt, publishedBy } = await f.product(id);
   return { state, archivedFrom, archivedAt, publishedBy };
@@ -285,6 +571,44 @@ describe('archive and Undo', () => {
     expect(await where(target.id)).toMatchObject({ state: 'archived', archivedFrom: 'published', archivedAt: expect.any(Date) as Date });
     ok(await restoreProduct(f.owner, target));
     expect(await where(target.id)).toEqual({ state: 'draft', publishedBy: null, ...out });
+    expect(await publishedAt(target.id)).toBeNull();
+  });
+
+  it('keeps who published it and when while archived, and Undo gives that date back', async () => {
+    const live = await published();
+    const id = live.product.id;
+    await db.update(catalogProducts).set({ publishedAt: new Date('2026-01-02T03:04:05Z') }).where(eq(catalogProducts.id, id));
+    const target = await archive(id, live.version, f.manager);
+    expect(await f.product(id)).toMatchObject({ publishedAt: new Date('2026-01-02T03:04:05Z'), publishedBy: f.owner.id });
+    ok(await undoArchive(f.manager, target));
+    expect(await f.product(id)).toMatchObject({ state: 'published', publishedAt: new Date('2026-01-02T03:04:05Z'), publishedBy: f.owner.id });
+  });
+
+  it('does not count an archived product as published in the guide', async () => {
+    await db.update(catalogProducts).set({ state: 'draft', publishedAt: null }).where(eq(catalogProducts.state, 'published'));
+    const live = await published();
+    const done = async () => {
+      const answer = ok(await readGuide(f.owner, { db }));
+      return answer.guide.publishDone;
+    };
+    expect(await done()).toBe(true);
+    await archive(live.product.id, live.version);
+    expect(await done()).toBe(false);
+  });
+
+  it('says how many waiting prices and offers archiving set aside', async () => {
+    const live = await published();
+    await f.pendingRequest('size_price', live.size.id);
+    await db.insert(changeRequests).values(
+      [
+        { targetType: 'product_offer' as const, targetId: live.product.id },
+        { targetType: 'size_offer' as const, targetId: live.size.id },
+      ].map((target) => ({ ...target, baseVersion: 0, after: {}, requestedBy: f.manager.id })),
+    );
+    const target = { id: live.product.id, expectedVersion: live.version };
+    expect(ok(await archiveProduct(f.owner, target))).toMatchObject({ setAside: { prices: 1, offers: 2 } });
+    const plain = await f.make();
+    expect(ok(await archiveProduct(f.owner, { id: plain.id, expectedVersion: 1 }))).toMatchObject({ setAside: { prices: 0, offers: 0 } });
   });
 
   it('puts a live product back live within 60 seconds, and a draft back as a draft', async () => {
@@ -297,7 +621,7 @@ describe('archive and Undo', () => {
       version: target.expectedVersion + 1,
       state: 'published',
     });
-    expect(await where(target.id)).toEqual({ state: 'published', publishedBy: f.manager.id, ...out });
+    expect(await where(target.id)).toEqual({ state: 'published', publishedBy: f.owner.id, ...out });
     expect((await f.audit(target.id)).at(-1)).toMatchObject({
       action: 'product.restored',
       details: { previousState: 'archived', state: 'published', version: target.expectedVersion + 1 },
@@ -319,8 +643,9 @@ describe('archive and Undo', () => {
     const live = await published();
     const target = await archive(live.product.id, live.version);
     await spoil(target.id);
-    expect(ok(await undoArchive(f.owner, target))).toMatchObject({ state: 'draft' });
+    expect(ok(await undoArchive(f.owner, target))).toMatchObject({ state: 'draft', whyNotLive: expect.stringMatching(/publish/i) as string });
     expect(await where(target.id)).toEqual({ state: 'draft', publishedBy: null, ...out });
+    expect(await publishedAt(target.id)).toBeNull();
   });
 
   it('brings it back as a draft when it holds a sample photo on the live site', async () => {
@@ -328,6 +653,14 @@ describe('archive and Undo', () => {
     const target = await archive(live.product.id, live.version);
     await db.update(catalogPhotos).set({ sample: true }).where(eq(catalogPhotos.productId, target.id));
     expect(ok(await undoArchive(f.owner, target, { db, production: true }))).toMatchObject({ state: 'draft' });
+  });
+
+  it('says why when a switched-off silver category keeps it from going live', async () => {
+    const other = await otherSilver([]);
+    const live = await published({ method: 'calculator', silverCategoryId: other, purity: null, finish: null });
+    const target = await archive(live.product.id, live.version);
+    await db.update(silverCategories).set({ active: false }).where(eq(silverCategories.id, other));
+    expect(ok(await undoArchive(f.owner, target))).toMatchObject({ state: 'draft', whyNotLive: PUBLISH_SILVER_DEACTIVATED });
   });
 
   it('is refused after 60 seconds, for another version, and for what was not archived', async () => {

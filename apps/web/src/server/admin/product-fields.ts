@@ -1,6 +1,5 @@
-import { auditLogs, users } from '@argiva/db';
-import { canonical, mayEditDetails, type ProductState } from '@argiva/domain';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import type { FinishType, PurityGrade } from '@argiva/db';
+import { canonical, mayEditDetails, type PricingMethod, type ProductState } from '@argiva/domain';
 import { createHash } from 'node:crypto';
 import { liveProductNeedsMessage } from '../../lib/refusal-messages';
 import type { Viewer } from '../auth/guard';
@@ -18,6 +17,7 @@ import {
   type PricingDeps,
 } from './pricing-shared';
 import { parseDraft, type ProductDetails } from './product-draft';
+import { changesSince, lastSet, movedBy, VERSION_ACTIONS, type Elsewhere } from './product-history';
 import { detailsOf, findRow } from './product-reads';
 import { applyDetails } from './products';
 
@@ -26,22 +26,26 @@ import { applyDetails } from './products';
  * value the person started from, so two people clash only on the same field. The checks and the
  * write are `applyDetails`, the same as a full save (products.ts).
  *
- * Who changed what comes from History, never from `updated_by`: many other changes set that. History
- * may not explain a value (nothing then names a person).
+ * Who changed what comes from History (product-history.ts), never from `updated_by`: many other
+ * changes set that. History may not explain a value (nothing then names a person).
  */
 
-/** Every detail but the ones that restructure a product or set its charges; those are saved whole. */
-export type ProductField = Exclude<keyof ProductDetails, 'tracking' | 'method' | 'sizeListId' | 'lineOverrides'>;
+/** The three details behind the one "Silver" picker. */
+type SilverKey = 'silverCategoryId' | 'purity' | 'finish';
+/** Which of them a product holds follows how its price is set. */
+export type SilverValue = { silverCategoryId: string } | { purity: PurityGrade; finish: FinishType };
+
+/** Every detail but silver, and those that restructure a product or set its charges; those are saved whole. */
+export type ProductField = Exclude<keyof ProductDetails, 'tracking' | 'method' | 'sizeListId' | 'lineOverrides' | SilverKey>;
+export type FieldName = ProductField | 'silver';
 
 // A record, not a list, so that a new detail cannot be forgotten here.
-const FIELDS: Record<ProductField, true> = {
+const FIELDS: Record<FieldName, true> = {
   name: true,
   code: true,
   categoryId: true,
-  silverCategoryId: true,
-  purity: true,
+  silver: true,
   purityVerified: true,
-  finish: true,
   description: true,
   careInstructions: true,
   returnEligibility: true,
@@ -56,11 +60,28 @@ const FIELDS: Record<ProductField, true> = {
   styleIds: true,
   shownFields: true,
 };
-const isField = (value: unknown): value is ProductField => typeof value === 'string' && Object.hasOwn(FIELDS, value);
+const isField = (value: unknown): value is FieldName => typeof value === 'string' && Object.hasOwn(FIELDS, value);
+const NAMES = Object.keys(FIELDS) as FieldName[];
+
+const SILVER_KEYS: readonly SilverKey[] = ['silverCategoryId', 'purity', 'finish'];
+/** A product made by piece rate has no silver category, and a calculator one no purity or finish of its own. */
+const SILVER_OF: Record<PricingMethod, readonly SilverKey[]> = {
+  calculator: ['silverCategoryId'],
+  piece_rate: ['purity', 'finish'],
+};
+const isSilverKey = (key: string): key is SilverKey => (SILVER_KEYS as readonly string[]).includes(key);
+const SETUP_KEYS: readonly string[] = ['tracking', 'method', 'sizeListId'];
+/** Everything a save of details can change, under its stored name. */
+const DETAIL_KEYS = [...NAMES.filter((name) => name !== 'silver'), ...SILVER_KEYS, ...SETUP_KEYS, 'lineOverrides'];
 
 export interface FieldSave {
+  /**
+   * Whose page sends this. It only stops a page one person left open from saving under another's
+   * sign-in on a shared phone: the actor is always the signed-in viewer.
+   */
+  person: string;
   productId: string;
-  field: ProductField;
+  field: FieldName;
   /** The value the person started from. */
   base: unknown;
   value: unknown;
@@ -73,12 +94,36 @@ export interface FieldSave {
   seenVersion: number;
 }
 
+interface Other {
+  field: FieldName;
+  by: string | null;
+  at: string;
+}
+interface Change {
+  what: Elsewhere;
+  by: string | null;
+  at: string;
+}
+
 /** A null `by` (and `at`): History does not say who, so the screen says it was changed, by nobody named. */
 export type FieldAnswer =
-  | { status: 'saved'; version: number; savedAt: string; others: { field: ProductField; by: string | null; at: string }[] }
-  | { status: 'conflict'; theirs: unknown; by: string | null; at: string | null }
+  | {
+      status: 'saved';
+      version: number;
+      savedAt: string;
+      /** The saved field as kept, and any other field this save changed. */
+      stored: Partial<Record<FieldName, unknown>>;
+      /** Fields, and then the rest, that other people changed since `seenVersion`: the latest of each. */
+      others: Other[];
+      elsewhere: Change[];
+      /** Present when a version since `seenVersion` has no History entry, so the lists may be short. */
+      unexplained?: true;
+    }
+  | { status: 'conflict'; theirs: unknown; mine: boolean; by: string | null; at: string | null }
   | { status: 'moved'; state: ProductState; by: string | null; at: string | null }
   | { status: 'refused'; message: string }
+  /** The page belongs to someone other than who is signed in now, so it should hide what it holds. */
+  | { status: 'other_person' }
   | { status: 'signed_out' }
   | { status: 'unavailable' };
 
@@ -92,117 +137,120 @@ const unordered = (value: unknown): unknown => {
 };
 const same = (a: unknown, b: unknown) => canonical(unordered(a)) === canonical(unordered(b));
 
+/** What was sent, written so that it can be compared; null when it cannot be (a BigInt, a loop). */
+function written(value: unknown): string | null {
+  try {
+    const text = canonical(value) as string | undefined;
+    return text ?? null;
+  } catch {
+    return null;
+  }
+}
+
+type FieldValue = ProductDetails[ProductField] | SilverValue;
+
+/** A field's value in these details. */
+function read(details: ProductDetails, field: FieldName): FieldValue {
+  if (field !== 'silver') return details[field];
+  return Object.fromEntries(SILVER_OF[details.method].map((key) => [key, details[key]])) as SilverValue;
+}
+
+/**
+ * The details a sent value stands for. Null when a silver choice is not exactly the one this way of
+ * pricing takes: half of it must not read as "clear the rest", and the other kind would be dropped.
+ */
+function patchOf(method: PricingMethod, field: FieldName, raw: unknown): Record<string, unknown> | null {
+  if (field !== 'silver') return { [field]: raw };
+  if (!raw || typeof raw !== 'object') return null;
+  const sent = raw as Record<string, unknown>;
+  const keys = SILVER_OF[method];
+  const fits =
+    keys.every((key) => sent[key] !== undefined) &&
+    Object.keys(sent).every((key) => isSilverKey(key) && (keys.includes(key) || sent[key] === null));
+  return fits ? Object.fromEntries(keys.map((key) => [key, sent[key]])) : null;
+}
+
 /**
  * `raw` as it would be stored in this field: trimmed, empty text as nothing, and so on, by the same
- * rules as every save. Null when the rules refuse it.
+ * rules as every save. `patch` is what to change in the details for it.
  */
-function asStored(current: ProductDetails, field: ProductField, raw: unknown) {
-  const parsed = parseDraft({ ...current, [field]: raw });
-  return parsed.ok ? { ok: true as const, value: parsed.details[field] } : parsed;
-}
-
-/** A product made by piece rate has no silver category, and a calculator one no purity or finish of its own. */
-const UNUSED: Record<ProductDetails['method'], readonly ProductField[]> = {
-  calculator: ['purity', 'purityVerified', 'finish'],
-  piece_rate: ['silverCategoryId'],
-};
-
-/** The History entries of one product, in the order of the versions they made. */
-function history(tx: AuditTransaction, productId: string, actions: string[], limit: number) {
-  const version = sql<number>`(${auditLogs.details} ->> 'version')::int`;
-  return tx
-    .select({
-      action: auditLogs.action,
-      details: auditLogs.details,
-      at: auditLogs.createdAt,
-      userId: auditLogs.userId,
-      by: users.name,
-      version,
-    })
-    .from(auditLogs)
-    .leftJoin(users, eq(users.id, auditLogs.userId))
-    .where(and(eq(auditLogs.entityType, 'product'), eq(auditLogs.entityId, productId), inArray(auditLogs.action, actions)))
-    .orderBy(desc(version))
-    .limit(limit);
-}
-type Entry = Awaited<ReturnType<typeof history>>[number];
-
-/** Far more saves than happen between two looks at a page. */
-const LOOKED_BACK = 200;
-
-/** The fields a `product.saved` entry changed, with what each became. A new product changed none. */
-function changesOf(entry: Entry): Map<ProductField, unknown> {
-  const details = entry.details as { from?: string | null; to?: string | null };
-  const changes = new Map<ProductField, unknown>();
-  if (!details.from || !details.to) return changes;
-  const from = JSON.parse(details.from) as ProductDetails;
-  const to = JSON.parse(details.to) as ProductDetails;
-  for (const field of Object.keys(FIELDS) as ProductField[]) {
-    if (!same(from[field], to[field])) changes.set(field, to[field]);
-  }
-  return changes;
+function asStored(current: ProductDetails, field: FieldName, raw: unknown) {
+  const sent = patchOf(current.method, field, raw);
+  if (!sent) return refuse('invalid_details');
+  // A limit stored before it was capped must not stop other fields being saved.
+  const parsed = parseDraft({ ...current, lowStockLimit: null, ...sent });
+  if (!parsed.ok) return parsed;
+  const patch = Object.fromEntries(Object.keys(sent).map((key) => [key, parsed.details[key as keyof ProductDetails]]));
+  return { ok: true as const, patch: patch as Partial<ProductDetails>, value: read({ ...current, ...patch }, field) };
 }
 
 /** Who put the field at the value stored now, or nobody when History does not show it. */
-async function whoSet(tx: AuditTransaction, productId: string, field: ProductField, stored: unknown) {
-  for (const entry of await history(tx, productId, ['product.saved'], LOOKED_BACK)) {
-    const changes = changesOf(entry);
-    if (!changes.has(field)) continue;
-    // Something that is not in History has changed it since: naming this person would be wrong.
-    if (!same(changes.get(field), stored)) break;
-    return { by: entry.by, at: entry.at.toISOString() };
-  }
-  return { by: null, at: null };
+async function whoSet(tx: AuditTransaction, productId: string, actorId: string, current: ProductDetails, field: FieldName) {
+  const keys = field === 'silver' ? SILVER_OF[current.method] : [field];
+  const entry = await lastSet(tx, productId, keys);
+  const value = entry && (field === 'silver' ? entry.set : entry.set[field]);
+  // Something that is not in History has changed it since: naming this person would be wrong.
+  if (!entry || !same(value, read(current, field))) return { mine: false, by: null, at: null };
+  return { mine: entry.userId === actorId, by: entry.by, at: entry.at };
 }
 
-/** Other people's changes to other fields since the version the person has seen, the latest of each. */
-async function othersSince(tx: AuditTransaction, productId: string, actorId: string, saving: ProductField, seenVersion: number) {
-  const others = new Map<ProductField, { field: ProductField; by: string | null; at: string }>();
-  for (const entry of await history(tx, productId, ['product.saved'], LOOKED_BACK)) {
-    if (entry.version <= seenVersion) break;
+/** What other people changed since the version the person has seen, the latest of each. */
+async function since(
+  tx: AuditTransaction,
+  productId: string,
+  actorId: string,
+  saving: FieldName,
+  seenVersion: number,
+  /** The version before this save. */
+  version: number,
+) {
+  const others = new Map<FieldName, Other>();
+  const elsewhere = new Map<Elsewhere, Change>();
+  const explained = new Set<number>();
+  for (const entry of await changesSince(tx, productId, seenVersion, DETAIL_KEYS)) {
+    if (entry.version <= version) explained.add(entry.version);
     if (entry.userId === actorId) continue;
-    for (const field of changesOf(entry).keys()) {
-      if (field !== saving && !others.has(field)) others.set(field, { field, by: entry.by, at: entry.at.toISOString() });
+    const { by, at } = entry;
+    const note = (what: Elsewhere) => {
+      if (!elsewhere.has(what)) elsewhere.set(what, { what, by, at });
+    };
+    const group = VERSION_ACTIONS[entry.action];
+    if (group !== 'fields') {
+      note(group);
+      continue;
+    }
+    for (const key of entry.changed) {
+      if (SETUP_KEYS.includes(key)) note('setup');
+      else if (key === 'lineOverrides') note('charges');
+      else if (key !== 'shownFields' || !same(...entry.shown)) {
+        const field = isSilverKey(key) ? 'silver' : (key as ProductField);
+        if (field !== saving && !others.has(field)) others.set(field, { field, by, at });
+      }
     }
   }
-  return [...others.values()];
-}
-
-const PUBLISHING = ['product.published', 'product.unpublished', 'product.archived', 'product.restored'];
-/** An Undo of Archive can put a product straight back on the shop. */
-const wentLive = (entry: Entry) =>
-  entry.action === 'product.published' ||
-  (entry.action === 'product.restored' && (entry.details as { state?: string }).state === 'published');
-
-/**
- * Who archived the product, or who published it since the screen's version. Undefined when a live
- * product was already live then.
- */
-async function movedBy(tx: AuditTransaction, productId: string, state: ProductState, seenVersion: number) {
-  const entries = await history(tx, productId, PUBLISHING, LOOKED_BACK);
-  if (state === 'published') {
-    const before = entries.find((entry) => entry.version <= seenVersion);
-    if (before && wentLive(before)) return undefined;
-  }
-  const entry = entries.find((item) => (state === 'archived' ? item.action === 'product.archived' : wentLive(item)));
-  // Live with no record of going live: nothing to say it has moved.
-  if (!entry && state === 'published') return undefined;
-  return { by: entry?.by ?? null, at: entry?.at.toISOString() ?? null };
+  return {
+    others: [...others.values()],
+    elsewhere: [...elsewhere.values()],
+    ...(explained.size < version - seenVersion ? { unexplained: true as const } : {}),
+  };
 }
 
 /** Saves one field. Only a `saved` answer is kept for the token, so anything else can be sent again. */
 export async function saveProductField(viewer: Viewer, input: FieldSave, deps: PricingDeps = defaultDeps()): Promise<FieldAnswer> {
   const refused = (message: string): FieldAnswer => ({ status: 'refused', message });
+  if (!input || typeof input !== 'object' || !isId(input.person)) return refused(refuse('invalid_details').message);
+  // Before anything else is read or written, also before this viewer's role is looked at.
+  if (input.person !== viewer.id) return { status: 'other_person' };
   if (!mayAttempt(viewer, 'products.edit')) return refused(refuse('forbidden').message);
-  if (!input || typeof input !== 'object') return refused(refuse('invalid_details').message);
   const { productId, field, base, value, token, seenVersion } = input;
   if (!isId(productId)) return refused(refuse('not_found').message);
+  const sent = written(value);
   // A missing value must not read as "clear it".
-  if (!isField(field) || base === undefined || value === undefined || !Number.isSafeInteger(seenVersion) || !isId(token)) {
+  if (!isField(field) || sent === null || written(base) === null || !Number.isSafeInteger(seenVersion) || !isId(token)) {
     return refused(refuse('invalid_details').message);
   }
   // The token stands for this value of this field of this product; with anything else it is refused.
-  const action = `product.field:${productId}:${field}:${createHash('sha256').update(canonical(value)).digest('hex')}`;
+  const action = `product.field:${productId}:${field}:${createHash('sha256').update(sent).digest('hex')}`;
 
   // An answer that saved nothing leaves by stopping the transaction, which also forgets the token.
   let notSaved: FieldAnswer | null = null;
@@ -217,33 +265,42 @@ export async function saveProductField(viewer: Viewer, input: FieldSave, deps: P
     await takePricingLock(tx);
     const answer = await once(tx, { token, userId: actor.id, action }, async () => {
       const row = await findRow(tx, productId);
+      // No screen can have seen a version that does not exist yet.
+      if (seenVersion > row.version) stop('invalid_details');
       const changedSince = row.version > seenVersion;
       if (row.state === 'archived' || (row.state === 'published' && changedSince)) {
-        const moved = await movedBy(tx, productId, row.state, seenVersion);
+        const moved = await movedBy(tx, productId, row.state, seenVersion, actor.id);
         if (moved) leave({ status: 'moved', state: row.state, ...moved });
       }
       if (!mayEditDetails(actor.role, row.state)) stop('forbidden');
       const current = await detailsOf(tx, row);
-      if (UNUSED[current.method].includes(field)) stop('invalid_details');
+      if (current.method === 'calculator' && field === 'purityVerified') stop('invalid_details');
       const wanted = asStored(current, field, value);
       if (!wanted.ok) return stop(wanted.reason, wanted.message);
-      const stored = current[field];
+      const stored = read(current, field);
       let version = row.version;
+      let after = current;
       if (!same(stored, wanted.value)) {
         const started = asStored(current, field, base);
         if (!same(stored, started.ok ? started.value : base)) {
-          leave({ status: 'conflict', theirs: stored, ...(await whoSet(tx, productId, field, stored)) });
+          leave({ status: 'conflict', theirs: stored, ...(await whoSet(tx, productId, actor.id, current, field)) });
         }
-        const next = { ...current, [field]: wanted.value };
-        const saved = await applyDetails(tx, actor, row, current, next, liveProductNeedsMessage);
+        const saved = await applyDetails(tx, actor, row, current, { ...current, ...wanted.patch }, liveProductNeedsMessage);
         // The checks can tidy the value back to what is stored: nothing was written.
-        version = saved ?? row.version;
+        if (saved !== null) {
+          version = saved;
+          after = await detailsOf(tx, await findRow(tx, productId));
+        }
       }
+      const changed = NAMES.filter((name) => name === field || !same(read(current, name), read(after, name)));
       return {
         status: 'saved' as const,
         version,
         savedAt: (deps.now?.() ?? new Date()).toISOString(),
-        others: changedSince ? await othersSince(tx, productId, actor.id, field, seenVersion) : [],
+        stored: Object.fromEntries(changed.map((name) => [name, read(after, name)])),
+        ...(changedSince
+          ? await since(tx, productId, actor.id, field, seenVersion, row.version)
+          : { others: [] as Other[], elsewhere: [] as Change[] }),
       };
     });
     return { ok: true as const, answer };

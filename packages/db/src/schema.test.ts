@@ -724,4 +724,12 @@ describe('Migrations', () => {
       'ALTER TABLE "catalog_products" ADD COLUMN "updated_by" uuid;',
     ]);
   });
+
+  it('adds only the index for reading one product’s History by version', () => {
+    const history = files.find((file) => file.startsWith('0011_'));
+    expect(history).toBeDefined();
+    expect(statements(history!)).toEqual([
+      `CREATE INDEX "audit_logs_product_version_idx" ON "audit_logs" USING btree ("entity_id",(("details" ->> 'version')::int) desc nulls first) WHERE "audit_logs"."entity_type" = 'product';`,
+    ]);
+  });
 });

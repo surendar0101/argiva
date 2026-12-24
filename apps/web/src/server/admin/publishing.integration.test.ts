@@ -257,7 +257,8 @@ describe('a published product', () => {
   it('is a draft once archived and restored', async () => {
     const live = await published();
     const gone = ok(await archiveProduct(f.manager, { id: live.product.id, expectedVersion: live.version }));
-    expect(await record(live.product.id)).toMatchObject({ state: 'archived', publishedAt: null, publishedBy: null });
+    // Who published it and when are kept for an Undo; the state says it is off the shop.
+    expect(await record(live.product.id)).toMatchObject({ state: 'archived', publishedAt: expect.any(Date) as Date, publishedBy: f.owner.id });
     ok(await restoreProduct(f.manager, { id: live.product.id, expectedVersion: gone.version }));
     expect(await record(live.product.id)).toMatchObject({ state: 'draft', publishedAt: null, publishedBy: null });
   });

@@ -309,6 +309,11 @@ export const auditLogs = pgTable('audit_logs', {
 }, (table) => [
   // For the history screen, which reads the newest entries first.
   index('audit_logs_created_at_idx').on(table.createdAt.desc(), table.id.desc()),
+  // For a field save, which reads one product's entries by the version they made (product-history.ts).
+  // Nulls first is what a plain "order by ... desc" asks for.
+  index('audit_logs_product_version_idx')
+    .on(table.entityId, sql`((${table.details} ->> 'version')::int) desc nulls first`)
+    .where(sql`${table.entityType} = 'product'`),
 ]);
 
 export const silverCategories = pgTable('silver_categories', {

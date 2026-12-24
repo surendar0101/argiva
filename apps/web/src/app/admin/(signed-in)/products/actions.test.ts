@@ -285,7 +285,7 @@ describe('a Catalog Editor and saved prices', () => {
 });
 
 describe('saveFieldAction', () => {
-  const input = { productId: 'p1', field: 'name' as const, base: 'a', value: 'b', token: 't', seenVersion: 1 };
+  const input = { person: 'u1', productId: 'p1', field: 'name' as const, base: 'a', value: 'b', token: 't', seenVersion: 1 };
 
   it.each([{ status: 'signed_out' }, { status: 'refused', message: 'Your role does not allow this.' }])(
     'answers $status from the gate and saves nothing',
@@ -298,15 +298,15 @@ describe('saveFieldAction', () => {
   );
 
   it.each([
-    [{ status: 'saved', version: 2, savedAt: 'now', others: [] }, 1],
-    [{ status: 'conflict', theirs: 'c', by: null, at: null }, 0],
-  ])('passes on the answer, redrawing only after a save', async (answer, redraws) => {
+    { status: 'saved', version: 2, savedAt: 'now', stored: {}, others: [], elsewhere: [] },
+    { status: 'conflict', theirs: 'c', mine: false, by: null, at: null },
+  ])('passes on a $status answer without redrawing the admin, which every autosave would do', async (answer) => {
     m.openAdminSave.mockResolvedValue({ allowed: true, viewer });
     m.saveProductField.mockResolvedValue(answer);
     expect(await saveFieldAction(input)).toEqual(answer);
     expect(m.openAdminSave).toHaveBeenCalledWith('products.edit');
     expect(m.saveProductField).toHaveBeenCalledWith(viewer, input);
-    expect(m.revalidatePath).toHaveBeenCalledTimes(redraws);
+    expect(m.revalidatePath).not.toHaveBeenCalled();
   });
 });
 
@@ -319,5 +319,11 @@ describe('undoArchiveAction', () => {
     m.undoArchive.mockResolvedValue({ ok: true, id: 'p1', version: 3, state });
     expect(await undoArchiveAction(form(target))).toMatchObject({ status: 'saved', message });
     expect(m.undoArchive).toHaveBeenCalledWith(viewer, { id: 'p1', expectedVersion: 2 });
+  });
+
+  it('says why a product that was live came back as a draft', async () => {
+    m.openAdminAction.mockResolvedValue({ allowed: true, viewer });
+    m.undoArchive.mockResolvedValue({ ok: true, id: 'p1', version: 3, state: 'draft', whyNotLive: 'It needs a photo.' });
+    expect(await undoArchiveAction(form(target))).toMatchObject({ status: 'saved', message: 'Put back as a draft. It needs a photo.' });
   });
 });

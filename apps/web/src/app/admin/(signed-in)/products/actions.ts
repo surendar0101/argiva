@@ -214,20 +214,24 @@ export async function restoreProductAction(data: FormData): Promise<PricingFormS
   });
 }
 
-/** One field, saved as the person types. It answers instead of redirecting (see `openAdminSave`). */
+/**
+ * One field, saved as the person types. It answers instead of redirecting (see `openAdminSave`).
+ *
+ * It refreshes nothing: redrawing the whole admin after every autosave would read every screen again
+ * while the person types. The page refreshes on leaving, and the list when the person comes back.
+ */
 export async function saveFieldAction(input: FieldSave): Promise<FieldAnswer> {
   const gate = await openAdminSave('products.edit');
   if (!gate.allowed) return gate.answer;
-  const answer = await saveProductField(gate.viewer, input);
-  if (answer.status === 'saved') redraw();
-  return answer;
+  return saveProductField(gate.viewer, input);
 }
 
 export async function undoArchiveAction(data: FormData): Promise<PricingFormState> {
   return gated('products.manage', async (viewer): Promise<PricingFormState> => {
     const result = await undoArchive(viewer, { id: text(data, 'id'), expectedVersion: version(data) });
     if (!result.ok) return refusedAt(result);
-    return saved(result.state === 'published' ? 'Put back. It is live again.' : 'Put back as a draft.', {
+    const draft = result.whyNotLive ? `Put back as a draft. ${result.whyNotLive}` : 'Put back as a draft.';
+    return saved(result.state === 'published' ? 'Put back. It is live again.' : draft, {
       id: result.id,
       version: result.version,
     });

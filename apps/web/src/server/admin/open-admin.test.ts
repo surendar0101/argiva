@@ -166,8 +166,13 @@ describe('openAdminSave', () => {
     await expect(openAdminSave('products.edit')).resolves.toEqual({ allowed: false, answer: { status: 'signed_out' } });
   });
 
-  it.each(['change_password', 'enrol_code', 'enter_code', 'forbidden'] as const)('refuses a %s visitor, without a redirect', async (outcome) => {
+  it.each(['change_password', 'enrol_code', 'enter_code'] as const)('answers signed out to a %s visitor, who must finish signing in', async (outcome) => {
     guard.requireAdmin.mockRejectedValue(new AdminAccessError(outcome));
+    await expect(openAdminSave('products.edit')).resolves.toEqual({ allowed: false, answer: { status: 'signed_out' } });
+  });
+
+  it('refuses a role that may not, without a redirect', async () => {
+    guard.requireAdmin.mockRejectedValue(new AdminAccessError('forbidden'));
     await expect(openAdminSave('products.edit')).resolves.toEqual({
       allowed: false,
       answer: { status: 'refused', message: 'Your role does not allow this.' },

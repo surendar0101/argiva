@@ -252,19 +252,19 @@ async function partsOf(tx: AuditTransaction, productId: string) {
   return { sizeIds: sizes.map((size) => size.id), pieceIds: pieces.map((piece) => piece.id) };
 }
 
-/** Sets aside (and records) every price still waiting for the product's sizes and pieces. */
-async function supersedeProductPrices(tx: AuditTransaction, productId: string, actorId: string): Promise<void> {
+/** Sets aside (and records) every price still waiting for the product's sizes and pieces; returns how many. */
+async function supersedeProductPrices(tx: AuditTransaction, productId: string, actorId: string): Promise<number> {
   const { sizeIds, pieceIds } = await partsOf(tx, productId);
-  await supersedePriceRequests(tx, 'size_price', sizeIds, actorId);
-  await supersedePriceRequests(tx, 'piece_price', pieceIds, actorId);
+  const sizes = await supersedePriceRequests(tx, 'size_price', sizeIds, actorId);
+  return sizes + (await supersedePriceRequests(tx, 'piece_price', pieceIds, actorId));
 }
 
-/** Sets aside (and records) every offer still waiting for the product, its sizes and its pieces. */
-async function supersedeProductOffers(tx: AuditTransaction, productId: string, actorId: string): Promise<void> {
+/** Sets aside (and records) every offer still waiting for the product, its sizes and its pieces; returns how many. */
+async function supersedeProductOffers(tx: AuditTransaction, productId: string, actorId: string): Promise<number> {
   const { sizeIds, pieceIds } = await partsOf(tx, productId);
-  await supersedePriceRequests(tx, 'product_offer', [productId], actorId);
-  await supersedePriceRequests(tx, 'size_offer', sizeIds, actorId);
-  await supersedePriceRequests(tx, 'piece_offer', pieceIds, actorId);
+  const own = await supersedePriceRequests(tx, 'product_offer', [productId], actorId);
+  const sizes = await supersedePriceRequests(tx, 'size_offer', sizeIds, actorId);
+  return own + sizes + (await supersedePriceRequests(tx, 'piece_offer', pieceIds, actorId));
 }
 
 /**
@@ -373,31 +373,41 @@ export async function copyProduct(
   });
 }
 
-/** Archives, or restores (always as a draft, so nothing goes back on sale by itself). */
-async function setArchived(viewer: Viewer, target: ProductTarget, archive: boolean, deps: PricingDeps): Promise<Saved> {
+/** Waiting changes that archiving set aside. They do not come back with an Undo, and are sent again. */
+export interface SetAside {
+  prices: number;
+  offers: number;
+}
+type Archived = PricingResult<{ id: string; version: number; setAside: SetAside }>;
+
+/**
+ * Archives, or restores (always as a draft, so nothing goes back on sale by itself). An archived
+ * product keeps who published it and when, for an Undo; only its state says whether it is published.
+ */
+async function setArchived(viewer: Viewer, target: ProductTarget, archive: boolean, deps: PricingDeps): Promise<Archived> {
   if (!mayAttempt(viewer, 'products.manage')) return refuse('forbidden');
   if (!target || typeof target !== 'object') return refuse('invalid_details');
   const { id, expectedVersion } = target;
   if (!isId(id)) return refuse('not_found');
   if (!Number.isSafeInteger(expectedVersion)) return refuse('invalid_details');
-  return inTransaction<Saved>(deps, async (tx) => {
+  return inTransaction<Archived>(deps, async (tx) => {
     const actor = await requireActor(tx, viewer, 'products.manage');
     await takePricingLock(tx);
     const row = await findRow(tx, id);
     if (row.version !== expectedVersion) stop('stale');
     if ((row.state === 'archived') === archive) stop('nothing_changed');
+    const setAside: SetAside = { prices: 0, offers: 0 };
     // No price can be set on an archived product, so none is left waiting.
     if (archive) {
-      await supersedeProductPrices(tx, id, actor.id);
-      await supersedeProductOffers(tx, id, actor.id);
+      setAside.prices = await supersedeProductPrices(tx, id, actor.id);
+      setAside.offers = await supersedeProductOffers(tx, id, actor.id);
     }
     const version = await bumpProduct(
       tx,
       row,
       {
         state: archive ? 'archived' : 'draft',
-        publishedAt: null,
-        publishedBy: null,
+        ...(archive ? {} : { publishedAt: null, publishedBy: null }),
         // What an Undo needs. The clock is read now, not when a long wait for the lock began.
         archivedFrom: row.state === 'archived' ? null : row.state,
         archivedAt: archive ? sql`clock_timestamp()` : null,
@@ -411,11 +421,11 @@ async function setArchived(viewer: Viewer, target: ProductTarget, archive: boole
       entityId: id,
       details: { version, previousState: row.state },
     });
-    return { ok: true, id, version };
+    return { ok: true, id, version, setAside };
   });
 }
 
-export function archiveProduct(viewer: Viewer, target: ProductTarget, deps: PricingDeps = defaultDeps()): Promise<Saved> {
+export function archiveProduct(viewer: Viewer, target: ProductTarget, deps: PricingDeps = defaultDeps()): Promise<Archived> {
   return setArchived(viewer, target, true, deps);
 }
 
@@ -426,17 +436,19 @@ export function restoreProduct(viewer: Viewer, target: ProductTarget, deps: Pric
 /** How long after archiving an Undo is taken. The screen offers it for less, to allow for slow phones. */
 const UNDO_ARCHIVE_SECONDS = 60;
 
+type Restored = { id: string; version: number; state: 'draft' | 'published'; whyNotLive?: string };
+
 /**
- * Puts a product just archived back as it was: live only if Publish would take it now, otherwise a
- * draft. Prices and offers set aside by archiving stay set aside. After the time, `restoreProduct`
+ * Puts a product just archived back as it was: live, with the date it was first published, only if
+ * Publish would take it now, otherwise a draft, with why in `whyNotLive`. Prices and offers set aside by archiving stay set aside. After the time, `restoreProduct`
  * brings it back as a draft.
  */
 export async function undoArchive(
   viewer: Viewer,
   target: ProductTarget,
   deps: PricingDeps = defaultDeps(),
-): Promise<PricingResult<{ id: string; version: number; state: 'draft' | 'published' }>> {
-  type Undone = PricingResult<{ id: string; version: number; state: 'draft' | 'published' }>;
+): Promise<PricingResult<Restored>> {
+  type Undone = PricingResult<Restored>;
   // Those who may archive may publish: both are `products.manage`.
   if (!mayAttempt(viewer, 'products.manage')) return refuse('forbidden');
   if (!target || typeof target !== 'object') return refuse('invalid_details');
@@ -455,12 +467,20 @@ export async function undoArchive(
       .from(catalogProducts)
       .where(eq(catalogProducts.id, id));
     if (!time!.inTime || !row.archivedFrom) stop('undo_expired');
-    const live = row.archivedFrom === 'published' && !(await goLiveProblem(tx, row, deps));
+    const problem = row.archivedFrom === 'published' ? await goLiveProblem(tx, row, deps) : null;
+    const live = row.archivedFrom === 'published' && !problem;
     const state = live ? ('published' as const) : ('draft' as const);
     const version = await bumpProduct(
       tx,
       row,
-      { state, publishedAt: live ? new Date() : null, publishedBy: live ? actor.id : null, archivedFrom: null, archivedAt: null },
+      // A live one keeps the date and person already there; a product archived before they were kept gets now.
+      {
+        state,
+        publishedAt: live ? (row.publishedAt ?? new Date()) : null,
+        publishedBy: live ? (row.publishedBy ?? actor.id) : null,
+        archivedFrom: null,
+        archivedAt: null,
+      },
       actor.id,
     );
     await recordAudit(tx, {
@@ -470,6 +490,6 @@ export async function undoArchive(
       entityId: id,
       details: { version, previousState: row.state, state },
     });
-    return { ok: true, id, version, state };
+    return { ok: true, id, version, state, ...(problem ? { whyNotLive: problem.message } : {}) };
   });
 }

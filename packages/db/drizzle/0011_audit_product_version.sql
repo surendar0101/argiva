@@ -1,0 +1,1 @@
+CREATE INDEX "audit_logs_product_version_idx" ON "audit_logs" USING btree ("entity_id",(("details" ->> 'version')::int) desc nulls first) WHERE "audit_logs"."entity_type" = 'product';

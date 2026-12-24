@@ -78,6 +78,13 @@
       "when": 1798060036337,
       "tag": "0010_admin_list",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798095479470,
+      "tag": "0011_audit_product_version",
+      "breakpoints": true
     }
   ]
 }
