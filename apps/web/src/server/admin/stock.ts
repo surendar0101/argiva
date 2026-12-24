@@ -25,7 +25,7 @@ import {
   type PricingDeps,
   type PricingResult,
 } from './pricing-shared';
-import { findRow } from './product-reads';
+import { findRow, type Row } from './product-reads';
 import { bumpProduct, NO_PRICE, removeSizes, supersedePriceRequests, touchProduct } from './product-writes';
 
 /**
@@ -132,6 +132,77 @@ const sizesForAudit = (rows: { sizeValueId: string | null; weightCentigrams?: nu
       .sort((a, b) => String(a.sizeValueId).localeCompare(String(b.sizeValueId))),
   );
 
+/** The ticked sizes against the product's list and how it is priced. Returns the labels of the list's values. */
+export async function checkTickedSizes(
+  tx: AuditTransaction,
+  product: Row,
+  ticked: Ticked,
+  existing: SizeRow[],
+): Promise<Map<string | null, string>> {
+  const labels = await checkTicked(tx, product.sizeListId, ticked, existing);
+  if (!takesSizeWeights(product.method, product.tracking) && ticked.some((size) => size.weightCentigrams !== null)) {
+    stop('invalid_item_weight', SIZE_WEIGHTS_NOT_TAKEN);
+  }
+  return labels;
+}
+
+/**
+ * Makes the size rows match `ticked`, after `checkTickedSizes`, inside the caller's transaction, which
+ * holds the pricing lock. The caller bumps the product's version and records it (`recordSizesSaved`).
+ * Returns the rows removed and those whose price a new weight cleared.
+ */
+export async function changeSizes(
+  tx: AuditTransaction,
+  actor: { id: string; role: string },
+  product: Row,
+  existing: SizeRow[],
+  ticked: Ticked,
+  labels: Map<string | null, string>,
+): Promise<{ removed: SizeRow[]; cleared: SizeRow[] }> {
+  const calculator = product.method === 'calculator';
+  const removed = existing.filter((size) => !ticked.some((next) => next.sizeValueId === size.sizeValueId));
+  await checkRemovable(tx, removed, labels);
+  if (!mayClearPrice(actor.role)) checkPricesKept(existing, ticked);
+  await removeSizes(tx, removed.map((size) => size.id), actor.id);
+  const cleared: SizeRow[] = [];
+  for (const next of ticked) {
+    const current = existing.find((size) => size.sizeValueId === next.sizeValueId);
+    if (!current) {
+      await tx.insert(catalogProductSizes).values({ ...next, productId: product.id });
+    } else if (current.weightCentigrams !== next.weightCentigrams) {
+      await reweigh(tx, current, next.weightCentigrams, calculator, actor.id);
+      if (calculator) cleared.push(current);
+    }
+  }
+  return { removed, cleared };
+}
+
+export async function recordSizesSaved(
+  tx: AuditTransaction,
+  actorId: string,
+  productId: string,
+  version: number,
+  change: { from: SizeRow[]; to: { sizeValueId: string | null; weightCentigrams: number | null }[]; removed: SizeRow[]; cleared: SizeRow[] },
+): Promise<void> {
+  await recordAudit(tx, {
+    userId: actorId,
+    action: 'stock.sizes_saved',
+    entityType: 'product',
+    entityId: productId,
+    details: {
+      version,
+      removedSizes: change.removed.length,
+      removedPrices: pricesForAudit(change.removed),
+      clearedPrices: pricesForAudit(change.cleared),
+      from: sizesForAudit(change.from),
+      to: sizesForAudit(change.to),
+    },
+  });
+}
+
+/** Whether two sets of sizes are the same ticks with the same weights. */
+export const sameSizes = (a: Ticked | SizeRow[], b: Ticked | SizeRow[]): boolean => sizesForAudit(a) === sizesForAudit(b);
+
 export async function saveSizes(
   viewer: Viewer,
   input: SaveSizesInput,
@@ -155,42 +226,12 @@ export async function saveSizes(
     if (!mayEditDetails(actor.role, row.state)) stop('forbidden');
     if (row.version !== expectedVersion) stop('stale');
     const existing = await tx.select().from(catalogProductSizes).where(eq(catalogProductSizes.productId, productId));
-    const labels = await checkTicked(tx, row.sizeListId, ticked, existing);
-    const calculator = row.method === 'calculator';
-    if (!takesSizeWeights(row.method, row.tracking) && ticked.some((size) => size.weightCentigrams !== null)) {
-      stop('invalid_item_weight', SIZE_WEIGHTS_NOT_TAKEN);
-    }
-    if (sizesForAudit(existing) === sizesForAudit(ticked)) stop('nothing_changed');
+    const labels = await checkTickedSizes(tx, row, ticked, existing);
+    if (sameSizes(existing, ticked)) stop('nothing_changed');
 
-    const removed = existing.filter((size) => !ticked.some((next) => next.sizeValueId === size.sizeValueId));
-    await checkRemovable(tx, removed, labels);
-    if (!mayClearPrice(actor.role)) checkPricesKept(existing, ticked);
-    await removeSizes(tx, removed.map((size) => size.id), actor.id);
-    const cleared: SizeRow[] = [];
-    for (const next of ticked) {
-      const current = existing.find((size) => size.sizeValueId === next.sizeValueId);
-      if (!current) {
-        await tx.insert(catalogProductSizes).values({ ...next, productId });
-      } else if (current.weightCentigrams !== next.weightCentigrams) {
-        await reweigh(tx, current, next.weightCentigrams, calculator, actor.id);
-        if (calculator) cleared.push(current);
-      }
-    }
+    const { removed, cleared } = await changeSizes(tx, actor, row, existing, ticked, labels);
     const version = await bumpProduct(tx, row, {}, actor.id);
-    await recordAudit(tx, {
-      userId: actor.id,
-      action: 'stock.sizes_saved',
-      entityType: 'product',
-      entityId: productId,
-      details: {
-        version,
-        removedSizes: removed.length,
-        removedPrices: pricesForAudit(removed),
-        clearedPrices: pricesForAudit(cleared),
-        from: sizesForAudit(existing),
-        to: sizesForAudit(ticked),
-      },
-    });
+    await recordSizesSaved(tx, actor.id, productId, version, { from: existing, to: ticked, removed, cleared });
     return { ok: true, version };
   });
 }
@@ -215,26 +256,41 @@ export async function setQuantity(
     const [size] = await tx.select().from(catalogProductSizes).where(eq(catalogProductSizes.id, sizeId));
     if (!size) stop('not_found');
     const product = await findRow(tx, size.productId);
-    if (product.state === 'archived') stop('archived');
-    if (product.tracking !== 'count') stop('wrong_tracking');
-    if (size.version !== expectedVersion) stop('stale');
-    if (size.quantity === quantity.data) stop('nothing_changed');
-    const [updated] = await tx
-      .update(catalogProductSizes)
-      .set({ quantity: quantity.data, version: sql`${catalogProductSizes.version} + 1` })
-      .where(and(eq(catalogProductSizes.id, sizeId), eq(catalogProductSizes.version, expectedVersion)))
-      .returning({ version: catalogProductSizes.version });
-    if (!updated) stop('stale');
-    await touchProduct(tx, size.productId, actor.id);
-    await recordAudit(tx, {
-      userId: actor.id,
-      action: 'stock.quantity_changed',
-      entityType: 'product_size',
-      entityId: size.id,
-      details: { productId: size.productId, version: updated.version, from: size.quantity, to: quantity.data },
-    });
-    return { ok: true, version: updated.version };
+    return { ok: true, version: await changeQuantity(tx, actor.id, product, size, expectedVersion, quantity.data) };
   });
+}
+
+/**
+ * One size's new quantity, inside the caller's transaction, which holds the pricing lock. Returns the
+ * size's new version.
+ */
+export async function changeQuantity(
+  tx: AuditTransaction,
+  actorId: string,
+  product: Row,
+  size: SizeRow,
+  expectedVersion: number,
+  quantity: number,
+): Promise<number> {
+  if (product.state === 'archived') stop('archived');
+  if (product.tracking !== 'count') stop('wrong_tracking');
+  if (size.version !== expectedVersion) stop('stale');
+  if (size.quantity === quantity) stop('nothing_changed');
+  const [updated] = await tx
+    .update(catalogProductSizes)
+    .set({ quantity, version: sql`${catalogProductSizes.version} + 1` })
+    .where(and(eq(catalogProductSizes.id, size.id), eq(catalogProductSizes.version, expectedVersion)))
+    .returning({ version: catalogProductSizes.version });
+  if (!updated) stop('stale');
+  await touchProduct(tx, size.productId, actorId);
+  await recordAudit(tx, {
+    userId: actorId,
+    action: 'stock.quantity_changed',
+    entityType: 'product_size',
+    entityId: size.id,
+    details: { productId: size.productId, version: updated.version, from: size.quantity, to: quantity },
+  });
+  return updated.version;
 }
 
 const SETTINGS_ID = 1;

@@ -149,19 +149,31 @@ export async function createProduct(viewer: Viewer, input: ProductDraft, deps: P
   return inTransaction<Saved>(deps, async (tx) => {
     const actor = await requireActor(tx, viewer, 'products.edit');
     await takePricingLock(tx);
-    const wanted = can(actor.role, 'products.price') ? parsed.details : { ...parsed.details, lineOverrides: [] };
-    const details = await checkReferences(tx, wanted, null);
-    await checkCodeFree(tx, details.code, null);
-    const created = await insertProduct(tx, details, actor.id);
-    await recordAudit(tx, {
-      userId: actor.id,
-      action: 'product.saved',
-      entityType: 'product',
-      entityId: created.id,
-      details: { created: true, version: created.version, from: null, to: canonical(details) },
-    });
-    return { ok: true, ...created };
+    return { ok: true, ...(await insertDraft(tx, actor, parsed.details)) };
   });
+}
+
+/**
+ * A new draft product, checked and recorded, inside the caller's transaction, which holds the pricing
+ * lock: for `createProduct` and Quick add (quick-add.ts). `parsed` is as `parseDraft` gives it.
+ */
+export async function insertDraft(
+  tx: AuditTransaction,
+  actor: { id: string; role: string },
+  parsed: ProductDetails,
+): Promise<{ id: string; version: number }> {
+  const wanted = can(actor.role, 'products.price') ? parsed : { ...parsed, lineOverrides: [] };
+  const details = await checkReferences(tx, wanted, null);
+  await checkCodeFree(tx, details.code, null);
+  const created = await insertProduct(tx, details, actor.id);
+  await recordAudit(tx, {
+    userId: actor.id,
+    action: 'product.saved',
+    entityType: 'product',
+    entityId: created.id,
+    details: { created: true, version: created.version, from: null, to: canonical(details) },
+  });
+  return created;
 }
 
 /** Replaces a product's details. Anything left out of the draft is cleared. */
@@ -290,7 +302,7 @@ async function restructure(
 }
 
 /** The category's initials and the first number not yet used with them. */
-async function freeCode(tx: AuditTransaction, categoryName: string): Promise<string> {
+export async function freeCode(tx: AuditTransaction, categoryName: string): Promise<string> {
   const initials = codeInitials(categoryName);
   const rows = await tx
     .select({ code: catalogProducts.code })
