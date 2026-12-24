@@ -4,8 +4,8 @@
  * A product on one page: it saves its fields by themselves through one engine per product. The real
  * screen and Practice give it their own `desk`.
  */
+import { useProductRouter } from '../nav';
 import { mayEditDetails } from '@argiva/domain';
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ProductChoices } from '../../../components/admin/products/choices';
 import { countsUnsaved } from '../../../lib/unsaved-changes';
@@ -92,7 +92,7 @@ const drawn = new WeakSet<PageProduct>();
 /** Keeps what the engine knows and what the screen shows together. */
 function useFreshPage(product: PageProduct, values: ProductPageProps['values'], page: PageSnapshot) {
   const engine = useSaves();
-  const router = useRouter();
+  const router = useProductRouter();
   // After the drawing, so the screen shows these values when the engine counts them as seen.
   useEffect(() => {
     engine.read(product.version, values);
@@ -193,7 +193,7 @@ function Header({ desk, product, page }: { desk: ProductDesk; product: PageProdu
   return (
     <>
       <p className={styles.back}>
-        <BackToProducts viewer={{ id: desk.person, role: desk.role }} />
+        <BackToProducts viewer={{ id: desk.space === 'practice' ? `practice ${desk.person}` : desk.person, role: desk.role }} />
       </p>
       <div className={styles.head}>
         <div className={styles.titleRow}>
@@ -224,7 +224,7 @@ function Header({ desk, product, page }: { desk: ProductDesk; product: PageProdu
  * `reload`: starting afresh would lose what is only on the screen.
  */
 function useMoved(product: PageProduct, page: PageSnapshot, role: ProductDesk['role'], onRenew: () => void) {
-  const router = useRouter();
+  const router = useProductRouter();
   const state = page.moved?.state;
   const [seen, setSeen] = useState<{ version: number; closed: boolean } | null>(null);
   if (state && !seen) setSeen({ version: product.version, closed: false });

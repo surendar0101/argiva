@@ -2,9 +2,8 @@
  * The bar at the foot of the product page (spec 2.8): what is missing, Publish, or that it is live,
  * with Preview and the "…" menu. The missing list is the server's `missingForPublishing`.
  */
+import { ProductLink, useProductRouter } from '../nav';
 import { can, type PublishItem } from '@argiva/domain';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { LinkPending } from '../../../components/admin/frame/waiting';
 import { newToken } from '../../../lib/new-token';
@@ -38,7 +37,7 @@ const UNDO_ARCHIVE_MS = 50_000;
 /** Autosave does not redraw the page: once a needed field and the missing list differ, it is read again. */
 function useFreshMissing(product: PageProduct) {
   const engine = useSaves();
-  const router = useRouter();
+  const router = useProductRouter();
   const read = () => {
     const page = engine.page();
     if (page.unsaved || page.offline || page.signedOut || page.moved || page.outOfDate) return '';
@@ -106,10 +105,10 @@ function MissingWords({ product, role }: { product: PageProduct; role: string })
       {approval ? (
         <p>
           {role === 'owner' ? 'A price is waiting for your approval.' : 'Waiting for the Owner to approve the price.'}{' '}
-          <Link href="/admin" className={own.missing}>
+          <ProductLink href="/admin" className={own.missing}>
             Sent for approval
             <LinkPending />
-          </Link>
+          </ProductLink>
         </p>
       ) : null}
     </>

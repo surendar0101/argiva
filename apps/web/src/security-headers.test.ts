@@ -57,6 +57,14 @@ function headersFor(path: string): Record<string, string> {
   return found;
 }
 
+describe('the practice preview addresses', () => {
+  it('lets only the inner one be framed, as the real preview does', () => {
+    expect(isPreviewFramePath('/admin/playground/preview/products/abc/frame')).toBe(true);
+    expect(isPreviewFramePath('/admin/playground/preview/products/abc')).toBe(false);
+    expect(isPreviewFramePath('/admin/playground/frame')).toBe(false);
+  });
+});
+
 describe('the preview addresses', () => {
   const band = '/admin/preview/products/abc';
   const frame = `${band}/frame`;

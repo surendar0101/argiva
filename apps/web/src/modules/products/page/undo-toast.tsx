@@ -2,7 +2,7 @@
  * What was just done, with Undo where there is one. It goes after 10 seconds, but not while it has
  * the focus or the pointer is on it. The status region is always there, so that screen readers hear it.
  */
-import Link from 'next/link';
+import { ProductLink } from '../nav';
 import { useEffect, useRef, useState } from 'react';
 import { MESSAGES } from '../../../lib/refusal-messages';
 import type { SaveEngineOptions } from '../saves/engine';
@@ -84,7 +84,7 @@ export function UndoToast({
               Undo
             </button>
           ) : null}
-          {told.href ? <Link href={told.href}>Open</Link> : null}
+          {told.href ? <ProductLink href={told.href}>Open</ProductLink> : null}
           {told.signIn ? <SignInAgain /> : null}
           <button type="button" aria-label="Close this message" onClick={onClose}>
             ×

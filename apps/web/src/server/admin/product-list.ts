@@ -17,7 +17,6 @@ import {
   type PurityGrade,
 } from '@argiva/db';
 import {
-  activeOffer,
   can,
   changeMode,
   hasLowStock,
@@ -26,16 +25,15 @@ import {
   missingForPublishing,
   offerFromColumns,
   type AdminRole,
-  type Offer,
   type PricingMethod,
   type ProductState,
   type PublishItem,
-  type SavedPrice,
   type Tracking,
 } from '@argiva/domain';
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import { lower, offerOfRow, type Item } from '../../lib/list-offer';
 import { smallPhoto, type ShownPhoto } from '../../lib/photo-files';
 import { DEFAULT_LOW_STOCK_LIMIT, MAX_NAME_LENGTH, PLAIN_TEXT } from '../../lib/pricing-limits';
 import type { Viewer } from '../auth/guard';
@@ -266,44 +264,8 @@ function readCursor(value: unknown, query: Query): Cursor | null {
  */
 
 type OfferColumns = Parameters<typeof offerFromColumns>[0] | null;
-interface Item {
-  price: SavedPrice | null;
-  offers: { product: Offer | null; size: Offer | null; piece: Offer | null };
-}
 const offerOf = (columns: OfferColumns) => (columns ? offerFromColumns(columns) : null);
 
-/** The offer that applies to an item on a day, if it is lower than the normal price. */
-function lower(item: Item, day: string) {
-  const active = activeOffer(item.price, item.offers, day);
-  return active && !('ignored' in active) ? active : null;
-}
-
-function offerOfRow(items: Item[], today: string): ListRow['offer'] {
-  const starts = items
-    .flatMap(({ offers }) => Object.values(offers).map((offer) => offer?.startsOn ?? null))
-    .filter((day) => day !== null && day > today)
-    .sort() as string[];
-  // Today first; failing that, the first coming day on which an offer lowers a price.
-  for (const day of [today, ...starts]) {
-    const prices = items.flatMap((item) => (item.price ? [{ normal: item.price.finalPaise, active: lower(item, day) }] : []));
-    const lowered = prices
-      .flatMap((one) => (one.active ? [one.active] : []))
-      .sort((a, b) => a.finalPaise - b.finalPaise);
-    const first = lowered[0];
-    if (!first) continue;
-    const paid = prices.map((one) => one.active?.finalPaise ?? one.normal);
-    const percent = first.offer.percentBasisPoints ?? null;
-    return {
-      percentBasisPoints: lowered.every((one) => (one.offer.percentBasisPoints ?? null) === percent) ? percent : null,
-      fromPaise: Math.min(...paid),
-      toPaise: Math.max(...paid),
-      startsOn: first.offer.startsOn,
-      endsOn: first.offer.endsOn,
-      running: day === today,
-    };
-  }
-  return null;
-}
 
 /**
  * The products of this search and these filters, not archived, on which an offer is running today.

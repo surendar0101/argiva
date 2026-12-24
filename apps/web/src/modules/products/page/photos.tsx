@@ -2,6 +2,7 @@
  * The Photos section (spec 2.6): the product's photos as tiles, and the same for one piece in its
  * row. A photo is added when picked, moved and removed at once; a description is saved by its button.
  */
+import { useSaidWords } from '../nav';
 import { useEffect, useId, useRef, useState } from 'react';
 import { MAX_ALT_LENGTH, MAX_PHOTOS } from '../../../lib/photo-files';
 import { MESSAGES } from '../../../lib/refusal-messages';
@@ -100,6 +101,7 @@ export function Photos({ desk, product, pieceId = null, code, editable, uploadsO
   const id = useId();
   const state = useSavePage();
   const { drafts, all, refusals } = useDrafts();
+  const saidWords = useSaidWords();
   const { busy, said, setSaid, change } = usePhotoChange(desk, product.id);
   const [open, setOpen] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -149,7 +151,7 @@ export function Photos({ desk, product, pieceId = null, code, editable, uploadsO
     const version = await change(desk.photos.reorder, { productId: product.id, pieceId: pieceId ?? '', photoIds: ids.join(',') });
     if (version === null) return;
     setMade({ version, ids });
-    setSaid({ words: `That photo is now photo ${to + 1} of ${ids.length}.` });
+    setSaid({ words: saidWords(`That photo is now photo ${to + 1} of ${ids.length}.`) });
   }
 
   async function remove(photo: ProductPhotoView, from: Element) {
@@ -161,7 +163,7 @@ export function Photos({ desk, product, pieceId = null, code, editable, uploadsO
     drafts.set(altKey(photo.id), null);
     setMade({ version, ids: photos.filter((one) => one !== photo).map((one) => one.id) });
     setOpen(null);
-    setSaid({ words: 'Photo removed.' });
+    setSaid({ words: saidWords('Photo removed.') });
   }
 
   async function describe(photo: ProductPhotoView, alt: string) {
@@ -169,7 +171,7 @@ export function Photos({ desk, product, pieceId = null, code, editable, uploadsO
     const version = await change(desk.photos.saveAlt, { photoId: photo.id, alt });
     if (version === null) return;
     if (drafts.all().get(altKey(photo.id))?.data === alt) drafts.set(altKey(photo.id), null);
-    setSaid({ words: 'Description saved.' });
+    setSaid({ words: saidWords('Description saved.') });
   }
 
   const chosen = photos.find((photo) => photo.id === open);

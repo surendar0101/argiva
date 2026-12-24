@@ -1,4 +1,5 @@
 /** A section of the product page, with when its fields were last saved beside its title. */
+import { useSaidWords } from '../nav';
 import { useEffect, type ReactNode } from 'react';
 import { Sheet } from '../../../components/admin/frame/more-sheet';
 import { clock } from '../list/words';
@@ -19,10 +20,10 @@ export function SectionSaved({ name, fields }: { name: SectionName; fields: read
     const newest = all.flatMap((field) => (field.savedAt ? [field.savedAt] : [])).sort().at(-1);
     return newest ? `Saved ${clock(new Date(newest))}` : '';
   };
-  const words = useSyncExternalStore(engine.subscribe, read, read);
+  const words = useSaidWords()(useSyncExternalStore(engine.subscribe, read, read));
   return (
     <span className={styles.sectionSaved} data-testid={`saved-${name}`}>
-      {words === 'Saved' ? <span aria-hidden="true">✓</span> : null}
+      {words.endsWith('Saved') ? <span aria-hidden="true">✓</span> : null}
       {words}
     </span>
   );

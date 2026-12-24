@@ -8,7 +8,7 @@ const mayStillSave = vi.fn();
 
 function shown() {
   render(<SavedToast />);
-  act(() => saySaved({ words: 'Published Ring.', href: '/p1', undo: undoOfPublish({ unpublish, mayStillSave }, { id: 'p1', name: 'Ring', href: '/p1', version: 5 }) }));
+  act(() => saySaved({ words: 'Published Ring.', href: '/p1', undo: undoOfPublish({ space: 'real', unpublish, mayStillSave }, { id: 'p1', name: 'Ring', href: '/p1', version: 5 }) }));
 }
 const undo = async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));

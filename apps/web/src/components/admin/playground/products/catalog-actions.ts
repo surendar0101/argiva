@@ -234,7 +234,7 @@ export function copyProduct(state: PracticeProducts, tryAs: TryAs, { productId }
       weightCentigrams,
       quantity: 0,
       price: null,
-      priceVersion: 0,
+      priceVersion: 1,
     }));
     next.products.push(copy);
     return { id };

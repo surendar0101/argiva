@@ -104,7 +104,7 @@ const practiceProducts =
     await then(page);
   };
 const practiceScreen = (page: Page, name: string | RegExp) =>
-  page.getByRole('navigation', { name: 'Practice products' }).getByRole('button', { name, exact: typeof name === 'string' }).click();
+  page.getByRole('navigation', { name: 'Practice products' }).getByRole('link', { name, exact: typeof name === 'string' }).click();
 
 const PRODUCT = /^Modes ring /;
 
@@ -232,12 +232,11 @@ const SCREENS: Screen[] = [
   { name: 'practice-calculator', shows: words(/^Practice publish list$/), heading: 'Practice', signedIn: true, arrive: practiceCalculator },
   { name: 'practice-products', shows: words(/Change the silver rate, charges, rounding and GST/), heading: 'Practice', signedIn: true, arrive: practiceProducts((page) => open(page, /can and cannot do$/)) },
   {
-    name: 'practice-price', shows: (page) => page.getByRole('button', { name: 'Save price for Size 12' }),
+    name: 'practice-product', shows: (page) => page.getByRole('heading', { level: 1, name: 'Practice toe ring' }),
     heading: 'Practice',
     signedIn: true,
     arrive: practiceProducts(async (page) => {
-      await page.getByRole('button', { name: 'Practice toe ring' }).click();
-      await page.getByRole('button', { name: '4 Price' }).click();
+      await page.getByRole('link', { name: 'Practice toe ring' }).click();
     }),
   },
   {

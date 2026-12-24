@@ -1,5 +1,6 @@
 'use client';
 
+import { useSaidWords } from '../nav';
 import type { Moved, PageSnapshot } from './engine';
 import { useSavePage } from './use-field';
 
@@ -42,9 +43,11 @@ export function statusLine(page: PageSnapshot): string {
 /** The page's one status line. Fields do not speak for themselves, so nothing is said once per field. */
 export function SaveStatus({ className }: { className?: string | undefined }) {
   const page = useSavePage();
+  const saidWords = useSaidWords();
+  const line = statusLine(page);
   return (
     <p className={className} role="status" data-testid="save-status">
-      {statusLine(page)}
+      {/^(All changes saved|Saved)/.test(line) ? saidWords(line) : line}
     </p>
   );
 }

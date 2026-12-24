@@ -4,9 +4,9 @@
  * Quick add (Round 3, 2.1): a sheet over the list, full screen on a phone. Nothing is made until a
  * button is pressed. What each role may do is decided by the server; this only words it.
  */
+import { ProductLink, useSaidWords } from '../nav';
 import { can } from '@argiva/domain';
 import { calculatePrice } from '@argiva/pricing';
-import Link from 'next/link';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { ModalSheet } from '../../../components/admin/frame/more-sheet';
 import type { ProductChoices } from '../../../components/admin/products/choices';
@@ -115,17 +115,20 @@ export function QuickAdd({ desk, choices, pricing, uploadsOn, code, leave }: Qui
   const isTaken = wanted !== '' && taken === wanted;
 
   const { goAway, watch } = useBackGuard();
+  const saidWords = useSaidWords();
   const done = (mode: Mode, made: { id: string; version: number }) => {
     const name = latest.current.name.trim();
     const href = `${LIST}/${made.id}`;
     const published = mode === 'publish' && desk.role === 'owner';
     if (mode !== 'page') {
       saySaved({
-        words: published
+        words: saidWords(
+          published
           ? `Published ${name}.`
           : mode === 'publish'
             ? `Saved ${name}. Price sent for approval.`
             : `Saved ${name} as a draft.${desk.role === 'manager' && sent.prices.length ? ' Price sent for approval.' : ''}`,
+        ),
         href,
         // Publishing raised the version by one.
         ...(published ? { undo: undoOfPublish(desk, { id: made.id, name, href, version: made.version + 1 }) } : {}),
@@ -279,7 +282,7 @@ export function QuickAdd({ desk, choices, pricing, uploadsOn, code, leave }: Qui
                   <p className={page.hint}>
                     {desk.role === 'owner' ? (
                       <>
-                        Add a category first. <Link href="/admin/categories" target="_blank">Categories</Link>
+                        Add a category first. <ProductLink href="/admin/categories" target="_blank">Categories</ProductLink>
                       </>
                     ) : (
                       'Ask the Owner to add a category'
@@ -399,9 +402,9 @@ export function QuickAdd({ desk, choices, pricing, uploadsOn, code, leave }: Qui
                   <p>{save.said.words}</p>
                   {save.said.signIn ? <SignInAgain /> : null}
                   {save.made ? (
-                    <Link className={styles.link} href={`${LIST}/${save.made.id}`}>
+                    <ProductLink className={styles.link} href={`${LIST}/${save.made.id}`}>
                       Open the product
-                    </Link>
+                    </ProductLink>
                   ) : null}
                 </div>
               ) : null}

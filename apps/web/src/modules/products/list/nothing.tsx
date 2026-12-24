@@ -1,5 +1,5 @@
 /** Why there is nothing, and the way on. */
-import Link from 'next/link';
+import { ProductLink } from '../nav';
 import { LinkPending } from '../../../components/admin/frame/waiting';
 import type { ListChip, ListSort } from '../../../server/admin/product-list';
 import styles from './list.module.css';
@@ -49,18 +49,18 @@ export function Nothing({
         {archived ? (
           <p>
             {archived} archived {archived === 1 ? 'product matches.' : 'products match.'}{' '}
-            <Link className={styles.link} href={addressOf(shown, remembered)} replace scroll={false} data-list-request="" onClick={() => record(shown)}>
+            <ProductLink className={styles.link} href={addressOf(shown, remembered)} replace scroll={false} data-list-request="" onClick={() => record(shown)}>
               {archived === 1 ? 'Show it.' : 'Show them.'}
-            </Link>
+            </ProductLink>
           </p>
         ) : null}
         <div className={styles.actions}>
           {button('Clear search', { ...view, q: '' })}
           {nobody && canEdit ? (
-            <Link className={styles.primary} href={`/admin/products/new?code=${encodeURIComponent(q.toUpperCase())}`}>
+            <ProductLink className={styles.primary} href={`/admin/products/new?code=${encodeURIComponent(q.toUpperCase())}`}>
               Add it
               <LinkPending />
-            </Link>
+            </ProductLink>
           ) : null}
         </div>
       </div>
@@ -78,10 +78,10 @@ export function Nothing({
     <div className={styles.empty}>
       <p>No products yet.</p>
       {canEdit ? (
-        <Link className={styles.primary} href="/admin/products/new">
+        <ProductLink className={styles.primary} href="/admin/products/new">
           Add product
           <LinkPending />
-        </Link>
+        </ProductLink>
       ) : null}
     </div>
   );

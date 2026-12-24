@@ -2,8 +2,8 @@
  * The piece table (spec 2.5): adding one-off pieces, and each piece with what may be done to it. Its
  * prices are typed in the Price section.
  */
+import { useProductRouter } from '../nav';
 import { can, mayClearPrice, parseWeights } from '@argiva/domain';
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { isRedirect } from '../../../components/admin/products/photos-flow';
 import { PieceMoves, PieceWeightForm } from '../../../components/admin/products/piece-forms';
@@ -63,7 +63,7 @@ const NOTHING: Adding = { sizeId: '', weights: '', count: '' };
 function AddPieces({ desk, product }: { desk: ProductDesk; product: PageProduct }) {
   const engine = useSaves();
   const page = useSavePage();
-  const router = useRouter();
+  const router = useProductRouter();
   const { drafts, all } = useDrafts();
   const typed = (all.get('add')?.data as Adding | undefined) ?? NOTHING;
   const [said, setSaid] = useState<{ words: string; bad?: boolean } | null>(null);
@@ -205,7 +205,7 @@ function Piece({
   opened: boolean;
 }) {
   const engine = useSaves();
-  const router = useRouter();
+  const router = useProductRouter();
   const { drafts, all } = useDrafts();
   const [problem, setProblem] = useState('');
   const row = useRef<HTMLLIElement>(null);

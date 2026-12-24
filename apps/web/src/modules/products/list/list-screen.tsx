@@ -5,8 +5,8 @@
  * chips and filters in the address, adds more rows when asked, and remembers its place while a
  * product is open. Round 4 of the redesign, sections 2.1 to 2.5 and 2.7.
  */
+import { ProductLink } from '../nav';
 import type { AdminRole } from '@argiva/domain';
-import Link from 'next/link';
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { LinkPending } from '../../../components/admin/frame/waiting';
 import type { ListChip, ListQuery, ListSort } from '../../../server/admin/product-list';
@@ -160,7 +160,7 @@ export function ListScreen(props: ListScreenProps) {
         <div className={styles.chipRow}>
           <div className={styles.chips} role="group" aria-label="Show">
             {chips.map((chip) => (
-              <Link
+              <ProductLink
                 key={chip}
                 className={styles.chip}
                 href={addressOf({ ...current, chip }, remembered)}
@@ -182,7 +182,7 @@ export function ListScreen(props: ListScreenProps) {
                   </>
                 )}
                 <LinkPending />
-              </Link>
+              </ProductLink>
             ))}
             <span className={styles.phoneOnly}>
               <FilterSheet {...filterProps} trigger={`More${filters ? ` (${filters})` : ''} ▾`} triggerClass={styles.chip} />

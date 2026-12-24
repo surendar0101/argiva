@@ -2,7 +2,7 @@
  * What the person has asked to see: the search, chip, sort and filters. The server draws it a little
  * later, so every change is made to what was last asked for, never to what is still on screen.
  */
-import { useRouter } from 'next/navigation';
+import { useProductRouter, useProductNav } from '../nav';
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type FormEvent } from 'react';
 import type { ListSort } from '../../../server/admin/product-list';
 import { addressOf, cleanSearch, PATH, SORT_COOKIE, type ListView } from './query';
@@ -30,7 +30,8 @@ function useAfter(on: boolean, wait: number): boolean {
 }
 
 export function useView(drawn: ListView, remembered: ListSort | undefined, offline: boolean, find: Find) {
-  const router = useRouter();
+  const router = useProductRouter();
+  const practice = useProductNav() !== null;
   const [pending, startTransition] = useTransition();
   const spinning = useAfter(pending, SPINNER_AFTER);
   const stillLoading = useAfter(pending, STILL_AFTER);
@@ -144,7 +145,8 @@ export function useView(drawn: ListView, remembered: ListSort | undefined, offli
   };
 
   const sort = (value: ListSort) => {
-    document.cookie = `${SORT_COOKIE}=${value}; path=/admin; max-age=31536000; samesite=lax`;
+    // Practice's sort is not the real list's.
+    if (!practice) document.cookie = `${SORT_COOKIE}=${value}; path=/admin; max-age=31536000; samesite=lax`;
     const next = { ...now(), sort: value };
     // The new sort is now the remembered one.
     go(next, addressOf(next));

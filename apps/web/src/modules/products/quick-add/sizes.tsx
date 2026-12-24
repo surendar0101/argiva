@@ -1,5 +1,5 @@
 /** The sizes of the new product: the chips that choose a size list, and its table (spec 2.4). */
-import Link from 'next/link';
+import { ProductLink } from '../nav';
 import { useState } from 'react';
 import type { ProductChoices } from '../../../components/admin/products/choices';
 import { sizeName } from '../../../lib/product-labels';
@@ -19,9 +19,9 @@ export function SizeChips({ typed, choices, mayList, choose }: { typed: Typed; c
         ))}
       </div>
       {!choices.sizeLists.length && mayList ? (
-        <Link className={styles.link} href="/admin/lists" target="_blank">
+        <ProductLink className={styles.link} href="/admin/lists" target="_blank">
           Make a size list
-        </Link>
+        </ProductLink>
       ) : null}
     </fieldset>
   );

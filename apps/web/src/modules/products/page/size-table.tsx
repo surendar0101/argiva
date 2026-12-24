@@ -2,8 +2,8 @@
  * The size table (spec 2.4): every size's tick, stock, weight and price, saved by one button. A row
  * that is refused keeps what was typed, with why; the others are saved.
  */
+import { useProductRouter, useSaidWords } from '../nav';
 import { can, mayClearPrice } from '@argiva/domain';
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { ProductChoices } from '../../../components/admin/products/choices';
 import { isRedirect } from '../../../components/admin/products/photos-flow';
@@ -67,7 +67,8 @@ export function SizeTable({
 }) {
   const engine = useSaves();
   const page = useSavePage();
-  const router = useRouter();
+  const saidWords = useSaidWords();
+  const router = useProductRouter();
   const { drafts, all } = useDrafts();
   const [problems, setProblems] = useState<Record<string, string>>({});
   /** `refused`: the rows the server would not save. */
@@ -215,7 +216,7 @@ export function SizeTable({
         const saved = sending.length - refused.length;
         const problemsSaid = [...notRead, ...refused];
         setSaid({
-          words: problemsSaid.length ? `Saved ${saved}.` : `Saved ${counted(saved, 'size')}.`,
+          words: saidWords(problemsSaid.length ? `Saved ${saved}.` : `Saved ${counted(saved, 'size')}.`),
           refused: rows.filter((row) => found[row.key]).map(({ key, name }) => ({ key, name })),
         });
         return !problemsSaid.length;

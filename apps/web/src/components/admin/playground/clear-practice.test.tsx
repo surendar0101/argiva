@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { within, act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signOutAction } from '../../../app/admin/actions';
@@ -10,6 +10,9 @@ import { sampleProducts } from './products/samples';
 import { PRODUCTS_KEY } from './products/store';
 import { TryInPlayground } from './products/try-in-playground';
 import { practiceChoices, practiceView } from './products/views';
+
+// The real screens ask for the router; practice gives them its own way around.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
 
 vi.mock('../../../app/admin/actions', () => ({ signOutAction: vi.fn() }));
 
@@ -32,6 +35,7 @@ const clearedElsewhere = () =>
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.history.replaceState(null, '', '/');
   vi.mocked(signOutAction).mockReset();
 });
 afterEach(() => {
@@ -189,9 +193,9 @@ describe('writing practice after sign-out elsewhere, before the browser tells th
     render(<Playground userId="me" role="owner" real={real} tab="products" />);
     await userEvent.click(await screen.findByRole('button', { name: 'Reset practice products' }));
     clearPractice(window.localStorage);
-    await userEvent.click(screen.getByRole('button', { name: 'Practice toe ring' }));
-    await userEvent.click(screen.getByRole('button', { name: /^5 Check/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Practice toe ring' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'More actions' })).getByRole('button', { name: 'Archive' }));
     expect(window.localStorage.getItem(PRODUCTS_KEY)).toBeNull();
   });
 });

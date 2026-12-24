@@ -32,7 +32,7 @@ const subscribe = (listener: () => void) => {
 
 /** Undo of publish: takes the product off sale again, unless it has changed since. */
 export function undoOfPublish(
-  desk: Pick<QuickAddDesk, 'unpublish' | 'mayStillSave'>,
+  desk: Pick<QuickAddDesk, 'space' | 'unpublish' | 'mayStillSave'>,
   { id, name, href, version }: { id: string; name: string; href: string; version: number },
 ) {
   async function send() {
@@ -51,7 +51,7 @@ export function undoOfPublish(
       data.set('id', id);
       data.set('expectedVersion', String(version));
       const answer = await desk.unpublish(data);
-      if (answer.status === 'saved') say(`${name} is a draft again.`, false);
+      if (answer.status === 'saved') say(`${desk.space === 'practice' ? 'Practice: ' : ''}${name} is a draft again.`, false);
       else if (answer.status === 'error') say(answer.message, !answer.reload && !OVER.includes(answer.message));
     } catch (error) {
       if (isRedirect(error)) throw error;

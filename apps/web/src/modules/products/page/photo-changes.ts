@@ -3,7 +3,7 @@
  * the changes to saved photos. None is lost silently: a running or failed upload and a typed
  * description count as unsaved.
  */
-import { useRouter } from 'next/navigation';
+import { useProductRouter } from '../nav';
 import { useState } from 'react';
 import { isRedirect, uploadPhoto, type UploadProblem, type UploadServer, type UploadStage } from '../../../components/admin/products/photos-flow';
 import type { FormAction } from '../../../components/admin/products/step-form';
@@ -52,7 +52,7 @@ export function forget(drafts: Drafts, key: string) {
 
 export function useUploads(desk: ProductDesk, productId: string, drafts: Drafts) {
   const engine = useSaves();
-  const router = useRouter();
+  const router = useProductRouter();
 
   async function send(key: string) {
     const item = read(drafts, key);
@@ -147,7 +147,7 @@ export interface Said {
  */
 export function usePhotoChange(desk: ProductDesk, productId: string) {
   const engine = useSaves();
-  const router = useRouter();
+  const router = useProductRouter();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<Said | null>(null);
   /** The new version, or null when nothing was changed. */

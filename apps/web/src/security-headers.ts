@@ -20,13 +20,13 @@ export function contentSecurityPolicy(extraConnect: readonly string[] = [], fram
 }
 
 /** The preview of an unpublished page: the band page and the shop page it holds. */
-export const isPreviewPath = (pathname: string): boolean => pathname.startsWith('/admin/preview/');
+export const isPreviewPath = (pathname: string): boolean => /^\/admin\/(playground\/)?preview\//.test(pathname);
 
 /**
  * The one address that may be shown inside another page, and only by this site: the shop page inside
  * the preview's band page. Every other address is `frame-ancestors 'none'` and `DENY`.
  */
-export const isPreviewFramePath = (pathname: string): boolean => /^\/admin\/preview\/products\/[^/]+\/frame$/.test(pathname);
+export const isPreviewFramePath = (pathname: string): boolean => /^\/admin\/(playground\/)?preview\/products\/[^/]+\/frame$/.test(pathname);
 
 /** Never kept by any cache, shared or the browser's own, and never indexed. */
 export const previewHeaders: { key: string; value: string }[] = [

@@ -2,8 +2,8 @@
  * The Price section. A product counted by size takes its prices in the size table, so here it says
  * what each one is and what is waiting. One-off pieces are priced here, with one button.
  */
+import { useProductRouter, useSaidWords } from '../nav';
 import { can, changeMode } from '@argiva/domain';
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { isRedirect } from '../../../components/admin/products/photos-flow';
 import { WITHDRAWN_MESSAGE } from '../../../lib/pricing-answer';
@@ -55,7 +55,8 @@ export function targetsOf(product: PageProduct): Target[] {
 function PiecePrices({ desk, product, suggested }: { desk: ProductDesk; product: PageProduct; suggested: Record<string, number> }) {
   const engine = useSaves();
   const page = useSavePage();
-  const router = useRouter();
+  const saidWords = useSaidWords();
+  const router = useProductRouter();
   const { drafts, all } = useDrafts();
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [said, setSaid] = useState<{ words: string; signIn?: boolean } | null>(null);
@@ -124,7 +125,10 @@ function PiecePrices({ desk, product, suggested }: { desk: ProductDesk; product:
       const prices = `${done} ${done === 1 ? 'price' : 'prices'}`;
       return [done ? (manager ? `Sent ${prices} for approval.` : `Saved ${prices}.`) : '', ...told, ...refused];
     };
-    const say = (...more: string[]) => setSaid({ words: [...words(), ...more].filter(Boolean).join(' ') });
+    const say = (...more: string[]) => {
+      const all = [...words(), ...more].filter(Boolean).join(' ');
+      setSaid({ words: done || told.length ? saidWords(all) : all });
+    };
     try {
       await engine.idle();
       const release = engine.hold();

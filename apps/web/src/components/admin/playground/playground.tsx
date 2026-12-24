@@ -94,7 +94,7 @@ export function Playground({
     return (
       <div className={styles.form}>
         <p className={styles.warning} role="alert">
-          Practice on this device was cleared, because someone signed out or the sign-in page was opened in another tab.
+          Practice has ended. Practice on this device was cleared, because someone signed out or the sign-in page was opened in another tab.
           Reload this page to carry on.
         </p>
         <div className={playground.start}>

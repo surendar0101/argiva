@@ -1,5 +1,5 @@
 /** The address read back, on the server. A mistyped or old address shows the list, never an error. */
-import { isId } from '../../../server/admin/pricing-shared';
+import { isId } from '../../../lib/is-id';
 import type { ListChip } from '../../../server/admin/product-list';
 import { CHIP_LABELS, cleanSearch, FINISHES, METHOD_NAMES, PURITIES, SORT_LABELS, type ListView } from './query';
 

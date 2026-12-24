@@ -49,6 +49,8 @@ const SCREENS = [
   'history',
   'lists',
   'playground',
+  'playground/preview/products/[id]',
+  'playground/preview/products/[id]/frame',
   'preview/products/[id]',
   'preview/products/[id]/frame',
   'prices',
@@ -160,23 +162,23 @@ test("the Owner's screens", async ({ page, db, openBrowser }) => {
   await visit(page, '/admin/playground', 'Practice');
   // Every view of practice products.
   await visit(page, '/admin/playground?tab=products', 'Practice');
-  const press = async (name: string | RegExp) => {
-    await page.getByRole('button', { name }).first().click();
+  await page.getByText(/can and cannot do$/).click();
+  const views = page.getByRole('navigation', { name: 'Practice products' });
+  const follow = async (name: string | RegExp, within = views) => {
+    await within.getByRole('link', { name }).first().click();
     await check(page, 'Practice');
   };
-  await page.getByText(/can and cannot do$/).click();
-  await press('Practice kada');
-  await press('2 Photos');
-  await press('3 Sizes and pieces');
-  await press('4 Price');
-  await press('5 Check and publish');
-  await press('Size lists and tags');
-  await press('Silver and settings');
+  await follow('Practice kada', page.getByRole('tabpanel', { name: 'Products' }));
+  const preview = `/admin/playground${new URL(page.url()).hash.replace('#', '/preview')}`;
+  await follow('Size lists and tags');
+  await follow('Silver and settings');
   await page.getByText('Add a practice silver category').click();
   await check(page, 'Practice');
-  await press(/^Approvals/);
-  await press('Products');
-  await press('New practice product');
+  await follow(/^Approvals/);
+  await follow('Products');
+  await page.getByRole('tabpanel', { name: 'Products' }).getByRole('link', { name: 'Add product' }).click();
+  await expect(page.getByRole('dialog', { name: 'Add a product' })).toBeVisible();
+  await visit(page, preview, 'Preview');
   await visit(page, '/admin/help', 'Help');
   await visit(page, '/admin/history', 'History');
   await openForm(page, '/admin/staff', 'Add person');

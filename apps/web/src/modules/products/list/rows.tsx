@@ -3,8 +3,8 @@
  * roles are written out, because laying a table out as a grid can lose them. A few things sit in a
  * different place on each size; they are written twice and one copy is hidden from everyone.
  */
+import { ProductLink } from '../nav';
 import { indiaDate } from '@argiva/domain';
-import Link from 'next/link';
 import type { MouseEvent } from 'react';
 import { LinkPending } from '../../../components/admin/frame/waiting';
 import { initials } from '../../../lib/initials';
@@ -155,7 +155,7 @@ export function ProductRows({
               )}
             </td>
             <td role="cell" data-col="product">
-              <Link
+              <ProductLink
                 className={styles.open}
                 href={`/admin/products/${row.id}`}
                 // Opened in another tab, this screen is not left, so there is nothing to keep.
@@ -163,7 +163,7 @@ export function ProductRows({
               >
                 <span className={styles.name}>{row.name}</span>
                 <LinkPending />
-              </Link>
+              </ProductLink>
               <span className={styles.meta}>
                 <span className={styles.code}>{row.code}</span>
                 <span className={styles.wideOnly}> · {row.categoryName}</span>

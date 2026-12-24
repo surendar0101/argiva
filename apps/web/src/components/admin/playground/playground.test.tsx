@@ -8,6 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Playground, type RealCategories } from './playground';
 import { hasTried, PRACTICE_KEY, samplePractice, type PracticeData } from './practice-store';
 
+// The real screens ask for the router; practice gives them its own way around.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
+
 const real: RealCategories = {
   ok: true,
   categories: [
@@ -24,6 +27,7 @@ const real: RealCategories = {
 const fetched = vi.fn();
 beforeEach(() => {
   window.localStorage.clear();
+  window.history.replaceState(null, '', '/');
   vi.stubGlobal('fetch', fetched);
   vi.spyOn(XMLHttpRequest.prototype, 'open').mockImplementation(fetched);
 });

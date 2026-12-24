@@ -156,7 +156,7 @@ export function addPieces(
         lineOverrides: [],
         state: start.state,
         price: structuredClone(start.price),
-        priceVersion: 0,
+        priceVersion: 1,
       });
     }
     touch(product);

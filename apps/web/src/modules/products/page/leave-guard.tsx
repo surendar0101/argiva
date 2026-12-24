@@ -2,7 +2,7 @@
  * Asks before a page is left while something would really be lost (spec 2.11): a change the device
  * does not keep, or a save on its way. It covers links within the admin, Back, and closing the tab.
  */
-import { useRouter } from 'next/navigation';
+import { useProductRouter } from '../nav';
 import { useEffect, useRef, useState } from 'react';
 import { ModalSheet } from '../../../components/admin/frame/more-sheet';
 import type { SaveEngineOptions } from '../saves/engine';
@@ -24,7 +24,7 @@ const standing = new WeakMap<object, string | null>();
 export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
   const engine = useSaves();
   const { drafts } = useDrafts();
-  const router = useRouter();
+  const router = useProductRouter();
   const [count, setCount] = useState<number | null>(null);
   const answer = useRef<{ stay: () => void; leave: () => void; saved: (all: boolean) => void } | null>(null);
 
@@ -99,7 +99,8 @@ export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
       if (!anchor || (anchor.target && anchor.target !== '_self') || anchor.hasAttribute('download')) return;
       const url = new URL(anchor.href);
       if (url.origin !== window.location.origin || !/^\/admin(\/|$)/.test(url.pathname)) return;
-      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      // Practice keeps its place after "#/", so those links do leave the page.
+      if (url.pathname === window.location.pathname && url.search === window.location.search && !url.hash.startsWith('#/')) return;
       if (!atRisk()) return;
       // Before the link's own handlers: they run when it is followed after all.
       event.preventDefault();

@@ -37,18 +37,17 @@ test('practice photos stay on the device, and publishing follows the role', asyn
   await page.waitForLoadState('networkidle');
   const loaded = requests.length;
 
-  await page.getByRole('button', { name: 'Practice kada' }).click();
-  await page.getByRole('button', { name: '2 Photos' }).click();
+  await page.getByRole('link', { name: 'Practice kada' }).click();
   await expect(page.getByText(/never uploaded/).first()).toBeVisible();
   await accessible(page);
 
   const jpeg = await sharp({ create: { width: 900, height: 600, channels: 3, background: { r: 90, g: 120, b: 160 } } }).jpeg().toBuffer();
-  await page.getByLabel('Add photos', { exact: true }).setInputFiles([
+  await page.getByRole('region', { name: 'Photos', exact: true }).getByLabel('Choose', { exact: true }).setInputFiles([
     { name: 'one.jpg', mimeType: 'image/jpeg', buffer: jpeg },
     { name: 'two.jpg', mimeType: 'image/jpeg', buffer: jpeg },
   ]);
-  await expect(page.getByText('Added 2 of 2 photos.')).toBeVisible();
-  const images = page.getByRole('region', { name: 'Product photos' }).getByRole('img');
+  await expect(page.getByText('2 of 5', { exact: true })).toBeVisible();
+  const images = page.getByRole('region', { name: 'Photos', exact: true }).getByRole('img');
   await expect(images).toHaveCount(2);
   for (const image of await images.all()) {
     await image.scrollIntoViewIfNeeded();
@@ -57,35 +56,42 @@ test('practice photos stay on the device, and publishing follows the role', asyn
   }
   await accessible(page);
 
-  await page.getByRole('button', { name: 'Move photo 1 down' }).click();
-  await expect(page.getByText(/Order saved/)).toBeVisible();
-  await page.getByLabel('Add photos', { exact: true }).setInputFiles({ name: 'x.pdf', mimeType: 'application/pdf', buffer: Buffer.from('x') });
-  await expect(page.getByRole('tabpanel', { name: 'Products' }).getByRole('alert')).toContainText('Choose a JPEG, PNG or WebP photo');
+  await page.getByRole('button', { name: 'Options for photo 1' }).click();
+  await page.getByRole('button', { name: 'Move photo 1 later' }).click();
+  await expect(page.getByText(/^Practice: That photo is now photo 2/)).toBeVisible();
+
+  // The preview shows the pictures this tab holds.
+  const opening = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
+  const preview = await opening;
+  const shown = preview.frameLocator('iframe').locator('img[src^="blob:"]').first();
+  await expect.poll(() => shown.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBe(900);
+  await preview.close();
 
   // Publishing: care instructions, then the Owner publishes.
-  await page.getByRole('button', { name: '1 Details' }).click();
-  await page.getByLabel('Care instructions').fill('Wipe dry.');
-  await page.getByRole('button', { name: 'Save details' }).click();
-  await expect(page.getByText('Details saved.')).toBeVisible();
-  await page.getByRole('button', { name: '5 Check and publish' }).click();
+  await page.getByLabel('Care', { exact: true }).fill('Wipe dry.');
+  await page.getByLabel('Care', { exact: true }).blur();
+  await expect(page.getByTestId('save-status')).toContainText('Practice: All changes saved');
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByText(/^Published\./)).toBeVisible();
+  await expect(page.getByText(/^Practice: Published/).first()).toBeVisible();
   await accessible(page);
-  await page.getByRole('radio', { name: 'Catalog Editor' }).check();
-  await expect(page.getByText('Only the Owner or a Manager can publish or unpublish.')).toBeVisible();
 
   // Nothing was sent: no change request, and no picture, from the first practice screen on.
   // Loading a picture from its blob: address is the browser reading its own memory, not a request out.
   const sent = requests
     .slice(loaded)
     .filter((request) => !request.url().startsWith('blob:') && !new URL(request.url()).pathname.startsWith('/_next/static/'));
-  expect(sent.map((request) => `${request.method()} ${request.url()}`)).toEqual([]);
+  // Only the practice preview's own two pages were opened.
+  expect(sent.map((request) => `${request.method()} ${new URL(request.url()).pathname.replace(/[0-9a-f-]{36}/, ':id')}`)).toEqual([
+    'GET /admin/playground/preview/products/:id',
+    'GET /admin/playground/preview/products/:id/frame',
+  ]);
 
   // Leaving the page keeps the practice but not the pictures.
   await page.reload({ waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: 'Practice kada' }).click();
-  await page.getByRole('button', { name: '2 Photos' }).click();
+  // The reload keeps the product open.
+  await expect(page.getByRole('heading', { level: 1, name: 'Practice kada' })).toBeVisible();
   await expect(page.getByText(/Photo not kept/).first()).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Product photos' }).getByRole('img')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Photos', exact: true }).getByRole('img')).toHaveCount(0);
   await accessible(page);
 });

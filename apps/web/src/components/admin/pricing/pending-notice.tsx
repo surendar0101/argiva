@@ -1,5 +1,5 @@
-import Link from 'next/link';
 import { formatWhen } from '../../../lib/when';
+import { ProductLink } from '../../../modules/products/nav';
 import type { PendingRequest } from '../../../server/admin/change-requests';
 import type { PendingFor } from '../../../server/admin/pending-for';
 import styles from '../admin.module.css';
@@ -11,9 +11,9 @@ import { Unavailable } from './unavailable';
  */
 
 const today = (words: string) => (
-  <Link className={styles.cardLink} href="/admin">
+  <ProductLink className={styles.cardLink} href="/admin">
     {words}
-  </Link>
+  </ProductLink>
 );
 
 function PendingNotice({ request, own, canDecide }: { request: PendingRequest; own: boolean; canDecide: boolean }) {
