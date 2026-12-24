@@ -892,7 +892,7 @@ describe('rules for every admin screen', () => {
     expect(actions.length).toBeGreaterThanOrEqual(7);
     for (const file of actions) {
       expect(readFileSync(file, 'utf8')).toMatch(/^'use server';/);
-      expect(readFileSync(file, 'utf8')).toMatch(/openAdminAction\(|requireStep\(/);
+      expect(readFileSync(file, 'utf8')).toMatch(/openAdminAction\(|openAdminSave(As)?\(|requireStep\(/);
     }
   });
 

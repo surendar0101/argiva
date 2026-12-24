@@ -1,5 +1,5 @@
 import { catalogProducts, catalogProductSizes, categories } from '@argiva/db';
-import { can, canonical, changeMode } from '@argiva/domain';
+import { can, changeMode } from '@argiva/domain';
 import { and, desc, eq, isNotNull, ne, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { MAX_SIZE_VALUES } from '../../lib/pricing-limits';
@@ -17,6 +17,7 @@ import {
   requireActor,
   stop,
   takePricingLock,
+  written,
   type PricingDeps,
   type PricingResult,
 } from './pricing-shared';
@@ -88,8 +89,10 @@ export async function quickAdd(
   if (!parts.ok) return parts;
   const { sizes, prices } = parts;
   const details = blankCode ? { ...parsed.details, code: '' } : parsed.details;
+  const sent = written({ details, sizes, prices });
+  if (sent === null) return refuse('invalid_details');
   // The token stands for this product; with anything else it is refused.
-  const content = createHash('sha256').update(canonical({ details, sizes, prices })).digest('hex');
+  const content = createHash('sha256').update(sent).digest('hex');
 
   return inTransaction<Result>(deps, async (tx) => {
     const actor = await requireActor(tx, viewer, 'products.edit');

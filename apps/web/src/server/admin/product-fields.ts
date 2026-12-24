@@ -14,6 +14,7 @@ import {
   requireActor,
   stop,
   takePricingLock,
+  written,
   type PricingDeps,
 } from './pricing-shared';
 import { parseDraft, type ProductDetails } from './product-draft';
@@ -145,16 +146,6 @@ const unordered = (value: unknown): unknown => {
   return value;
 };
 const same = (a: unknown, b: unknown) => canonical(unordered(a)) === canonical(unordered(b));
-
-/** What was sent, written so that it can be compared; null when it cannot be (a BigInt, a loop). */
-function written(value: unknown): string | null {
-  try {
-    const text = canonical(value) as string | undefined;
-    return text ?? null;
-  } catch {
-    return null;
-  }
-}
 
 type FieldValue = ProductDetails[ProductField] | SilverValue;
 

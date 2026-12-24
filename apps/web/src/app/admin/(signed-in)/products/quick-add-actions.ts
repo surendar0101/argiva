@@ -1,10 +1,12 @@
 'use server';
 
-/** What Quick add asks of the server: the guard first, then the service, which checks the role again. */
+/**
+ * What Quick add asks of the server: the guard first, then the service, which checks the role again.
+ * None of it redirects, so that what was typed stays on the sheet.
+ */
 import { revalidatePath } from 'next/cache';
 import type { ProductDraft } from '../../../../lib/product-schema';
-import { refuse } from '../../../../lib/refusal-messages';
-import { openAdminAction } from '../../../../server/admin/open-admin';
+import { openAdminSave, openAdminSaveAs } from '../../../../server/admin/open-admin';
 import { careFromLast, codeTaken, quickAdd, type QuickAddInput } from '../../../../server/admin/quick-add';
 
 /** Every field a new product may be given; anything else sent is dropped. */
@@ -45,9 +47,10 @@ const detailsOf = (details: ProductDraft): ProductDraft =>
     ? (Object.fromEntries(Object.entries(details).filter(([key]) => Object.hasOwn(DETAILS, key))) as unknown as ProductDraft)
     : details;
 
-export async function quickAddAction(input: QuickAddInput) {
-  const gate = await openAdminAction('products.edit');
-  if (!gate.allowed) return refuse('forbidden', gate.message);
+/** `person`: whose page sends this (see `openAdminSaveAs`). */
+export async function quickAddAction(input: QuickAddInput & { person: string }) {
+  const gate = await openAdminSaveAs('products.edit', input?.person);
+  if (!gate.allowed) return gate.refusal;
   const { token, details, sizes, prices } = input ?? {};
   const result = await quickAdd(gate.viewer, {
     token,
@@ -65,11 +68,11 @@ export async function quickAddAction(input: QuickAddInput) {
 }
 
 export async function careFromLastAction(categoryId: string) {
-  const gate = await openAdminAction('products.edit');
+  const gate = await openAdminSave('products.edit');
   return gate.allowed ? careFromLast(gate.viewer, categoryId) : null;
 }
 
 export async function codeTakenAction(code: string) {
-  const gate = await openAdminAction('products.edit');
+  const gate = await openAdminSave('products.edit');
   return gate.allowed ? codeTaken(gate.viewer, code) : false;
 }

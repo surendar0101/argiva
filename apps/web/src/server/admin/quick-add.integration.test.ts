@@ -71,6 +71,24 @@ describe('quick add', () => {
     await makesNothing(f.owner, { details: f.draft({ tracking: 'count', code: first.code.toLowerCase() }) }, 'duplicate_code');
   });
 
+  it('gives two people with a blank code at the same time a code each', async () => {
+    const blank = () => input({ details: f.draft({ tracking: 'count', code: '' }) });
+    const [first, second] = await Promise.all([quickAdd(f.owner, blank()), quickAdd(f.manager, blank())]);
+    expect(ok(first).code).not.toBe(ok(second).code);
+  });
+
+  it('makes nothing for a quantity on a product tracked by piece', async () => {
+    await makesNothing(f.owner, { details: f.draft({ tracking: 'piece' }), prices: [] }, 'wrong_tracking');
+  });
+
+  it('refuses a value that cannot be compared without throwing', async () => {
+    const big = 1n as unknown as number;
+    await makesNothing(f.owner, { sizes: [{ sizeValueId: null, quantity: big }] });
+    await makesNothing(f.owner, { sizes: [{ sizeValueId: null, quantity: 1, weightCentigrams: big }] });
+    await makesNothing(f.owner, { prices: [{ sizeValueId: null, paise: big }] });
+    await makesNothing(f.owner, { details: f.draft({ tracking: 'count', name: big as unknown as string }) });
+  });
+
   it('turns a Manager\u2019s price into a request', async () => {
     const result = ok(await add(f.manager));
     const [size] = await f.sizes(result.id);

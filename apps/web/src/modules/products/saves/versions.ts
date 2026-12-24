@@ -42,7 +42,8 @@ export function createVersions(initial: number, values: Record<string, unknown>)
   const blocks = (change: { mine?: boolean; version?: number }) => !isOwn(change) && !((change.version ?? Infinity) <= shown);
   const need = (before: Need | undefined, change: { mine?: boolean; version?: number }, version: number): Need => {
     const mineAt = change.mine ? (change.version ?? null) : null;
-    return { version, mineAt: before && before.mineAt !== mineAt ? null : mineAt };
+    // A replayed older answer never lowers the version that must be on screen.
+    return { version: Math.max(version, before?.version ?? 0), mineAt: before && before.mineAt !== mineAt ? null : mineAt };
   };
   /** This page's save made `version`, so nothing the account did there is from somewhere else. */
   function claim(version: number) {
@@ -56,6 +57,11 @@ export function createVersions(initial: number, values: Record<string, unknown>)
   return {
     /** Sent with field saves. */
     seen: () => seen,
+    /**
+     * Everything up to here has been reported to this page or is on it. `seen` can be further, past
+     * changes nobody has named to it, until that version is loaded.
+     */
+    reported: () => (unnamed ? shown : seen),
     action: () => action,
     outOfDate,
     parts: () => partList,
@@ -85,7 +91,11 @@ export function createVersions(initial: number, values: Record<string, unknown>)
       const changed = others.filter(blocks);
       const changedParts = elsewhere.filter(blocks);
       for (const change of changed) fields.set(change.field, need(fields.get(change.field), change, version));
-      for (const part of changedParts) parts.set(part.what, { part, ...need(parts.get(part.what), part, version) });
+      for (const part of changedParts) {
+        const before = parts.get(part.what);
+        const newer = before && (before.part.version ?? 0) > (part.version ?? 0) ? before.part : part;
+        parts.set(part.what, { part: newer, ...need(before, part, version) });
+      }
       if (changedParts.length) listParts();
       if (unexplained) unnamed = Math.max(unnamed, version);
       // The account's own changes hold the action version back only until they are shown.

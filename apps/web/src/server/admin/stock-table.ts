@@ -1,5 +1,5 @@
 import { catalogProductSizes } from '@argiva/db';
-import { can, canonical, changeMode, mayEditDetails } from '@argiva/domain';
+import { can, changeMode, mayEditDetails } from '@argiva/domain';
 import { eq } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { MAX_SIZE_VALUES } from '../../lib/pricing-limits';
@@ -20,7 +20,9 @@ import {
   requireActor,
   stop,
   takePricingLock,
+  written,
   type PricingDeps,
+  type PricingRefusal,
   type PricingResult,
 } from './pricing-shared';
 import { findRow, type Row } from './product-reads';
@@ -32,9 +34,10 @@ import { changeQuantity, changeSizes, checkTickedSizes, recordSizesSaved, sameSi
  * adds no rule of its own: sizes and quantities are saved as `saveSizes` and `setQuantity` save them
  * (stock.ts), and a price is applied or asked for as `savePrice` does it (prices.ts).
  *
- * Each row runs in two savepoints, stock first and then price, so a row that is refused leaves the
- * others, and a refused price leaves that row's stock saved. A price is only tried when its row's
- * stock step went through.
+ * Each row runs in a savepoint of its own, so a row that is refused leaves the others. Inside it the
+ * price has another, so a refused price leaves that row's stock saved, except where the row's new
+ * weight removed a price: then nothing of the row is saved, so that no size is left without one. A
+ * price is only tried when its row's stock step went through.
  */
 
 export interface StockTableRow {
@@ -163,6 +166,36 @@ async function saveRowPrice(
   await savePriceIn(tx, { id: actor.id, mode }, loaded, loaded.priceVersion, typed.data);
 }
 
+/** For a row whose price was refused while its stock was not: what happened, and what to do next. */
+function priceRefused(refusal: PricingRefusal, stockSaved: boolean): string {
+  const saved = stockSaved ? 'Stock saved. ' : '';
+  if (refusal.message === OTHERS_REQUEST_WAITING) {
+    return `${saved}The price you typed is the one already in use, so nothing was asked for. Someone else’s request is still waiting: tell the Owner if the price should stay.`;
+  }
+  if (!stockSaved) return refusal.message;
+  if (refusal.reason === 'stale') {
+    return `${saved}The price was not, because it was changed after you opened this page. Reload the page, then type it again.`;
+  }
+  return `${saved}${refusal.message}`;
+}
+
+/** One row. Returns null as the message when all of it was saved; a refusal thrown here keeps nothing. */
+async function saveRow(tx: AuditTransaction, actor: Actor, product: Row, row: StockTableRow) {
+  const stock = await saveRowStock(tx, actor, product, row);
+  const { price } = row;
+  const size = stock?.size;
+  if (!price || !size) return { stock, message: null };
+  const priced = await savepoint(tx, (inner) => saveRowPrice(inner, actor, size.id, price, stock.priceVersionSeen));
+  if (priced.done) return { stock, message: null };
+  const { refusal } = priced;
+  // "Nothing changed" is the price being as asked already, except over a colleague's waiting request.
+  if (refusal.reason === 'nothing_changed' && refusal.message !== OTHERS_REQUEST_WAITING) return { stock, message: null };
+  if (stock.cleared.some((cleared) => cleared.priceInput !== null)) {
+    stop(refusal.reason, `${refusal.message} Nothing in this row was saved, because the new weight would have removed its price.`);
+  }
+  return { stock, message: priceRefused(refusal, stock.changed) };
+}
+
 /** Runs `work` in a savepoint of its own: refused, it leaves nothing behind, and the refusal is returned. */
 async function savepoint<T>(tx: AuditTransaction, work: (inner: AuditTransaction) => Promise<T>) {
   try {
@@ -191,8 +224,10 @@ export async function saveStockTable(
   if (!Number.isSafeInteger(expectedVersion) || !isId(token)) return refuse('invalid_details');
   const rows = readRows(input.rows);
   if (!rows) return refuse('invalid_sizes');
+  const sent = written({ expectedVersion, rows });
+  if (sent === null) return refuse('invalid_details');
   // The token stands for these rows of this product; with anything else it is refused.
-  const content = createHash('sha256').update(canonical({ expectedVersion, rows })).digest('hex');
+  const content = createHash('sha256').update(sent).digest('hex');
 
   return inTransaction<Result>(deps, async (tx) => {
     const actor = await requireActor(tx, viewer, 'stock.edit');
@@ -206,30 +241,16 @@ export async function saveStockTable(
       const cleared: SizeRow[] = [];
       const answers: StockTableSaved['rows'] = [];
       for (const row of rows) {
-        const { sizeValueId, price } = row;
-        const stock = await savepoint(tx, (inner) => saveRowStock(inner, actor, product, row));
-        if (!stock.done) {
-          answers.push({ sizeValueId, ok: false, message: stock.refusal.message });
+        const { sizeValueId } = row;
+        const done = await savepoint(tx, (inner) => saveRow(inner, actor, product, row));
+        if (!done.done) {
+          answers.push({ sizeValueId, ok: false, message: done.refusal.message });
           continue;
         }
-        removed.push(...(stock.value?.removed ?? []));
-        cleared.push(...(stock.value?.cleared ?? []));
-        const size = stock.value?.size;
-        if (!price || !size) {
-          answers.push({ sizeValueId, ok: true });
-          continue;
-        }
-        const priced = await savepoint(tx, (inner) =>
-          saveRowPrice(inner, actor, size.id, price, stock.value!.priceVersionSeen),
-        );
-        // "Nothing changed" is the price being as asked already, except over a colleague's waiting request.
-        const asAsked =
-          !priced.done && priced.refusal.reason === 'nothing_changed' && priced.refusal.message !== OTHERS_REQUEST_WAITING;
-        if (priced.done || asAsked) answers.push({ sizeValueId, ok: true });
-        else {
-          const message = `${stock.value!.changed ? 'Stock saved. ' : ''}${priced.refusal.message}`;
-          answers.push({ sizeValueId, ok: false, message });
-        }
+        const { stock, message } = done.value;
+        removed.push(...(stock?.removed ?? []));
+        cleared.push(...(stock?.cleared ?? []));
+        answers.push(message === null ? { sizeValueId, ok: true } : { sizeValueId, ok: false, message });
       }
       let version = product.version;
       const after = await sizesOf(tx, productId);

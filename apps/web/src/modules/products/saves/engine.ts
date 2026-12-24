@@ -177,10 +177,14 @@ interface Field {
 
 const equal = (a: unknown, b: unknown) => a === b || canonical(a) === canonical(b);
 const unchanged = <T extends object>(a: T, b: T) => (Object.keys(a) as (keyof T)[]).every((key) => Object.is(a[key], b[key]));
-/** The latest of each. */
-const latest = <T>(list: T[], added: T[], keyOf: (item: T) => string) => [
-  ...new Map([...list, ...added].map((item) => [keyOf(item), item])).values(),
-];
+/** The latest of each; an answer replayed late does not replace a newer one. */
+const latest = <T extends { version?: number }>(list: T[], added: T[], keyOf: (item: T) => string) => {
+  const found = new Map<string, T>();
+  for (const item of [...list, ...added]) {
+    if ((found.get(keyOf(item))?.version ?? 0) <= (item.version ?? 0)) found.set(keyOf(item), item);
+  }
+  return [...found.values()];
+};
 
 export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
   const { productId, person, space, store, online, identity } = options;
@@ -332,8 +336,12 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
     return !gone && who !== LEAVING;
   }
 
-  function onSaved(field: Field, sent: NonNullable<Field['sent']>, answer: Saved) {
-    versions.answered(answer.version, answer.others, answer.elsewhere, answer.unexplained, answer.wrote);
+  /** `ahead`: the change was kept at a version this page has not reached. */
+  function onSaved(field: Field, sent: NonNullable<Field['sent']>, answer: Saved, ahead: boolean) {
+    // The server lists only what changed after the version sent. Past what this page has, its lists
+    // leave out changes never shown here, so the page must load before it counts as up to date.
+    const unlisted = ahead || (sent.seenVersion ?? 0) > versions.reported();
+    versions.answered(answer.version, answer.others, answer.elsewhere, unlisted || answer.unexplained, answer.wrote);
     others = latest(others, answer.others, (change) => change.field).filter((change) => !versions.isOwn(change));
     // The field sent is always among them, whatever the answer lists.
     const all = { [field.name]: sent.value, ...answer.stored };
@@ -430,7 +438,12 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
   async function sendOne(field: Field) {
     const before = field.sent;
     const { value, token, seen } = field.change!;
-    const sent = before ?? { value, base: field.base, token, ...(seen === undefined ? {} : { seenVersion: seen }) };
+    // Not yet sent, a kept change asks for no less than what changed since what this page has.
+    const ahead = seen !== undefined && seen > versions.reported();
+    const sent = before ?? {
+      value, base: field.base, token,
+      ...(seen === undefined ? {} : { seenVersion: Math.min(seen, versions.reported()) }),
+    };
     if (sent.token !== field.triedToken) {
       field.triedToken = sent.token;
       field.tries = 0;
@@ -462,7 +475,7 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
       field.status = 'conflict';
       persist(field);
     } else if (answer.status === 'saved') {
-      onSaved(field, sent, answer);
+      onSaved(field, sent, answer, ahead);
     } else if (answer.status === 'other_person') {
       return goGone('other_person');
     } else if (answer.status === 'signed_out') {

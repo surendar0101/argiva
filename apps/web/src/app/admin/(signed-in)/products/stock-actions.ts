@@ -1,9 +1,11 @@
 'use server';
 
-/** The one Save of the size table: the guard first, then the service, which checks the role again. */
+/**
+ * The one Save of the size table: the guard first, then the service, which checks the role again. It
+ * never redirects, so that what was typed stays on the page.
+ */
 import { revalidatePath } from 'next/cache';
-import { refuse } from '../../../../lib/refusal-messages';
-import { openAdminAction } from '../../../../server/admin/open-admin';
+import { openAdminSaveAs } from '../../../../server/admin/open-admin';
 import { saveStockTable, type SaveStockTableInput, type StockTableRow } from '../../../../server/admin/stock-table';
 
 /** Only the fields a row has. What is not a row is left for the service to refuse. */
@@ -20,9 +22,10 @@ function rowOf(row: StockTableRow): StockTableRow {
   };
 }
 
-export async function saveStockTableAction(input: SaveStockTableInput) {
-  const gate = await openAdminAction('stock.edit');
-  if (!gate.allowed) return refuse('forbidden', gate.message);
+/** `person`: whose page sends this (see `openAdminSaveAs`). */
+export async function saveStockTableAction(input: SaveStockTableInput & { person: string }) {
+  const gate = await openAdminSaveAs('stock.edit', input?.person);
+  if (!gate.allowed) return gate.refusal;
   const { productId, expectedVersion, token, rows } = input ?? {};
   const result = await saveStockTable(gate.viewer, {
     productId,

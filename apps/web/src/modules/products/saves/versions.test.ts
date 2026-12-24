@@ -48,3 +48,34 @@ describe('versions', () => {
     expect([versions.outOfDate(), versions.action()]).toEqual([false, 5]);
   });
 });
+
+describe('a replayed older answer', () => {
+  const shownFields = (version: number) => [{ field: 'shownFields' as const, by: 'Ravi', at: AT, version }];
+  const photos = (version: number, by = 'Ravi') => [{ what: 'photos' as const, by, at: AT, version }];
+
+  it('does not lower the version a field must reach', () => {
+    const versions = createVersions(5, { shownFields: 'old' });
+    // Care, saved at 9 while the answer for the save that made 7 was lost.
+    versions.answered(9, shownFields(8), [], false, true);
+    versions.answered(7, shownFields(6), [], false, true);
+    versions.loaded(8);
+    versions.offer('shownFields', 8, 'theirs');
+    versions.shows('shownFields');
+    expect([versions.outOfDate(), versions.action()]).toEqual([true, 5]);
+    versions.loaded(9);
+    versions.offer('shownFields', 9, 'theirs');
+    versions.shows('shownFields');
+    expect([versions.outOfDate(), versions.action()]).toEqual([false, 9]);
+  });
+
+  it.each([7, 8])('keeps the newer part, also after a late read at %i', (late) => {
+    const versions = createVersions(5, {});
+    versions.answered(9, [], photos(8, 'Meena'), false, true);
+    versions.answered(7, [], photos(6), false, true);
+    expect(versions.parts()).toMatchObject([{ by: 'Meena', version: 8 }]);
+    versions.loaded(late);
+    expect([versions.outOfDate(), versions.action(), versions.parts().length]).toEqual([true, 5, 1]);
+    versions.loaded(9);
+    expect([versions.outOfDate(), versions.action()]).toEqual([false, 9]);
+  });
+});

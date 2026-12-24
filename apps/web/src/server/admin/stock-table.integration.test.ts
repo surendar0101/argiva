@@ -339,3 +339,119 @@ describe('the whole call', () => {
     expect(await f.sizes(product.id)).toEqual([]);
   });
 });
+
+describe('a new weight whose price is refused', () => {
+  async function twoPriced() {
+    const list = await f.addList([['6', false], ['8', false]]);
+    const product = await f.make(f.calculator({ tracking: 'count', sizeListId: list.id }));
+    const priced = { ...priceColumns, pricedBy: f.owner.id, pricedAt: new Date(), weightCentigrams: 500 };
+    const sizes = [];
+    for (const sizeValueId of list.values) sizes.push(await f.addSize(product.id, { sizeValueId, ...priced }));
+    return { product, values: list.values, sizes };
+  }
+  const reweighed = (sizeValueId: string, paise: number) =>
+    row(sizeValueId, { quantity: 4, weightCentigrams: 700, expectedVersion: 1, price: price(paise) });
+
+  it('saves nothing of that row, and says so', async () => {
+    const { product, values, sizes } = await twoPriced();
+    const before = await traces(product.id);
+    const result = ok(await save(f.owner, product.id, [reweighed(values[0]!, 0)]));
+    expect(result.rows[0]!.ok).toBe(false);
+    expect(result.rows[0]!.message).toBe(
+      'Enter a price of more than zero rupees that is not too large. Nothing in this row was saved, because the new weight would have removed its price.',
+    );
+    expect(await traces(product.id)).toEqual(before);
+    expect(await f.size(sizes[0]!.id)).toMatchObject({ weightCentigrams: 500, quantity: 0, priceFinalPaise: 82400 });
+    expect(result.version).toBe(1);
+  });
+
+  it('saves the other rows, and History names only them', async () => {
+    const { product, values } = await twoPriced();
+    const result = ok(await save(f.owner, product.id, [reweighed(values[0]!, 0), reweighed(values[1]!, 120000)]));
+    expect(result.rows.map((item) => item.ok)).toEqual([false, true]);
+    expect((await sizeOf(product.id, values[0]!)).priceFinalPaise).toBe(82400);
+    const entries = (await f.audit(product.id)).filter((entry) => entry.action === 'stock.sizes_saved');
+    expect(entries).toHaveLength(1);
+    const details = entries[0]!.details as Record<string, string | number>;
+    const weights = (text: unknown) =>
+      Object.fromEntries(
+        (JSON.parse(text as string) as { sizeValueId: string; weightCentigrams: number }[]).map((size) => [
+          size.sizeValueId,
+          size.weightCentigrams,
+        ]),
+      );
+    expect(details.version).toBe(2);
+    expect(details.removedSizes).toBe(0);
+    expect(weights(details.from)).toEqual({ [values[0]!]: 500, [values[1]!]: 500 });
+    expect(weights(details.to)).toEqual({ [values[0]!]: 500, [values[1]!]: 700 });
+    expect(JSON.parse(details.removedPrices as string)).toEqual([]);
+    expect(JSON.parse(details.clearedPrices as string)).toEqual([{ sizeValueId: values[1], finalPaise: 82400 }]);
+  });
+
+  it('records the price an unticked size took with it', async () => {
+    const { product, values } = await twoPriced();
+    ok(await save(f.owner, product.id, [row(values[0]!, { ticked: false, expectedVersion: 1 })]));
+    const [entry] = (await f.audit(product.id)).filter((item) => item.action === 'stock.sizes_saved');
+    const details = entry!.details as Record<string, string | number>;
+    expect(details).toMatchObject({ version: 2, removedSizes: 1 });
+    expect(JSON.parse(details.removedPrices as string)).toEqual([{ sizeValueId: values[0], finalPaise: 82400 }]);
+    expect(JSON.parse(details.clearedPrices as string)).toEqual([]);
+    expect(JSON.parse(details.from as string)).toHaveLength(2);
+    expect(JSON.parse(details.to as string)).toEqual([{ sizeValueId: values[1], weightCentigrams: 500 }]);
+  });
+
+  it('does not let a Manager reweigh a priced size', async () => {
+    const { product, values } = await twoPriced();
+    const before = await traces(product.id);
+    const result = ok(await save(f.manager, product.id, [reweighed(values[0]!, 120000)]));
+    expect(result.rows[0]!.ok).toBe(false);
+    expect(await traces(product.id)).toEqual(before);
+  });
+});
+
+describe('a row message', () => {
+  it('says once what happened to a price changed by someone else, when the stock was saved', async () => {
+    const { product } = await f.withSize(f.draft({ tracking: 'count' }), { priceVersion: 3 });
+    const result = ok(await save(f.owner, product.id, [row(null, { quantity: 5, expectedVersion: 1, price: price(90000, 2) })]));
+    expect(result.rows[0]!.message).toBe(
+      'Stock saved. The price was not, because it was changed after you opened this page. Reload the page, then type it again.',
+    );
+  });
+
+  async function colleagueWaiting() {
+    const { product, size } = await f.withSize(f.draft({ tracking: 'count' }));
+    ok(await save(f.owner, product.id, [row(null, { expectedVersion: 1, price: price(80000) })]));
+    const colleague = await f.addPerson('manager');
+    ok(await save(colleague, product.id, [row(null, { expectedVersion: 1, price: price(90000, 2) })]));
+    return { product, size };
+  }
+  const WAITING =
+    'The price you typed is the one already in use, so nothing was asked for. Someone else’s request is still waiting: tell the Owner if the price should stay.';
+
+  it.each([
+    [0, WAITING],
+    [3, `Stock saved. ${WAITING}`],
+  ])('tells a Manager that a colleague’s different price is waiting (quantity %i)', async (quantity, message) => {
+    const { product, size } = await colleagueWaiting();
+    const result = ok(await save(f.manager, product.id, [row(null, { quantity, expectedVersion: 1, price: price(80000, 2) })]));
+    expect(result.rows[0]).toEqual({ sizeValueId: null, ok: false, message });
+    const requests = await db.select().from(changeRequests).where(eq(changeRequests.targetId, size.id));
+    expect(requests.map((request) => request.status)).toEqual(['pending']);
+  });
+});
+
+describe('a value that cannot be compared', () => {
+  const loop: Record<string, unknown> = {};
+  loop.self = loop;
+
+  it.each([
+    ['a BigInt quantity', { quantity: 1n }],
+    ['a BigInt weight', { weightCentigrams: 1n }],
+    ['a BigInt price', { price: { paise: 1n, expectedVersion: 1 } }],
+    ['a loop', { quantity: loop }],
+  ])('refuses %s without throwing', async (_, over) => {
+    const { product } = await f.withSize(f.draft({ tracking: 'count' }));
+    const sent = [row(null, { expectedVersion: 1, ...(over as unknown as Partial<StockTableRow>) })];
+    expect(await save(f.owner, product.id, sent)).toMatchObject({ ok: false, reason: 'invalid_details' });
+  });
+});

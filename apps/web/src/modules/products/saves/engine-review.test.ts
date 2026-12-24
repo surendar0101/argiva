@@ -411,3 +411,41 @@ describe('a change History cannot name', () => {
     expect(engine.page()).toMatchObject({ outOfDate: false, actionVersion: 5 });
   });
 });
+
+describe('a change kept at a newer version than this page has loaded', () => {
+  const sent = { value: 'Kept', base: 'Ring', token: 'kept-token', seenVersion: 9 };
+
+  it.each([
+    ['never sent', { seenVersion: 9 }],
+    ['sent before', { seenVersion: 9, sent }],
+  ])('%s: holds the action version until the page has loaded', async (_, over) => {
+    const d = device();
+    await keepRow(d, over);
+    const { engine } = await d.open({ version: 5 });
+    d.server.answer(saved(10));
+    await d.clock.settle();
+    expect(engine.page()).toMatchObject({ outOfDate: true, actionVersion: 5 });
+    engine.read(10, { name: 'Kept' });
+    expect(engine.page()).toMatchObject({ outOfDate: false, actionVersion: 10 });
+  });
+
+  it('asks for what changed since the version this page has, also for the second change', async () => {
+    const d = device();
+    await keepRow(d, { seenVersion: 9 });
+    await keepRow(d, { field: 'description', base: null, value: 'Text', token: 'second', seenVersion: 9, order: 2 });
+    await d.open({ version: 5 });
+    d.server.answer(saved(10));
+    await d.clock.settle();
+    expect(d.server.requests.map((request) => request.seenVersion)).toEqual([5, 5]);
+  });
+
+  it('leaves one typed at an older version as it was', async () => {
+    const d = device();
+    await keepRow(d, { seenVersion: 3 });
+    const { engine } = await d.open({ version: 5 });
+    expect(d.server.requests.map((request) => request.seenVersion)).toEqual([3]);
+    d.server.answer({ status: 'moved', state: 'published', by: 'Ravi', at: AT });
+    await d.clock.settle();
+    expect(engine.page().moved).toMatchObject({ state: 'published' });
+  });
+});

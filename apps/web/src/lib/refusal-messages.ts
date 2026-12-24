@@ -72,6 +72,7 @@ export const MESSAGES = {
   offer_closed: 'A sold or withdrawn piece cannot have an offer.',
   already_decided: 'This request has already been approved or rejected.',
   superseded: 'This request was replaced or withdrawn by a newer change. Reload the page to see what is waiting now.',
+  other_person: 'Someone else is signed in on this device now, so nothing was saved.',
   signed_out: 'Your sign-in is no longer complete, so nothing was saved. Reload the page, sign in as it asks, and try again.',
   photos_off:
     'Photo uploads are switched off because photo storage is not set up on this site. Ask the Owner to finish the photo storage setup.',
