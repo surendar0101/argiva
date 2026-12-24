@@ -29,7 +29,7 @@ export const LABELS: Record<FieldName, string> = {
 export const BASICS = ['name', 'categoryId', 'code', 'silver', 'description', 'careInstructions'] as const;
 
 export const LIVE_LOCK = 'Live products are changed by the Owner or a Manager.';
-export const ARCHIVED_LOCK = 'This product is archived. Restore it to change it.';
+export const ARCHIVED_LOCK = 'This product is archived. Bring it back as a draft to change it.';
 
 export const fieldId = (field: FieldName): string => `product-${field}`;
 

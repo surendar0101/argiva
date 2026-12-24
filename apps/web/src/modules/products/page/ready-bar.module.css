@@ -3,8 +3,8 @@
 /* Sticky: above the bottom menu on a phone, at the foot of the window on a computer. */
 .ready {
   position: sticky;
-  /* The height of the frame's bottom menu. */
-  bottom: calc(64px + env(safe-area-inset-bottom));
+  /* The height of the frame's bottom menu, which it gives (bottom-bar.tsx). */
+  bottom: var(--admin-bottom-bar, calc(64px + env(safe-area-inset-bottom)));
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
@@ -46,9 +46,23 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 44px;
+  position: relative;
   min-height: 44px;
   color: var(--admin-ink);
+  text-decoration: none;
+}
+
+/* The place to tap is at least 44px wide, without pushing a short word away from its neighbours. */
+.missing::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: max(100%, 44px);
+  transform: translateX(-50%);
+}
+
+.word {
   text-decoration: underline;
 }
 

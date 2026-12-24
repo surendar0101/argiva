@@ -58,7 +58,7 @@ describe('the words of the Ready bar', () => {
   it('lists what is missing as links that open, scroll to and focus the field', async () => {
     await open({ over: { careInstructions: '' } });
     const links = bar().getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toContain('care');
+    expect(links.map((link) => link.textContent?.replace(',', ''))).toContain('care');
     expect(bar().getByText(/Missing:/)).toBeInTheDocument();
     const before = window.history.length;
     fireEvent.click(bar().getByRole('link', { name: 'care' }));

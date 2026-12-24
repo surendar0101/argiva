@@ -50,9 +50,8 @@ const step = (role: string, data: ProductOffers | undefined, save = action(), pr
       stale={new Set()}
       actions={{ savePrice: action(), saveCharges: action(), savePieceCharges: action(), saveOffer: save }}
       offers={data}
-      sizesLink="step 3"
+      sizesLink="Sizes and stock"
       decideLink={(label) => <Link href="/admin">{label}</Link>}
-      next={null}
     />,
   );
 
@@ -213,9 +212,8 @@ describe('offers on the price step', () => {
       stale: new Set<string>(),
       actions: { savePrice: action(), saveCharges: action(), savePieceCharges: action(), saveOffer: save },
       offers: data,
-      sizesLink: 'step 3',
+      sizesLink: 'Sizes and stock',
       decideLink: (label: string) => <Link href="/admin">{label}</Link>,
-      next: null,
     });
     const { rerender } = render(
       <PriceStep {...props(offers({ sizes: { z12: { version: 1, offer: { priceBeforeGstPaise: 70000, startsOn: null, endsOn: null } } } }))} />,

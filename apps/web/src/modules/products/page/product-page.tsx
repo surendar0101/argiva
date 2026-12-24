@@ -12,7 +12,6 @@ import { countsUnsaved } from '../../../lib/unsaved-changes';
 import type { ProductDesk } from '../desk';
 import { BackToProducts } from '../list/back-link';
 import list from '../list/list.module.css';
-import { PreviewButton } from '../preview/preview-button';
 import { createSaveEngine, type Elsewhere, type FieldName, type PageSnapshot } from '../saves/engine';
 import { SaveStatus } from '../saves/save-status';
 import { SaveProvider, useField, useSavePage, useSaves } from '../saves/use-field';
@@ -60,6 +59,12 @@ function OneProduct(props: ProductPageProps) {
   const [engine, setEngine] = useState(0);
   // Typed rows and prices outlive the engine, so that a renewed page still holds them.
   const [drafts] = useState(createDrafts);
+  // The page arrives after the browser has looked for the address's "#section-…", as after the
+  // redirect from an old step page. Only on arrival: a page that starts saving afresh stays put.
+  useEffect(() => {
+    const named = window.location.hash.slice(1);
+    if (named.startsWith('section-')) document.getElementById(named)?.scrollIntoView?.({ block: 'start' });
+  }, []);
   // Sign out asks about them too.
   useEffect(() => countsUnsaved(() => [...drafts.all().keys()]), [drafts]);
   return (
@@ -103,6 +108,20 @@ function useFreshPage(product: PageProduct, values: ProductPageProps['values'], 
     if (drawn.has(first)) router.refresh();
     drawn.add(first);
   }, [first, router]);
+  // A price that waits may have been approved elsewhere: read again when the person comes back.
+  const waiting = [...product.sizes, ...product.pieces].some((item) => item.waiting);
+  useEffect(() => {
+    if (!waiting) return;
+    const back = () => {
+      if (document.visibilityState === 'visible') router.refresh();
+    };
+    window.addEventListener('focus', back);
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      window.removeEventListener('focus', back);
+      document.removeEventListener('visibilitychange', back);
+    };
+  }, [waiting, router]);
   // Once for each thing that others changed.
   const behind = page.outOfDate ? JSON.stringify([page.others, page.elsewhere]) : '';
   useEffect(() => {
@@ -205,7 +224,6 @@ function Header({ desk, product, page }: { desk: ProductDesk; product: PageProdu
               {product.state === 'published' ? 'LIVE' : 'DRAFT'}
             </span>
           )}
-          <PreviewButton href={desk.previewHref(product.id)} />
         </div>
         <div className={styles.meta}>
           <span className={styles.code}>{code}</span>

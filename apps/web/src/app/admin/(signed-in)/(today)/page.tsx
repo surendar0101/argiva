@@ -82,7 +82,7 @@ export default async function HomePage() {
       {products.ok ? <HomeProducts role={viewer.role} products={products.products} /> : <Unavailable message={products.message} />}
       {pending ? null : (
         <p className={styles.links}>
-          You can look at the <Link href="/admin/categories">categories and charges</Link>.
+          You can look at the <Link href="/admin/categories">categories and charges<LinkPending /></Link>.
         </p>
       )}
     </>

@@ -160,12 +160,18 @@
   color: var(--admin-surface);
 }
 
+.choice:disabled,
 .choice[aria-disabled],
 .primary[aria-disabled] {
   border-style: dashed;
   cursor: not-allowed;
 }
 
+.primary[aria-disabled] {
+  border-color: var(--admin-field);
+}
+
+.choice:disabled[aria-pressed='false'],
 .choice[aria-disabled][aria-pressed='false'],
 .primary[aria-disabled] {
   background: var(--admin-btn-disabled-bg);

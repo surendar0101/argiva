@@ -14,8 +14,8 @@ import styles from './preview.module.css';
 const TAB = 'argiva-preview';
 const WATCH_MS = 500;
 
-/** `inBar`: the one in the Ready bar, which shows on a phone too. */
-export function PreviewButton({ href, inBar = false }: { href: string; inBar?: boolean }) {
+/** In the Ready bar, at every width: what it says opens upwards. */
+export function PreviewButton({ href }: { href: string }) {
   const engine = useSaves();
   const { offline } = useSavePage();
   const [saving, setSaving] = useState(false);
@@ -62,7 +62,7 @@ export function PreviewButton({ href, inBar = false }: { href: string; inBar?: b
   }
 
   return (
-    <div className={inBar ? `${styles.preview} ${styles.inBar}` : styles.preview}>
+    <div className={styles.preview}>
       <button ref={button} type="button" className={page.button} disabled={offline} aria-busy={saving} onClick={() => void open()}>
         {saving ? 'Saving…' : 'Preview'}
       </button>

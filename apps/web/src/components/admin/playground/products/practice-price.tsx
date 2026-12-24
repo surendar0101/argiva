@@ -72,9 +72,8 @@ export function PracticePrice({
         stale={new Set(practiceRequests(state).filter((one) => one.stale).map((one) => one.id))}
         actions={actions}
         offers={practiceOffers(state, product.id)}
-        sizesLink={<ProductLink href={`${address}#section-sizes`}>the product page</ProductLink>}
+        sizesLink={<ProductLink href={`${address}#section-sizes`}>Sizes and stock</ProductLink>}
         decideLink={(label) => <ProductLink href="/admin/approvals">{label} in Approvals</ProductLink>}
-        next={null}
       />
     </>
   );

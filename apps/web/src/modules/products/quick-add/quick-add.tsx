@@ -15,6 +15,7 @@ import { MESSAGES } from '../../../lib/refusal-messages';
 import { FINISH_LABELS, options, PURITY_OPTIONS } from '../../../lib/pricing-labels';
 import { formatRupees, parseWeight, rupeesText } from '../../../lib/rupees';
 import type { CurrentPricingSettings } from '../../../server/admin/settings';
+import { MainButton } from '../page/main-button';
 import page from '../page/page.module.css';
 import { SignInAgain } from '../page/size-table';
 import { silverWords } from '../page/words';
@@ -26,6 +27,7 @@ import { useSave, type Mode } from './save';
 import { saySaved, undoOfPublish } from './saved-toast';
 import { SizeChips, SizeRows } from './sizes';
 import { useBackGuard } from './use-back-guard';
+import { LinkPending } from '../../../components/admin/frame/waiting';
 
 const LIST = '/admin/products';
 const CHECK_AFTER = 400;
@@ -171,8 +173,6 @@ export function QuickAdd({ desk, choices, pricing, uploadsOn, code, leave }: Qui
   const draftWhy = offline ?? (short.length ? needs(short) : reason([], isTaken, problems));
   const mainWhy = offline ?? reason(publishMissing(typed, sent, held.photos.length, may), isTaken, problems);
   const main = desk.role === 'owner' ? 'Save and publish' : desk.role === 'manager' ? 'Save and send price' : null;
-  // The one thing said beside the buttons: of the main button, or of Save draft where it is alone.
-  const why = main ? mainWhy : draftWhy;
   const press = (mode: Mode, stopped: string | null) => {
     if (!stopped) void save.run(mode, sent, held.photos);
   };
@@ -403,45 +403,32 @@ export function QuickAdd({ desk, choices, pricing, uploadsOn, code, leave }: Qui
                   {save.said.signIn ? <SignInAgain /> : null}
                   {save.made ? (
                     <ProductLink className={styles.link} href={`${LIST}/${save.made.id}`}>
-                      Open the product
+                      Open the product<LinkPending />
                     </ProductLink>
                   ) : null}
                 </div>
               ) : null}
               {save.said?.again ? (
-                <button type="button" className={page.primary} aria-disabled={offline !== null || save.busy || undefined} onClick={() => press(save.said!.again!, offline)}>
+                <MainButton why={offline} busy={save.busy} whyClass={styles.why} onPress={() => press(save.said!.again!, offline)}>
                   {save.busy ? 'Saving…' : 'Try again'}
-                </button>
+                </MainButton>
               ) : !fixed || save.busy ? (
-                <>
-                  {why ? (
-                    <p id={`${id}-why`} className={styles.why}>
-                      {why}
-                    </p>
-                  ) : null}
-                  <div className={styles.buttons}>
-                    <button
-                      type="button"
-                      className={main ? page.button : page.primary}
-                      aria-disabled={draftWhy !== null || save.busy || undefined}
-                      aria-describedby={!main && why ? `${id}-why` : undefined}
-                      onClick={() => press('draft', draftWhy)}
-                    >
-                      {main ? 'Save as draft' : save.busy ? 'Saving…' : 'Save draft'}
-                    </button>
-                    {main ? (
-                      <button
-                        type="button"
-                        className={page.primary}
-                        aria-disabled={mainWhy !== null || save.busy || undefined}
-                        aria-describedby={why ? `${id}-why` : undefined}
-                        onClick={() => press('publish', mainWhy)}
-                      >
-                        {save.busy ? 'Saving…' : main}
+                <div className={styles.buttons}>
+                  {main ? (
+                    <>
+                      <button type="button" className={page.button} aria-disabled={draftWhy !== null || save.busy || undefined} onClick={() => press('draft', draftWhy)}>
+                        Save as draft
                       </button>
-                    ) : null}
-                  </div>
-                </>
+                      <MainButton why={mainWhy} busy={save.busy} whyClass={styles.why} onPress={() => press('publish', mainWhy)}>
+                        {save.busy ? 'Saving…' : main}
+                      </MainButton>
+                    </>
+                  ) : (
+                    <MainButton why={draftWhy} busy={save.busy} whyClass={styles.why} onPress={() => press('draft', draftWhy)}>
+                      {save.busy ? 'Saving…' : 'Save draft'}
+                    </MainButton>
+                  )}
+                </div>
               ) : null}
             </div>
           </>

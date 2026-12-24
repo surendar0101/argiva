@@ -179,7 +179,7 @@ test('Publish with a typed price asks first, and going on keeps it', async ({ pa
     await open(page, product.id);
     await price(page).fill('1234');
     await bar(page).getByRole('button', { name: 'Publish', exact: true }).click();
-    const sheet = page.getByRole('dialog', { name: 'Row not saved' });
+    const sheet = page.getByRole('dialog', { name: 'Price not saved' });
     await sheet.getByRole('button', { name: 'Stay' }).click();
     expect((await stored(db, product.id)).state).toBe('draft');
 
@@ -195,7 +195,7 @@ test('Publish with a typed price asks first, and going on keeps it', async ({ pa
     await expect(bar(page).getByRole('button', { name: 'Publish', exact: true })).toBeVisible();
     // Saving them first publishes with the new price.
     await bar(page).getByRole('button', { name: 'Publish', exact: true }).click();
-    await sheet.getByRole('button', { name: 'Save changes' }).click();
+    await sheet.getByRole('button', { name: 'Save prices' }).click();
     await expect(toast(page)).toContainText('Published');
     const [saved] = await db.select().from(catalogProductSizes).where(eq(catalogProductSizes.id, size.id));
     expect(saved!.priceFinalPaise).toBe(123400);

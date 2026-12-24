@@ -7,7 +7,7 @@ import { catalogProducts, catalogProductSizes, sessions, sizeLists, sizeValues }
 import type { Locator, Page } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
-import { accessible, expect, signIn, test } from './admin-fixtures';
+import { accessible, expect, signIn, signOut, test } from './admin-fixtures';
 import { seedProduct, type SeedKind } from './product-seed';
 import { addOwnPerson, type TestDatabase, type TestPerson } from './test-people';
 
@@ -223,4 +223,52 @@ test('a new weight on a product priced from the weight keeps the price that is s
   expect((await stored(db, product.id))[0]).toMatchObject({ weightCentigrams: 1200, priceBeforeGstPaise: 80000 });
   await page.reload();
   await expect(box(page, 'Price of one size')).toHaveValue('800');
+});
+
+test('a new size an Editor ticked before the product went live is listed as not saved, and can be discarded', async ({ page, db }) => {
+  const editor = await addOwnPerson(db, 'catalog_editor');
+  const { product } = await seedSizes(db, editor);
+  await signIn(page, editor);
+  await open(page, product.id);
+  await page.getByRole('checkbox', { name: 'Make size 14' }).check();
+  await box(page, 'How many of size 14').fill('3');
+  // Published meanwhile, by someone else.
+  await db.update(catalogProducts).set({ state: 'published', version: product.version + 1 }).where(eq(catalogProducts.id, product.id));
+  await page.getByRole('button', { name: 'Save 1 size' }).click();
+  const left = page.getByRole('group', { name: 'Not saved' });
+  await expect(left).toContainText('14: how many 3');
+  await accessible(page);
+  await left.getByRole('button', { name: /^Discard .*14$/ }).click();
+  await expect(left).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'Make size 14' })).not.toBeChecked();
+  expect(await stored(db, product.id)).toHaveLength(1);
+});
+
+test('a sign-out that is slow and then fails loses nothing typed', async ({ page, db }) => {
+  const owner = await addOwnPerson(db, 'owner');
+  const { product } = await seed(db, owner);
+  await signIn(page, owner);
+  await open(page, product.id);
+  await box(page, 'How many of one size').fill('5');
+  let letGo!: () => void;
+  const held = new Promise<void>((done) => (letGo = done));
+  // Only the sign-out itself, which is a POST to this page, is held back.
+  await page.route(new RegExp(product.id), async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    await held;
+    await route.abort();
+  });
+  await signOut(page);
+  await page.getByRole('dialog', { name: '1 change is not saved' }).getByRole('button', { name: 'Sign out anyway' }).click();
+  await expect(page.getByRole('button', { name: 'Signing out…' })).toBeVisible();
+  await expect(box(page, 'How many of one size')).toHaveValue('5');
+  letGo();
+  await expect(page.getByText('Could not sign out. Try again.')).toBeVisible();
+  await page.unroute(new RegExp(product.id));
+  // "You" is a sheet on a phone, over the page.
+  await page.keyboard.press('Escape');
+  await expect(box(page, 'How many of one size')).toHaveValue('5');
+  await page.getByRole('button', { name: 'Save 1 size' }).click();
+  await expect(sizes(page)).toContainText('Saved 1 size.');
+  expect((await stored(db, product.id))[0]!.quantity).toBe(5);
 });

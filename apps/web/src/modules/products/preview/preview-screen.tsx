@@ -13,6 +13,7 @@ import page from '../page/page.module.css';
 import { Band, ClosePreview, type Size, type View } from './band';
 import { bandMessage, REFRESH, SAY, type CheckAnswer, type Facts } from './facts';
 import styles from './preview.module.css';
+import { LinkPending } from '../../../components/admin/frame/waiting';
 
 const SIZE_KEY = 'argiva.preview.size';
 const SLOW_MS = 8000;
@@ -226,7 +227,7 @@ export function PreviewScreen({ first, initial, frameSrc, check, productHref, pr
             <>
               <p>{MESSAGES.forbidden}</p>
               <Link className={page.button} href="/admin">
-                Back to Today
+                Back to Today<LinkPending />
               </Link>
             </>
           ) : (

@@ -1,4 +1,4 @@
-/** Step 4, as both the real screen and the practice one show it. Nothing here reaches the server. */
+/** Offers, prices and charges, as both the real screen and the practice one show them. Nothing here reaches the server. */
 import { can, changeMode, mayClearPrice, mayEditDetails } from '@argiva/domain';
 import type { ChargeLine, PriceResult } from '@argiva/pricing';
 import type { ReactNode } from 'react';
@@ -80,7 +80,6 @@ export function PriceStep({
   sizesLink,
   decideLink,
   problems,
-  next,
 }: {
   product: ProductView;
   role: string;
@@ -93,13 +92,12 @@ export function PriceStep({
   actions: PriceActions;
   /** The offers on the product and its sizes and pieces; left out when they could not be read. */
   offers?: ProductOffers | undefined;
-  /** A way back to where sizes and pieces are added. */
+  /** "Sizes and stock", as a way back to it. */
   sizesLink: ReactNode;
   /** Where the Owner decides a waiting price; the argument is its words. */
   decideLink: (label: string) => ReactNode;
   /** What could not be read. */
   problems?: ReactNode;
-  next: ReactNode;
 }) {
   const calculator = product.method === 'calculator';
   const mayPrice = can(role, 'products.price');
@@ -227,7 +225,7 @@ export function PriceStep({
       ) : null}
       {calculator && !silver ? <Unavailable message="The silver category could not be loaded." /> : null}
       {problems}
-      {!product.sizes.length ? <p>Choose sizes first, on {sizesLink}.</p> : null}
+      {!product.sizes.length ? <p>Choose sizes first, under {sizesLink}.</p> : null}
       {sizes.length ? (
         <>
           <h2>{product.tracking === 'piece' ? 'Price for each size' : 'Prices'}</h2>
@@ -240,7 +238,7 @@ export function PriceStep({
       {product.tracking === 'piece' && product.sizes.length ? (
         <>
           <h2>Pieces</h2>
-          {pieces.length ? <ul className={styles.people}>{pieces.map(card)}</ul> : <p>No pieces yet. Add them on {sizesLink}.</p>}
+          {pieces.length ? <ul className={styles.people}>{pieces.map(card)}</ul> : <p>No pieces yet. Add them under {sizesLink}.</p>}
         </>
       ) : null}
       {calculator && !mayCharge && silver ? (
@@ -263,7 +261,6 @@ export function PriceStep({
           />
         </>
       ) : null}
-      {next}
     </>
   );
 }

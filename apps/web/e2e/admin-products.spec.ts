@@ -59,7 +59,7 @@ test('the Owner makes a size list, then a piece-rate product kept by piece, with
   await page.getByRole('button', { name: 'Save price for Size 6' }).click();
   await expect(page.getByText('Saved. The change applies now.')).toBeVisible();
 
-  await page.getByRole('link', { name: '3 Sizes and pieces' }).click();
+  await page.getByRole('link', { name: 'Back to the product', exact: true }).click();
   await page.getByRole('button', { name: `Mark TR-${tag.toUpperCase()}-1 sold` }).click();
   await expect(page.getByText('Saved. The piece is now: sold.')).toBeVisible();
   await expect(page.getByRole('button', { name: `Put TR-${tag.toUpperCase()}-1 back` })).toBeVisible();
@@ -123,9 +123,9 @@ async function suggestionFor(page: Page, target: string): Promise<number> {
   return Math.round(Number(rupees!.replaceAll(',', '')) * 100);
 }
 
-/** The last step is the bar at the foot of the product page. */
+/** Publishing is the bar at the foot of the product page. */
 async function expectChecked(page: Page) {
-  await page.getByRole('link', { name: '5 Check and publish' }).click();
+  await page.getByRole('link', { name: 'Back to the product', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Publishing' })).toBeVisible();
   await page.waitForLoadState('networkidle');
 }

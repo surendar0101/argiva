@@ -17,6 +17,7 @@ import { useSavePage, useSaves } from '../saves/use-field';
 import { useDrafts } from './drafts';
 import type { PagePiece, PageProduct } from './page-product';
 import { PiecePhotos } from './photos';
+import { MainButton } from './main-button';
 import styles from './page.module.css';
 import { priceNow, Waiting } from './price-words';
 import { UNREACHED } from './size-table';
@@ -170,17 +171,9 @@ function AddPieces({ desk, product }: { desk: ProductDesk; product: PageProduct 
           />
         </label>
       )}
-      <button
-        type="button"
-        className={styles.primary}
-        aria-disabled={!number || why !== null || busy || !page.ready ? true : undefined}
-        onClick={() => {
-          if (number && !why && !busy && page.ready) void add();
-        }}
-      >
+      <MainButton why={why} busy={busy} blocked={!number || !page.ready} onPress={() => void add()}>
         {number ? `Add ${counted(number)}` : 'Add pieces'}
-      </button>
-      {why ? <span className={styles.hint}> {why}</span> : null}
+      </MainButton>
       {busy ? <span className={styles.hint}> Adding…</span> : null}
       <p className={said?.bad ? styles.problem : styles.result} aria-live="polite">
         {said?.words}

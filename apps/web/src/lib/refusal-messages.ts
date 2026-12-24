@@ -47,9 +47,9 @@ export const MESSAGES = {
   structure_locked:
     'The way of tracking and of pricing can change only while the product is a draft with no pieces, stock or prices.',
   sizes_in_use: 'The size list cannot change while a size has pieces, stock or a price.',
-  archived: 'This product is archived. Restore it before changing it.',
+  archived: 'This product is archived. Bring it back before changing it.',
   not_ready: 'This product is not ready to publish.',
-  undo_expired: 'It is too late to undo. Restore it as a draft instead.',
+  undo_expired: 'It is too late to undo. Bring it back as a draft instead.',
   needed_while_published: 'A published product must keep what publishing needs. Unpublish it first, then make this change.',
   invalid_sizes: "Choose sizes from this product's size list, each once. A product without a size list has one size.",
   size_in_use: 'A size with pieces or stock cannot be removed.',

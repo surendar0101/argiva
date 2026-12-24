@@ -31,6 +31,8 @@ export interface Upload {
 const NEVER: readonly string[] = [MESSAGES.photo_type, MESSAGES.photo_unreadable, MESSAGES.photo_too_large, MESSAGES.photo_too_many_pixels];
 
 let count = 0;
+/** Uploads whose "finish" got no answer: the photo may be saved, so it is never sent again. */
+const lost = new Set<string>();
 /** One upload at a time. */
 const queues = new WeakMap<Drafts, Promise<void>>();
 
@@ -44,6 +46,10 @@ function write(drafts: Drafts, key: string, patch: Partial<Upload>) {
   const now = read(drafts, key);
   if (now) drafts.set(key, { rows: 0, prices: 0, photos: 1, data: { ...now, ...patch } });
 }
+/** A photo is on its way: publishing now would be refused as out of date. */
+export const sendingPhotos = (all: ReturnType<Drafts['all']>): boolean =>
+  [...all].some(([key, draft]) => key.startsWith(UPLOAD) && !(draft.data as Upload).problem);
+
 export function forget(drafts: Drafts, key: string) {
   const url = read(drafts, key)?.preview;
   if (url) URL.revokeObjectURL?.(url);
@@ -79,7 +85,13 @@ export function useUploads(desk: ProductDesk, productId: string, drafts: Drafts)
       finish: async (uploadId) => {
         const refusal = await ask();
         // What was sent stays on the server, so it can be finished after signing in.
-        return refusal ? { status: 'error', message: refusal.message, retry: true } : desk.photos.finish(uploadId);
+        if (refusal) return { status: 'error', message: refusal.message, retry: true };
+        try {
+          return await desk.photos.finish(uploadId);
+        } catch (error) {
+          if (!isRedirect(error)) lost.add(key);
+          throw error;
+        }
       },
       cancel: async (uploadId) => {
         if (!(await ask())) await desk.photos.cancel(uploadId);
@@ -95,12 +107,17 @@ export function useUploads(desk: ProductDesk, productId: string, drafts: Drafts)
       // Also being sent to sign in: the photo stays here.
       problem = { message: UNREACHED };
     }
-    if (problem && NEVER.includes(problem.message)) {
-      // No try could save it, so it is dropped, and why is kept.
+    const keep = (words: string) => {
       const of = item.pieceId ?? '';
-      const words = `${item.file.name}: ${problem.message === MESSAGES.photo_type ? NOT_A_PHOTO : problem.message}`;
-      drafts.setRefusals(of, [...new Set([...(drafts.refusals().get(of) ?? []), words])]);
+      drafts.setRefusals(of, [...new Set([...(drafts.refusals().get(of) ?? []), `${item.file.name}: ${words}`])]);
       forget(drafts, key);
+    };
+    if (lost.delete(key)) {
+      keep('No answer came, so it may be there already. Check the photos before you add it again.');
+      router.refresh();
+    } else if (problem && NEVER.includes(problem.message)) {
+      // No try could save it, so it is dropped, and why is kept.
+      keep(problem.message === MESSAGES.photo_type ? NOT_A_PHOTO : problem.message);
     } else if (problem) {
       write(drafts, key, { stage: null, problem: { ...problem, signIn } });
       // The photo it was to replace may be gone: read the page to see.

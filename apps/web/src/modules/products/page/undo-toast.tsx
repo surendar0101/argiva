@@ -8,6 +8,7 @@ import { MESSAGES } from '../../../lib/refusal-messages';
 import type { SaveEngineOptions } from '../saves/engine';
 import styles from './ready-bar.module.css';
 import { SignInAgain } from './size-table';
+import { LinkPending } from '../../../components/admin/frame/waiting';
 
 export const UNDO_MS = 10_000;
 /** After one of these, Undo cannot work however often it is pressed. */
@@ -84,7 +85,7 @@ export function UndoToast({
               Undo
             </button>
           ) : null}
-          {told.href ? <ProductLink href={told.href}>Open</ProductLink> : null}
+          {told.href ? <ProductLink href={told.href}>Open<LinkPending /></ProductLink> : null}
           {told.signIn ? <SignInAgain /> : null}
           <button type="button" aria-label="Close this message" onClick={onClose}>
             ×

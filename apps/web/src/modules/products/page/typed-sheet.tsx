@@ -6,9 +6,9 @@ import styles from './page.module.css';
 type Typed = ReturnType<Drafts['count']>;
 
 export function typedTitle({ rows, prices, photos, words }: Omit<Typed, 'any'>): string {
-  const mixed = words > 0 || (photos > 0 && rows + prices > 0);
+  const mixed = words > 0 || (photos > 0 && rows + prices > 0) || (rows > 0 && prices > 0);
   const thing = mixed ? 'Change' : photos ? 'Photo' : rows ? 'Row' : 'Price';
-  const count = mixed ? photos + words + (rows || prices) : photos || rows || prices;
+  const count = mixed ? photos + words + rows + prices : photos || rows || prices;
   return count <= 1 ? `${thing} not saved` : `${count} ${thing.toLowerCase()}s not saved`;
 }
 

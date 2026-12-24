@@ -130,6 +130,14 @@ export const typedForCounted = (draft: RowDraft, product: PageProduct): boolean 
   product.tracking === 'piece' &&
   (draft.quantity.trim() !== draft.base.quantity || draft.weight.trim() !== draft.base.weight || !samePrice(draft.price, draft.base.price));
 
+/**
+ * Typing no Save of this person can send any more: it is listed under "Not saved" (leftovers.tsx).
+ * That is the case above, and a new size ticked before the product was closed to them, as to a
+ * Catalog Editor once it is live.
+ */
+export const cannotBeSent = (draft: RowDraft, row: TableRow | undefined, product: PageProduct, editable: boolean): boolean =>
+  typedForCounted(draft, product) || (!editable && row?.saved === null && draft.ticked);
+
 export interface Takes {
   weights: boolean;
   quantities: boolean;

@@ -8,6 +8,7 @@ import type { FormState } from '../form-state';
 import { useAdminAction } from '../use-admin-action';
 import { useHydrated } from '../use-hydrated';
 import guide from './guide.module.css';
+import { LinkPending } from '../frame/waiting';
 
 /** Brings the guide back to Today, from the Help page. */
 export function ShowGuide({ show }: { show: () => Promise<FormState> }) {
@@ -39,7 +40,7 @@ export function ShowGuide({ show }: { show: () => Promise<FormState> }) {
       </p>
       {success ? (
         <p className={styles.links}>
-          <Link href="/admin">Go to Today</Link>
+          <Link href="/admin">Go to Today<LinkPending /></Link>
         </p>
       ) : null}
       {!pending && state.status === 'error' ? (

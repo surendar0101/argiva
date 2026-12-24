@@ -111,11 +111,12 @@ export async function signOut(page: Page) {
 
 /**
  * The accessibility violations on the screen now shown. The phone's bottom bar stays over whatever
- * is scrolled under it, so a control half beneath it reads as too small a target: the bar is set
- * after the page, where it ends up anyway, while the screen is measured.
+ * is scrolled under it, so a control half beneath it reads as too small a target: it, and the
+ * product page's Ready bar above it, are set after the page, where they end up anyway, while the
+ * screen is measured.
  */
 export async function violationsOn(page: Page) {
-  const unpinned = await page.addStyleTag({ content: '[data-frame="bar"] { position: static !important; }' });
+  const unpinned = await page.addStyleTag({ content: '[data-frame="bar"], #section-publish { position: static !important; }' });
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   await unpinned.evaluate((style) => (style as Element).remove());
   return violations;

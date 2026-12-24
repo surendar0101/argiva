@@ -4,7 +4,7 @@
  */
 import { ProductLink, useProductRouter } from '../nav';
 import { can, type PublishItem } from '@argiva/domain';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { LinkPending } from '../../../components/admin/frame/waiting';
 import { newToken } from '../../../lib/new-token';
 import { formatRupees } from '../../../lib/rupees';
@@ -15,8 +15,10 @@ import { PreviewButton } from '../preview/preview-button';
 import { useSavePage, useSaves } from '../saves/use-field';
 import { useDrafts } from './drafts';
 import { filled } from './jump-strip';
+import { MainButton } from './main-button';
 import { FIELD_OF, jumpTo, targetId } from './missing';
 import type { PageProduct } from './page-product';
+import { sendingPhotos } from './photo-changes';
 import styles from './page.module.css';
 import { markToSend, notShown } from './prices-seen';
 import { ACTION_WAIT_MS, useProductActions, type ActionDone, type RunOptions } from './product-actions';
@@ -26,6 +28,7 @@ import { sectionId } from './section';
 import { TypedSheet } from './typed-sheet';
 import { OVER, UndoToast, type Told } from './undo-toast';
 
+const OFFLINE = 'Needs a connection';
 /** Set while a copy is being made, so that the copy's page can say its code. */
 export const COPIED = 'argiva.admin.copied';
 const forgetCopy = () => window.sessionStorage.removeItem(COPIED);
@@ -76,7 +79,8 @@ function MissingWords({ product, role }: { product: PageProduct; role: string })
   if (!mayPrice && items.length === 1 && items[0] === 'priced_stock') {
     return <p>Ready for a price. The Owner or a Manager sets it.</p>;
   }
-  const link = (item: PublishItem) => (
+  /** The comma is inside the link's box, which is at least 44px wide: outside it, a short word stands apart. */
+  const link = (item: PublishItem, comma: string) => (
     <a
       href={`#${targetId(item)}`}
       className={own.missing}
@@ -86,7 +90,8 @@ function MissingWords({ product, role }: { product: PageProduct; role: string })
         jumpTo(item);
       }}
     >
-      {MISSING[item]}
+      <span className={own.word}>{MISSING[item]}</span>
+      {comma ? <span aria-hidden="true">{comma}</span> : null}
     </a>
   );
   return (
@@ -94,18 +99,21 @@ function MissingWords({ product, role }: { product: PageProduct; role: string })
       {items.length ? (
         <p className={own.list}>
           Missing:{' '}
-          {items.map((item, at) => (
-            <span key={item}>
-              {item === 'priced_stock' && !mayPrice ? MISSING[item] : link(item)}
-              {at < items.length - 1 ? ', ' : ''}
-            </span>
-          ))}
+          {items.map((item, at) => {
+            const comma = at < items.length - 1 ? ',' : '';
+            return (
+              <Fragment key={item}>
+                {item === 'priced_stock' && !mayPrice ? `${MISSING[item]}${comma}` : link(item, comma)}
+                {comma ? ' ' : ''}
+              </Fragment>
+            );
+          })}
         </p>
       ) : null}
       {approval ? (
         <p>
           {role === 'owner' ? 'A price is waiting for your approval.' : 'Waiting for the Owner to approve the price.'}{' '}
-          <ProductLink href="/admin" className={own.missing}>
+          <ProductLink href="/admin" className={`${own.missing} ${own.word}`}>
             Sent for approval
             <LinkPending />
           </ProductLink>
@@ -186,6 +194,11 @@ export function ReadyBar({ desk, product, above }: { desk: ProductDesk; product:
    * themselves (prices-seen.ts). The page is waited for until it shows their own.
    */
   async function publish() {
+    // Each photo saved raises the version, so a publish now would be refused as out of date.
+    if (sendingPhotos(drafts.all())) {
+      setSaid({ words: 'A photo is still uploading, so nothing was published. Try again when it has finished.' });
+      return focusTitle();
+    }
     const own = drafts.ownPrices;
     if (notShown(shown.current, own).length) {
       setSaving(true);
@@ -368,7 +381,8 @@ export function ReadyBar({ desk, product, above }: { desk: ProductDesk; product:
         ))}
         {saving && !(publishable && manage) ? <p role="status">Saving…</p> : null}
         {product.state === 'draft' && !ready ? <MissingWords product={product} role={desk.role} /> : null}
-        {page.offline && manage ? <p>Needs a connection</p> : null}
+        {/* Beside Publish where that is shown. */}
+        {page.offline && manage && !publishable ? <p>{OFFLINE}</p> : null}
         {said && !copying ? (
           <p role="alert" className={styles.problem}>
             {said.words}{' '}
@@ -382,13 +396,12 @@ export function ReadyBar({ desk, product, above }: { desk: ProductDesk; product:
       </div>
       <div className={own.buttons}>
         <span className={own.preview} inert={saving}>
-          <PreviewButton href={desk.previewHref(product.id)} inBar />
+          <PreviewButton href={desk.previewHref(product.id)} />
         </span>
         {publishable && manage ? (
-          // Not `disabled` while busy: that would drop the focus.
-          <button type="button" className={styles.primary} disabled={off} aria-disabled={working || undefined} onClick={() => start('publish')}>
+          <MainButton why={page.offline ? OFFLINE : null} blocked={page.gone !== null} busy={working} onPress={() => start('publish')}>
             {saving ? 'Saving…' : busy === 'publish' ? 'Publishing…' : 'Publish'}
-          </button>
+          </MainButton>
         ) : null}
         {archived && manage ? (
           <button type="button" className={styles.button} disabled={off} aria-disabled={working || undefined} onClick={() => !working && void restore()}>

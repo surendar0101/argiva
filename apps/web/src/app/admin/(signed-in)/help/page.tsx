@@ -11,6 +11,7 @@ import { openAdminPage } from '../../../../server/admin/open-admin';
 import { showGuideAction } from '../../guide/actions';
 import { helpExamples } from './examples';
 import help from './help.module.css';
+import { LinkPending } from '../../../../components/admin/frame/waiting';
 
 export const metadata = { title: 'Help' };
 
@@ -28,20 +29,20 @@ export default async function HelpPage() {
       <PageHeader title="Help" />
       <div className={help.help}>
         <p>
-          The examples use made-up numbers. Try your own in <Link href="/admin/playground">Practice</Link>, which
+          The examples use made-up numbers. Try your own in <Link href="/admin/playground">Practice<LinkPending /></Link>, which
           changes nothing real.
         </p>
         <p>
-          Products, sizes, stock and prices can be entered now, starting on <Link href="/admin/products">Products</Link>. The
+          Products, sizes, stock and prices can be entered now, starting on <Link href="/admin/products">Products<LinkPending /></Link>. The
           Owner and Managers set prices; a Manager’s price waits for the Owner. Shoppers see a product once it is published.
         </p>
         <p>
-          Each product can have up to {MAX_PHOTOS} photos of its own, and up to {MAX_PHOTOS} for each piece, added on step 2. They stay private to staff
-          while the product is a draft; once it is published, shoppers see them. Only the Owner and Managers can publish a product (step 5), once nothing is
+          Each product can have up to {MAX_PHOTOS} photos of its own, and up to {MAX_PHOTOS} for each piece, added under Photos on the product’s page or in Quick add. They stay private to staff
+          while the product is a draft; once it is published, shoppers see them. Only the Owner and Managers can publish a product, with the bar at the foot of its page, once nothing is
           missing, and unpublish it again.
         </p>
         <p>
-          To practise first, open <Link href="/admin/playground?tab=products">the Products tab of Practice</Link>. It
+          To practise first, open <Link href="/admin/playground?tab=products">the Products tab of Practice<LinkPending /></Link>. It
           follows the same rules and changes nothing real. What you practise stays on this device only and is cleared when you
           sign out. Photos you add in practice are shown from your device only: they are never uploaded and are gone when you leave the page. One difference: practice does not ask for or check a GST number, while the real Settings screen needs one before GST can be switched on.
         </p>
@@ -97,7 +98,7 @@ export default async function HelpPage() {
             Managers can change its details or photos; an Editor can still restock.
           </li>
           <li>
-            The Owner and Managers publish a product when nothing is missing from the checklist on step 5: a name, a code, a
+            The Owner and Managers publish a product when the bar at the foot of its page shows nothing missing: a name, a code, a
             category, a product photo, the silver details, a description, care instructions, and a priced size or an available
             piece.
           </li>
@@ -204,7 +205,7 @@ export default async function HelpPage() {
             (a Manager can ask for a rate change, which the Owner approves).
           </li>
           <li>
-            <strong>Review.</strong> Open <Link href="/admin/prices">Prices</Link>. It lists the saved prices that no longer match, with the
+            <strong>Review.</strong> Open <Link href="/admin/prices">Prices<LinkPending /></Link>. It lists the saved prices that no longer match, with the
             price now, the new price and the difference. A calculated price is ticked. A typed price is left unticked, and shows a choice:{' '}
             <em>Keep my price</em> (your typed price, worked out again with today’s settings) or <em>Use calculated price</em>. The filters
             never change a tick.
@@ -219,7 +220,7 @@ export default async function HelpPage() {
 
         <h2>Changing many prices at once</h2>
         <p>
-          On <Link href="/admin/prices?tab=many">Prices, Change many</Link>, tick piece-rate prices and raise or lower them by an amount in
+          On <Link href="/admin/prices?tab=many">Prices, Change many<LinkPending /></Link>, tick piece-rate prices and raise or lower them by an amount in
           rupees or a percentage, or type a new price into a row. A percentage follows your rounding rule; a typed price is used exactly as
           typed. With GST on, the changes and typed prices are before GST. The new price, as the customer pays it, shows before anything is
           published.
@@ -237,17 +238,17 @@ export default async function HelpPage() {
           </li>
           <li>Each item has one offer. Saving a new one replaces it. A piece’s offer beats its size’s, and a size’s beats the whole product’s.</li>
           <li>The Owner’s offers apply at once. A Manager’s are sent to the Owner to approve. A Catalog Editor can only look.</li>
-          <li>Offers are set on the Price step of a product. Shoppers see an offer while it runs, with the normal price struck through.</li>
+          <li>Offers are set under Offers and charges, in More details on a product’s page. Shoppers see an offer while it runs, with the normal price struck through.</li>
         </ul>
 
         <h2>History</h2>
         <p>
-          <Link href="/admin/history">History</Link> lists changes to rates, prices, offers and approvals: what changed, who did it and
+          <Link href="/admin/history">History<LinkPending /></Link> lists changes to rates, prices, offers and approvals: what changed, who did it and
           when, in India time. The Owner and Managers can open it.
         </p>
         <p>
           You can practise all of this first on{' '}
-          <Link href="/admin/playground?tab=products&view=prices">Prices in Practice</Link>. It uses made-up products, and nothing
+          <Link href="/admin/playground?tab=products&view=prices">Prices in Practice<LinkPending /></Link>. It uses made-up products, and nothing
           real changes.
         </p>
 

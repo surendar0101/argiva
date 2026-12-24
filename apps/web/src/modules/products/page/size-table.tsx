@@ -12,6 +12,7 @@ import type { SaveStockTableInput, StockTableRow } from '../../../server/admin/s
 import type { ProductDesk } from '../desk';
 import { useSavePage, useSaves } from '../saves/use-field';
 import { useDrafts } from './drafts';
+import { MainButton } from './main-button';
 import type { PageProduct } from './page-product';
 import styles from './page.module.css';
 import { priceNow, Waiting } from './price-words';
@@ -26,7 +27,7 @@ import {
   sentRow,
   settled,
   tableRows,
-  typedForCounted,
+  cannotBeSent,
   untouched,
   weightDiffers,
   type RowDraft,
@@ -96,7 +97,7 @@ export function SizeTable({
   const draftOf = (row: TableRow): RowDraft | null => {
     const draft = all.get(draftKey(row))?.data as RowDraft | undefined;
     // What can no longer be saved here is listed under "Not saved" instead (leftovers.tsx).
-    return draft && !typedForCounted(draft, product) ? settled(draft, row) : null;
+    return draft && !cannotBeSent(draft, row, product, editable) ? settled(draft, row) : null;
   };
   const priceKept = (row: TableRow) => row.saved !== null && row.saved.priced && !mayClearPrice(desk.role);
   /** Why this person cannot change the row's weight, or null. */
@@ -104,13 +105,14 @@ export function SizeTable({
   const changed = rows.filter((row) => draftOf(row));
   const prices = takes.prices ? changed.filter((row) => priceChanged(draftOf(row)!)).length : 0;
 
+  /** Counted once: as a price where the price is all that was typed, else as a row. */
+  const counts = (next: RowDraft) => {
+    const price =
+      takes.prices && priceChanged(next) && next.ticked === next.base.ticked && next.quantity === next.base.quantity && next.weight === next.base.weight;
+    return price ? { rows: 0, prices: 1 } : { rows: 1, prices: 0 };
+  };
   const keep = (row: TableRow, next: RowDraft | null) =>
-    drafts.set(
-      draftKey(row),
-      next && !untouched(next) && !alreadySaved(next, row)
-        ? { rows: 1, prices: takes.prices && priceChanged(next) ? 1 : 0, data: next }
-        : null,
-    );
+    drafts.set(draftKey(row), next && !untouched(next) && !alreadySaved(next, row) ? { ...counts(next), data: next } : null);
   function edit(row: TableRow, patch: Partial<RowValues>) {
     const base = savedBase(row);
     keep(row, { ...(draftOf(row) ?? { ...base, base }), ...(unlisted ? { ticked: true } : {}), ...patch });
@@ -125,7 +127,7 @@ export function SizeTable({
       const kept = drafts.all().get(draftKey(row));
       if (!kept) continue;
       let draft = settled(kept.data as RowDraft, row);
-      if (typedForCounted(draft, product)) continue;
+      if (cannotBeSent(draft, row, product, editable)) continue;
       // A weight typed before its box was locked can never be sent: the saved one takes its place.
       const why = takes.weights && !archived ? weightLock(row) : null;
       if (why && draft.weight.trim() !== draft.base.weight) {
@@ -147,7 +149,7 @@ export function SizeTable({
     const left = () =>
       rows.some((row) => {
         const kept = drafts.all().get(draftKey(row));
-        return kept !== undefined && !typedForCounted(kept.data as RowDraft, product);
+        return kept !== undefined && !cannotBeSent(kept.data as RowDraft, row, product, editable);
       });
     if (!left()) return true;
     if (busy || page.offline) return false;
@@ -155,7 +157,7 @@ export function SizeTable({
     const sending: { row: TableRow; draft: unknown; sent: StockTableRow }[] = [];
     for (const row of rows) {
       const stored = drafts.all().get(draftKey(row))?.data as RowDraft | undefined;
-      if (!stored || typedForCounted(stored, product)) continue;
+      if (!stored || cannotBeSent(stored, row, product, editable)) continue;
       const draft = settled(stored, row);
       if (movedOn(draft, row)) continue;
       const answer = sentRow(row, draft, takes);
@@ -301,7 +303,7 @@ export function SizeTable({
             const hasStock = saved !== null && (count ? saved.quantity > 0 : product.pieces.some((piece) => piece.sizeId === saved.id));
             const locked = hasStock ? 'Has stock' : priceKept(row) ? 'Has a price' : null;
             const stored = all.get(draftKey(row))?.data as RowDraft | undefined;
-            const gone = stored !== undefined && typedForCounted(stored, product);
+            const gone = stored !== undefined && cannotBeSent(stored, row, product, editable);
             const entering = values.ticked || (unlisted && !saved);
             const problem = draft && movedOn(draft, row) ? undefined : problems[row.key];
             const described = problem ? `${row.key}-problem` : undefined;
@@ -448,17 +450,9 @@ export function SizeTable({
       {(editable || stock) && !archived ? (
         <div className={styles.tableFoot} data-changed={changed.length ? true : undefined}>
           {changed.length ? <span>{counted(changed.length, 'row')} changed</span> : null}
-          <button
-            type="button"
-            className={styles.primary}
-            aria-disabled={!changed.length || why !== null || busy || !page.ready ? true : undefined}
-            onClick={() => {
-              if (changed.length && !why && !busy && page.ready) void save();
-            }}
-          >
+          <MainButton why={why} busy={busy} blocked={!changed.length || !page.ready} onPress={() => void save()}>
             {label}
-          </button>
-          {why ? <span className={styles.hint}>{why}</span> : null}
+          </MainButton>
           {busy ? <span className={styles.hint}>Saving…</span> : null}
         </div>
       ) : null}

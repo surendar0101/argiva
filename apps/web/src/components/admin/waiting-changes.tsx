@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { deviceDatabase, KEPT_REMOVED_EVENT, listKept, noteSignedIn, type KeptRow } from '../../lib/kept-database';
 import styles from './admin.module.css';
+import { LinkPending } from './frame/waiting';
 
 const READ_AGAIN_MS = 5000;
 
@@ -45,7 +46,7 @@ export function WaitingChanges({ person }: { person: string }) {
     <p className={styles.hint}>
       {count} {count === 1 ? 'change is' : 'changes are'} waiting.{' '}
       <Link href={`/admin/products/${first.productId}`} prefetch={false}>
-        Open {first.productName ?? 'the product'}
+        Open {first.productName ?? 'the product'}<LinkPending />
       </Link>
     </p>
   );
