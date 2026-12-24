@@ -51,7 +51,11 @@ export interface PreviewPage {
   missing: PublishItem[];
   /** Why publishing would refuse it besides `missing`, in the order publishing asks. */
   blockers: GoLiveBlocker[];
-  /** A price or offer is waiting for the Owner. Always false for a role that may not see prices. */
+  /**
+   * A waiting price or offer that approval would accept and that could change this page. When every
+   * request is out of date this is false while Approvals still lists them, so never read it as
+   * "nothing is waiting". Always false for a role that may not see prices.
+   */
   hasWaiting: boolean;
   /** Sample photos were left out, as the live shop leaves them out. */
   samplesLeftOut: boolean;
@@ -123,7 +127,8 @@ const open = (piece: PieceRow) => piece.state === 'waiting_price' || piece.state
 /**
  * The rows as they would be once every waiting price and offer of this product were approved, oldest
  * first. Each request is put to approval's own test against the rows as the ones before it leave
- * them, and one that approval would refuse is left out.
+ * them, and one that approval would refuse is left out. Waiting silver rate and charge requests are
+ * not simulated.
  */
 async function withWaiting(db: Database, rows: Rows, today: string) {
   const product = rows.listed.product;

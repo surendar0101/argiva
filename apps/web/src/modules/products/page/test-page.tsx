@@ -58,6 +58,7 @@ export function setup({ role = 'owner', over = {}, piece, kept, suggested }: Giv
       locks: undefined,
     }),
     saveField: server.send,
+    previewHref: (id) => `/preview-of/${id}`,
     saveSetup,
     saveTable,
     mayStillSave,

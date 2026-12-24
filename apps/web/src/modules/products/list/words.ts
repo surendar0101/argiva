@@ -26,7 +26,7 @@ export function changedWhen(changedAt: Date, now: Date): string {
 export const money = ({ fromPaise, toPaise }: { fromPaise: number; toPaise: number }): string =>
   fromPaise === toPaise ? formatRupees(fromPaise) : `${formatRupees(fromPaise)} to ${formatRupees(toPaise)}`;
 
-const MISSING: Record<PublishItem, string> = {
+export const MISSING: Record<PublishItem, string> = {
   name: 'name',
   code: 'code',
   category: 'category',

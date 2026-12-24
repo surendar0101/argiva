@@ -1,0 +1,196 @@
+/* A preview's band and frame, and the Preview button. Round 6 sections 3.1 and 3.5; --admin-* tokens only. */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  margin: 0;
+  background: var(--admin-bg);
+  color: var(--admin-ink);
+}
+
+.band {
+  flex: none;
+  padding: 8px 12px 4px;
+  border-bottom: 2px solid var(--admin-ink);
+  background: var(--admin-surface);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.screen .message {
+  min-width: 0;
+  margin: 0;
+  font-weight: 600;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.choice {
+  display: flex;
+}
+
+.choice button,
+.toggle {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--admin-hair);
+  background: var(--admin-surface);
+  color: var(--admin-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.choice button + button {
+  border-left: 0;
+}
+
+.choice button[aria-pressed='true'],
+.toggle[aria-pressed='true'] {
+  border-color: var(--admin-btn-primary-bg);
+  background: var(--admin-btn-primary-bg);
+  color: var(--admin-btn-primary-fg);
+}
+
+.choice button:disabled,
+.toggle:disabled {
+  background: var(--admin-btn-disabled-bg);
+  color: var(--admin-btn-disabled-fg);
+  cursor: not-allowed;
+}
+
+.choice button[aria-pressed='true']:disabled {
+  border-color: var(--admin-ink);
+  font-weight: 700;
+}
+
+/* A phone is already a phone. */
+.choice.sizes {
+  display: none;
+}
+
+.status {
+  color: var(--admin-ink-soft);
+  font-size: 0.875rem;
+}
+
+.status:not(:empty) {
+  padding-block: 2px;
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-height: 0;
+}
+
+.frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  background: var(--admin-bg);
+}
+
+.loading span {
+  flex: none;
+  height: 48px;
+  background: var(--admin-hair);
+}
+
+.loading span:nth-child(2) {
+  height: 40%;
+}
+
+.cleared {
+  padding: 24px 16px;
+}
+
+.cleared a {
+  color: var(--admin-ink);
+  font-weight: 600;
+}
+
+/* The Preview button. On a phone it belongs to the Ready bar. */
+.preview {
+  position: relative;
+  display: none;
+  flex: none;
+}
+
+.preview .why {
+  margin: 0;
+  color: var(--admin-ink-soft);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.preview .said {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  width: max-content;
+  max-width: 24rem;
+  margin: 0;
+  padding: 4px 12px;
+  border: 1px solid var(--admin-ink);
+  background: var(--admin-surface);
+}
+
+.said a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--admin-ink);
+  font-weight: 600;
+}
+
+@media (min-width: 48rem) {
+  .choice.sizes {
+    display: flex;
+  }
+
+  .frame[data-size='phone'] {
+    width: 390px;
+    border-inline: 1px solid var(--admin-hair);
+  }
+
+  .preview {
+    display: block;
+  }
+}

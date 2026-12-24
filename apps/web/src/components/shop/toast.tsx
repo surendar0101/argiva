@@ -13,15 +13,23 @@ interface ToastValue {
 const ToastContext = createContext<ToastValue | undefined>(undefined);
 
 /** Short messages ("Added to your bag"). The status region is always on the page, so readers hear changes. */
-export function ToastProvider({ children }: { children: ReactNode }) {
+export function ToastProvider({
+  children,
+  onSay,
+}: {
+  children: ReactNode;
+  /** True when the message was shown somewhere else, as a preview's frame hands it to its band. */
+  onSay?: (message: string) => boolean;
+}) {
   const [message, setMessage] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const say = useCallback((next: string) => {
+    if (onSay?.(next)) return;
     clearTimeout(timer.current);
     setMessage(next);
     timer.current = setTimeout(() => setMessage(''), SHOW_MS);
-  }, []);
+  }, [onSay]);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 

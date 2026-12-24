@@ -3,7 +3,7 @@
  * like the shop's page, send nobody anywhere, and look the same whatever the admin's mode.
  */
 import type { Page } from '@playwright/test';
-import { expect, signIn, test } from './admin-fixtures';
+import { accessible, expect, forgetCodeTries, signIn, test } from './admin-fixtures';
 import { watchForFaults } from './page-health';
 import { addSeedSizes, seedProduct } from './product-seed';
 import { addOwnPerson, type TestDatabase } from './test-people';
@@ -18,7 +18,7 @@ async function preview(page: Page, db: TestDatabase) {
   await addSeedSizes(db, seeded, ['12', '14']);
   await signIn(page, owner);
   const band = `/admin/preview/products/${seeded.product.id}`;
-  return { seeded, band, frameAddress: `${band}/frame` };
+  return { seeded, owner, band, frameAddress: `${band}/frame` };
 }
 
 const inFrame = (page: Page) => page.frameLocator('iframe[title="The shop page in this preview"]');
@@ -72,7 +72,8 @@ test('the shop page works in its frame, shows its photos, and no link opens anyt
   for (const link of ['#ask', 'nav[aria-label="Breadcrumb"] a', 'footer a[target="_blank"]', 'header a']) {
     if (link.startsWith('footer') && (await frame.locator(link).count()) === 0) continue;
     await tap(page, frameAddress, link);
-    await expect(frame.getByRole('status')).toHaveText('Links are off in a preview.');
+    // Said on the band, not as a shop message.
+    await expect(page.getByRole('status')).toHaveText('Links are off in a preview.');
   }
   await page.waitForTimeout(500);
   expect(opened).toEqual([]);
@@ -123,6 +124,8 @@ test('the frame opened as a page of its own goes to the band page, even in a bro
   await expect(page).toHaveURL(new RegExp(`${band}$`));
   await expect(page.locator('iframe')).toBeVisible();
   expect(unsaid).toBeGreaterThan(0);
+  // The frame on the band page may still be on its way through the route.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('the shop page in the frame looks in the admin’s dark mode as it does in light', async ({ page, db }, info) => {
@@ -147,11 +150,77 @@ test('the shop page in the frame looks in the admin’s dark mode as it does in 
     });
     await page.mouse.move(0, 0);
     // The whole of the frame, so that the size picker is in the picture, without the band page's own border, at the top so that none of the band page shows at an edge.
-    await page.locator('iframe').evaluate((element: HTMLIFrameElement) => Object.assign(element.style, { height: '1900px', border: '0', position: 'absolute', top: '0', left: '0', zIndex: '99' }));
+    await page.locator('iframe').evaluate((element: HTMLIFrameElement) => {
+      // Its holder is no longer what it is placed against, so that it starts on a whole pixel at the top.
+      element.parentElement!.style.position = 'static';
+      Object.assign(element.style, { height: '1900px', border: '0', position: 'absolute', top: '0', left: '0', zIndex: '99' });
+    });
     await page.waitForTimeout(500);
     return page.locator('iframe').screenshot({ animations: 'disabled', ...(SHOTS ? { path: `${SHOTS}/preview-${info.project.name}-${mode}.png` } : {}) });
   };
   const light = await shot('light');
   const dark = await shot('dark');
   expect(dark.equals(light)).toBe(true);
+});
+
+test('Preview on the product page opens a draft in one tap, changes view, and closing comes back to the button', async ({ page, db }, info) => {
+  test.skip(info.project.name !== 'desktop', 'On a phone the button belongs to the Ready bar, which is not built yet.');
+  test.slow();
+  const { seeded, band } = await preview(page, db);
+  await page.goto(`/admin/products/${seeded.product.id}`, { waitUntil: 'networkidle' });
+  const button = page.getByRole('button', { name: 'Preview', exact: true });
+  const name = page.getByLabel('Name', { exact: true }).and(page.locator('input, textarea'));
+  await expect(name).toBeEnabled();
+  // Typed and tapped at once: the preview waits for the save and shows the saved words.
+  await name.fill('Renamed just now');
+  const [tab] = await Promise.all([page.waitForEvent('popup'), button.click()]);
+  await expect(tab).toHaveURL(new RegExp(`${band}$`));
+  const faults = watchForFaults(tab);
+  await expect(inFrame(tab).getByRole('heading', { level: 1 })).toHaveText('Renamed just now');
+  await expect(tab.getByText('Preview. Customers cannot see this yet.', { exact: false })).toBeVisible();
+
+  await expect(tab.getByRole('button', { name: 'Computer' })).toHaveAttribute('aria-pressed', 'true');
+  await tab.getByRole('button', { name: 'Phone' }).click();
+  expect((await tab.locator('iframe').boundingBox())!.width).toBe(390);
+  // By keyboard.
+  await tab.getByRole('button', { name: 'In a list' }).press('Enter');
+  await expect(inFrame(tab).getByRole('heading', { level: 2, name: 'Renamed just now' })).toBeVisible();
+  await inFrame(tab).getByRole('listitem').filter({ hasText: 'Renamed just now' }).getByRole('link').first().click();
+  await expect(tab.getByRole('status')).toHaveText('Links are off in a preview.');
+  await accessible(tab);
+  // Changing the view loads the frame afresh, which drops pictures still on their way.
+  expect(faults.filter((fault) => !/photo-files.*ERR_ABORTED/.test(fault))).toEqual([]);
+
+  // Again: the same tab.
+  await button.click();
+  await expect(tab).toHaveURL(new RegExp(`${band}$`));
+  expect(page.context().pages()).toHaveLength(2);
+
+  const closed = tab.waitForEvent('close');
+  // The key closes the page it was pressed on, so the press itself may report that.
+  await tab.getByRole('button', { name: 'Close preview' }).press('Enter').catch(() => {});
+  await closed;
+  await page.bringToFront();
+  await expect(button).toBeFocused();
+});
+
+test('a sign-in that ended inside a preview is said, and signing in brings the preview back', async ({ page, db }) => {
+  test.slow();
+  const { band, owner } = await preview(page, db);
+  await page.goto(band, { waitUntil: 'networkidle' });
+  await expect(inFrame(page).locator('[inert]')).toHaveCount(0);
+  await accessible(page);
+  await page.context().clearCookies();
+  await page.getByRole('button', { name: 'In a list' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'You are signed out.' })).toBeVisible();
+  await expect(page.locator('iframe')).toHaveCount(0);
+
+  const other = await page.context().newPage();
+  await forgetCodeTries(db, owner.id);
+  await signIn(other, owner);
+  await other.close();
+  await page.bringToFront();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(inFrame(page).getByRole('heading', { level: 2 }).first()).toBeVisible();
+  expect(page.url()).toContain(band);
 });

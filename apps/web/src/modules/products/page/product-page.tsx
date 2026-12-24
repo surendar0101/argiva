@@ -13,6 +13,7 @@ import { countsUnsaved } from '../../../lib/unsaved-changes';
 import type { ProductDesk } from '../desk';
 import { BackToProducts } from '../list/back-link';
 import list from '../list/list.module.css';
+import { PreviewButton } from '../preview/preview-button';
 import { createSaveEngine, type Elsewhere, type FieldName, type PageSnapshot } from '../saves/engine';
 import { SaveStatus } from '../saves/save-status';
 import { SaveProvider, useField, useSavePage, useSaves } from '../saves/use-field';
@@ -196,6 +197,7 @@ function Header({ desk, product, page }: { desk: ProductDesk; product: PageProdu
               {product.state === 'published' ? 'LIVE' : 'DRAFT'}
             </span>
           )}
+          <PreviewButton href={desk.previewHref(product.id)} />
         </div>
         <div className={styles.meta}>
           <span className={styles.code}>{code}</span>

@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import FrameError from './frame/error';
+import FrameNotFound from './frame/not-found';
 import FramePage, { metadata as frameMetadata } from './frame/page';
 import BandPage, { metadata as bandMetadata } from './page';
 
@@ -33,7 +35,17 @@ const props = (waiting?: string) => ({ params: Promise.resolve({ id: 'abc' }), s
 
 beforeEach(() => {
   open.mockReset().mockResolvedValue({ allowed: true, viewer });
-  read.mockReset().mockResolvedValue({ ok: true, product: { name: 'Kada' }, related: [] });
+  read.mockReset().mockResolvedValue({
+    ok: true,
+    product: { name: 'Kada', category: { name: 'Anklets' } },
+    related: [],
+    state: 'draft',
+    customersSee: false,
+    missing: [],
+    blockers: [],
+    hasWaiting: true,
+    samplesLeftOut: false,
+  });
   view.mockReset();
 });
 afterEach(cleanup);
@@ -63,7 +75,7 @@ describe.each([
   it('refuses a role without it', async () => {
     open.mockResolvedValue({ allowed: false, viewer: null });
     render(await Page(props()));
-    expect(screen.getByText('You cannot open this page')).toBeTruthy();
+    expect(screen.getByText(Page === BandPage ? 'You cannot open this page' : 'You do not have permission to do this.')).toBeTruthy();
     expect(read).not.toHaveBeenCalled();
   });
 
@@ -93,7 +105,7 @@ describe('the inner frame', () => {
   it('draws the real shop header and product page inside the preview provider, with no details for search engines', async () => {
     const { container } = render(await FramePage(props('1')));
     expect(read).toHaveBeenCalledWith(viewer, 'abc', { waiting: true });
-    expect(view).toHaveBeenCalledWith(expect.objectContaining({ product: { name: 'Kada' }, related: [], whatsappNumber: null }));
+    expect(view).toHaveBeenCalledWith(expect.objectContaining({ product: expect.objectContaining({ name: 'Kada' }) as unknown, related: [], whatsappNumber: null }));
     expect(view.mock.calls[0]![0]).not.toHaveProperty('children');
     expect(container.querySelector('script[type="application/ld+json"]')).toBeNull();
     // The shop's own header, turned off by the provider around it.
@@ -104,5 +116,39 @@ describe('the inner frame', () => {
   it('passes a plain request on as one', async () => {
     render(await FramePage(props()));
     expect(read).toHaveBeenCalledWith(viewer, 'abc', { waiting: false });
+  });
+});
+
+// Inside the frame a link would open the admin there. The band page around it carries the way out.
+describe('the screens of the inner frame that are not the shop page', () => {
+  const plain = () => {
+    expect(screen.queryAllByRole('link')).toEqual([]);
+    expect(document.querySelector('a, [data-admin-mode]')).toBeNull();
+  };
+
+  it('are words alone for a refusal', async () => {
+    open.mockResolvedValue({ allowed: false, viewer });
+    render(await FramePage(props()));
+    expect(screen.getByRole('alert').textContent).toBe('You do not have permission to do this.');
+    plain();
+    cleanup();
+    open.mockResolvedValue({ allowed: true, viewer });
+    read.mockResolvedValue({ ok: false, reason: 'forbidden', message: 'Your role does not allow this.' });
+    render(await FramePage(props()));
+    expect(screen.getByRole('alert').textContent).toBe('Your role does not allow this.');
+    plain();
+  });
+
+  it('are words alone for a product that is not there, or a read that failed', () => {
+    render(<FrameNotFound />);
+    expect(screen.getByRole('alert').textContent).toBe('This product can’t be found.');
+    expect(screen.queryByRole('button')).toBeNull();
+    plain();
+    cleanup();
+    const retry = vi.fn();
+    render(<FrameError retry={retry} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(retry).toHaveBeenCalled();
+    plain();
   });
 });

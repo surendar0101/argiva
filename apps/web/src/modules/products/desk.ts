@@ -1,7 +1,7 @@
 /**
  * Everything a product screen may ask for. The real page fills it with the server (`realDesk`),
  * Practice with its own store, so that no screen is built twice. It holds what has a server side
- * today: clearing a price and `previewHref` join it when theirs exist.
+ * today: clearing a price joins it when its own exists.
  */
 import {
   addPiecesAction,
@@ -45,6 +45,8 @@ export interface ProductDesk {
   /** What the saving engine needs from around it; its `send` is `saveField`. */
   saves: () => Pick<SaveEngineOptions, 'person' | 'send' | 'store' | 'now' | 'wait' | 'token' | 'online' | 'identity' | 'locks'>;
   saveField: SaveEngineOptions['send'];
+  /** The address of a product's preview. Practice has one of its own, so it never opens the real shop's. */
+  previewHref: (productId: string) => string;
   /** "Are the pieces different?" and how the price is set: not fields, so they are not saved as typed. */
   saveSetup: (change: SetupChange) => Promise<SetupAnswer>;
   /** The one Save of the size table. It never redirects. */
@@ -76,6 +78,7 @@ export function realDesk(viewer: { id: string; role: Viewer['role'] }): ProductD
     person: viewer.id,
     saves: () => saves,
     saveField: saves.send,
+    previewHref: (productId) => `/admin/preview/products/${encodeURIComponent(productId)}`,
     saveSetup: (change) => saveSetupAction({ ...change, person: viewer.id }),
     saveTable: (input) => saveStockTableAction({ ...input, person: viewer.id }),
     // Asked through the field address, which is not a server action: an action that finds the sign-in

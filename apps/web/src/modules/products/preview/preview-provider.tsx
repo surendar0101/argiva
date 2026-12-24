@@ -1,8 +1,10 @@
 'use client';
 
-import { useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { PreviewCartProvider } from '../../../components/cart/preview-cart-provider';
 import { ToastProvider, useToast } from '../../../components/shop/toast';
+import { REFRESH, SAY } from './facts';
 
 const unchanging = () => () => {};
 
@@ -30,11 +32,36 @@ function ActionsOff({ children }: { children: ReactNode }) {
   );
 }
 
+/** Inside the band page's frame, what a tap did is said on the band, not as a shop message. */
+function toBand(message: string): boolean {
+  if (window.parent === window) return false;
+  window.parent.postMessage({ type: SAY, message }, window.location.origin);
+  return true;
+}
+
+/**
+ * Reads the page again when the band page asks. React keeps what the person chose (a size, an open
+ * fold), which loading the frame afresh would not.
+ */
+function RefreshWhenAsked() {
+  const router = useRouter();
+  useEffect(() => {
+    const asked = (event: MessageEvent) => {
+      if (window.parent === window || event.source !== window.parent || event.origin !== window.location.origin) return;
+      if ((event.data as { type?: unknown } | null)?.type === REFRESH) router.refresh();
+    };
+    window.addEventListener('message', asked);
+    return () => window.removeEventListener('message', asked);
+  }, [router]);
+  return null;
+}
+
 /** Around the shop's parts in a preview: an empty bag that stays empty, and links that go nowhere. */
 export function PreviewProvider({ children }: { children: ReactNode }) {
   return (
     <PreviewCartProvider>
-      <ToastProvider>
+      <ToastProvider onSay={toBand}>
+        <RefreshWhenAsked />
         <ActionsOff>{children}</ActionsOff>
       </ToastProvider>
     </PreviewCartProvider>

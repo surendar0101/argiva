@@ -5,6 +5,9 @@ import { useCart } from '../../../components/cart/cart-context';
 import { useAddToBag } from '../../../components/shop/use-add-to-bag';
 import { PreviewProvider } from './preview-provider';
 
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+
 const BAG = JSON.stringify([{ variantId: 'size:mine', productName: 'Mine', variantName: 'One size', pricePaise: 100, quantity: 2, imageUrl: '' }]);
 
 function Shop({ onSearch }: { onSearch: () => void }) {
@@ -72,5 +75,36 @@ describe('the preview provider', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     expect(onSearch).not.toHaveBeenCalled();
     expect(screen.getByRole('status').textContent).toBe('Links are off in a preview.');
+  });
+});
+
+describe('inside the band page’s frame', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('gives what was tapped to the band instead of showing a shop message', () => {
+    const post = vi.fn();
+    vi.stubGlobal('parent', { postMessage: post });
+    render(
+      <PreviewProvider>
+        <a href="/shop">Shop all</a>
+      </PreviewProvider>,
+    );
+    fireEvent.click(screen.getByRole('link'));
+    expect(post).toHaveBeenCalledWith({ type: 'argiva-preview-say', message: 'Links are off in a preview.' }, window.location.origin);
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('reads the page again when the band page asks, and only then', () => {
+    const above = { postMessage: vi.fn() };
+    vi.stubGlobal('parent', above);
+    router.refresh.mockClear();
+    render(<PreviewProvider>{null}</PreviewProvider>);
+    const send = (source: unknown, origin = window.location.origin) =>
+      window.dispatchEvent(new MessageEvent('message', { data: { type: 'argiva-preview-refresh' }, origin, source: source as Window }));
+    send(window);
+    send(above, 'https://elsewhere.test');
+    expect(router.refresh).not.toHaveBeenCalled();
+    send(above);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 });
