@@ -22,6 +22,8 @@
     "@argiva/pricing": "workspace:*",
     "@argiva/ui": "workspace:*",
     "@better-auth/utils": "0.5.1",
+    "@fontsource-variable/martian-mono": "^5.3.1",
+    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
     "aws4fetch": "1.0.20",
     "better-auth": "1.7.28",
     "drizzle-orm": "^0.45.4",

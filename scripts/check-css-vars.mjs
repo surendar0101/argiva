@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Fails when a stylesheet uses an --argiva-* variable that no stylesheet defines.
+// Fails when a stylesheet uses an --argiva-* or --admin-* variable that no stylesheet defines.
 // The browser silently drops such declarations, which leaves elements unstyled.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const USE = /var\(\s*(--argiva-[\w-]+)/g;
-const DEFINITION = /(--argiva-[\w-]+)\s*:/g;
+const USE = /var\(\s*(--(?:argiva|admin)-[\w-]+)/g;
+const DEFINITION = /(--(?:argiva|admin)-[\w-]+)\s*:/g;
 const TOKEN_CSS = 'packages/design-tokens/dist/css';
 
 export function findUndefinedVars(css, defined) {

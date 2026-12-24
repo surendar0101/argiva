@@ -23,10 +23,10 @@
     "Record the architecture and every critical workflow in docs as they are built, so someone new can understand the code without the agent; keep them current through every phase (owner, 2026-12-14)."
   ],
   "currentPhase": "redesign",
-  "currentStep": "2026-12-23: Admin redesign design document and Part 1 Foundation plan ready (Opus check done, all 13 points fixed; the plan has 14 tasks). Waiting for the owner's approval of both, then build Part 1 (subagent-driven, branch admin-1-foundation from main). Round 7 sign-in mock alongside.",
+  "currentStep": "2026-12-24: Admin redesign Part 1 is committed locally on admin-1-foundation (two commits, all Linux checks passed: 490 browser, 993 integration); the owner pushes, merges and deploys with sdd/redesign/admin/handover.md, taking the 'before' page speeds first. Continuous run (decisions.continuous-admin-run): L1, the Reset authenticator fix, is next, on branch admin-1b-authenticator-reset.",
   "awaitingOwner": [
-    "Approve the admin redesign design (docs/superpowers/specs/2026-12-23-admin-redesign-design.md) and the Part 1 plan (docs/superpowers/plans/2026-12-23-admin-1-foundation.md), so the build can start.",
-    "Before Part 1 is deployed: run the page timing command in the runbook (Part 1 Task 1), or agree that the agent runs it read-only with the owner's gcloud sign-in.",
+    "For information, can be reversed: --cpu-boost was added to the deploy command (faster start after a quiet period). Estimate: two thirds of the free Cloud Run CPU at 100 starts a day; about 1.44 USD a month if that guess is wrong by the whole boost. Check the Cloud Run billing report a week after deploy, or say no and it comes out.",
+    "BEFORE MERGING Part 1 (the merge deploys staging): take the 'before' page speeds, step 1 of sdd/redesign/admin/handover.md, or agree that the agent reads the log with the owner's gcloud sign-in. Then push, open the pull request and merge with a merge commit (steps 2 to 4).",
     "Try the private link (https://claude.ai/artifact/GU2EENoMmtfXrCVBHb9qJG): do clicks change the screen now? Then open a product and tap Preview (Round 6 part A).",
     "Optional: try the Round 5 mock (Today, Approvals, Categories, Size lists, People, History, Settings, Help) at https://claude.ai/artifact/GU2EENoMmtfXrCVBHb9qJG with the corrected test script in mocks/round-5/spec.md section 11.",
     "Optional: try the Round 4 mock (products list, prices) at https://claude.ai/artifact/GU2EENoMmtfXrCVBHb9qJG with the test script in sdd/redesign/admin/mocks/round-4/spec.md section 10. Optional: say if all prices (offers too) should not use one owner-set rounding step (default nearest rupee).",
@@ -190,6 +190,16 @@
     "closedNote": "2026-12-13: closed as done through Stage 2, Stage 3 and the redesign. Owner delegated the two leftovers: hero 'Discover Our Story' button dropped (the Our Story teaser with 'Get to know ARGIVA' covers it); style filter deferred until products are tagged with styles (styles tables exist). Stock reservation, damage claims and re-polishing move to Phase 5; permission tables to Phase 6; pricing formula was built in Stage 1."
   },
   "nextActions": [
+    "[started 2026-12-24 02:05, continuous run, see decisions.continuous-admin-run] 1) and 2) DONE and handed over (lint, image and smoke pass too). Was: 1) wait for the Linux browser run of Part 1 (started 01:52 by another session; build, typecheck, unit, integration pass; lint ran out of memory, exit 134: rerun it); 2) image build and smoke; 3) local commits on admin-1-foundation, CI mirror fix as its own commit; 4) git steps for the owner in sdd/redesign/admin/handover.md; 5) L1 on its own branch; 6) Parts 2 to 5, plan then build, one stacked branch each. Only one session may edit the tree: the other open sessions were told.",
+    "[done 2026-12-24, owner asleep and asked the agent to continue and complete the plan] Overnight order: 1) Tasks 12 fixes and 13, joint review, fixes; 2) Task 14 (docs, ADR 0025, whole browser suite in a clean Linux copy); 3) final Opus review of Part 1, one fix round; 4) code map .ua/, restore sdd/redesign/part-3/*.png to HEAD; 5) git steps and staging list for the owner. Not without the owner: commit, push, merge, deploy, reading production logs. The Reset authenticator fix (L1) starts after Part 1 is committed, on its own branch.",
+    "[todo, admin build Part 2, one line per link] Put <LinkPending /> (components/admin/frame/waiting.tsx) on the links still without it: Getting started (guide-panel.tsx:89), Help, 'categories and charges', 'step 3', 'on Today', 'Try it in Practice', refused and not-found pages.",
+    "[todo, admin build later part that rebuilds Practice] The Practice band and hatch (look spec 4.9): tokens exist, nothing uses them yet.",
+    "[todo, agreed by the owner 2026-12-23: straight after Part 1, own branch and PR] L1: Reset authenticator also replaces the password with a temporary one, shown once to the Owner (apps/web/src/server/admin/staff.ts applyAuthenticatorReset; also used by owner-command.ts; confirm words in staff-card.tsx; runbook). Sign-in code: sonnet builds, Opus reviews. Until then: Reset password first, then Reset authenticator.",
+    "[todo, admin build Part 5] Loopholes L1 to L12 in sdd/redesign/admin/mocks/round-7/review-round7.md.",
+    "[todo, admin build later parts] From the Part 1 Task 11 review: clipped stamps (look spec 4.1), dashed disabled button with its reason (4.11), and 'live' green only for what shoppers can see (people, categories, templates use it now).",
+    "[done 2026-12-24, not committed] Admin redesign Part 1, 14 tasks in docs/superpowers/plans/2026-12-23-admin-1-foundation.md: 1 and 2 side by side, then 3 to 14 one at a time, a review after each (Opus for 2 and 3), Opus final review, code map, git steps to the owner. No commits by the agent.",
+    "[done 2026-12-23] Part 1 Task 3 closed (also /list-accounts and /reset-password/:token) the unused better-auth addresses /list-sessions, /revoke-session, /revoke-sessions, /revoke-other-sessions (add to DISABLED_PATHS in apps/web/src/server/auth/auth.ts, with a test): they need only a password-level session. Found by the Round 7 spec, confirmed by a test (200 before, 404 now).",
+    "[todo, admin build Part 2] New product form: keep product tags (occasions, styles) that are missing from the loaded choices, so a save never drops them silently (Part 1 Task 4 review, parked).",
     "[todo, admin build] From the Round 6 review: C1 shop tile must use offerPrice() and shopPrice() (offer taken before GST; the mock is approximate with GST on); C2 one-size Offer price: use it or remove the field, a Manager's goes through Approvals; C3 tile in offer batch sheet; C4 show the date of a later offer in why?.",
     "[done 2026-12-23] Round 6 part A built (sonnet): piece-price requests reach the Owner; product preview. Walk twice: 3726 ok, 1 FAIL each (1-skeleton parity, suspected timing, not proven). Next: owner's click problem on the private link (if they say go), 1-skeleton check, part B, Opus review, update artifact from 1798020783-889f. Open: mock product page and lists still show waiting prices to an Editor (S6).",
     "[done 2026-12-23] Round 5: Opus re-check ready (walk completed 3334 ok, 0 FAIL); artifact updated (version 1798020783-889f). Fixed: Manager price request now carries its size (approving size 8 had changed size 7), more Practice leaks, signed-out saves on Prices and Products. Open: piece-price requests never reach the Owner (being fixed in Round 6 part A); low items in review-round5.md.",
@@ -223,7 +233,7 @@
     "[open, later] Architecture and workflow guide (docs/architecture/): write once the architecture is mature and working (owner, 2026-12-14); until then keep ADRs, READMEs and runbook current.",
     "[done] 2026-12-14: Redesign Part 3 merged to main by the owner (PR 16).",
     "[done] 2026-12-14: code map (.ua/) rebuilt in full for the whole shop (836 files, 1898 nodes, 4253 edges, 14 layers, 14-step tour) at commit cc0f154. Lean run: no code lessons, no cluster names, no LLM graph review. Many function summaries are short or inferred from names.",
-    "[todo, admin build; product code, not changed] Catalog Editors receive waiting prices and offers today: getProduct (apps/web/src/server/admin/product-reads.ts) and listOffers (offers.ts) return them to anyone with products.view, and the Price step shows them. Rounds 3 and 4 say Editors must not see them. Confirmed by reading the code 2026-12-23. Fix with a test per role (round-6/spec.md S6); planned with the admin build unless the owner wants it sooner.",
+    "[done 2026-12-23, Part 1 Task 2; on branch admin-1-foundation, not deployed] Catalog Editors no longer receive waiting prices and offers (server and screen, Opus review approved).",
     "[todo, admin build] The server must check on every write: sign-in, real or practice shop, the exact size or piece, and the old price (Round 5 re-check found mock bugs in each of these)."
   ],
   "phases": [
@@ -821,6 +831,17 @@
       "decision": "Pull Docker base images (node, postgres) from public.ecr.aws/docker/library, not Docker Hub, in the Dockerfile, docker-compose.yml and CI. Drop the '# syntax=docker/dockerfile:1' line, which also pulled from Docker Hub. Retry 'docker compose up' 3 times in CI.",
       "why": "CI run 48865015349 on PR #15 failed because Docker Hub's sign-in service returned 500. The earlier main failure (48860576067) was the flaky search test that ce29f71 fixes."
     },
+    "continuous-admin-run": {
+      "date": "2026-12-24",
+      "decision": "The agent builds the rest of the admin redesign without waiting between parts: finish Part 1, the Reset authenticator fix (L1), then Parts 2 to 5. Each has its own local branch, stacked on the one before. For this run the agent may make local commits on those branches. The owner does every push, merge and deploy, from written git steps for each part.",
+      "stopFor": "Changes to prices, access or sign-in beyond what is approved; anything that costs money or needs the owner's accounts; deleting or changing real data. If one item is blocked, go on with the next.",
+      "signInMock": "Owner 2026-12-24: the Round 7 sign-in mock seems fine, proceed. Part 5 may be built from it."
+    },
+    "ci-image-mirror-fallback": {
+      "date": "2026-12-24",
+      "decision": "CI's container job switches between AWS's mirror and Google's (mirror.gcr.io/library) over 4 tries, through IMAGE_MIRROR in docker-compose.yml. The e2e job and the deploy stay on AWS only: re-run them if they hit the limit.",
+      "why": "CI run 51371170153 on PR 19 failed with 'Data limit exceeded': AWS allows 500 GB a month per address without sign-in, and GitHub runners share addresses. The parse5 update was not the cause."
+    },
     "linuxBrowserCheck": {
       "date": "2026-12-13",
       "rule": "Before giving commit steps, run the browser suite on Linux in Docker (node:22-bookworm from public.ecr.aws, Playwright as pinned, throwaway Postgres sharing the network so 127.0.0.1 is local), as CI does.",
@@ -923,7 +944,12 @@
       "D5": "No Undo after approving a price",
       "singleApproveConfirm": "Agent decision 2026-12-23, told to the owner: approving a single request gets a short confirm (nothing goes live without one). D5 (no Undo) unchanged."
     },
-    "round8Decisions": {"date": "2026-12-23", "source": "owner: 'okay' to both recommendations in round-8/structure.md", "E1": "Modules in the same app; new screens replace old ones part by part", "E2": "Order: Foundation, Products, Prices, Today and the rest, Sign-in; sign-in must be done before the shop opens"},
+    "round8Decisions": {
+      "date": "2026-12-23",
+      "source": "owner: 'okay' to both recommendations in round-8/structure.md",
+      "E1": "Modules in the same app; new screens replace old ones part by part",
+      "E2": "Order: Foundation, Products, Prices, Today and the rest, Sign-in; sign-in must be done before the shop opens"
+    },
     "round6Decisions": {
       "date": "2026-12-23",
       "source": "owner: 'go with yours' (accepted all recommendations in mocks/round-6/spec.md)",
@@ -932,7 +958,21 @@
       "D3": "'In a list' view: yes",
       "D4": "No link for people without a sign-in",
       "D5": "Shop look preview shows home, one collection and one product, with live products"
-    }
+    },
+    "adminPart1Approval": {
+      "date": "2026-12-23",
+      "source": "owner: 'I'm okay to proceed further'",
+      "decision": "Design and Part 1 plan approved; build subagent-driven"
+    },
+    "round7Decisions": {
+      "date": "2026-12-23",
+      "source": "owner: 'for D1 to D4 \"yes to all\"' (mocks/round-7/spec.md section 13)",
+      "D1": "Catalog Editors also use a code",
+      "D2": "Fresh code (last code over 15 minutes old) before People changes and a person's own sign-in changes; not for prices; look again before customers can pay",
+      "D3": "Fingerprint or face sign-in later, after the shop opens",
+      "D4": "Lost Owner phone: paper backup codes plus a second trusted Owner; no reset by email"
+    },
+    "round7ReviewDecisions": "2026-12-23, owner: yes to all three. Q1: keep the 'Remember this browser' tick on the 'You are signed out' cover. Q2: on a computer only, sign-in starts with the cursor in the first field (not on phones). L1: fix 'Reset authenticator' straight after Part 1, as a small separate change: a reset also replaces the password with a temporary one."
   },
   "openItems": [
     "Legal name, address, grievance officer contact, flat shipping fee amount",

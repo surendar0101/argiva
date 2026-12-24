@@ -88,8 +88,18 @@ const AUTHENTICATOR_PATHS = [
  */
 const CHANGE_PASSWORD_PATH = '/change-password';
 
-/** Refused by the before hook as well as disabledPaths (other spellings, and `auth.api` calls). */
-const REFUSED_PATHS: ReadonlySet<string> = new Set([...AUTHENTICATOR_PATHS, CHANGE_PASSWORD_PATH]);
+/**
+ * The library's reset link, which redirects even for a made-up token. There are no reset emails.
+ * disabledPaths matches the exact address, so it cannot cover the token; the before hook sees
+ * this route pattern.
+ */
+const RESET_LINK_PATH = '/reset-password/:token';
+
+/**
+ * Refused by the before hook, by route pattern: the authenticator and change-password paths, also
+ * in disabledPaths (this catches other spellings and `auth.api` calls), and the reset link.
+ */
+const REFUSED_PATHS: ReadonlySet<string> = new Set([...AUTHENTICATOR_PATHS, CHANGE_PASSWORD_PATH, RESET_LINK_PATH]);
 
 /**
  * Endpoints the admin never uses. People cannot sign up, change their own profile, email
@@ -114,6 +124,12 @@ const DISABLED_PATHS = [
   '/account-info',
   // Password checks that would not count towards the lock.
   '/verify-password',
+  // Never used; otherwise a session with only the password (no code yet) could call them.
+  '/list-sessions',
+  '/list-accounts',
+  '/revoke-session',
+  '/revoke-sessions',
+  '/revoke-other-sessions',
   // Only the Owner removes or replaces an authenticator (by resetting it); there are no email codes.
   '/two-factor/disable',
   '/two-factor/send-otp',

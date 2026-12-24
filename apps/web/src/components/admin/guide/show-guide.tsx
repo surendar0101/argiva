@@ -9,7 +9,7 @@ import { useAdminAction } from '../use-admin-action';
 import { useHydrated } from '../use-hydrated';
 import guide from './guide.module.css';
 
-/** Brings the guide back to Home, from the Help page. */
+/** Brings the guide back to Today, from the Help page. */
 export function ShowGuide({ show }: { show: () => Promise<FormState> }) {
   const { state, pending, run } = useAdminAction<FormState, null>(() => show());
   const hydrated = useHydrated();
@@ -39,7 +39,7 @@ export function ShowGuide({ show }: { show: () => Promise<FormState> }) {
       </p>
       {success ? (
         <p className={styles.links}>
-          <Link href="/admin">Go to Home</Link>
+          <Link href="/admin">Go to Today</Link>
         </p>
       ) : null}
       {!pending && state.status === 'error' ? (

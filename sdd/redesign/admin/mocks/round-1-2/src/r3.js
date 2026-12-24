@@ -429,7 +429,7 @@ function saveField(f, p, key) {
   if (key === 'name' && !sval.trim()) return setFs(p, key, 'refused', 'Add a name.');
   if (key === 'code' && !sval && hasCode(p)) return setFs(p, key, 'refused', 'Add a code.');
   if (key === 'code' && S.products.some(function (x) { return x !== p && x.code === sval; })) return setFs(p, key, 'refused', 'Taken. Pick another code.');
-  if (R3S.signedOut) { enqueue(p, key, val); setFs(p, key, 'queued'); if (!R3S.signShown) { R3S.signShown = true; f.sheet = { t: 'signedout' }; f.toasts = []; renderFrame(f); } return; }
+  if (R3S.signedOut) { enqueue(p, key, val); setFs(p, key, 'queued'); if (!R3S.signShown) cover7(f); return; }
   if (R3S.net === 'offline') { enqueue(p, key, val); setFs(p, key, 'queued'); /* never redraw the page being typed on: it would drop the cursor from the next field */ ['phone', 'computer'].forEach(function (k) { if (P(F[k].screen.code) !== p) renderFrame(F[k]); }); patchPage(p); return; }
   commit(f, p, key, val);
 }
@@ -449,9 +449,9 @@ function commit(f, p, key, val) {
 }
 function flush() {
   if (R3S.signedOut || R3S.net === 'offline' || !R3S.queue.length) return;
-  var q = R3S.queue.slice(); R3S.queue = []; var f = shownFrame(), n = q.length;
+  var q = R3S.queue.slice(); R3S.queue = []; var f = shownFrame(), n = q.length, back = R7S.fromCover;
   q.forEach(function (e, i) { var p = P(e.code); if (!p) return; run5(function () { commit(f, p, e.key, e.val); }, 150 * i); });
-  setTimeout(function () { toast(f, pfx() + 'Back online. Saved ' + n + (n === 1 ? ' change.' : ' changes.')); }, 150 * n + 600);
+  setTimeout(function () { toast(f, pfx() + (back ? n + (n === 1 ? ' change saved.' : ' changes saved.') : 'Back online. Saved ' + n + (n === 1 ? ' change.' : ' changes.'))); }, 150 * n + 600);
 }
 function shownFrame() { var vf = visibleFrames(), pf = vf.filter(function (k) { return F[k].screen.n === 'product'; }); return F[pf.length ? pf[pf.length - 1] : vf[vf.length - 1]]; }
 
@@ -697,8 +697,6 @@ R3.sheet = function (f) {
     var keep = 'Keep mine';
     return { title: s.who + ' changed this 2 min ago', body: '<p class="fl">' + lab + '</p><div class="cmp"><div class="cb"><span class="cl">Yours</span><p>' + dm.a + '</p></div><div class="cb"><span class="cl">Theirs (' + s.who + ', ' + s.at + ')</span><p>' + dm.b + '</p></div></div>' + (s.kind === 'price' ? '<p class="sub" style="padding-top:8px">Prices never merge quietly. Keep mine ' + (isMgr() ? 'sends your price for approval' : 'saves your price as usual') + '.</p>' : '<p class="sub" style="padding-top:8px">Underlined words differ.</p>'), foot: '<div class="btn-row"><button class="btn primary" type="button" data-act="conf-mine">' + keep + '</button><button class="btn" type="button" data-act="conf-theirs">Use theirs</button><button class="btn" type="button" data-act="conf-copy">Copy mine</button></div>' };
   }
-  if (s.t === 'signedout') { var n2 = s.n || Math.max(R3S.queue.length, 1); return { title: 'Sign in to save your work', body: '<p>Your sign-in ended. Your ' + n2 + (n2 === 1 ? ' change is' : ' changes are') + ' kept.</p><p class="sub" style="padding-top:8px">Only ' + (isMgr() ? 'Ravi' : isEd() ? 'Meena' : 'Asha') + ' can get ' + (n2 === 1 ? 'it' : 'them') + ' back. Signing out removes ' + (n2 === 1 ? 'it' : 'them') + '.</p>', foot: '<div class="btn-row"><button class="btn primary" type="button" data-act="signin-open">Sign in again</button><button class="btn" type="button" data-act="closesheet">Stay on this page</button></div>' }; }
-  if (s.t === 'signin') return { title: 'Sign in again', body: '<div class="form"><label>Email<input class="field" value="asha@example.com" readonly></label><label>Password<input class="field" type="password" data-fid="signin-pw" value="password"></label></div><p class="sub" style="padding-top:8px">This page stays where it is.</p>', foot: '<button class="btn primary full" type="button" data-act="signin-go">Sign in</button>' };
   return null;
 };
 /* B4: the sample "Theirs" is a one-word edit of "Yours" (soft or clean), so the underline shows the idea */
@@ -821,8 +819,6 @@ R3.act = function (f, act, arg, b, ev) {
     }
     case 'conf-theirs': { var cs2 = f.sheet; if (cs2.kind === 'text') { setv(p, cs2.key, cs2.theirs); p.theirs = null; p.theirsDone = true; setFs(p, cs2.key, 'saved'); } f.sheet = null; renderAll(); patchPage(p); return true; }
     case 'conf-copy': { try { navigator.clipboard.writeText(f.sheet.mine || 'My changes'); } catch (x) { } toast(f, 'Copied your text. Nothing is lost.'); return true; }
-    case 'signin-open': f.sheet = { t: 'signin' }; renderFrame(f, null); return true;
-    case 'signin-go': { var n3 = Math.max(R3S.queue.length + o2Count(), 1); R3S.signedOut = false; R3S.signShown = false; R3S.restored = n3; R3S.restoredCode = f.screen.code; f.sheet = null; renderAll(); flush(); return true; }
     case 'unsaved-save': { var st = R3S.stash; f.sheet = null; if (p) { if (p.pd && Object.keys(p.pd).length && Object.keys(p.pd).some(function (k) { return pdChanged(p, k); })) savePrice(f, p); if (tblChanged(p)) szSave(f, p); } renderFrame(f, null); if (st) replay(st); return true; }
     case 'unsaved-leave': { var st2 = R3S.stash; if (p) { p.pd = null; p.tbl = null; p.perr = {}; } f.sheet = null; renderFrame(f, null); if (st2) replay(st2); return true; }
   }

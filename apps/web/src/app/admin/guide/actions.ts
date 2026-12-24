@@ -21,5 +21,5 @@ export async function skipGuideAction(): Promise<FormState> {
 }
 
 export async function showGuideAction(): Promise<FormState> {
-  return change(false, 'The guide is on the Home page again.');
+  return change(false, 'The guide is on Today again.');
 }

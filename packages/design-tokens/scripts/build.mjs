@@ -1,5 +1,6 @@
 // Compiles tokens to dist/: per-theme CSS scoped by [data-theme], one combined CSS file,
 // a JS/TS theme registry for the app (admin theme picker) and a preview page.
+// Also admin.css, the admin's own look, which is not part of argiva.css.
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import StyleDictionary from 'style-dictionary';
@@ -40,6 +41,13 @@ for (const { manifest } of themes) {
         // Re-declared on every [data-theme] element so nested themes (previews) resolve to their own values.
         options: { selector: ':root, [data-theme]', outputReferences: true },
       },
+      {
+        // The same component tokens for the admin wrapper, so they resolve to the admin's colours.
+        destination: 'admin-components.css',
+        format: 'css/variables',
+        filter: (t) => t.path[0] === 'component',
+        options: { selector: '[data-admin-mode]', outputReferences: true },
+      },
     );
   }
 
@@ -59,6 +67,13 @@ writeFileSync(
   path.join(CSS, 'argiva.css'),
   ['base.css', 'components.css', ...manifests.map((m) => `themes/${m.id}.css`)].map(read).join('\n'),
 );
+
+writeFileSync(
+  path.join(CSS, 'admin.css'),
+  // The hand-written rules come last, so they win over a generated component token.
+  [read('admin-components.css'), readFileSync(path.join(ROOT, 'admin', 'hallmark.css'), 'utf8')].join('\n'),
+);
+rmSync(path.join(CSS, 'admin-components.css'));
 
 writeFileSync(
   path.join(DIST, 'index.js'),

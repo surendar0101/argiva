@@ -2,17 +2,16 @@
  * Practice photos and publishing in a real browser, on a phone and a computer: photos are shown from
  * the device, nothing is uploaded and nothing is kept. Each screen is checked with axe.
  */
-import AxeBuilder from '@axe-core/playwright';
 import type { Page, Request } from '@playwright/test';
 import sharp from 'sharp';
-import { expect, heading, signIn, test } from './admin-fixtures';
+import { expect, heading, signIn, test, violationsOn } from './admin-fixtures';
 import { addOwnPerson } from './test-people';
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 async function accessible(page: Page) {
   await page.waitForLoadState('networkidle');
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  const violations = await violationsOn(page);
   expect(violations.map((violation) => ({ rule: violation.id, elements: violation.nodes.map((node) => node.target.join(' ')) }))).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 }
@@ -34,7 +33,7 @@ test('practice photos stay on the device, and publishing follows the role', asyn
   expect(optimised.status()).toBe(400);
   const shop = await page.request.get('/');
   expect(shop.headers()['content-security-policy']).toMatch(/connect-src 'self'$/);
-  await expect(heading(page, 'Playground (practice)')).toBeVisible();
+  await expect(heading(page, 'Practice')).toBeVisible();
   await page.waitForLoadState('networkidle');
   const loaded = requests.length;
 

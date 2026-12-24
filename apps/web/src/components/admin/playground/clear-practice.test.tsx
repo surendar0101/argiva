@@ -137,7 +137,7 @@ describe('a tab left open when practice is cleared elsewhere', () => {
     const state = sampleProducts();
     render(<TryInPlayground role="owner" product={practiceView(state, state.products[1]!.id)!} choices={practiceChoices(state)} />);
     clearPractice(window.localStorage);
-    await userEvent.click(screen.getByRole('button', { name: 'Try in playground' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try in Practice' }));
     expect(screen.getByRole('alert')).toHaveTextContent(/Reload this page/);
     expect(window.localStorage.getItem(PRODUCTS_KEY)).toBeNull();
   });

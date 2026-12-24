@@ -4,7 +4,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 export async function r3bwalk({ pg, f, frame, mode, tag, ok, shot, noBigSvg, stampsOk }) {
   const phone = frame === 'phone';
   const fid = (id) => f.locator(`[data-fid="${id}"]`);
-  const st = async (s) => { await pg.locator('.statesmenu:not(.r4menu):not(.r5menu) summary').click(); await pg.locator(`[data-state="${s}"]`).click(); await pg.locator('.statesmenu:not(.r4menu):not(.r5menu) summary').click(); };
+  const st = async (s) => { await pg.locator('.statesmenu:not(.r4menu):not(.r5menu):not(.r7menu) summary').click(); await pg.locator(`[data-state="${s}"]`).click(); await pg.locator('.statesmenu:not(.r4menu):not(.r5menu):not(.r7menu) summary').click(); };
   const t44 = async (l) => { const bad = await f.locator('button:visible, a:visible').evaluateAll((els) => els.filter((e) => e.offsetWidth < 44 || e.offsetHeight < 44).map((e) => (e.textContent.trim().slice(0, 18) || e.getAttribute('aria-label')) + '.' + e.className)); ok(bad.length === 0, `${tag} r3b targets >= 44px (${l}) ${JSON.stringify(bad.slice(0, 4))}`); };
   const svgs = async (l) => noBigSvg('r3b ' + l);
   const txt = (loc) => loc.innerText();
@@ -110,9 +110,11 @@ export async function r3bwalk({ pg, f, frame, mode, tag, ok, shot, noBigSvg, sta
   ok((await txt(f.locator('.sheet'))).includes('Ravi changed this 2 min ago') && await f.locator('.cb u').count() > 0 && await sheetBtn('Keep mine').count() === 1 && await sheetBtn('Use theirs').count() === 1 && await sheetBtn('Copy mine').count() === 1, `${tag} r3b conflict sheet on Save and next`); await svgs('conflict'); await t44('conflict'); await shot('r3b-13-conflict');
   await sheetBtn('Keep mine').click(); await f.locator('[data-sec="sizes"]').waitFor(); ok((await prod('RNG-0012')).care === 'Care edited by me today' && await stepNow() === 3, `${tag} r3b Keep mine saves my text and moves on`);
   await f.locator('.stp', { hasText: 'Basics' }).click();
-  await st('signout'); await fid('o2-name').fill('Toe ring pair II'); await go(); await f.locator('.sheet').waitFor();
-  ok((await txt(f.locator('.sheet'))).includes('Your sign-in ended. Your 1 change is kept.') && await stepNow() === 2, `${tag} r3b sign-in ended on Save and next`); await shot('r3b-14-signout');
-  await sheetBtn('Sign in again').click(); await f.getByRole('button', { name: 'Sign in', exact: true }).click(); await f.locator('.note.ok').waitFor();
+  const cover = () => f.locator('.r7cover'); /* Round 7: every ended sign-in is this one cover */
+  const signin7 = async () => { await f.locator('.r7cover [data-act="r7-fill"]').click(); await f.locator('.r7cover [data-act="r7-cgo"]').click(); };
+  await st('signout'); await fid('o2-name').fill('Toe ring pair II'); await go(); await cover().waitFor();
+  ok((await txt(cover())).includes('Your sign-in ended.') && (await txt(cover())).includes('Your 1 change is kept.') && await stepNow() === 2, `${tag} r3b sign-in ended on Save and next`); await shot('r3b-14-signout');
+  await signin7(); await f.locator('.note.ok').waitFor();
   ok((await txt(f.locator('.note.ok'))).includes('kept and saved') && (await prod('RNG-0012')).name === 'Toe ring pair II' && await stepNow() === 3, `${tag} r3b after sign-in the step was saved and moved on`);
   await f.locator('.stp', { hasText: 'Basics' }).click(); await fid('o2-name').fill('Toe ring pair'); await go(); await f.locator('[data-sec="sizes"]').waitFor();
   await f.locator('.stp', { hasText: 'Basics' }).click(); await st('fail'); await fid('o2-desc').fill('Text that will not save once'); await go();

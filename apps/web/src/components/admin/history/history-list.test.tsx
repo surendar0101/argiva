@@ -57,7 +57,7 @@ describe('the filters', () => {
   it('is a form that sends its choices in the address, with every field labelled', () => {
     render(
       <HistoryFilters
-        kinds={['prices', 'products', 'stock']}
+        kinds={['prices', 'products', 'stock', 'staff']}
         people={[{ id: 'u1', name: 'Priya' }]}
         shown={{ kind: 'stock', person: 'u1', from: '2026-03-01', to: '' }}
       />,
@@ -73,6 +73,7 @@ describe('the filters', () => {
       'Prices',
       'Products',
       'Stock',
+      'People',
     ]);
   });
 });

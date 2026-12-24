@@ -3,9 +3,10 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { listCategories } from '../../../server/admin/categories';
 import { listLists } from '../../../server/admin/lists';
+import type { PricingDeps } from '../../../server/admin/pricing-shared';
 import { getProduct, listShopCategories, type ProductView } from '../../../server/admin/product-reads';
 import type { Viewer } from '../../../server/auth/guard';
-import { AdminShell } from '../admin-shell';
+import { PageHeader } from '../frame/page-header';
 import { Unavailable } from '../pricing/unavailable';
 import type { ProductChoices } from './choices';
 
@@ -20,19 +21,27 @@ export async function openProduct(viewer: Viewer, params: Promise<{ id: string }
   return {
     ok: false,
     screen: (
-      <AdminShell viewer={viewer} current="products" title="Product">
+      <>
+        <PageHeader title="Product" />
         <Unavailable message={result.message} />
-      </AdminShell>
+      </>
     ),
   };
 }
 
-export async function loadChoices(viewer: Viewer): Promise<{ ok: true; choices: ProductChoices } | { ok: false; message: string }> {
-  const shop = await listShopCategories(viewer);
+export async function loadChoices(
+  viewer: Viewer,
+  deps?: PricingDeps,
+  /** For a page that shows the silver categories itself, so that they are read once. */
+  silverRead: ReturnType<typeof listCategories> = listCategories(viewer, deps),
+): Promise<{ ok: true; choices: ProductChoices } | { ok: false; message: string }> {
+  const [shop, silver, lists] = await Promise.all([
+    listShopCategories(viewer, deps),
+    silverRead,
+    listLists(viewer, deps),
+  ]);
   if (!shop.ok) return shop;
-  const silver = await listCategories(viewer);
   if (!silver.ok) return silver;
-  const lists = await listLists(viewer);
   if (!lists.ok) return lists;
   return {
     ok: true,

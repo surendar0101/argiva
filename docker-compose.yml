@@ -2,7 +2,8 @@ name: argiva
 services:
   db:
     # Docker's official image from AWS's public mirror (Docker Hub rate-limits and has outages).
-    image: public.ecr.aws/docker/library/postgres:17-alpine
+    # If AWS refuses, set IMAGE_MIRROR=mirror.gcr.io/library (Google's mirror, same images).
+    image: ${IMAGE_MIRROR:-public.ecr.aws/docker/library}/postgres:17-alpine
     environment:
       POSTGRES_USER: argiva
       POSTGRES_PASSWORD: argiva_local_only
@@ -19,6 +20,7 @@ services:
       context: .
       args:
         APP_VERSION: local
+        NODE_IMAGE: ${IMAGE_MIRROR:-public.ecr.aws/docker/library}/node:22-alpine
     depends_on:
       db: { condition: service_healthy }
     environment:

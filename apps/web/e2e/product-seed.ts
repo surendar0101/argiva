@@ -12,7 +12,7 @@ import {
   sizeLists,
   sizeValues,
 } from '@argiva/db';
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -79,9 +79,15 @@ export interface SeedOptions extends SeedKind {
   showWeight?: boolean;
 }
 
+/** An active shop category, the same one every time: never a hidden one a test is about to remove. */
+export async function shopCategory(db: TestDatabase) {
+  const [category] = await db.select().from(categories).where(eq(categories.isActive, true)).orderBy(asc(categories.displayOrder), asc(categories.slug)).limit(1);
+  return category!;
+}
+
 export async function seedProduct(db: TestDatabase, options: SeedOptions) {
   const { tag, tracking, method, createdBy, photos = 0, withoutCare = false, priced = true, showWeight = false } = options;
-  const [category] = await db.select().from(categories).limit(1);
+  const category = await shopCategory(db);
   const silver =
     method === 'calculator'
       ? (
@@ -97,7 +103,7 @@ export async function seedProduct(db: TestDatabase, options: SeedOptions) {
     .values({
       name: `Seed ${method} ${tracking} ${tag}`,
       code,
-      categoryId: category!.id,
+      categoryId: category.id,
       tracking,
       method,
       ...(silver ? { silverCategoryId: silver.id } : { purity: '92.5' as const, finish: 'plain' as const }),

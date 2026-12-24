@@ -14,15 +14,15 @@ import {
 import { addOwnPerson, personByEmail, SEEDED_PEOPLE } from './test-people';
 
 const MENUS = [
-  { who: 'owner', menu: ['Home', 'Products', 'Prices', 'Lists', 'Categories', 'History', 'Playground', 'Settings', 'Staff', 'Help'], refused: [] },
+  { who: 'owner', menu: ['Today', 'Products', 'Prices', 'Categories', 'Size lists and tags', 'Settings', 'People', 'History', 'Practice', 'Help'], refused: [] },
   {
     who: 'manager',
-    menu: ['Home', 'Products', 'Prices', 'Lists', 'Categories', 'History', 'Playground', 'Help'],
+    menu: ['Today', 'Products', 'Prices', 'Categories', 'Size lists and tags', 'History', 'Practice', 'Help'],
     refused: ['/admin/settings', '/admin/staff'],
   },
   {
     who: 'editor',
-    menu: ['Home', 'Products', 'Categories', 'Playground', 'Help'],
+    menu: ['Today', 'Products', 'Categories', 'Practice', 'Help'],
     refused: ['/admin/settings', '/admin/staff', '/admin/prices', '/admin/history', '/admin/lists', '/admin/categories/new', '/admin/categories/templates/new'],
   },
 ] as const;
@@ -34,8 +34,12 @@ for (const { who, menu, refused } of MENUS) {
     await signIn(page, { ...SEEDED_PEOPLE[who], id });
 
     // On a phone the entries beyond the first three are under More.
-    await menuLink(page, 'Home');
-    await expect(page.getByRole('navigation', { name: 'Admin menu' }).getByRole('link')).toHaveText([...menu]);
+    await menuLink(page, 'Today');
+    // A phone's bar also has "Add" after its second entry.
+    const phone = page.viewportSize()!.width < 768;
+    await expect(page.getByRole('navigation', { name: 'Admin menu' }).getByRole('link')).toHaveText(
+      phone ? [...menu.slice(0, 2), 'Add', ...menu.slice(2)] : [...menu],
+    );
     for (const path of refused) {
       await page.goto(path);
       await expect(heading(page, 'You cannot open this page'), path).toBeVisible();

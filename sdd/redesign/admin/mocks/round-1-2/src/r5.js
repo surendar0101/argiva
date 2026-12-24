@@ -112,7 +112,7 @@ var dayLine5 = function () {
 function today5(f) {
   var comp = f.k === 'computer', r = S.role, rows = needs5(), shown = R3S.showLoading ? 0 : f.r5n == null ? 99 : f.r5n;
   var loading = shown < rows.length;
-  var note = off5() ? '<p class="r5off">Offline. Counts from 10:42.</p>' : '';
+  var note = (off5() ? '<p class="r5off">Offline. Counts from 10:42.</p>' : '') + R7.today();
   var orders = r === 'editor' ? '' : '<div class="r5row r5slot" data-future="orders"><span class="r5grow"><strong>Orders to pack</strong><span class="r5sub">Later, with orders</span></span></div>';
   var head = pageH('Today', '<p class="sub">' + dayLine5() + '</p>' + (comp ? '<p class="sub r5glance">' + esc(glance()) + '</p>' : '')) + note;
   var left;
@@ -489,8 +489,6 @@ var _sheet5 = R3.sheet; R3.sheet = function (f) { return sheet5(f) || _sheet5(f)
 var _bc5 = R3.beforeClose;
 R3.beforeClose = function (f) {
   var s = f.sheet;
-  if (s && s.t === 'r5signin' && s.back !== undefined) { f.sheet = s.back; renderFrame(f, null); return true; }
-  if (s && s.t === 'r5signin') { reopen5(f, s.kept); return true; } /* closing goes back to the kept typing, it never drops it */
   if (s && s.t === 'r5type' && S.role !== 'editor' && dirtyType5(s) && s.ask !== 'leave') { s.ask = 'leave'; renderFrame(f, null); var b = f.el.querySelector('.sheet-foot .btn'); if (b) b.focus(); return true; }
   if (s && s.t === 'r5list' && dirtyList5(s) && s.ask !== 'leave') { s.ask = 'leave'; renderFrame(f, null); var c = f.el.querySelector('.sheet-foot .btn'); if (c) c.focus(); return true; }
   return _bc5 ? _bc5(f) : false;
@@ -507,10 +505,7 @@ var GATE5 = { 'r5-approve': 1, 'r5-oneok': 1, 'r5-back': 1, 'r5-backok': 1, 'r5-
   /* Prices and the product page: the same rule (field typing has its own queue in r3.js) */
   'r4-next1': 1, 'r4-offgo': 1, 'r4-endgo': 1, saveprice: 1, 'sz-save': 1, 'unsaved-save': 1, clearprice: 1, publish: 1, unpublish: 1, archive: 1, restore: 1, 'copy-go': 1, qasave: 1, qamore: 1, 'qaguard-keep': 1,
   sold: 1, addpieces: 1, 'modeswitch-go': 1, 'photo-left': 1, 'photo-right': 1, 'photo-remove': 1, 'photo-replace': 1, 'photo-retry': 1, choosephoto: 1, takephoto: 1, samplephoto: 1, retry: 1, 'conf-mine': 1, 'conf-theirs': 1, undo: 1 };
-function gate5(f, act) {
-  var back = f.sheet && f.sheet.t !== 'r5pw' && f.sheet.t !== 'r5guard' ? f.sheet : null; /* a temporary password is never held */
-  f.sheet = { t: 'r5signin', back: back, hold: act === 'undo' }; if (act !== 'undo') f.toasts = []; /* Undo is still there after sign-in */ renderFrame(f, null); var b = f.el.querySelector('.sheet-foot .btn'); if (b) b.focus();
-}
+function gate5(f, act) { cover7(f, { hold: act === 'undo' }); }
 function act5(f, act, arg) {
   var s = f.sheet, a;
   if (S.role !== 'owner' && OWNER5[act]) return true;
@@ -765,7 +760,7 @@ function staff5(f) {
   if (S.role !== 'owner') return refused5('People');
   var st = state5x(f, 'People', 'people'); if (st) return st;
   var rows = R5S.people.map(function (p) {
-    return '<div class="r5row r5person' + (p.state === 'off' ? ' r5offrow' : '') + '" data-person="' + p.id + '"><span class="avatar">' + esc(p.name.charAt(0)) + '</span><span class="r5grow"><strong>' + esc(p.name) + (p.id === me5() ? ' <span class="r5you">You</span>' : '') + '</strong><span class="r5sub mono">' + esc(p.email) + '</span><span class="r5sub">' + roleWord5(p.role) + ' · ' + stateLine5(p) + '</span></span>' + btn5(ic('more'), 'r5-person', p.id, 'icon-btn', ' aria-label="Actions for ' + esc(p.name) + '"') + '</div>';
+    return '<div class="r5row r5person' + (p.state === 'off' ? ' r5offrow' : '') + '" data-person="' + p.id + '"><span class="avatar">' + esc(p.name.charAt(0)) + '</span><span class="r5grow"><strong>' + esc(p.name) + (p.id === me5() ? ' <span class="r5you">You</span>' : '') + '</strong><span class="r5sub mono">' + esc(p.email) + '</span><span class="r5sub">' + roleWord5(p.role) + ' · ' + stateLine5(p) + '</span>' + R7.person(p) + '</span>' + btn5(ic('more'), 'r5-person', p.id, 'icon-btn', ' aria-label="Actions for ' + esc(p.name) + '"') + '</div>';
   }).join('');
   return head5(f, 'People', '<p class="r5head">' + btn5(ic('plus') + 'Add person', 'r5-padd', null, 'btn primary', dis5(off5())) + needNet5() + '</p>') + '<div class="list r5rows">' + rows + '</div>' +
     '<p class="sub r5foot r5slot" data-future="orders">Fulfilment and Support roles come later, with orders.</p>';
@@ -777,7 +772,7 @@ function peopleSheet5(f, s) {
   if (s.t === 'r5pm') {
     var self = p.id === me5(), items = [];
     if (!self) items.push(['role', 'Change role'], ['reset', 'New temporary password']);
-    items.push(['auth', 'Reset authenticator']);
+    items.push(['auth', 'Reset code app']);
     if (!self) items.push(p.state === 'off' ? ['on', 'Switch on'] : ['off', 'Switch off']);
     var why = self ? '<p class="reason">You can\'t change your own role or switch yourself off.</p>' + (owners5() < 2 && p.role === 'owner' ? '<p class="r5flag">' + esc(p.name) + ' is the only Owner. Add another Owner first.</p>' : '') : '';
     return { title: esc(p.name), body: why + items.map(function (x) { return '<button type="button" class="menu-item" data-act="r5-pdo" data-arg="' + x[0] + '"' + dis5(off5()) + '>' + x[1] + '</button>'; }).join('') + needNet5(), foot: '' };
@@ -795,7 +790,7 @@ function peopleSheet5(f, s) {
   if (s.t === 'r5poff') return { title: 'Switch ' + esc(p.name) + ' off?', body: '<p class="r5flag">' + esc(p.name) + ' is signed out everywhere.</p><p class="sub">Nothing is deleted. You can switch them on again.</p>', foot: two('Switch off', 'r5-poffok', 'Switching off…') };
   if (s.t === 'r5pon') return { title: 'Switch ' + esc(p.name) + ' on?', body: '<p>They can sign in again.</p>', foot: two('Switch on', 'r5-ponok', 'Switching on…') };
   if (s.t === 'r5preset') return { title: 'New temporary password?', body: '<p>' + esc(p.name) + '\'s old password stops working.</p>', foot: two('Make a new one', 'r5-presetok', 'Making…') };
-  if (s.t === 'r5pauth') return { title: 'Reset authenticator?', body: '<p>' + esc(p.name) + ' sets up the code app again at next sign-in.</p>', foot: two('Reset authenticator', 'r5-pauthok', 'Resetting…') };
+  if (s.t === 'r5pauth') return { title: 'Reset code app?', body: '<p><strong>Call ' + esc(p.name) + ' first. Make sure it is really ' + ({ ravi: 'him', meena: 'her', asha: 'her' }[p.id] || 'them') + '.</strong></p><p class="sub">' + esc(p.name) + ' sets up the code app again at next sign-in, and is signed out everywhere.</p>', foot: two('Reset code app', 'r5-pauthok', 'Resetting…') };
   return null;
 }
 /* made-up samples only: never stored, never logged */
@@ -945,17 +940,8 @@ var KEY5 = function () { return 'argiva.mock.r5sheet.' + me5(); };
 function keepSheet5(f) {
   var s = f.sheet, kept = s.t === 'r5type' ? { t: s.t, name: s.name, ver: s.ver, d: s.d, orig: s.orig } : { t: s.t, id: s.id, ver: s.ver, rows: s.rows, orig: s.orig, add: s.add };
   if (!S.practice) try { sessionStorage.setItem(KEY5(), JSON.stringify(kept)); } catch (e) {}
-  f.sheet = { t: 'r5signin', kept: kept }; f.toasts = []; renderFrame(f, null); var b = f.el.querySelector('.sheet-foot .btn'); if (b) b.focus();
-}
-function signin5(f) {
-  if (f.sheet.back !== undefined) {
-    var hold = f.sheet.hold; R3S.signedOut = false; R3S.signShown = false; f.sheet = f.sheet.back; if (f.sheet) f.sheet.kept5 = true;
-    renderFrame(f, null); if (!hold) toast(f, pt('Signed in. Nothing was saved yet.')); flush(); return; /* flush: product fields typed while signed out save now */
-  }
-  var kept = f.sheet.kept;
-  try { var raw = sessionStorage.getItem(KEY5()); if (raw) kept = JSON.parse(raw); sessionStorage.removeItem(KEY5()); } catch (e) {}
-  R3S.signedOut = false; R3S.signShown = false;
-  reopen5(f, kept); flush();
+  f.sheet = null; f.toasts = [];
+  cover7(f, { n: 1, after: function () { var k = kept; try { var raw = sessionStorage.getItem(KEY5()); if (raw) k = JSON.parse(raw); sessionStorage.removeItem(KEY5()); } catch (e) {} reopen5(f, k); } });
 }
 function reopen5(f, kept) {
   f.sheet = Object.assign({ ask: '', copy: '', err: kept.t === 'r5type' ? {} : '', busy: false, clash: false, kept5: true, tok: 'r5k' + (++R5S.tok) }, kept);
@@ -1010,7 +996,7 @@ function actB5(f, act, arg) {
     case 'r5-poffok': p = person5(s.id); if (guard5(p, null)) return true; once5(f, function () { p.state = 'off'; p.ver++; if (p.id === 'ravi') R5S.raviOff = true; write5(); log5('people', 'switched ' + p.name + ' off.'); if (f.sheet === s) f.sheet = null; toast(f, pt('Switched ' + p.name + ' off.')); }); return true;
     case 'r5-ponok': p = person5(s.id); once5(f, function () { p.state = p.last ? 'active' : 'temp'; p.ver++; if (p.id === 'ravi') R5S.raviOff = false; write5(); log5('people', 'switched ' + p.name + ' on.'); if (f.sheet === s) f.sheet = null; toast(f, pt('Switched ' + p.name + ' on.')); }); return true;
     case 'r5-presetok': p = person5(s.id); if (p.id === me5()) return true; once5(f, function () { if (p.state === 'active') p.state = 'temp'; p.ver++; write5(); log5('people', 'made a new temporary password for ' + p.name + '.'); if (f.sheet === s) f.sheet = { t: 'r5pw', id: p.id, pw: samplePw5() }; toast(f, pt('New password made.')); }); return true;
-    case 'r5-pauthok': p = person5(s.id); once5(f, function () { p.ver++; write5(); log5('people', 'reset the authenticator for ' + p.name + '.'); if (f.sheet === s) f.sheet = null; toast(f, pt('Authenticator reset.')); }); return true;
+    case 'r5-pauthok': p = person5(s.id); once5(f, function () { p.app = false; p.ver++; write5(); log5('people', 'reset the code app for ' + p.name + '.'); if (f.sheet === s) f.sheet = null; toast(f, pt('Code app reset.')); }); return true;
     case 'r5-pcopy': try { navigator.clipboard.writeText(s.pw).catch(function () {}); } catch (e) {} s.copied = true; renderFrame(f, { act: 'r5-pcopy' }); return true;
     case 'r5-pdone': f.sheet = null; renderFrame(f, null); return true;
     case 'r5-hf': { var kv = arg.split('|'), h = hf5(f); h[kv[0]] = kv[1]; h.n = 50; h.open = {}; renderFrame(f, { act: act, arg: arg }); return true; }
@@ -1023,7 +1009,6 @@ function actB5(f, act, arg) {
     case 'r5-allhelp': f.sheet = null; go(f, 'help'); return true;
     case 'r5-practice': f.sheet = null; if (!S.practice) setPractice(true); if (f.screen.n !== arg) go(f, arg); return true;
     case 'r5-gsagain': R5S.gsHide = false; R5S.gsReplay = true; renderAll(); toast(f, pt('Getting started is on Today.')); return true;
-    case 'r5-signin': signin5(f); return true;
     case 'r5-settheirs': { var saved = saved5(), mv = moved5(f, changes5(f)); Object.keys(saved).forEach(function (k) { if (mv.indexOf(SECT5[k]) > -1) f.screen.sd[k] = saved[k]; }); f.screen.sv = vers5(); renderFrame(f, null); return true; }
     case 'r5-setmine': f.screen.sv = vers5(); saveSettings5(f); return true;
   }
@@ -1036,7 +1021,6 @@ function sheetB5(f) {
   if (s.t === 'r5hfil') { var hv = hf5(f); return { title: 'Filters', body: hfilters5(hv), foot: '<div class="btn-row">' + btn5('Show ' + (hbad5(hv) ? 0 : histRows5(hv).length), 'closesheet', null, 'btn primary') + btn5('Clear', 'r5-hclear', 'all') + '</div>' }; }
   if (s.t === 'r5topic') return topicSheet5(s.id);
   if (s.t === 'help') return topicSheet5(topicFor5(f.screen.n));
-  if (s.t === 'r5signin') return { title: 'Sign in to save your work', body: '<p>Your sign-in ended. What you typed is kept.</p><p class="sub">Only ' + myName5() + ' can get it back. A temporary password is never kept.</p>', foot: '<div class="btn-row">' + btn5('Sign in', 'r5-signin', null, 'btn primary') + '</div>' };
   return null;
 }
 

@@ -20,3 +20,6 @@ neon.env
 .ua/.trash-*/
 .wrangler/
 config.env
+
+# Screenshots the admin mock walks write (about 80 MB)
+sdd/redesign/admin/mocks/**/shots/

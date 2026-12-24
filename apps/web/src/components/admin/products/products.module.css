@@ -9,6 +9,7 @@
 }
 
 .steps a {
+  position: relative;
   display: flex;
   align-items: center;
   height: 100%;
@@ -55,7 +56,8 @@
   min-height: var(--argiva-size-tap-min);
   margin-right: var(--argiva-space-3);
   padding-inline: var(--argiva-space-4);
-  border: 1px solid var(--argiva-color-border-strong);
+  border: 1.5px solid var(--argiva-color-border-strong);
+  border-radius: var(--argiva-radius-control);
   background: var(--argiva-color-surface-muted);
   color: var(--argiva-color-text-primary);
   font: inherit;

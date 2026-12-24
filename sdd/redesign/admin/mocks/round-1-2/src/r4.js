@@ -532,7 +532,6 @@ R4.sheet = function (f) {
   if (s.t === 'r4look') { var b = s.b; return { title: bLabel(b), body: '<div class="sumlist">' + (b.rows ? b.rows.map(function (r) { return '<div class="sumrow"><span class="nm">' + esc(r.name) + '</span><span class="price">' + money(r.old) + ' → ' + money(r.neu) + '</span></div>'; }).join('') : b.codes.map(function (c) { return '<div class="sumrow"><span class="nm">' + esc((P(c) || { name: c }).name) + '</span><span class="price">' + (b.kind === 'offer' ? b.pct + '% off' : 'End') + '</span></div>'; }).join('')) + '</div>', foot: '<button class="btn primary full" type="button" data-act="closesheet">Close</button>' }; }
   if (s.t === 'r4guard') { var n3 = s.n; return { title: plural(n3, 'price', 'prices') + ' not published.', body: '<p>' + (mgr ? 'They have not been sent for approval.' : 'Customers still see the old prices.') + '</p>', foot: '<div class="btn-row"><button class="btn primary" type="button" data-act="r4-gpub">' + (mgr ? 'Send now' : 'Publish now') + '</button><button class="btn danger" type="button" data-act="r4-gleave">Leave without publishing</button><button class="btn" type="button" data-act="closesheet">Stay</button></div>' }; }
   if (s.t === 'r4clash') return { title: 'The rate changed', body: '<p>The rate for ' + esc(s.sil) + ' changed to ' + money(rt4(s.sil).now) + ' at ' + rt4(s.sil).at + ' (' + rt4(s.sil).by + '). Look again.</p>', foot: '<div class="btn-row"><button class="btn primary" type="button" data-act="r4-cuse">Use ' + money(rt4(s.sil).now) + '</button><button class="btn" type="button" data-act="r4-ckeep">Keep my ' + money(Number(s.mine)) + '</button></div>' };
-  if (s.t === 'r4signed') return { title: 'Sign in to publish', body: '<p>Your sign-in ended. Your ' + plural(s.n, 'price is', 'prices are') + ' kept.</p><p class="sub">After you sign in, each row is checked again, and any that changed are named before anything is sent.</p>', foot: '<div class="btn-row"><button class="btn primary" type="button" data-act="r4-signin">Sign in</button><button class="btn" type="button" data-act="closesheet">Not now</button></div>' };
   return null;
 };
 var _sheet4 = R3.sheet; R3.sheet = function (f) { return R4.sheet(f) || _sheet4(f); };
@@ -554,7 +553,7 @@ function dirty4(f) {
 }
 function openPub(f) {
   var mode = f.screen.part === 'many' ? 'many' : 'rate', rc = rcOf(f);
-  if (R3S.signedOut) { open4(f, { t: 'r4signed', n: pubInfo(f, { mode: mode }).rows.length }); return; }
+  if (R3S.signedOut) { pubCover7(f, pubInfo(f, { mode: mode }).rows.length); return; }
   if (mode === 'rate' && S.role === 'manager' && rc.pv) { var late = Object.keys(rc.prop).filter(function (x) { return rt4(x).ver !== rc.pv[x]; })[0]; if (late) { open4(f, { t: 'r4clash', sil: late, mine: rc.prop[late], late: true }); return; } }
   f.screen.rc = rc; open4(f, { t: 'r4pub', mode: mode, tok: 'tk' + (++R4S.tseq), busy: false });
 }
@@ -699,8 +698,7 @@ R3.act = function (f, act, arg, b, ev) {
     case 'r4-mwhy': { var xx = typedRows().filter(function (x) { return x.key === arg; })[0]; if (!xx) return true; var mn2 = mnOf(f), c2 = manyCalc(mn2, xx); var cm = c2.neu != null && !c2.typed ? (mn2.unit === 'pct' ? mn2.amt + '% ' + (mn2.dir === 'raise' ? 'more' : 'less') + ' is ' + m2(xx.r.price * (1 + (mn2.dir === 'raise' ? 1 : -1) * Number(mn2.amt) / 100)) + '. Rounded it is ' + money(c2.neu) + '.' : (mn2.dir === 'raise' ? '₹' + mn2.amt + ' more' : '₹' + mn2.amt + ' less') + ' is ' + money(c2.neu) + '.') : c2.typed ? 'You typed ' + money(c2.neu) + ' for this row. It wins over the amount.' : ''; open4(f, { t: 'r4why', kind: 'typed', row: { name: shortName(xx.p), size: xx.p.sizes.length > 1 ? 'size ' + xx.r.n : '', p: xx.p, r: xx.r, now: xx.r.price, neu: c2.neu, cm: cm } }); return true; }
     case 'r4-showbig': { var rc9 = rcOf(f); if (f.screen.part === 'rate') { rc9.chip = 'big'; rc9.step = 2; } f.sheet = null; renderFrame(f, null); return true; }
     case 'r4-pubback': f.sheet = null; renderFrame(f, null); return true;
-    case 'r4-pub': { var ps = f.sheet; if (!ps || ps.busy) return true; if (R3S.signedOut) { f.sheet = null; open4(f, { t: 'r4signed', n: 1 }); return true; } pubRun4(f, ps); return true; }
-    case 'r4-signin': R3S.signedOut = false; R3S.signShown = false; f.sheet = null; renderFrame(f, null); toast(f, pt('Signed in. Your rows were checked again.')); openPub(f); return true;
+    case 'r4-pub': { var ps = f.sheet; if (!ps || ps.busy) return true; if (R3S.signedOut) { f.sheet = null; pubCover7(f, 1); return true; } pubRun4(f, ps); return true; }
     case 'r4-showstale': { var rc10 = rcOf(f); f.screen.part = 'rate'; rc10.step = 2; rc10.chip = 'stale'; renderFrame(f, null); return true; }
     case 'r4-reviewretry': R4S.reviewFail = false; renderAll(); return true;
     case 'r4-mt': { var mn3 = mnOf(f); mn3.tick[arg] = !mn3.tick[arg]; renderFrame(f); return true; }

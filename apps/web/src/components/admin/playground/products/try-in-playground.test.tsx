@@ -22,9 +22,9 @@ afterEach(() => {
 const state = sampleProducts();
 const kada = practiceView(state, state.products[1]!.id)!;
 const choices = practiceChoices(state);
-const press = () => userEvent.click(screen.getByRole('button', { name: 'Try in playground' }));
+const press = () => userEvent.click(screen.getByRole('button', { name: 'Try in Practice' }));
 
-describe('Try in playground', () => {
+describe('Try in Practice', () => {
   it('copies the product to this device and says what was copied and what is kept', async () => {
     render(<TryInPlayground role="owner" product={kada} choices={choices} />);
     expect(window.localStorage.getItem(PRODUCTS_KEY)).toBeNull();

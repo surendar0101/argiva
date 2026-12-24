@@ -207,7 +207,7 @@ export async function listPriceReview(
   });
 }
 
-/** How many prices are out of date, for Home. */
+/** How many prices are out of date, for Today. */
 export async function countPriceReview(
   viewer: Viewer,
   deps: PricingDeps = defaultDeps(),

@@ -7,7 +7,6 @@
 import {
   catalogProducts,
   catalogProductSizes,
-  categories,
   changeRequests,
   silverCategories,
   sizeLists,
@@ -17,6 +16,7 @@ import { eq } from 'drizzle-orm';
 import { expect, openForm, SENT_FOR_APPROVAL, sendNewCategory, signIn, test } from './admin-fixtures';
 import { captureAction, expectRefused, passwordOnly, send, signedIn } from './admin-requests';
 import { addOwnPerson, type TestDatabase, type TestPerson } from './test-people';
+import { shopCategory } from './product-seed';
 
 const people = async (db: TestDatabase) => ({
   owner: await addOwnPerson(db, 'owner'),
@@ -126,13 +126,13 @@ test('direct requests about products and lists are refused to those who may not'
   const tag = owner.id.slice(0, 8);
   const name = `Forbidden product ${tag}`;
   const listName = `Forbidden list ${tag}`;
-  const [category] = await db.select().from(categories).limit(1);
+  const category = await shopCategory(db);
   const [product] = await db
     .insert(catalogProducts)
     .values({
       name,
       code: `FB-${tag}`.toUpperCase(),
-      categoryId: category!.id,
+      categoryId: category.id,
       tracking: 'count',
       method: 'piece_rate',
       purity: '92.5',

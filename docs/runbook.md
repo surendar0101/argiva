@@ -216,7 +216,13 @@ ESLint skips third-party and generated folders, including `.claude/`, `.agents/`
 
 ### Note on where Docker images come from
 
-The `Dockerfile`, `docker-compose.yml` and CI pull `node` and `postgres` from `public.ecr.aws/docker/library/`. That is AWS's free public mirror of Docker's official images. The images are the same, but the mirror needs no sign-in and has no download limits. We don't use Docker Hub: in December 2026 its sign-in service had an outage that failed CI. If a pull still fails, re-run the job. CI's `container` job already retries starting the app and database 3 times.
+The `Dockerfile`, `docker-compose.yml` and CI pull `node` and `postgres` from `public.ecr.aws/docker/library/`. That is AWS's free public mirror of Docker's official images. The images are the same, and the mirror needs no sign-in. It does limit downloads without sign-in to 500 GB a month per internet address. GitHub's runners share addresses, so other people's downloads can use the limit up. The error is then `Data limit exceeded`. We don't use Docker Hub: in December 2026 its sign-in service had an outage that failed CI.
+
+CI's `container` job tries up to 4 times, switching between AWS's mirror and Google's free mirror of the same images (`mirror.gcr.io/library`). The `e2e` job and the deploy use AWS's mirror only: if one fails with this error, re-run it. To use Google's mirror on your computer:
+
+```sh
+IMAGE_MIRROR=mirror.gcr.io/library docker compose up -d --build --wait
+```
 
 ### Note on the npm registry used by the Docker build
 
@@ -259,8 +265,8 @@ Where each value comes from:
 | `R2_BUCKET` | Cloudflare R2 bucket name. | Required when `r2`. | — | Set from the GitHub variables when uploading is on (setup guide section 9) |
 | `R2_ACCESS_KEY_ID` | Cloudflare R2 access key ID. | Required when `r2`. Secret. | — | Set from the GitHub variables when uploading is on (setup guide section 9) |
 | `R2_SECRET_ACCESS_KEY` | Cloudflare R2 secret key. | Required when `r2`. Secret. | — | Set from the GitHub variables when uploading is on (setup guide section 9) |
-| `DEFAULT_THEME_ID` | The admin's theme. | Optional. `quiet-luxury`, `warm-craft` or `modern-bold`. Defaults to the design-token default. | `quiet-luxury` | Not set (uses the default) |
-| `SHOP_LOOK_ID` | The look the shop wears ([section 16](#16-the-shops-look-whatsapp-and-samples)). The admin keeps `DEFAULT_THEME_ID`. | Optional. Any built theme id. Defaults to `chandni`. | Not set | GitHub environment variable `SHOP_LOOK_ID`; not set uses the default |
+| `DEFAULT_THEME_ID` | The site's default theme. Admin screens replace its colours and fonts with their own look ([ADR 0025](adr/0025-admin-frame-and-look.md)). | Optional. `quiet-luxury`, `warm-craft` or `modern-bold`. Defaults to the design-token default. | `quiet-luxury` | Not set (uses the default) |
+| `SHOP_LOOK_ID` | The look the shop wears ([section 16](#16-the-shops-look-whatsapp-and-samples)). The admin is not affected. | Optional. Any built theme id. Defaults to `chandni`. | Not set | GitHub environment variable `SHOP_LOOK_ID`; not set uses the default |
 | `AUTH_SECRET` | Signs sign-in cookies and encrypts authenticator keys and backup codes. [Changing it](#changing-the-sign-in-secret) has consequences. | Required by the website (migrate, seed and the Owner command run without it). At least 32 characters. A value starting `local-only` is refused unless `APP_ENV=local`. Secret. | See `.env.example` (local only) | Secret Manager secret named in `AUTH_SECRET_NAME` |
 | `GOOGLE_CLIENT_ID` | Google sign-in. | Optional. Set both Google values or neither. | — | GitHub environment variable `GOOGLE_CLIENT_ID` |
 | `GOOGLE_CLIENT_SECRET` | Google sign-in. | As above. Secret. | — | Secret Manager secret named in `GOOGLE_CLIENT_SECRET_NAME` |
@@ -324,7 +330,7 @@ Every deploy first checks its settings (the "Check deployment settings" step), b
 
 - the variables `APP_ENV`, `APP_BASE_URL`, `INSTAGRAM_URL`, `APP_VERSION` (= the commit SHA), `STORAGE_DRIVER` (`r2` with `R2_ACCOUNT_ID` and `R2_BUCKET` when all four R2 variables are set, otherwise `local` and `STORAGE_LOCAL_DIR=/tmp/uploads`), plus `GOOGLE_CLIENT_ID` and `TRUSTED_PROXY_RANGES` when set;
 - the secrets `DATABASE_URL` and `AUTH_SECRET`, plus `GOOGLE_CLIENT_SECRET` when Google is configured (latest versions). These lists replace what the service had, so removing a GitHub variable removes the setting at the next deploy;
-- 1 CPU, 512 MiB memory, 0 minimum instances (scales to zero), at most `CLOUD_RUN_MAX_INSTANCES` instances, up to 80 requests per instance at once, port 8080.
+- 1 CPU (doubled while an instance starts: [startup CPU boost](adr/0025-admin-frame-and-look.md#cost-of-the-start-up-boost)), 1 GiB memory, 0 minimum instances (scales to zero), at most `CLOUD_RUN_MAX_INSTANCES` instances, up to 80 requests per instance at once, port 8080.
 
 ### Release to production
 
@@ -406,11 +412,11 @@ The problem below also happens when rolling back from the stage 3 app to the sta
 
 This applies to rolling back from the stage 2a app to the stage 1 app. Once a Manager has sent a **product price** for approval and it is still waiting, the stage 1 app cannot read the list of waiting requests:
 
-- Home shows "Something went wrong and nothing was saved. Please try again." where the approvals list should be, so **no request can be approved or rejected**, including silver category and charge template ones.
+- Today (called Home before the admin redesign) shows "Something went wrong and nothing was saved. Please try again." where the approvals list should be, so **no request can be approved or rejected**, including silver category and charge template ones.
 - Category and charge template pages cannot say whether a change is waiting for them.
 - The rest of the stage 1 admin, and the shop, are not affected. No data is damaged.
 
-**To avoid it:** before rolling back, have the Owner approve or reject every waiting price on Home.
+**To avoid it:** before rolling back, have the Owner approve or reject every waiting price on Today.
 
 **If you have already rolled back,** either:
 
@@ -498,7 +504,7 @@ The route and sitemap use rows from the `policies` table. Run [the migrate and s
 Run [the migrate command](#storefront-schema-and-content-readiness) for the database named by `DATABASE_URL`. The `/api/ready` endpoint checks connectivity only; it does not check the full application schema.
 
 **The first request after a quiet period is slow**
-That's a **cold start**: Cloud Run is starting an instance from zero, which typically takes a second or a few seconds. It's the trade-off for scaling to zero and paying nothing while idle.
+That's a **cold start**: Cloud Run is starting an instance from zero, which typically takes a second or a few seconds ([startup CPU boost](adr/0025-admin-frame-and-look.md#cost-of-the-start-up-boost) shortens it). It's the trade-off for scaling to zero and paying nothing while idle.
 
 **Reading the logs**
 
@@ -545,7 +551,7 @@ The rule is ₹0 a month until the business grows a lot ([setup guide section 12
 
 | Service | Why it should stay cheap | Check current pricing |
 | --- | --- | --- |
-| Cloud Run | Scales to zero instances when idle, and charges only while handling requests. Expected to stay within the free tier at our expected traffic. | <https://cloud.google.com/run/pricing> |
+| Cloud Run | Scales to zero instances when idle, and charges only while starting, handling requests and shutting down. Expected to stay within the free tier at our expected traffic, [startup CPU boost included](adr/0025-admin-frame-and-look.md#cost-of-the-start-up-boost). | <https://cloud.google.com/run/pricing> |
 | Google data sent to visitors | No free amount from Mumbai. Expected to be tiny for staging; review before the shop opens. | <https://cloud.google.com/run/pricing> |
 | Cloudflare R2 (photos) | 10 GB free, then billed. | <https://developers.cloudflare.com/r2/pricing/> |
 | Artifact Registry | 0.5 GB free. The cleanup policy keeps only the last 10 images. Expected to stay within the free tier, or cost a few rupees. | <https://cloud.google.com/artifact-registry/pricing> |
@@ -577,7 +583,7 @@ The admin is at `<APP_BASE_URL>/admin`. Why it works this way: [ADR 0017](adr/00
 
 | | Owner | Manager | Catalog Editor |
 | --- | --- | --- | --- |
-| See categories and charge templates, use the playground and help | Yes | Yes | Yes |
+| See categories and charge templates, use Practice and help | Yes | Yes | Yes |
 | Products, stock and prices | See [section 11](#11-products-stock-and-prices) | | |
 | Change categories and charge templates | Applies at once | Sent to the Owner for approval | No |
 | Approve or reject changes | Yes | No | No |
@@ -590,21 +596,21 @@ The admin is at `<APP_BASE_URL>/admin`. Why it works this way: [ADR 0017](adr/00
 2. First time, or after a password reset: choose a new password (12 to 128 characters).
 3. Owner and Manager: first time, set up an authenticator app and save ten backup codes; afterwards, enter the 6-digit code (or a backup code, which works once).
 
-- A person is **signed out after 30 minutes without activity** (accurate to about a minute). Opening admin pages and saving count as activity. Typing in a form, or practising in the playground, does not, so unsaved work can be lost.
+- A person is **signed out after 30 minutes without activity** (accurate to about a minute). Opening admin pages and saving count as activity. Typing in a form, or working in Practice, does not, so unsaved work can be lost.
 - There is no maximum session length while someone stays active.
-- **Sign out** ends that browser's sign-in only.
+- **Sign out** ends that browser's sign-in only. To find it, tap your initials (**You**): top right on a phone, foot of the side menu on a computer. **Screen** there sets Light, Dark or System for that device.
 - The admin needs JavaScript.
-- Playground practice is kept in that browser only, and **all of it is removed at sign-out**: made-up practice, copied categories with their charges, and real products copied with **Try in playground** with their real saved prices and charges (hidden charges too). The playground's "you have tried it" ticks stay.
+- Practice is kept in that browser only, and **all of it is removed at sign-out**: made-up practice, copied categories with their charges, and real products copied with **Try in Practice** with their real saved prices and charges (hidden charges too). The "you have tried it" ticks stay.
 - A session that ends by itself (30 minutes idle, deactivation, a password or authenticator reset) removes nothing at that moment: the practice goes **when the sign-in screen is next opened on that device**, which anyone signing in there passes through. If someone else could read the browser's stored data before then, open the admin on that device, or clear the site's data in the browser.
-- A playground tab left open while another tab signs out shows that practice was cleared and asks for a reload; it keeps nothing again, even for a change made before the browser told it.
+- A Practice tab left open while another tab signs out shows that practice was cleared and asks for a reload; it keeps nothing again, even for a change made before the browser told it.
 - Practice photos are shown from the device while the page is open. They are never uploaded and not stored: only their places and descriptions are kept until sign-out, so after leaving the page a practice photo shows as "not kept". Practice publishing changes nothing outside practice.
 
 ### Adding staff
 
-The Owner opens **Staff**, enters the name, email and role, and presses **Add person**. A temporary password is shown **once**. Give it to the person privately (nothing is emailed). It does not expire; they must replace it at first sign-in. If it is lost, use **Reset password**.
+The Owner opens **People**, enters the name, email and role, and presses **Add person**. A temporary password is shown **once**. Give it to the person privately (nothing is emailed). It does not expire; they must replace it at first sign-in. If it is lost, use **Reset password**.
 
 - A person's name and email cannot be edited. For a wrong email, deactivate that entry and add the person with the correct one.
-- A role change applies at their next click.
+- A role change applies at their next click. The menu may show the old entries until the page is reloaded; the pages themselves already refuse.
 - **Deactivate** signs the person out at once and stops them signing in. **Reactivate** restores them. People are never deleted.
 - The last active Owner cannot be deactivated or made another role.
 - Keep at least two Owners if you can.
@@ -628,12 +634,14 @@ Anyone who knows a staff email can lock that person's password for 15 minutes by
 
 | Problem | What to do |
 | --- | --- |
-| Someone forgot their password, or wants it changed | An Owner: **Staff → Reset password**. They are signed out and get a temporary password |
-| An Owner needs their own password reset | Another Owner does it, or run the [Owner command](#the-owner-command) with `reset-password`. You cannot reset your own on the Staff screen |
+| Someone forgot their password, or wants it changed | An Owner: **People → Reset password**. They are signed out and get a temporary password |
+| An Owner needs their own password reset | Another Owner does it, or run the [Owner command](#the-owner-command) with `reset-password`. You cannot reset your own on the People screen |
 | Someone lost their phone but has backup codes | On the code screen, use a backup code |
-| Phone lost and no backup codes, or **all backup codes used** | An Owner: **Staff → Reset authenticator**. They set it up again and get new codes. There is no way to make new backup codes only |
+| Phone lost and no backup codes, or **all backup codes used** | An Owner: **People → Reset authenticator** (read the warning below). They set it up again and get new codes. There is no way to make new backup codes only |
 | The only Owner lost their phone and codes | Owner command with `reset-code` |
-| A password or phone may be in the wrong hands | Reset the password and the authenticator (each signs them out), or deactivate them |
+| A password or phone may be in the wrong hands | **Reset password** first, then **Reset authenticator** (each signs them out), or deactivate them |
+
+**Warning, until this is fixed:** **Reset authenticator** leaves the old password working, and whoever signs in with it sets up the new authenticator. If anyone else may know the password, **Reset password** first, then **Reset authenticator**.
 
 **Changing your own password** is only offered at the forced step, after a temporary password. At any other time, ask another Owner to reset it, or use the Owner command.
 
@@ -671,7 +679,7 @@ Check the `Database:` line each command prints. **Never type `pnpm owner`**: tha
 
 ### If every Owner is deactivated
 
-The admin prevents this, so it can only follow a direct change in the database. Run `owner-account create` with an email that **has never been added**; an existing email is refused, and `reset-password` refuses a deactivated Owner. Sign in as the new Owner and reactivate people under **Staff**.
+The admin prevents this, so it can only follow a direct change in the database. Run `owner-account create` with an email that **has never been added**; an existing email is refused, and `reset-password` refuses a deactivated Owner. Sign in as the new Owner and reactivate people under **People**.
 
 ### Approvals and pricing settings
 
@@ -735,7 +743,7 @@ To change it:
 
 3. Re-run the latest deploy, then [confirm the new version is serving](#confirm-a-new-version-is-serving). Until it is, running copies may still use the old value.
 4. Run `owner-account reset-code` for one Owner.
-5. That Owner signs in, sets up their authenticator, and uses **Staff → Reset authenticator** for **every** other person who had one, including other Owners.
+5. That Owner signs in, sets up their authenticator, and uses **People → Reset authenticator** for **every** other person who had one, including other Owners.
 6. Each of them signs in with their password and sets up again.
 
 #### Confirm a new version is serving
@@ -780,7 +788,7 @@ Add the previous value back as a new version. Authenticators that were not reset
 
 ## 11. Products, stock and prices
 
-For day-to-day work in the admin. Nothing is set up in advance, and **shoppers see a product only once it is published**. Photos and publishing are in [the photos section below](#photos-and-publishing). Why it works this way: [ADR 0018](adr/0018-product-and-stock-model.md). The Help page and the Products tab of the playground explain and rehearse the same rules.
+For day-to-day work in the admin. Nothing is set up in advance, and **shoppers see a product only once it is published**. Photos and publishing are in [the photos section below](#photos-and-publishing). Why it works this way: [ADR 0018](adr/0018-product-and-stock-model.md). The Help page and the Products tab in Practice explain and rehearse the same rules.
 
 ### Who can do what
 
@@ -800,7 +808,7 @@ A Catalog Editor does not change the details or photos of a published product, b
 
 ### Entering a product
 
-1. Once: on **Lists**, make the size lists, occasions and styles you use. A product can also have "one size" and needs no list.
+1. Once: on **Size lists and tags**, make the size lists, occasions and styles you use. A product can also have "one size" and needs no list.
 2. A calculator product needs a silver category first, under **Categories**.
 3. **Products → Add a product**, then five steps, each of which you can open again later:
    1. **Details:** including how you keep count (**by piece** or **by count**) and how the price is set (**piece rate** or **calculator**).
@@ -824,7 +832,7 @@ A Catalog Editor does not change the details or photos of a published product, b
 
 ### Prices and approvals
 
-- The Owner's price applies at once. A Manager's price appears on the Owner's **Home** under **Approvals waiting**, with the old and new price. The old price stays until approval.
+- The Owner's price applies at once. A Manager's price appears on the Owner's **Today** under **Approvals waiting**, with the old and new price. The old price stays until approval. A Catalog Editor does not see waiting prices or offers.
 - Approval is refused if the weight, rate, charges, rounding, GST or the price itself changed meanwhile. The request stays listed until the Owner rejects it; the Manager then sends it again.
 - **A saved price never changes by itself.** A new silver rate, charge, rounding or GST setting leaves saved prices alone. A silver category that has been deactivated still prices the products that already use it.
 - **Changing the weight of a calculator piece or size clears its price** (and changing one piece's charges clears that piece's). A cleared piece that was on sale waits again until priced.
@@ -836,9 +844,9 @@ A Catalog Editor does not change the details or photos of a published product, b
 ### Low stock
 
 - A product is low when it has the limit or fewer left. By count, one low size is enough. By piece, the available pieces are counted together, once the product has had a piece. Archived products never show.
-- The limit is 1 until changed on **Lists** (all products) or in a product's details (that product).
+- The limit is 1 until changed on **Size lists and tags** (all products) or in a product's details (that product).
 - **A draft with no stock yet can appear here too**, as well as under Drafts or Waiting for a price.
-- Home shows the first five drafts, products waiting for a price (Owner and Manager) and low products. **Products** has the same filters and a search.
+- Today shows the first five drafts, products waiting for a price (Owner and Manager) and low products. **Products** has the same filters and a search.
 
 ### Photos and publishing
 
@@ -975,7 +983,7 @@ The **Site check** workflow runs once a day: it checks that `https://argivasilve
 
 ## 15. Changing prices, offers and history
 
-**A price you publish, and an offer that is running, show in the shop at once.** Everything can be rehearsed in the playground first. Why it works this way: [ADR 0021](adr/0021-price-changes-offers-and-history.md).
+**A price you publish, and an offer that is running, show in the shop at once.** Everything can be rehearsed in Practice first. Why it works this way: [ADR 0021](adr/0021-price-changes-offers-and-history.md).
 
 ### When the silver rate changes
 
@@ -983,7 +991,7 @@ The **Site check** workflow runs once a day: it checks that `https://argivasilve
 2. **Prices → Review:** every price that no longer matches is listed, with the old price, the new price and the difference. Untick any you don't want to change.
 3. **Publish.** The Owner's prices apply at once. A Manager's are sent to the Owner.
 
-The same review follows a change to charges, rounding or GST. Home shows how many prices are out of date.
+The same review follows a change to charges, rounding or GST. Today shows how many prices are out of date.
 
 - **A price you typed yourself** ("Typed price") starts unticked. Choose **Keep my price** or **Use calculated price**, then tick it.
 - **A row that can't be ticked** says why, for example a missing weight. Its saved price stays.
@@ -1038,7 +1046,7 @@ Why it works this way: [ADR 0022](adr/0022-shop-core-and-looks.md).
 1. Choose **Yes** and type the number. Customers see it.
 2. **Save WhatsApp setting.** Product pages, the footer and the contact page show "Ask on WhatsApp" on the shopper's next visit.
 
-**No** removes every link and keeps the number for next time. Each change is in History. Rehearse it in the playground under practice products, **Silver and settings**.
+**No** removes every link and keeps the number for next time. Each change is in History. Rehearse it in Practice, under products, **Silver and settings**.
 
 | What you see | What to do |
 | --- | --- |
@@ -1143,3 +1151,50 @@ The photo strip lets the browser pick from the stored 400, 1200 and 2000 px size
 ### Known limits
 
 - The simulated slow-phone speed test gave 2.7 s for the largest paint on a piece with a heavy sample photo (target 2.5 s); with the slowdown actually applied it was 2.2 s. Measure again on staging with real photos.
+
+---
+
+## 19. Admin page speed
+
+Compares how fast the admin pages are before and after a change. The figures come from Cloud Run's own request log, so there is nothing to add to the site and nothing to pay.
+
+Run this **once before Part 1 of the admin redesign is deployed, and once after a day of use**. Run it from the repository folder, signed in to `gcloud`. `<SERVICE>` is `argiva-web` (production) or `argiva-web-staging`; use the same one both times.
+
+```sh
+gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="<SERVICE>" AND log_id("run.googleapis.com/requests") AND httpRequest.requestUrl:"/admin"' \
+  --project <PROJECT_ID> --freshness=7d --format=json | node scripts/admin-timings.mjs
+```
+
+For the second run, wait at least 24 hours after the deploy and change `--freshness=7d` to `--freshness=1d`, so that no loads from before the deploy are counted.
+
+It prints one row for each admin page: how many times it loaded, then the median (half of the loads were this fast or faster), the 95th percentile (95 in 100 were this fast or faster) and the slowest time.
+
+- The table counts only full page loads that succeeded. Moves inside the app, photo files, saves, redirects and errors are left out.
+- The slowest figure usually shows the cold start: the first load after a quiet period, while Cloud Run starts an instance.
+- With only a few loads, the 95th percentile is the same as the slowest. Check the number of loads before reading much into a change.
+
+Write both results here, as median / 95th / slowest:
+
+| Page | Loads before | Before | Loads after | After |
+| --- | --- | --- | --- | --- |
+| `/admin` | | | | |
+| `/admin/products` | | | | |
+| `/admin/products/[id]` | | | | |
+| `/admin/prices` | | | | |
+
+Add a row for any other page you use often.
+
+---
+
+## 20. Staging check after admin redesign Part 1
+
+About five minutes, on a real phone, once Part 1 is deployed to staging. Why it works this way: [ADR 0025](adr/0025-admin-frame-and-look.md).
+
+1. Open a long screen such as **Help** and scroll up and down, so the browser's address bar slides away and back. The bottom bar stays at the foot and covers nothing.
+2. Tap a box near the foot of a form, such as **Add product**. With the keyboard open you can still see what you type.
+3. Tap your initials (**You**) and try **Light**, **Dark** and **System** (System follows the phone). Then open the shop in the same tab: its colours have not changed.
+4. Leave the phone alone for more than five minutes, then tap **Products**. Something reacts at once (a mark, a bar or the grey loading shapes), even if the screen takes a few seconds.
+5. Sign out: tap your initials, then **Sign out**. That is two taps.
+6. Open a link you saved earlier, such as `<APP_BASE_URL>/admin/staff`. It asks you to sign in if needed, and the screen (now called **People**) still opens at that address.
+
+Then take the second set of figures in [section 19](#19-admin-page-speed).

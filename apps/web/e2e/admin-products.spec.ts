@@ -3,11 +3,12 @@
  * each of the four kinds (piece rate or calculator, kept by piece or by count), then the work that
  * passes between roles.
  */
-import { catalogPieces, catalogProducts, catalogProductSizes, categories, changeRequests, silverCategories } from '@argiva/db';
+import { catalogPieces, catalogProducts, catalogProductSizes, changeRequests, silverCategories } from '@argiva/db';
 import type { Page } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import { expect, heading, SENT_FOR_APPROVAL, signIn, test } from './admin-fixtures';
 import { addOwnPerson, type TestDatabase } from './test-people';
+import { shopCategory } from './product-seed';
 
 test('the Owner makes a size list, then a piece-rate product kept by piece, with pieces and a price', async ({ page, db }) => {
   test.slow();
@@ -243,10 +244,10 @@ test("a Manager's price waits for the Owner, then a Catalog Editor restocks the 
   const tag = freshTag(manager.id);
   const code = `MA-${tag}`.toUpperCase();
   const name = `Asked price ${tag}`;
-  const [category] = await db.select().from(categories).limit(1);
+  const category = await shopCategory(db);
   const [product] = await db
     .insert(catalogProducts)
-    .values({ name, code, categoryId: category!.id, tracking: 'piece', method: 'piece_rate', purity: '92.5', finish: 'plain' })
+    .values({ name, code, categoryId: category.id, tracking: 'piece', method: 'piece_rate', purity: '92.5', finish: 'plain' })
     .returning();
   const [size] = await db.insert(catalogProductSizes).values({ productId: product!.id }).returning();
   await db
@@ -293,12 +294,12 @@ test("a Manager's price waits for the Owner, then a Catalog Editor restocks the 
   ]);
 });
 
-test('Home shows each role only what it can act on', async ({ page, db, openBrowser }) => {
+test('Today shows each role only what it can act on', async ({ page, db, openBrowser }) => {
   test.slow();
   const owner = await addOwnPerson(db, 'owner');
   const editor = await addOwnPerson(db, 'catalog_editor');
   const tag = owner.id.slice(0, 8);
-  const [category] = await db.select().from(categories).limit(1);
+  const category = await shopCategory(db);
   // Named to come first, as Home shows only the first few of each list.
   const name = `000 Home ${tag}`;
   const [product] = await db
@@ -306,7 +307,7 @@ test('Home shows each role only what it can act on', async ({ page, db, openBrow
     .values({
       name,
       code: `HM-${tag}`.toUpperCase(),
-      categoryId: category!.id,
+      categoryId: category.id,
       tracking: 'count',
       method: 'piece_rate',
       purity: '92.5',

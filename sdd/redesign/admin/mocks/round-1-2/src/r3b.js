@@ -87,7 +87,7 @@ function save3(f, p) {
 /* returns 'saved', 'kept' (offline or signed out: kept in the browser) or '' (not saved: errors or a sheet is open) */
 function o2Persist(f, p, st) {
   var n = dirtyCount(p);
-  if (R3S.signedOut) { R3S.o2q.push({ code: p.code, step: st, n: n || 1 }); R3S.signShown = true; f.sheet = { t: 'signedout', n: n || 1 }; f.opener = null; f.toasts = []; renderFrame(f, null); return 'kept'; }
+  if (R3S.signedOut) { R3S.o2q.push({ code: p.code, step: st, n: n || 1 }); cover7(f); return 'kept'; }
   if (R3S.net === 'offline') { if (!queuedFor(p)) R3S.o2q.push({ code: p.code, step: st, n: n || 1 }); renderAll(); return 'kept'; }
   if (R3S.failNext) { R3S.failNext = false; p.o2fail = st; renderFrame(f, null); toast(f, 'Could not save this step. Your changes are kept. Try again'); return ''; }
   p.o2fail = 0;
@@ -118,7 +118,7 @@ flush = function () {
     var ok = e.step === 2 ? save2(f, p) : save3(f, p); if (ok) saved++;
     if (ok && f.screen.code === p.code && f.screen.step === e.step) setStep(f, p, e.step + 1);
   });
-  if (saved) toast(f, pfx() + 'Back online. Saved ' + saved + (saved === 1 ? ' step.' : ' steps.'));
+  if (saved) toast(f, pfx() + (R7S.fromCover ? saved + (saved === 1 ? ' step saved.' : ' steps saved.') : 'Back online. Saved ' + saved + (saved === 1 ? ' step.' : ' steps.')));
 };
 
 /* ---------- the page ---------- */

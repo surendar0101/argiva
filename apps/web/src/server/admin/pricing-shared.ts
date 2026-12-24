@@ -75,6 +75,12 @@ export const isId = (value: unknown): value is string => typeof value === 'strin
 /** A first check on the viewer object, before any database work. The database check follows. */
 export const mayAttempt = (viewer: Viewer, action: AdminAction) => can(viewer.role, action) && isId(viewer.id);
 
+/** Whether the stored person may do this now. */
+export const mayAct = (
+  actor: { role: string; active: boolean; mustChangePassword: boolean } | undefined,
+  action: AdminAction,
+): boolean => !!actor && actor.active === true && !actor.mustChangePassword && can(actor.role, action);
+
 /**
  * The database, not the viewer object, decides: the person must still exist, be active, have no
  * password change waiting, and their current role must allow the action. Locks their row.
@@ -85,8 +91,8 @@ export async function requireActor(tx: AuditTransaction, viewer: Viewer, action:
     .from(users)
     .where(eq(users.id, viewer.id))
     .for('share');
-  if (!actor || actor.active !== true || actor.mustChangePassword || !can(actor.role, action)) stop('forbidden');
-  return actor;
+  if (!mayAct(actor, action)) stop('forbidden');
+  return actor!;
 }
 
 /** See the locking note at the top. Always taken after requireActor. */
@@ -109,7 +115,7 @@ const PENDING_CONSTRAINT = 'change_requests_pending_target_unique';
 const ATTEMPTS = 3;
 
 /** The Postgres error code and constraint, wherever the database layers have wrapped them. */
-function databaseProblem(error: unknown): { code?: string; constraint?: string } {
+export function databaseProblem(error: unknown): { code?: string; constraint?: string } {
   for (let current = error, depth = 0; current && depth < 5; depth += 1) {
     const { code, constraint_name: constraint, cause } = current as { code?: unknown; constraint_name?: unknown; cause?: unknown };
     if (typeof code === 'string') return { code, ...(typeof constraint === 'string' ? { constraint } : {}) };

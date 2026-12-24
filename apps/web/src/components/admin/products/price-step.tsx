@@ -110,11 +110,13 @@ export function PriceStep({
   const none: OfferView = { version: 0, offer: null };
   const saveOffer = mayPrice && product.state !== 'archived' ? actions.saveOffer : undefined;
   const decideOffer = can(role, 'pricing.approve');
+  // The reads already hold back waiting prices and offers from others; the screen does too.
+  const waitingOffers = mayPrice ? (offers?.waiting ?? {}) : {};
 
   const card = (target: Target) => {
     // New charges would clear a calculator piece's saved price, which is the Owner's to do.
     const chargesKept = target.price !== null && !mayClearPrice(role);
-    const waiting = product.pendingPriceRequests.find((request) => request.targetId === target.id);
+    const waiting = mayPrice ? product.pendingPriceRequests.find((request) => request.targetId === target.id) : undefined;
     const suggestion = suggestions[target.id];
     return (
       <li key={target.id} className={styles.card} aria-labelledby={`target-${target.id}`}>
@@ -150,7 +152,7 @@ export function PriceStep({
               view={(target.type === 'piece' ? offers.pieces : offers.sizes)[target.id] ?? none}
               normal={target.price}
               today={offers.today}
-              waiting={offers.waiting[target.id]}
+              waiting={waitingOffers[target.id]}
               canDecide={decideOffer}
               decideLink={decideLink}
               action={target.open ? saveOffer : undefined}
@@ -213,7 +215,7 @@ export function PriceStep({
             view={offers.product}
             normal={null}
             today={offers.today}
-            waiting={offers.waiting[product.id]}
+            waiting={waitingOffers[product.id]}
             canDecide={decideOffer}
             decideLink={decideLink}
             action={saveOffer}

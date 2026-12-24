@@ -4,7 +4,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 export async function r3walk({ pg, f, frame, mode, tag, ok, shot, noBigSvg, stampsOk }) {
   const phone = frame === 'phone';
   const fid = (id) => f.locator(`[data-fid="${id}"]`);
-  const st = async (s) => { await pg.locator('.statesmenu:not(.r4menu):not(.r5menu) summary').click(); await pg.locator(`[data-state="${s}"]`).click(); await pg.locator('.statesmenu:not(.r4menu):not(.r5menu) summary').click(); };
+  const st = async (s) => { await pg.locator('.statesmenu:not(.r4menu):not(.r5menu):not(.r7menu) summary').click(); await pg.locator(`[data-state="${s}"]`).click(); await pg.locator('.statesmenu:not(.r4menu):not(.r5menu):not(.r7menu) summary').click(); };
   const t44 = async (l) => { const bad = await f.locator('button:visible, a:visible').evaluateAll((els) => els.filter((e) => e.offsetWidth < 44 || e.offsetHeight < 44).map((e) => (e.textContent.trim().slice(0, 18) || e.getAttribute('aria-label')) + '.' + e.className)); ok(bad.length === 0, `${tag} r3 targets >= 44px (${l}) ${JSON.stringify(bad.slice(0, 4))}`); };
   const svgs = async (l) => noBigSvg('r3 ' + l);
   const txt = (loc) => loc.innerText();
@@ -123,10 +123,12 @@ export async function r3walk({ pg, f, frame, mode, tag, ok, shot, noBigSvg, stam
   await sheetBtn('Keep mine').click(); await saved('care'); ok(await fid('pg-care').inputValue() === 'Care edited by me today', `${tag} r3 Keep mine keeps my text`);
   await st('conf-price'); ok((await txt(f.locator('.sheet'))).includes('Prices never merge quietly') && (await txt(f.locator('.sheet'))).includes('Keep mine saves your price as usual'), `${tag} r3 price conflict sheet and note`); /* "Saved" becomes "Saved 10:44" after 2 s: take the shot once it has */ await pg.waitForFunction(() => !window.__mock.S.products.some((p) => Object.values(p.fs || {}).some((x) => x && x.s === 'saved'))); await shot('r3-13-conflict-price'); await f.locator('.sheet-head [aria-label="Close"]').click();
   await st('conf-arch'); ok((await txt(f.locator('.sheet'))).includes('Your 2 changes are kept on this page'), `${tag} r3 archived-meanwhile variant`); await shot('r3-14-conflict-archived'); await f.locator('.sheet-head [aria-label="Close"]').click();
+  const cover = () => f.locator('.r7cover'); /* Round 7: every ended sign-in is this one cover */
+  const signin7 = async () => { await f.locator('.r7cover [data-act="r7-fill"]').click(); await f.locator('.r7cover [data-act="r7-cgo"]').click(); };
   // sign-in ended
-  await st('signout'); await fid('pg-name').fill('Toe ring pair II'); await f.locator('.sheet').waitFor();
-  ok((await txt(f.locator('.sheet'))).includes('Your sign-in ended. Your 1 change is kept.'), `${tag} r3 sign-in ended sheet`); await shot('r3-15-signin-ended');
-  await sheetBtn('Sign in again').click(); await f.getByRole('button', { name: 'Sign in', exact: true }).click(); await f.locator('.note.ok').waitFor(); await saved('name');
+  await st('signout'); await fid('pg-name').fill('Toe ring pair II'); await cover().waitFor();
+  ok((await txt(cover())).includes('Your sign-in ended.') && (await txt(cover())).includes('Your 1 change is kept.'), `${tag} r3 sign-in ended cover`); await shot('r3-15-signin-ended');
+  await signin7(); await f.locator('.note.ok').waitFor(); await saved('name');
   ok((await txt(f.locator('.note.ok'))).includes('kept and saved'), `${tag} r3 restored banner after sign-in`); await shot('r3-16-restored');
   // sizes table with one Save (new draft with no stock)
   await st('newdraft'); await f.locator('.ready').waitFor();

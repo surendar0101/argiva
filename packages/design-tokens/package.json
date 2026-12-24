@@ -12,7 +12,8 @@
       "default": "./dist/index.js"
     },
     "./css": "./dist/css/argiva.css",
-    "./css/*": "./dist/css/*"
+    "./css/*": "./dist/css/*",
+    "./admin.css": "./dist/css/admin.css"
   },
   "files": [
     "dist"

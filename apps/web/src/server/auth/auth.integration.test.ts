@@ -259,6 +259,41 @@ describe('people cannot remove or replace their own authenticator', () => {
   });
 });
 
+describe('a session with only the password cannot list sign-in methods or list or end sessions', () => {
+  it('has no endpoint to list sign-in methods or to list or revoke sessions, and sign-out still works', async () => {
+    const person = await addPerson();
+    const other = sessionCookie(await signIn(person.email, PASSWORD));
+    const cookie = sessionCookie(await signIn(person.email, PASSWORD));
+    const otherToken = decodeURIComponent(other.slice(other.indexOf('=') + 1)).split('.')[0]!;
+    const calls: [string, { method?: string; body?: unknown }][] = [
+      ['/list-sessions', {}],
+      ['/list-accounts', {}],
+      ['/revoke-session', { body: { token: otherToken } }],
+      ['/revoke-other-sessions', { method: 'POST' }],
+      ['/revoke-sessions', { method: 'POST' }],
+    ];
+    const statuses: Record<string, number> = {};
+    for (const [path, init] of calls) {
+      for (const variant of [path, `${path}/`]) statuses[variant] = (await request(auth, variant, { ...init, cookie })).status;
+    }
+    expect(statuses).toEqual(Object.fromEntries(Object.keys(statuses).map((variant) => [variant, 404])));
+    expect(await sessionsOf(person.id)).toHaveLength(2);
+
+    expect((await request(auth, '/sign-out', { method: 'POST', cookie })).status).toBe(200);
+    expect(await sessionsOf(person.id)).toHaveLength(1);
+  });
+});
+
+describe('the reset-password link', () => {
+  it('is refused and sends nobody anywhere: there are no reset emails', async () => {
+    for (const path of ['/reset-password/made-up-token?callbackURL=%2Fadmin%2Fsign-in', '/reset-password/made-up-token']) {
+      const response = await request(auth, path);
+      expect(response.status, path).toBe(404);
+      expect(response.headers.get('location'), path).toBeNull();
+    }
+  });
+});
+
 describe('fields people cannot set themselves', () => {
   it('has no endpoint to change your own profile or session', async () => {
     const person = await addPerson();

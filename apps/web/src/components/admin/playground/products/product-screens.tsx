@@ -14,7 +14,7 @@ import { ProductActionButtons } from '../../products/product-action-buttons';
 import { PublishButtons } from '../../products/publish-buttons';
 import productStyles from '../../products/products.module.css';
 import { SizesStep } from '../../products/sizes-step';
-import { STATE_LABELS } from '../../../../lib/product-labels';
+import { STATE_LABELS, STATE_TONES } from '../../../../lib/product-labels';
 import { PRODUCT_STEPS, type ProductStep } from '../../../../lib/product-steps';
 import type { ProductView } from '../../../../server/admin/product-reads';
 import type { PracticeAnswers } from './practice-answers';
@@ -82,7 +82,7 @@ export function ProductScreen({
       <div className={styles.actions}>{link('Back to practice products', onBack)}</div>
       <ul className={styles.facts}>
         <li>{product.code}</li>
-        <li>{STATE_LABELS[product.state]}</li>
+        <li data-tone={STATE_TONES[product.state]}>{STATE_LABELS[product.state]}</li>
       </ul>
       <nav aria-label="Product steps">
         <ol className={productStyles.steps}>

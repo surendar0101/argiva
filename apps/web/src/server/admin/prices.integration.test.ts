@@ -188,7 +188,7 @@ describe('asking for a price as a Manager', () => {
       requestedBy: { id: f.manager.id },
     });
     expect(await pendingFor(f.manager, 'size_price', size.id)).toMatchObject({ ok: true, own: true, request: { id: requestId } });
-    const view = ok(await getProduct(f.editor, product.id)).product;
+    const view = ok(await getProduct(f.manager, product.id)).product;
     expect(view.pendingPriceRequests).toMatchObject([
       { id: requestId, targetType: 'size_price', targetId: size.id, price: { finalPaise: 130000 }, requestedBy: { id: f.manager.id } },
     ]);

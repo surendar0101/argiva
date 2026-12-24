@@ -1,4 +1,4 @@
-/** A waiting request set out for the approvals list, for Home and for practice. */
+/** A waiting request set out for the approvals list, for Today and for practice. */
 import { categoryChanges, offerChanges, priceChanges, templateChanges } from '../../../lib/change-view';
 import { formatWhen } from '../../../lib/when';
 import { priceText } from '../products/price-views';

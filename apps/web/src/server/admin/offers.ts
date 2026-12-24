@@ -9,6 +9,7 @@ import {
   type ChangeValues,
 } from '@argiva/db';
 import {
+  can,
   changeMode,
   checkOffer,
   hasOffer,
@@ -46,6 +47,7 @@ import {
 } from './pricing-shared';
 import { findRow, type Row } from './product-reads';
 import { supersedePriceRequests } from './product-writes';
+import { readFor } from './read';
 
 /**
  * Offers on a product (a percentage off), a size or a piece (a typed price before GST). The Owner's
@@ -460,11 +462,14 @@ export interface ProductOffers {
   /** By size id and piece id: every one of the product's, with or without an offer. */
   sizes: Record<string, OfferView>;
   pieces: Record<string, OfferView>;
-  /** Offer requests waiting for the Owner, by the id of the product, size or piece. */
+  /** Offer requests waiting for the Owner, by the id of the product, size or piece. Empty for a role that may not set prices. */
   waiting: Record<string, WaitingOffer>;
 }
 
-/** The offers on a product and its sizes and pieces, and the requests waiting. For anyone who may see products. */
+/**
+ * The offers on a product and its sizes and pieces, for anyone who may see products; the requests
+ * waiting only for those who may set prices.
+ */
 export async function listOffers(
   viewer: Viewer,
   productId: string,
@@ -472,36 +477,46 @@ export async function listOffers(
 ): Promise<PricingResult<ProductOffers>> {
   if (!mayAttempt(viewer, 'products.view')) return refuse('forbidden');
   if (!isId(productId)) return refuse('not_found');
-  return inTransaction<PricingResult<ProductOffers>>(deps, async (tx) => {
-    await requireActor(tx, viewer, 'products.view');
-    const [product] = await tx.select({ id: catalogProducts.id }).from(catalogProducts).where(eq(catalogProducts.id, productId));
+  return readFor<PricingResult<ProductOffers>>(deps, viewer, 'products.view', async (db, role) => {
+    const [[product], sizeRows, pieceRows] = await Promise.all([
+      db.select({ id: catalogProducts.id }).from(catalogProducts).where(eq(catalogProducts.id, productId)),
+      db.select({ id: catalogProductSizes.id }).from(catalogProductSizes).where(eq(catalogProductSizes.productId, productId)),
+      db.select({ id: catalogPieces.id }).from(catalogPieces).where(eq(catalogPieces.productId, productId)),
+    ]);
     if (!product) stop('not_found');
-    const sizeIds = (await tx.select({ id: catalogProductSizes.id }).from(catalogProductSizes).where(eq(catalogProductSizes.productId, productId))).map((row) => row.id);
-    const pieceIds = (await tx.select({ id: catalogPieces.id }).from(catalogPieces).where(eq(catalogPieces.productId, productId))).map((row) => row.id);
-    const rows = await tx
-      .select()
-      .from(catalogOffers)
-      .where(
-        or(
-          eq(catalogOffers.productId, productId),
-          sizeIds.length ? inArray(catalogOffers.sizeId, sizeIds) : undefined,
-          pieceIds.length ? inArray(catalogOffers.pieceId, pieceIds) : undefined,
+    const sizeIds = sizeRows.map((row) => row.id);
+    const pieceIds = pieceRows.map((row) => row.id);
+    // Waiting offers go only to those who may set prices, by the role in the database.
+    const readWaiting = async () =>
+      can(await role, 'products.price')
+        ? db
+            .select({ request: changeRequests, requesterName: users.name })
+            .from(changeRequests)
+            .innerJoin(users, eq(users.id, changeRequests.requestedBy))
+            .where(
+              and(
+                eq(changeRequests.status, 'pending'),
+                inArray(changeRequests.targetType, REQUEST_TYPES),
+                inArray(changeRequests.targetId, [productId, ...sizeIds, ...pieceIds]),
+              ),
+            )
+            .orderBy(asc(changeRequests.createdAt), asc(changeRequests.id))
+        : [];
+    const [rows, waitingRows] = await Promise.all([
+      db
+        .select()
+        .from(catalogOffers)
+        .where(
+          or(
+            eq(catalogOffers.productId, productId),
+            sizeIds.length ? inArray(catalogOffers.sizeId, sizeIds) : undefined,
+            pieceIds.length ? inArray(catalogOffers.pieceId, pieceIds) : undefined,
+          ),
         ),
-      );
+      readWaiting(),
+    ]);
     const none = (): OfferView => ({ version: 0, offer: null });
     const view = (row: OfferRow | undefined): OfferView => (row ? { version: row.version, offer: offerOf(row) } : none());
-    const waitingRows = await tx
-      .select({ request: changeRequests, requesterName: users.name })
-      .from(changeRequests)
-      .innerJoin(users, eq(users.id, changeRequests.requestedBy))
-      .where(
-        and(
-          eq(changeRequests.status, 'pending'),
-          inArray(changeRequests.targetType, REQUEST_TYPES),
-          inArray(changeRequests.targetId, [productId, ...sizeIds, ...pieceIds]),
-        ),
-      )
-      .orderBy(asc(changeRequests.createdAt), asc(changeRequests.id));
     return {
       ok: true,
       today: indiaDate(now(deps)),

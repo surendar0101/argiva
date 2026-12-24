@@ -1,12 +1,15 @@
 // Only the Owner makes a change that clears or removes a saved price, and a Catalog Editor never
 // changes one, directly or indirectly.
 // Runs against the throwaway Postgres (pnpm test:integration).
-import { catalogPieces, silverCategories, silverRateHistory } from '@argiva/db';
+import { catalogPieces, changeRequests, silverCategories, silverRateHistory } from '@argiva/db';
 import type { ChargeOverride } from '@argiva/pricing';
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { catalogFixtures, db, designLine, ok, priceColumns } from '../../../test/catalog-fixtures';
+import { listOffers, saveOffer } from './offers';
 import { movePiece, updatePiece } from './pieces';
+import type { PricingDeps } from './pricing-shared';
+import { getProduct } from './product-reads';
 import { savePrice, suggestPrice, suggestPrices } from './prices';
 import { createProduct, updateProduct } from './products';
 import { saveSizes } from './stock';
@@ -264,5 +267,78 @@ describe('suggestions for a whole product', () => {
     expect(ok(await suggestPrices(f.owner, product.id)).results).toEqual({});
     const plain = await f.withSize(f.draft());
     expect(ok(await suggestPrices(f.owner, plain.product.id)).results).toEqual({});
+  });
+});
+
+/** The tables a read selects from, in a transaction or not, to show which queries ran. */
+function watched() {
+  const tables: unknown[] = [];
+  const spy = (tx: object) =>
+    new Proxy(tx, {
+      get(target, property) {
+        const value: unknown = Reflect.get(target, property, target);
+        if (typeof value !== 'function') return value;
+        if (property !== 'select') return value.bind(target) as unknown;
+        return (...args: unknown[]) => {
+          const builder = value.apply(target, args) as { from: (table: unknown) => unknown };
+          const from = builder.from.bind(builder);
+          builder.from = (table) => {
+            tables.push(table);
+            return from(table);
+          };
+          return builder;
+        };
+      },
+    });
+  const transaction = (work: (tx: object) => Promise<unknown>) => db.transaction((tx) => work(spy(tx)));
+  // Reads for pages ask the database directly, so that is watched too.
+  const watchedDb = spy(db) as typeof db;
+  const select = (...args: Parameters<typeof db.select>) => watchedDb.select(...args);
+  return { tables, deps: { db: { transaction, select } as unknown as typeof db } satisfies PricingDeps };
+}
+
+describe('waiting prices and offers are not sent to an editor', () => {
+  /** A priced size and a piece, each with a Manager’s waiting price, and a waiting offer on the product. */
+  async function waiting() {
+    const { product, size } = await f.withSize(f.draft(), priced());
+    const piece = await f.addPiece(product.id, size.id, priced());
+    ok(await savePrice(f.manager, { target: { type: 'size', id: size.id }, expectedVersion: 1, typedPricePaise: 90000 }));
+    ok(await savePrice(f.manager, { target: { type: 'piece', id: piece.id }, expectedVersion: 1, typedPricePaise: 95000 }));
+    const offer = { percentBasisPoints: 1000, startsOn: null, endsOn: null };
+    ok(await saveOffer(f.manager, { target: { type: 'product', id: product.id }, expectedVersion: 0, offer }));
+    return product;
+  }
+
+  it('does not give an editor the waiting prices of a product', async () => {
+    const product = await waiting();
+    expect(ok(await getProduct(f.editor, product.id)).product.pendingPriceRequests).toEqual([]);
+    expect(ok(await getProduct(f.manager, product.id)).product.pendingPriceRequests).toHaveLength(2);
+    expect(ok(await getProduct(f.owner, product.id)).product.pendingPriceRequests).toHaveLength(2);
+  });
+
+  it('does not give an editor the waiting offers', async () => {
+    const product = await waiting();
+    expect(ok(await listOffers(f.editor, product.id)).waiting).toEqual({});
+    expect(Object.keys(ok(await listOffers(f.manager, product.id)).waiting)).toEqual([product.id]);
+    expect(Object.keys(ok(await listOffers(f.owner, product.id)).waiting)).toEqual([product.id]);
+  });
+
+  it('goes by the role in the database, not the one passed in', async () => {
+    const product = await waiting();
+    const pretender = { ...f.editor, role: 'owner' as const };
+    expect(ok(await getProduct(pretender, product.id)).product.pendingPriceRequests).toEqual([]);
+    expect(ok(await listOffers(pretender, product.id)).waiting).toEqual({});
+  });
+
+  it('does not run the query for waiting requests at all for an editor', async () => {
+    const product = await waiting();
+    for (const read of [getProduct, listOffers]) {
+      const editor = watched();
+      ok(await read(f.editor, product.id, editor.deps));
+      expect(editor.tables).not.toContain(changeRequests);
+      const manager = watched();
+      ok(await read(f.manager, product.id, manager.deps));
+      expect(manager.tables).toContain(changeRequests);
+    }
   });
 });

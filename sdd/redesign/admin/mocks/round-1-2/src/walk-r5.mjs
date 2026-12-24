@@ -16,7 +16,9 @@ export async function r5walk({ pg, f, frame, tag, ok, shot, noBigSvg, stampsOk }
   const today = async () => { await nav('Today'); await f.locator('h1', { hasText: 'Today' }).waitFor(); };
   const main = () => f.locator('main');
   const sheet = () => f.locator('.sheet');
-  const sbtn = (n) => f.locator('.sheet').getByRole('button', { name: n, exact: true });
+  const cover = () => f.locator('.r7cover'); /* Round 7: every ended sign-in is this one cover */
+  const signin7 = async () => { await f.locator('.r7cover [data-act="r7-fill"]').click(); await f.locator('.r7cover [data-act="r7-cgo"]').click(); };
+    const sbtn = (n) => f.locator('.sheet').getByRole('button', { name: n, exact: true });
   const btn = (n) => f.getByRole('button', { name: n, exact: true });
   const toast = async (re) => { await f.locator('.toast', { hasText: re }).waitFor(); return txt(f.locator('.toast')); };
   const writes = () => ev(() => window.__mock.S.r4.writes);
@@ -194,7 +196,7 @@ export async function r5walk({ pg, f, frame, tag, ok, shot, noBigSvg, stampsOk }
   if (phone) { await f.locator('.nav-btn', { hasText: 'More' }).click(); ok(!/Settings/.test(await txt(sheet())), `${tag} r5 Manager has no Settings`); await f.locator('.sheet-head [aria-label="Close"]').click(); } else ok(!/Settings/.test(await txt(f.locator('.rail'))), `${tag} r5 Manager has no Settings`);
 
   // ============ Part B: Size lists and tags ============
-  const st3 = async (s) => { await pg.locator('.statesmenu:not(.r4menu):not(.r5menu) summary').click(); await pg.locator(`[data-state="${s}"]`).click(); await pg.locator('.statesmenu:not(.r4menu):not(.r5menu) summary').click(); await pg.waitForTimeout(60); };
+  const st3 = async (s) => { await pg.locator('.statesmenu:not(.r4menu):not(.r5menu):not(.r7menu) summary').click(); await pg.locator(`[data-state="${s}"]`).click(); await pg.locator('.statesmenu:not(.r4menu):not(.r5menu):not(.r7menu) summary').click(); await pg.waitForTimeout(60); };
   const r5s = () => ev(() => window.__mock.S.r5);
   const close = async () => { await f.locator('.sheet-head [aria-label="Close"]').click(); };
   const open = async (name) => { await nav(name); await f.locator('h1', { hasText: name }).waitFor(); };
@@ -254,12 +256,12 @@ export async function r5walk({ pg, f, frame, tag, ok, shot, noBigSvg, stampsOk }
   await pmenu('meena'); await pdo('reset'); await sbtn('Make a new one').click(); await f.locator('[data-pw5]').waitFor(); const pw2 = await f.locator('[data-pw5]').innerText(); await close();
   ok(!(await ev((p) => JSON.stringify(window.__mock.S).includes(p) || document.querySelector('.stage').innerHTML.includes(p), pw2)), `${tag} r5 u-02 closing the sheet also wipes it`);
   ok(!(await ev((l) => l.some((p) => JSON.stringify(window.__mock.S.r5.hist).includes(p)), [pw, pw2])), `${tag} r5 h-01 History never holds a password`);
-  await pmenu('meena'); await pdo('auth'); await sbtn('Reset authenticator').click(); await toast('Authenticator reset.');
+  await pmenu('meena'); await pdo('auth'); await sbtn('Reset code app').click(); await toast('Code app reset.');
   await net('offline'); ok(await f.locator('[data-act="r5-padd"]').getAttribute('aria-disabled') === 'true', `${tag} r5 u-01 offline: Add person off`); await net('online');
 
   // ============ History ============
   await open('History');
-  ok(await f.locator('.r5ev').count() === 50 && (await txt(f.locator('.r5ev').first())).includes('Asha reset the authenticator for Meena.'), `${tag} r5 h-01 50 rows a page, the latest action first`);
+  ok(await f.locator('.r5ev').count() === 50 && (await txt(f.locator('.r5ev').first())).includes('Asha reset the code app for Meena.'), `${tag} r5 h-01 50 rows a page, the latest action first`);
   await reset(); await open('History');
   ok(await f.locator('.r5ev').count() === 50 && await f.locator('main input, main [data-act*="del"], main [data-act*="edit"]').count() === 0, `${tag} r5 h-01 read only, 50 rows`); await screenOk('history'); await shot('r5-h01-history');
   await btn('Show 50 more').click(); ok(await f.locator('.r5ev').count() === 100, `${tag} r5 h-01 Show 50 more`);
@@ -309,9 +311,9 @@ export async function r5walk({ pg, f, frame, tag, ok, shot, noBigSvg, stampsOk }
   await btn('Keep mine').click(); await toast('Saved.'); ok((await r5s()).low === 4, `${tag} r5 s-06 Keep mine saves`);
   await reset(); await open('Categories'); await f.locator('[data-act="r5-part"][data-arg="types"]').click(); await f.locator('button.r5row', { hasText: '92.5% plain' }).click();
   await f.locator('[data-fid="r5-ca0"]').fill('17'); await st3('signout'); await sbtn('Save').click();
-  ok((await txt(sheet())).includes('Your sign-in ended.') && await ev(() => Object.keys(sessionStorage).some((k) => k.startsWith('argiva.mock.r5sheet.asha'))) && await ev(() => window.__mock.S.r5.types[0].charges[0].a) === '12', `${tag} r5 c-05 sign-in ended: typing kept for that person, nothing saved`); await shot('r5-c05-signin');
-  await close(); ok(await f.locator('[data-fid="r5-ca0"]').inputValue() === '17', `${tag} r5 c-05 closing the sign-in sheet goes back to the typing`); await sbtn('Save').click();
-  await sbtn('Sign in').click();
+  ok((await txt(cover())).includes('Your sign-in ended.') && await ev(() => Object.keys(sessionStorage).some((k) => k.startsWith('argiva.mock.r5sheet.asha'))) && await ev(() => window.__mock.S.r5.types[0].charges[0].a) === '12', `${tag} r5 c-05 sign-in ended: typing kept for that person, nothing saved`); await shot('r5-c05-signin');
+  await pg.keyboard.press('Escape'); ok(await cover().count() === 1 && await f.locator('[data-fid="r5-ca0"], .sheet').count() === 0, `${tag} r5 c-05 the cover does not close and hides the typing`);
+  await signin7();
   ok(await f.locator('[data-fid="r5-ca0"]').inputValue() === '17' && (await txt(sheet())).includes('Your typing was kept.') && await ev(() => !Object.keys(sessionStorage).some((k) => k.startsWith('argiva.mock.r5sheet'))), `${tag} r5 c-05 sheet restored after sign-in`); await shot('r5-c05-restored');
   await sbtn('Save').click(); await toast('Saved.');
 
@@ -339,19 +341,19 @@ export async function r5walk({ pg, f, frame, tag, ok, shot, noBigSvg, stampsOk }
 
   // ============ Fix pass: sign-in ended on Settings, Approvals, People (B1) ============
   const snap1 = () => ev(() => { const S = window.__mock.S; return JSON.stringify([S.r5.look, S.r5.low, S.r5.people, S.approvals, S.r4.batches, S.r5.hist, S.r4.writes]); });
-  const signed = async () => (await txt(sheet())).includes('Your sign-in ended.');
+  const signed = async () => (await txt(cover())).includes('Your sign-in ended.');
   await reset(); await open('Settings'); await f.locator('[data-r5="low"]').fill('6'); await st3('signout'); const s1 = await snap1();
   await btn('Save 1 change').click(); ok(await signed() && await snap1() === s1, `${tag} r5 B1 Settings stops at the sign-in sheet, nothing written`); await shot('r5-b1-settings');
-  await sbtn('Sign in').click(); ok(await sheet().count() === 0 && await f.locator('[data-r5="low"]').inputValue() === '6' && await snap1() === s1, `${tag} r5 B1 Settings typing kept, still unsaved after sign-in`);
+  await signin7(); ok(await sheet().count() === 0 && await f.locator('[data-r5="low"]').inputValue() === '6' && await snap1() === s1, `${tag} r5 B1 Settings typing kept, still unsaved after sign-in`);
   await btn('Save 1 change').click(); await toast('Saved.'); ok((await r5s()).low === 6, `${tag} r5 B1 Settings saves once signed in`);
   await reset(); await open('Approvals'); await f.locator('[data-ap="3"] [data-act="r5-back"], .r5ap .req:has-text("GFT-0004") [data-act="r5-back"]').first().click(); await f.locator('[data-r5="reason"]').fill('Weigh it again'); await st3('signout'); const s2 = await snap1();
   await sbtn('Send back').click(); ok(await signed() && await snap1() === s2, `${tag} r5 B1 Approvals stops at the sign-in sheet, nothing written`);
-  await sbtn('Sign in').click(); ok(await f.locator('[data-r5="reason"]').inputValue() === 'Weigh it again' && await snap1() === s2, `${tag} r5 B1 the typed reason is kept`); await shot('r5-b1-reason'); await close();
+  await signin7(); ok(await f.locator('[data-r5="reason"]').inputValue() === 'Weigh it again' && await snap1() === s2, `${tag} r5 B1 the typed reason is kept`); await shot('r5-b1-reason'); await close();
   await f.locator('[data-ap="1"] [data-act="r5-approve"]').click(); await st3('signout'); const s3 = await snap1(); await sbtn('Approve').click(); ok(await signed() && await snap1() === s3, `${tag} r5 B1 a single approval writes nothing while signed out`);
-  await sbtn('Sign in').click(); await sbtn('Approve').click(); await toast('Approved.');
+  await signin7(); await sbtn('Approve').click(); await toast('Approved.');
   await reset(); await open('People'); await f.locator('[data-act="r5-padd"]').click(); await f.locator('[data-r5="pname"]').fill('Latha'); await f.locator('[data-r5="pemail"]').fill('latha@example.com'); await st3('signout'); const s4 = await snap1();
   await sbtn('Add Latha').click(); ok(await signed() && await snap1() === s4 && await f.locator('[data-pw5]').count() === 0, `${tag} r5 B1 People stops at the sign-in sheet, no person, no password`);
-  await sbtn('Sign in').click(); ok(await f.locator('[data-r5="pname"]').inputValue() === 'Latha' && await f.locator('[data-r5="pemail"]').inputValue() === 'latha@example.com' && (await txt(sheet())).includes('Your typing was kept.'), `${tag} r5 B1 People typing kept`); await shot('r5-b1-people');
+  await signin7(); ok(await f.locator('[data-r5="pname"]').inputValue() === 'Latha' && await f.locator('[data-r5="pemail"]').inputValue() === 'latha@example.com' && (await txt(sheet())).includes('Your typing was kept.'), `${tag} r5 B1 People typing kept`); await shot('r5-b1-people');
   await sbtn('Add Latha').click(); await f.locator('[data-pw5]').waitFor(); const pw1 = await f.locator('[data-pw5]').innerText();
   ok(!(await ev((p) => JSON.stringify(sessionStorage) .includes(p) || JSON.stringify(localStorage).includes(p), pw1)), `${tag} r5 B1 the temporary password is never kept`); await sbtn('Done').click();
 
@@ -383,7 +385,7 @@ export async function r5walk({ pg, f, frame, tag, ok, shot, noBigSvg, stampsOk }
     const tap = (act, arg) => { let e = [...F.el.querySelectorAll(`[data-act="${act}"]`)].find((x) => arg == null || x.dataset.arg === String(arg)), own = !e; if (own) { e = document.createElement('button'); e.dataset.act = act; if (arg != null) e.dataset.arg = arg; F.el.appendChild(e); } e.click(); if (own) e.remove(); };
     const type = (sel, v, blur) => { const e = F.el.querySelector(sel); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); if (blur) e.dispatchEvent(new Event('change', { bubbles: true })); };
     const real = () => JSON.stringify([S.products.map((p) => [p.code, p.name, p.status, p.sizes.map((r) => [r.n, r.price, r.pend])]), S.r4.rates, S.r5.hist, S.approvals.length]);
-    return (0, eval)('(' + src + ')')({ M, S, F, wait, P, tap, type, real, sheet: () => F.sheet && F.sheet.t, a: a2 });
+    return (0, eval)('(' + src + ')')({ M, S, F, wait, P, tap, type, real, sheet: () => F.sheet && F.sheet.t, signin: () => { F.el.querySelector('.r7cover [data-act="r7-fill"]').click(); F.el.querySelector('.r7cover [data-act="r7-cgo"]').click(); }, a: a2 });
   }, [g.toString(), frame, a]);
   await reset(); ok(await probe(async (x) => { x.tap('product', 'ANK-0142'); await x.wait(900); x.type('[data-fid="pg-name"]', 'New name', true); x.tap('practice-on'); x.tap('practice-on'); x.tap('nav', 'practice'); await x.wait(1300); const on = x.S.practice; x.tap('practice-off'); return on === true && !x.S.practice; }), `${tag} r5 re-check: more taps on Practice while a save runs do not switch it back`);
   await reset(); const lk = await probe(async (x) => {
@@ -393,8 +395,8 @@ export async function r5walk({ pg, f, frame, tag, ok, shot, noBigSvg, stampsOk }
     x.tap('practice-on'); x.tap('nav', 'prices'); x.tap('r4-part', 'many'); await x.wait(100); x.tap('r4-dir', 'raise'); x.F.screen.mn.unit = 'pct'; x.F.screen.mn.amt = '10'; x.tap('r4-mtall'); x.tap('r4-pubopen'); x.tap('r4-pub'); x.tap('closesheet'); x.tap('practice-off'); await x.wait(2500); out.push(!x.S.practice && x.real() === r0);
     return out; });
   ok(lk.every(Boolean), `${tag} r5 re-check: leaving Practice right after typing, during a photo upload, or after closing a running publish leaves the real shop as it was ${JSON.stringify(lk)}`);
-  await reset(); const held = await probe(async (x) => { x.tap('product', 'ANK-0142'); await x.wait(900); x.S.r3.signedOut = true; x.type('[data-fid="pg-name"]', 'Kept name', true); const q = x.S.r3.queue.length; x.tap('closesheet'); x.tap('practice-on'); const pr = x.S.r3.queue.length, so = x.S.r3.signedOut; x.tap('practice-off'); await x.wait(200); const q2 = x.S.r3.queue.length; x.tap('nav', 'settings'); x.tap('r5-use', 'warm'); const s = x.sheet(); x.tap('r5-signin'); await x.wait(1200); return [q, pr, so, q2, s, x.S.r3.queue.length, x.S.r5.hist[0].text]; });
-  ok(JSON.stringify(held) === JSON.stringify([1, 0, true, 1, 'r5signin', 0, 'Asha edited ANK-0142.']), `${tag} r5 re-check: a field typed while signed out survives Practice and saves after sign-in ${JSON.stringify(held)}`);
+  await reset(); const held = await probe(async (x) => { x.tap('product', 'ANK-0142'); await x.wait(900); x.S.r3.signedOut = true; x.type('[data-fid="pg-name"]', 'Kept name', true); const q = x.S.r3.queue.length, up = !!x.F.el.querySelector('.r7cover'), doors = x.F.el.querySelectorAll('[data-act="practice-on"], [data-act="nav"]').length; x.signin(); await x.wait(1200); return [q, up, doors, x.S.r3.queue.length, x.S.r5.hist[0].text]; });
+  ok(JSON.stringify(held) === JSON.stringify([1, true, 0, 0, 'Asha edited ANK-0142.']), `${tag} r5 re-check: a field typed while signed out waits behind the cover (no way into Practice) and saves after sign-in ${JSON.stringify(held)}`);
   await reset(); await role('manager'); const sz = await probe(async (x) => {
     const p = x.S.products.find((q) => q.status === 'live' && q.mode === 'same' && q.sizes.filter((r) => r.on && r.price != null).length > 2), on = p.sizes.map((r, i) => (r.on && r.price != null ? i : -1)).filter((i) => i > -1);
     x.tap('product', p.code); await x.wait(900); p.pd = { [on[1]]: '5555', [on[2]]: '6666' }; x.tap('saveprice'); const ids = x.S.approvals.slice(-2).map((q) => q.id); return { code: p.code, i: on, was: p.sizes.map((r) => r.price), n: p.sizes[on[1]].n, ids }; });
@@ -403,7 +405,7 @@ export async function r5walk({ pg, f, frame, tag, ok, shot, noBigSvg, stampsOk }
   ok(sz2.t.includes('size ' + sz.n) && JSON.stringify(sz2.one) === JSON.stringify(sw1) && sz2.pend === 6666 && JSON.stringify(sz2.two) === JSON.stringify(sw2), `${tag} r5 re-check: approving one size changes that size only, and the other size keeps waiting ${JSON.stringify(sz2)}`);
   await reset(); const gate = await probe(async (x) => {
     const live = x.S.products.find((p) => p.status === 'live').code, out = [];
-    const go = async (name, pre, act, arg) => { await pre(); x.S.r3.signedOut = true; const s = x.real(); x.tap(act, arg); await x.wait(500); if (x.real() !== s || x.sheet() !== 'r5signin') out.push(name); x.tap('r5-signin'); await x.wait(50); if (x.real() !== s) out.push(name + ' after sign-in'); x.F.sheet = null; };
+    const go = async (name, pre, act, arg) => { await pre(); x.S.r3.signedOut = true; const s = x.real(); x.tap(act, arg); await x.wait(500); if (x.real() !== s || !x.F.el.querySelector('.r7cover')) out.push(name); x.signin(); await x.wait(50); if (x.real() !== s) out.push(name + ' after sign-in'); x.F.sheet = null; };
     const page = async () => { x.tap('product', live); await x.wait(900); };
     await go('price', async () => { await page(); x.type('[data-fid="pg-price-0"]', '4321'); }, 'saveprice'); if (!x.P(live).pd || x.P(live).pd[0] !== '4321') out.push('typed price lost'); x.P(live).pd = null;
     await go('unpublish', page, 'unpublish'); await go('archive', page, 'archive'); await go('copy', async () => { await page(); x.tap('copy'); }, 'copy-go');

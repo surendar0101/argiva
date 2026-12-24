@@ -666,7 +666,7 @@ Then, in a browser:
 2. Choose your own password (12 to 128 characters).
 3. Enter that password again, scan the QR code with an authenticator app (or type the setup key), **save the ten backup codes somewhere safe**, and enter the 6-digit code.
 
-You are in. Add other people under **Staff**. [Runbook section 10](runbook.md#10-admin-accounts-and-sign-in) covers daily use.
+You are in. Add other people under **People**. [Runbook section 10](runbook.md#10-admin-accounts-and-sign-in) covers daily use.
 
 Create a second Owner for someone you trust if you can. It is the easiest way back in if you lose your password or phone.
 
@@ -939,7 +939,7 @@ If something fails, see [runbook section 13](runbook.md#13-email).
 
 ## 12. Staying free
 
-The rule: everything stays on free plans until the business grows a lot. Unavoidable costs are the yearly domain renewal and, once you sell, the payment company's fee on each sale. Limits and what to watch: [runbook section 9](runbook.md#9-costs).
+The rule: everything stays on free plans until the business grows a lot. Unavoidable costs are the yearly domain renewal and, once you sell, the payment company's fee on each sale. Limits and what to watch: [runbook section 9](runbook.md#9-costs). The website is deployed with startup CPU boost, which uses part of Cloud Run's free CPU; the sum, and when to switch it off, are in [ADR 0025](adr/0025-admin-frame-and-look.md#cost-of-the-start-up-boost).
 
 ### 12.1 Keep the Google secrets to the free six
 

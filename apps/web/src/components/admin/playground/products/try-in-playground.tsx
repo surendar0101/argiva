@@ -34,7 +34,7 @@ export function TryInPlayground({ role, product, choices }: { role: AdminRole; p
     const copied = outcome.state.products.find((one) => one.id === outcome.id)!;
     setResult({
       ok: true,
-      message: `Copied “${copied.name}” (${copied.code}) into practice, with its sizes, pieces, stock, silver category and lists. Its real saved prices and charges, including charges hidden from customers, are now kept on this device until sign-out. Nothing real was changed.${loaded.warning ? ` ${loaded.warning}` : ''}`,
+      message: `Copied “${copied.name}” (${copied.code}) into practice, with its sizes, pieces, stock, silver category, size list and tags. Its real saved prices and charges, including charges hidden from customers, are now kept on this device until sign-out. Nothing real was changed.${loaded.warning ? ` ${loaded.warning}` : ''}`,
     });
   }
 
@@ -46,11 +46,11 @@ export function TryInPlayground({ role, product, choices }: { role: AdminRole; p
     <div className={styles.form}>
       <h2>Practise with this product</h2>
       <p className={styles.hint}>
-        Makes a copy in the playground to try prices on. The copy, with its real prices and charges, stays on this device until you sign out.
+        Makes a copy in Practice to try prices on. The copy, with its real prices and charges, stays on this device until you sign out.
       </p>
       <div className={styles.actions}>
         <Button variant="outline" disabled={!hydrated || cleared} onClick={copy}>
-          Try in playground
+          Try in Practice
         </Button>
       </div>
       <p className={shown?.ok ? styles.success : styles.quiet} role="status">

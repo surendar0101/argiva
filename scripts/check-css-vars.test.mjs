@@ -21,3 +21,8 @@ test('flags an undefined variable used as a fallback', () => {
 test('ignores component-local variables outside the --argiva namespace', () => {
   assert.deepEqual(findUndefinedVars('a { width: var(--gallery-width) }', defined), []);
 });
+
+test('checks the admin look\'s --admin variables too', () => {
+  const css = 'a { color: var(--admin-ink); background: var(--admin-paper) }';
+  assert.deepEqual(findUndefinedVars(css, new Set(['--admin-ink'])), ['--admin-paper']);
+});

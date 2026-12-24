@@ -17,6 +17,7 @@ import {
 } from '@argiva/db';
 import {
   activeOffer,
+  can,
   hasLowStock,
   indiaDate,
   isLowStock,
@@ -34,7 +35,6 @@ import { z } from 'zod';
 import { smallPhoto, type ShownPhoto } from '../../lib/photo-files';
 import { DEFAULT_LOW_STOCK_LIMIT, MAX_NAME_LENGTH } from '../../lib/pricing-limits';
 import type { Viewer } from '../auth/guard';
-import type { AuditTransaction } from './audit';
 import {
   defaultDeps,
   inTransaction,
@@ -47,6 +47,7 @@ import {
   type PricingResult,
 } from './pricing-shared';
 import type { ProductDetails } from './product-draft';
+import { readFor, type Reader } from './read';
 import { requestedPrice } from './saved-price';
 
 /**
@@ -106,7 +107,7 @@ export interface ProductView extends ProductDetails {
   /** In size list order. */
   sizes: ProductSizeView[];
   pieces: ProductPieceView[];
-  /** Prices a Manager has asked for, waiting for the Owner. */
+  /** Prices a Manager has asked for, waiting for the Owner. Empty for a role that may not set prices. */
   pendingPriceRequests: PendingPriceRequest[];
 }
 
@@ -142,13 +143,13 @@ export interface ProductSummary {
 
 export type Row = typeof catalogProducts.$inferSelect;
 
-export async function findRow(tx: AuditTransaction, id: string): Promise<Row> {
+export async function findRow(tx: Reader, id: string): Promise<Row> {
   const [row] = await tx.select().from(catalogProducts).where(eq(catalogProducts.id, id));
   if (!row) stop('not_found');
   return row;
 }
 
-export async function detailsOf(tx: AuditTransaction, row: Row): Promise<ProductDetails> {
+export async function detailsOf(tx: Reader, row: Row): Promise<ProductDetails> {
   const occasionRows = await tx
     .select({ id: catalogProductOccasions.occasionId })
     .from(catalogProductOccasions)
@@ -198,7 +199,7 @@ export const savedPriceOf = (row: PriceRow): SavedPrice | null =>
         input: row.priceInput,
       };
 
-async function pendingPrices(tx: AuditTransaction, sizeIds: string[], pieceIds: string[]): Promise<PendingPriceRequest[]> {
+async function pendingPrices(tx: Reader, sizeIds: string[], pieceIds: string[]): Promise<PendingPriceRequest[]> {
   const targets = [
     sizeIds.length ? and(eq(changeRequests.targetType, 'size_price'), inArray(changeRequests.targetId, sizeIds)) : undefined,
     pieceIds.length ? and(eq(changeRequests.targetType, 'piece_price'), inArray(changeRequests.targetId, pieceIds)) : undefined,
@@ -227,36 +228,59 @@ export async function getProduct(
 ): Promise<PricingResult<{ product: ProductView }>> {
   if (!mayAttempt(viewer, 'products.view')) return refuse('forbidden');
   if (!isId(id)) return refuse('not_found');
-  return inTransaction<PricingResult<{ product: ProductView }>>(deps, async (tx) => {
-    await requireActor(tx, viewer, 'products.view');
-    const row = await findRow(tx, id);
-    const details = await detailsOf(tx, row);
+  return readFor<PricingResult<{ product: ProductView }>>(deps, viewer, 'products.view', async (db, role) => {
+    // The row first, so that the version handed out is never newer than what is read below it: a
+    // save from an older screen is then refused as stale instead of undoing someone's change.
+    const row = await findRow(db, id);
     // The database requires a silver category for calculator, and purity and finish for piece rate.
-    let composition: ProductView['composition'];
-    if (row.silverCategoryId) {
-      const [silver] = await tx.select().from(silverCategories).where(eq(silverCategories.id, row.silverCategoryId));
-      composition = { purity: silver!.purity, purityVerified: silver!.purityVerified, finish: silver!.finish };
-    } else {
-      composition = { purity: row.purity!, purityVerified: row.purityVerified ?? false, finish: row.finish! };
-    }
-    const sizes = await tx
-      .select({ size: catalogProductSizes, label: sizeValues.label })
-      .from(catalogProductSizes)
-      .leftJoin(sizeValues, eq(sizeValues.id, catalogProductSizes.sizeValueId))
-      .where(eq(catalogProductSizes.productId, id))
-      .orderBy(asc(sizeValues.position), asc(catalogProductSizes.id));
-    const pieces = await tx
-      .select()
-      .from(catalogPieces)
-      .where(eq(catalogPieces.productId, id))
-      // Shorter codes first, so CODE-10 follows CODE-9.
-      .orderBy(sql`length(${catalogPieces.code})`, asc(catalogPieces.code));
-    const photos = await tx
-      .select()
-      .from(catalogPhotos)
-      .where(eq(catalogPhotos.productId, id))
-      // Nulls (the product's own) first.
-      .orderBy(sql`${catalogPhotos.pieceId} nulls first`, asc(catalogPhotos.position), asc(catalogPhotos.createdAt));
+    const readComposition = async (): Promise<ProductView['composition']> => {
+      if (!row.silverCategoryId) return { purity: row.purity!, purityVerified: row.purityVerified ?? false, finish: row.finish! };
+      const [silver] = await db.select().from(silverCategories).where(eq(silverCategories.id, row.silverCategoryId));
+      return { purity: silver!.purity, purityVerified: silver!.purityVerified, finish: silver!.finish };
+    };
+    const sizesRead = Promise.resolve(
+      db
+        .select({ size: catalogProductSizes, label: sizeValues.label })
+        .from(catalogProductSizes)
+        .leftJoin(sizeValues, eq(sizeValues.id, catalogProductSizes.sizeValueId))
+        .where(eq(catalogProductSizes.productId, id))
+        .orderBy(asc(sizeValues.position), asc(catalogProductSizes.id)),
+    );
+    // A size and its piece can be added between these two reads: a piece is left out until its size
+    // is read too.
+    const piecesRead = Promise.all([
+      sizesRead,
+      db
+        .select()
+        .from(catalogPieces)
+        .where(eq(catalogPieces.productId, id))
+        // Shorter codes first, so CODE-10 follows CODE-9.
+        .orderBy(sql`length(${catalogPieces.code})`, asc(catalogPieces.code)),
+    ]).then(([sizeRows, pieceRows]) => pieceRows.filter((piece) => sizeRows.some(({ size }) => size.id === piece.sizeId)));
+    // Waiting prices go only to those who may set prices, by the role in the database. Asked as soon
+    // as the sizes and pieces are known.
+    const readPending = async () => {
+      if (!can(await role, 'products.price')) return [];
+      const [sizeRows, pieceRows] = await Promise.all([sizesRead, piecesRead]);
+      return pendingPrices(
+        db,
+        sizeRows.map(({ size }) => size.id),
+        pieceRows.map((piece) => piece.id),
+      );
+    };
+    const [details, composition, sizes, pieces, photos, pendingPriceRequests] = await Promise.all([
+      detailsOf(db, row),
+      readComposition(),
+      sizesRead,
+      piecesRead,
+      db
+        .select()
+        .from(catalogPhotos)
+        .where(eq(catalogPhotos.productId, id))
+        // Nulls (the product's own) first.
+        .orderBy(sql`${catalogPhotos.pieceId} nulls first`, asc(catalogPhotos.position), asc(catalogPhotos.createdAt)),
+      readPending(),
+    ]);
     return {
       ok: true,
       product: {
@@ -289,11 +313,7 @@ export async function getProduct(
           version: piece.version,
           priceVersion: piece.priceVersion,
         })),
-        pendingPriceRequests: await pendingPrices(
-          tx,
-          sizes.map(({ size }) => size.id),
-          pieces.map((piece) => piece.id),
-        ),
+        pendingPriceRequests,
       },
     };
   });
@@ -311,9 +331,8 @@ export async function listShopCategories(
   deps: PricingDeps = defaultDeps(),
 ): Promise<PricingResult<{ categories: ShopCategory[] }>> {
   if (!mayAttempt(viewer, 'products.view')) return refuse('forbidden');
-  return inTransaction<PricingResult<{ categories: ShopCategory[] }>>(deps, async (tx) => {
-    await requireActor(tx, viewer, 'products.view');
-    const rows = await tx
+  return readFor<PricingResult<{ categories: ShopCategory[] }>>(deps, viewer, 'products.view', async (db) => {
+    const rows = await db
       .select({ id: categories.id, name: categories.name, active: categories.isActive })
       .from(categories)
       .orderBy(asc(categories.displayOrder), sql`lower(${categories.name})`);

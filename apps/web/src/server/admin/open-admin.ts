@@ -12,7 +12,7 @@ import {
 
 /**
  * How admin pages and server actions use the access guard. Everything is decided on the server,
- * from the database, on every request:
+ * from the database, on every request (one page render shares one read):
  * - a page behind sign-in starts with `openAdminPage(action)`;
  * - a server action behind sign-in starts with `openAdminAction(action)`, or with
  *   `openAdminSessionAction(action)` where the service checks the session again (photo uploads);
@@ -57,6 +57,20 @@ export async function openAdminPage(action: AdminAction): Promise<AdminPage> {
   } catch (error) {
     if (!(error instanceof AdminAccessError)) throw error;
     return { allowed: false, viewer: null };
+  }
+}
+
+/**
+ * The viewer for the frame around signed-in screens. Anyone at an earlier step is sent to it; a
+ * role with no admin access gets null. It never stands in for a page's `openAdminPage(action)`.
+ */
+export async function openAdminFrame(): Promise<Viewer | null> {
+  try {
+    return await requireAdmin(ANY_ADMIN);
+  } catch (error) {
+    if (!(error instanceof AdminAccessError)) throw error;
+    if (error.outcome !== 'forbidden') redirect(pathFor(error.outcome));
+    return null;
   }
 }
 

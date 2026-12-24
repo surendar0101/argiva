@@ -106,7 +106,7 @@
   border-bottom: 1px solid var(--argiva-color-border-strong);
 }
 
-.tabs button {
+.tabs [role='tab'] {
   min-height: var(--argiva-size-tap-min);
   padding: var(--argiva-space-2) var(--argiva-space-4);
   border: 3px solid transparent;
@@ -116,7 +116,7 @@
   cursor: pointer;
 }
 
-.tabs button[aria-selected='true'] {
+.tabs [role='tab'][aria-selected='true'] {
   border-bottom-color: var(--argiva-color-action-bg);
   background: var(--argiva-color-surface-muted);
   font-weight: var(--argiva-font-weight-strong);

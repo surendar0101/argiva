@@ -10,7 +10,7 @@ import { Unavailable } from './unavailable';
  * values that were typed or sent and are not in use, so nothing here calls them the values in use.
  */
 
-const home = (words: string) => (
+const today = (words: string) => (
   <Link className={styles.cardLink} href="/admin">
     {words}
   </Link>
@@ -30,7 +30,7 @@ function PendingNotice({ request, own, canDecide }: { request: PendingRequest; o
           {asked} can no longer be approved, because {why}.
         </p>
         {canDecide ? (
-          <p>{home('Reject it on Home')}.</p>
+          <p>{today('Reject it on Today')}.</p>
         ) : (
           <p>{request.nameTaken ? 'Send the change again with a different name.' : 'Send the change again.'}</p>
         )}
@@ -46,7 +46,7 @@ function PendingNotice({ request, own, canDecide }: { request: PendingRequest; o
             Nothing in the form below is in use until you save it. If you save a change here first, the waiting one can no
             longer be approved.
           </p>
-          <p>{home('Approve or reject it on Home')}.</p>
+          <p>{today('Approve or reject it on Today')}.</p>
         </>
       ) : (
         <>
@@ -55,7 +55,7 @@ function PendingNotice({ request, own, canDecide }: { request: PendingRequest; o
             Saving different values replaces the waiting change. Saving the values in use now{' '}
             {own ? 'withdraws it.' : 'leaves it waiting, because someone else asked for it.'}
           </p>
-          <p>{home('Compare the old and new values on Home')}.</p>
+          <p>{today('Compare the old and new values on Today')}.</p>
         </>
       )}
     </div>

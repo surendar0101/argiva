@@ -33,12 +33,16 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      # Retry so a brief registry hiccup doesn't fail the build.
+      # Retry so a brief registry hiccup doesn't fail the build, and switch between two free mirrors
+      # of the same images: AWS limits downloads per address, and shared runners can use that up.
       - name: Start the app and database
         run: |
-          for attempt in 1 2 3; do
+          aws=public.ecr.aws/docker/library
+          google=mirror.gcr.io/library
+          for mirror in "$aws" "$google" "$aws" "$google"; do
+            export IMAGE_MIRROR="$mirror"
             docker compose up -d --build --wait && exit 0
-            echo "Attempt $attempt failed; retrying in 15s"; sleep 15
+            echo "Failed with images from $mirror; retrying in 15s"; sleep 15
           done
           exit 1
       - run: pnpm install --frozen-lockfile --filter "@argiva/db..."

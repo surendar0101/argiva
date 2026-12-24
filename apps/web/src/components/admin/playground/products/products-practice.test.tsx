@@ -66,7 +66,7 @@ describe('trying a role', () => {
     await tryAs('Catalog Editor');
     expect(screen.queryByRole('button', { name: /price for/ })).not.toBeInTheDocument();
     expect(screen.getByText('You can see the prices. The Owner and Managers set them.')).toBeInTheDocument();
-    await section('Lists');
+    await section('Size lists and tags');
     expect(screen.queryByRole('button', { name: 'Add size list' })).not.toBeInTheDocument();
   });
 });
@@ -75,7 +75,7 @@ describe('what practice says', () => {
   it('says how to copy a real product', () => {
     open();
     expect(
-      screen.getByText('To practise on one of your real products, open its Price step and press Try in playground.'),
+      screen.getByText('To practise on one of your real products, open its Price step and press Try in Practice.'),
     ).toBeInTheDocument();
   });
 
@@ -98,7 +98,7 @@ describe('what practice says', () => {
 describe('every practice action is on screen', () => {
   it('makes a size list, an occasion, a style and the low-stock limit', async () => {
     open();
-    await section('Lists');
+    await section('Size lists and tags');
     const fresh = within(screen.getByRole('heading', { name: 'New size list' }).closest('li')!);
     await userEvent.type(fresh.getByLabelText('Name of the list'), 'Bangle sizes');
     await userEvent.click(fresh.getByRole('button', { name: 'Add a size' }));
@@ -341,7 +341,7 @@ describe('inside the playground', () => {
     await userEvent.click(tab('Products'));
     expect(tab('Products')).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByRole('button', { name: 'Reset to the samples' })).not.toBeInTheDocument();
-    for (const view of ['Lists', 'Silver and settings', 'Approvals', 'Products']) {
+    for (const view of ['Size lists and tags', 'Silver and settings', 'Approvals', 'Products']) {
       await section(view);
       marked();
     }
@@ -760,6 +760,9 @@ describe('practising prices', () => {
     await openProduct('Practice toe ring');
     await step('4 Price');
     expect(screen.queryByText(/Add an offer/)).not.toBeInTheDocument();
+    // A waiting offer is not for an Editor to see; a Manager does.
+    expect(screen.queryByText(/is waiting for the Owner/)).not.toBeInTheDocument();
+    await tryAs('Manager');
     expect(screen.getByText(/is waiting for the Owner/)).toBeInTheDocument();
   });
 

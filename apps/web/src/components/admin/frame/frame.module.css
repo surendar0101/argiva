@@ -1,0 +1,738 @@
+/* The admin frame: icons, page header, loading skeleton, menus and sheets. Look spec 2 to 4; --admin-* tokens only. */
+
+.icon {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  fill: currentColor;
+}
+
+.pageHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 8px 16px;
+}
+
+/* The header already leaves the space: a paragraph under it adds none of its own. */
+.pageHeader + p {
+  margin-top: 0;
+}
+
+.pageTitle {
+  margin: 0;
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--admin-ink);
+}
+
+.pageAction {
+  margin-inline-start: auto;
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-block: 16px;
+}
+
+.skeletonTitle,
+.skeletonBar,
+.skeletonThumb,
+.skeletonStamp {
+  display: block;
+  background: var(--admin-skel);
+}
+
+.skeletonTitle {
+  width: 40%;
+  height: 26px;
+}
+
+.skeletonBar {
+  width: 60%;
+  height: 14px;
+}
+
+.skeletonThumb {
+  width: 44px;
+  height: 30px;
+  flex: none;
+}
+
+/* The clipped corners of a status stamp. */
+.skeletonStamp {
+  width: 64px;
+  height: 22px;
+  flex: none;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+}
+
+.skeletonRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 12px;
+  background: var(--admin-surface);
+  border-bottom: 1px solid var(--admin-hair);
+}
+
+.skeletonRow .skeletonBar {
+  margin-inline-end: auto;
+}
+
+.skeletonField {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skeletonInput {
+  display: block;
+  min-height: 44px;
+  border: 1px solid var(--admin-hair);
+  border-radius: var(--admin-r-field);
+  background: var(--admin-surface);
+}
+
+.skeletonCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.skeletonCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--admin-hair);
+  border-radius: var(--admin-r-panel);
+  background: var(--admin-surface);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton,
+  .pending,
+  .progress[data-on] {
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    50% {
+      opacity: 0.55;
+    }
+  }
+
+  /* The bottom bar's marker is drawn in, and a sheet rises. */
+  .slot[aria-current='page']::before,
+  .slot[data-current]::before {
+    animation: draw-mark 160ms ease-out 1;
+  }
+
+  .sheet[open],
+  .sheetBox[open] > .sheet {
+    animation: rise 160ms ease-out 1;
+  }
+
+  @keyframes draw-mark {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  @keyframes rise {
+    from {
+      transform: translateY(24px);
+    }
+  }
+}
+
+/* A tapped link whose screen has not come: a line along its foot, and one across the top for links
+   that close away. Laid over, so nothing moves. */
+.pending,
+.progress {
+  height: 3px;
+  background: var(--admin-mark);
+  pointer-events: none;
+}
+
+.pending {
+  position: absolute;
+  inset: auto 6px 1px;
+}
+
+/* On the filled Add buttons the mark takes the text colour. */
+.addSlot .pending,
+.addTop .pending {
+  background: var(--admin-btn-primary-fg);
+}
+
+.progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 5;
+  visibility: hidden;
+}
+
+.progress[data-on] {
+  visibility: visible;
+}
+
+/* The frame: top bar, side menu, bottom bar and sheets. Look spec 2, 4.6, 4.13 and 4.14.
+   Phone first; the side menu replaces the bottom bar from 48rem. */
+
+.frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--admin-bg);
+  color: var(--admin-ink);
+  font-family: var(--admin-font-body);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.frame :focus-visible {
+  outline: 2px solid var(--admin-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--admin-focus-halo);
+}
+
+/* Entries that touch an edge draw the outline inside, where it cannot be cut off. */
+.frame .slot:focus-visible,
+.frame .addSlot:focus-visible,
+.frame .item:focus-visible {
+  outline-offset: -4px;
+  box-shadow: none;
+}
+
+/* Its fill is the focus colour, so the outline inside it takes the text colour. */
+.frame .addSlot:focus-visible {
+  outline-color: var(--admin-btn-primary-fg);
+}
+
+.skip {
+  position: absolute;
+  left: 16px;
+  top: -10rem;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 16px;
+  background: var(--admin-raised);
+  color: var(--admin-ink);
+}
+
+.skip:focus {
+  top: 8px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 56px;
+  padding: 4px 16px;
+  border-bottom: 1px solid var(--admin-hair);
+  background: var(--admin-surface);
+}
+
+.brand {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.brand span {
+  color: var(--admin-ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 48rem;
+  padding: 16px;
+}
+
+.rail,
+.addTop {
+  display: none;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Sticky, not fixed: it keeps its own place after the page, however tall large text makes it. */
+.bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  border-top: 1px solid var(--admin-hair);
+  background: var(--admin-surface);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* One row at the usual text size, from 320 px wide; larger text wraps onto more rows. */
+.bar > .list {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.bar > .list > li {
+  flex: 1 1 4rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.slot,
+.addSlot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: 6px 2px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--admin-ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.addSlot {
+  width: auto;
+  min-height: 48px;
+  margin: 4px 6px;
+  padding-block: 2px;
+  border-radius: var(--admin-r-btn);
+  background: var(--admin-btn-primary-bg);
+  color: var(--admin-btn-primary-fg);
+}
+
+/* The active marker: a shape as well as a colour, with the label heavier too. */
+.slot[aria-current='page'],
+.slot[data-current] {
+  font-weight: 700;
+}
+
+.slot[aria-current='page']::before,
+.slot[data-current]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 20%;
+  right: 20%;
+  height: 3px;
+  background: var(--admin-mark);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 100%, 0 100%);
+  transform-origin: left center;
+}
+
+/* Side menu and sheet entries. */
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--admin-ink);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.item[aria-current='page'] {
+  background: var(--admin-bg);
+  font-weight: 600;
+}
+
+.item[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 4px;
+  background: var(--admin-mark);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 3px), 0 100%);
+}
+
+.groupLabel {
+  margin: 0;
+  padding: 12px 12px 4px;
+  color: var(--admin-ink-soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.avatar {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  background: var(--admin-ink);
+  color: var(--admin-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+}
+
+.avatar::before {
+  content: '';
+  position: absolute;
+  inset: 1.5px;
+  z-index: -1;
+  background: var(--admin-surface);
+  clip-path: polygon(3px 0, calc(100% - 3px) 0, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 0 calc(100% - 3px), 0 3px);
+}
+
+.youButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* Before the page has loaded, a sheet is a plain disclosure. */
+.sheetBox > summary {
+  list-style: none;
+}
+
+.sheetBox > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sheet {
+  /* The bar's entries are centred; the sheet inside one is not. */
+  text-align: left;
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 4;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  max-height: 85vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-top: 1px solid var(--admin-hair);
+  border-radius: var(--admin-r-panel) var(--admin-r-panel) 0 0;
+  background: var(--admin-raised);
+  color: var(--admin-ink);
+  box-shadow: var(--admin-shadow-sheet);
+}
+
+/* The page behind a modal sheet stays put. The scrollbar's room is always kept, so nothing jumps sideways. */
+:global(html):has(.frame) {
+  scrollbar-gutter: stable;
+}
+
+:global(html):has(.sheet:modal) {
+  overflow: hidden;
+}
+
+/* Without scripts it opens above the bar, so More can be tapped again to close it. */
+.bar .sheetBox > .sheet {
+  position: absolute;
+  bottom: 100%;
+  max-height: 65vh;
+}
+
+.sheet::backdrop {
+  background: var(--admin-scrim);
+}
+
+.sheetInner {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.grab {
+  display: block;
+  width: 40px;
+  height: 4px;
+  margin: 8px auto 0;
+  border-radius: 2px;
+  background: var(--admin-ink);
+}
+
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  margin: 0;
+  padding: 4px 8px 4px 16px;
+  border-bottom: 1px solid var(--admin-hair);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--admin-ink);
+  cursor: pointer;
+}
+
+.sheetBody {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 16px 16px;
+}
+
+.sheetBody > .groupLabel {
+  padding-inline: 0;
+}
+
+.sheetBody .item {
+  border-bottom: 1px solid var(--admin-hair);
+}
+
+.person {
+  display: flex;
+  flex-direction: column;
+  margin: 8px 0 16px;
+  overflow-wrap: anywhere;
+}
+
+.person span {
+  color: var(--admin-ink-soft);
+  font-size: 0.875rem;
+}
+
+.sheetBody > form {
+  margin-top: 16px;
+}
+
+/* A focused control scrolls clear of the bottom bar. The bar's own entries are already in view, so
+   they take the same room back: without that, focusing one (as when a sheet closes) moves the page. */
+:global(html):has(.bar) {
+  scroll-padding-bottom: 7rem;
+}
+
+.bar .slot,
+.bar .addSlot {
+  scroll-margin-bottom: -7rem;
+}
+
+@media (min-width: 48rem) {
+  /* No bottom bar, so nothing to keep clear of. */
+  :global(html):has(.bar) {
+    scroll-padding-bottom: 0;
+  }
+
+  .frame[data-menu] {
+    display: grid;
+    grid-template-columns: 14.5rem minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'rail top'
+      'rail main';
+  }
+
+  .top {
+    grid-area: top;
+    justify-content: flex-end;
+    padding: 6px 24px;
+  }
+
+  .frame[data-menu] .brand,
+  .youTop,
+  .bar {
+    display: none;
+  }
+
+  .frame:not([data-menu]) .top {
+    justify-content: space-between;
+  }
+
+  .addTop {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding-inline: 16px;
+    border-radius: var(--admin-r-btn);
+    background: var(--admin-btn-primary-bg);
+    color: var(--admin-btn-primary-fg);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .main {
+    grid-area: main;
+    padding: 24px;
+  }
+
+  .rail {
+    grid-area: rail;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow-y: auto;
+    border-right: 1px solid var(--admin-hair);
+    background: var(--admin-surface);
+    padding-block: 12px;
+  }
+
+  .logo {
+    margin: 0;
+    padding: 8px 20px 16px;
+    font-family: var(--admin-font-mono);
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+  }
+
+  .rail > .list,
+  .rail .foot > .list {
+    flex: none;
+  }
+
+  .rail .item {
+    min-height: 44px;
+    padding-inline: 20px;
+    font-size: 1rem;
+  }
+
+  /* No heading over the first group, or over the foot: the rule above it parts it. */
+  .rail .groupLabel[data-group='main'],
+  .rail .groupLabel[data-group='foot'] {
+    display: none;
+  }
+
+  .rail .groupLabel {
+    padding-inline: 20px;
+  }
+
+  .foot {
+    flex: none;
+    margin-top: auto;
+    border-top: 1px solid var(--admin-hair);
+    padding-top: 8px;
+  }
+
+  .rail .avatar {
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-inline: -3px;
+  }
+
+  /* On a computer a sheet is a dialog in the middle. */
+  .sheet {
+    inset: 50% auto auto 50%;
+    width: min(560px, 92vw);
+    border: 1px solid var(--admin-hair);
+    border-radius: var(--admin-r-panel);
+    box-shadow: var(--admin-shadow-dialog);
+    translate: -50% -50%;
+  }
+
+  .grab {
+    display: none;
+  }
+}
+
+/* A narrow computer: the side menu keeps its labels, under the icons. */
+@media (min-width: 64rem) and (max-width: 79.99rem) {
+  .frame[data-menu] {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+
+  .logo {
+    padding-inline: 2px;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-align: center;
+  }
+
+  .rail .item {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 56px;
+    padding: 6px 4px;
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  /* No room for the headings: a rule parts the groups, and the list keeps its name. */
+  .rail .groupLabel[data-group='setup'],
+  .rail .groupLabel[data-group='records'] {
+    height: 1px;
+    margin: 6px 12px;
+    padding: 0;
+    overflow: hidden;
+    background: var(--admin-hair);
+    color: transparent;
+  }
+}
+
+/* Forced colours replace authored backgrounds, which would rub out the current-entry markers. */
+@media (forced-colors: active) {
+  .slot[aria-current='page']::before,
+  .slot[data-current]::before,
+  .item[aria-current='page']::before,
+  .pending,
+  .progress {
+    background: Highlight;
+  }
+}

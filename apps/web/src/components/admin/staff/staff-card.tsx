@@ -147,9 +147,11 @@ export function StaffCard({ member, isSelf, actions }: { member: StaffMemberView
       <p className={styles.email}>{member.email}</p>
       <ul className={styles.facts}>
         <li>{ROLE_LABELS[member.role]}</li>
-        <li>{member.active ? 'Active' : 'Deactivated'}</li>
-        <li>{member.authenticatorSetUp ? 'Authenticator set up' : 'Authenticator not set up'}</li>
-        {member.mustChangePassword ? <li>Temporary password not yet changed</li> : null}
+        <li data-tone={member.active ? 'live' : 'off'}>{member.active ? 'Active' : 'Deactivated'}</li>
+        <li data-tone={member.authenticatorSetUp ? undefined : 'needs'}>
+          {member.authenticatorSetUp ? 'Authenticator set up' : 'Authenticator not set up'}
+        </li>
+        {member.mustChangePassword ? <li data-tone="needs">Temporary password not yet changed</li> : null}
       </ul>
 
       <form

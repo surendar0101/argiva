@@ -67,12 +67,12 @@ export async function signInWithoutCode(page: Page, person: TestPerson) {
   await expect(page).toHaveURL(/\/admin\/code$/);
 }
 
-/** Password, then the authenticator code, to the admin's Home. */
+/** Password, then the authenticator code, to the admin's Today. */
 export async function signIn(page: Page, person: TestPerson) {
   if (!person.secret) throw new Error('This helper signs in people who have an authenticator.');
   await signInWithoutCode(page, person);
   await enterCode(page, await codeFor(person.secret));
-  await expect(heading(page, 'Home')).toBeVisible();
+  await expect(heading(page, 'Today')).toBeVisible();
 }
 
 /** For the seeded people, whom two projects sign in at once: their code count starts again. */
@@ -103,12 +103,38 @@ export async function menuLink(page: Page, name: string) {
   return page.getByRole('navigation', { name: 'Admin menu' }).getByRole('link', { name, exact: true });
 }
 
+/** "Sign out" is in "You": behind the initials on a phone, at the foot of the menu on a computer. */
+export async function signOut(page: Page) {
+  await page.getByRole('button', { name: /^You, / }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+}
+
+/**
+ * The accessibility violations on the screen now shown. The phone's bottom bar stays over whatever
+ * is scrolled under it, so a control half beneath it reads as too small a target: the bar is set
+ * after the page, where it ends up anyway, while the screen is measured.
+ */
+export async function violationsOn(page: Page) {
+  const unpinned = await page.addStyleTag({ content: '[data-frame="bar"] { position: static !important; }' });
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  await unpinned.evaluate((style) => (style as Element).remove());
+  return violations;
+}
+
+/** Scrolled to the end of a page on a phone, the last of it is above the bottom bar, not behind it. */
+export async function expectEndClearOfBar(page: Page) {
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const last = await page.getByRole('main').locator('> *').last().boundingBox();
+  const bar = await page.locator('[data-frame="bar"]').boundingBox();
+  expect(last!.y + last!.height).toBeLessThanOrEqual(bar!.y);
+}
+
 export const SENT_FOR_APPROVAL = /^Sent for approval\./;
 
 /** The screen now shown passes the accessibility checks and does not scroll sideways. */
 export async function accessible(page: Page) {
   await page.waitForLoadState('networkidle');
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  const violations = await violationsOn(page);
   expect(violations.map((violation) => ({ rule: violation.id, elements: violation.nodes.map((node) => node.target.join(' ')) }))).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 }
