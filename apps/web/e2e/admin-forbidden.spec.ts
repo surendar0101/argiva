@@ -186,8 +186,9 @@ test('direct requests about products and lists are refused to those who may not'
   expect((await stored()).name).toBe(`${name} renamed`);
 
   // Archiving.
-  await page.goto(`/admin/products/${product!.id}/check`, { waitUntil: 'networkidle' });
-  const archive = await captureAction(page, page.getByRole('button', { name: 'Archive' }));
+  await page.goto(`/admin/products/${product!.id}`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'More actions' }).click();
+  const archive = await captureAction(page, page.getByRole('dialog', { name: 'More actions' }).getByRole('button', { name: 'Archive' }));
   await expectRefused(archive, { wrongRoles: asEditorOnly, ...others }, async () => {
     expect((await stored()).state).toBe('published');
   });

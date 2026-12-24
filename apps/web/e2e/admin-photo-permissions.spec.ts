@@ -110,9 +110,9 @@ test('a Catalog Editor cannot change a published product, however the request is
   expect(second).toBeDefined();
 
   // Really published, by the Owner's own button.
-  await page.goto(`${path}/check`, { waitUntil: 'networkidle' });
+  await page.goto(path, { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByText('Published. It is now in the shop.')).toBeVisible();
+  await expect(page.getByTestId('undo-toast')).toContainText('Published');
   expect(await stateOf()).toBe('published');
 
   // What the Editor sees: the photos, and no way to change them.
@@ -123,8 +123,12 @@ test('a Catalog Editor cannot change a published product, however the request is
   await expect(asEditor.getByLabel('Choose', { exact: true })).toHaveCount(0);
   await expect(asEditor.getByRole('button', { name: /^(Options for|Remove|Move) photo/ })).toHaveCount(0);
   await accessible(asEditor);
-  await asEditor.goto(`${path}/check`, { waitUntil: 'networkidle' });
-  await expect(asEditor.getByText('Only the Owner or a Manager can publish or unpublish.')).toBeVisible();
+  await asEditor.goto(path, { waitUntil: 'networkidle' });
+  const theirBar = asEditor.getByRole('region', { name: 'Publishing' });
+  await expect(theirBar.getByText(/^Live since /)).toBeVisible();
+  await theirBar.getByRole('button', { name: 'More actions' }).click();
+  await expect(asEditor.getByRole('dialog').getByRole('button', { name: /publish|Archive/i })).toHaveCount(0);
+  await asEditor.keyboard.press('Escape');
   await accessible(asEditor);
 
   // Between products: this product's screen, but another product's photos, changes nothing.
@@ -170,13 +174,14 @@ test('a Catalog Editor cannot change a published product, however the request is
   await expectRefused(upload, refusedTo('a Catalog Editor'), async () => expect(await photoIds(mine.product.id)).toEqual([first]), NOT_ALLOWED);
 
   // Unpublishing, then publishing: the Owner's or a Manager's alone.
-  await page.goto(`${path}/check`, { waitUntil: 'networkidle' });
+  await page.goto(path, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'More actions' }).click();
   const unpublish = await captureAction(page, page.getByRole('button', { name: 'Unpublish' }));
   await expectRefused(unpublish, refusedTo('a Catalog Editor'), async () => expect(await stateOf()).toBe('published'));
   expect((await send(page, unpublish)).text).toContain('Unpublished.');
   expect(await stateOf()).toBe('draft');
 
-  await page.goto(`${path}/check`, { waitUntil: 'networkidle' });
+  await page.goto(path, { waitUntil: 'networkidle' });
   const publish = await captureAction(page, page.getByRole('button', { name: 'Publish', exact: true }));
   await expectRefused(publish, refusedTo('a Catalog Editor'), async () => expect(await stateOf()).toBe('draft'));
   expect((await send(page, publish)).text).toContain('Published.');

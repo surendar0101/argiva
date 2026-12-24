@@ -181,14 +181,21 @@ export async function copyProductAction(data: FormData): Promise<PricingFormStat
 export async function archiveProductAction(data: FormData): Promise<PricingFormState> {
   return gated('products.manage', async (viewer): Promise<PricingFormState> => {
     const result = await archiveProduct(viewer, { id: text(data, 'id'), expectedVersion: version(data) });
-    return result.ok ? saved('Archived. It can be restored at any time.') : refusedAt(result);
+    if (!result.ok) return refusedAt(result);
+    redraw();
+    return {
+      status: 'saved',
+      message: 'Archived. It can be restored at any time.',
+      target: { id: result.id, version: result.version },
+      setAside: result.setAside,
+    };
   });
 }
 
 export async function restoreProductAction(data: FormData): Promise<PricingFormState> {
   return gated('products.manage', async (viewer): Promise<PricingFormState> => {
     const result = await restoreProduct(viewer, { id: text(data, 'id'), expectedVersion: version(data) });
-    return result.ok ? saved('Restored as a draft.') : refusedAt(result);
+    return result.ok ? saved('Restored as a draft.', { id: result.id, version: result.version }) : refusedAt(result);
   });
 }
 

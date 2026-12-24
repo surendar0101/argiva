@@ -142,7 +142,7 @@ export function LeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] }) {
   if (count === null) return null;
   const typed = drafts.count();
   // Saving here is offered only for what a button saves; fields and photo uploads go by themselves.
-  const savable = [...drafts.all()].some(([key, draft]) => !draft.photos && !drafts.stuck.has(key));
+  const savable = drafts.savable();
   const own = typed.photos + typed.words;
   const prices = typed.prices > 0 && typed.rows === 0 && count === 0 && !own;
   const total = count + own + (prices ? typed.prices : typed.rows || typed.prices);

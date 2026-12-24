@@ -156,7 +156,6 @@ const SCREENS: Screen[] = [
       await open(page, /^Add an offer/);
     }),
   },
-  { name: 'product-check', shows: words(/^Pieces: .*sold/), heading: PRODUCT, signedIn: true, arrive: withProducts(step('/check')) },
   { name: 'prices-review', shows: ticked, heading: 'Prices', signedIn: true, arrive: withProducts(() => '/admin/prices', tickAndCheck) },
   {
     name: 'prices-many', shows: ticked,

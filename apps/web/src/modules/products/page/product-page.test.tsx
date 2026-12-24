@@ -25,7 +25,7 @@ describe('the frame of the product page', () => {
     );
     expect(columns).toEqual([
       ['Photos', 'Basics'],
-      ['Sizes and stock', 'Price', 'More details', 'Check and publish'],
+      ['Sizes and stock', 'Price', 'More details'],
     ]);
     const strip = screen.getByRole('navigation', { name: 'Sections' });
     expect(within(strip).getAllByRole('link').map((link) => link.textContent?.replace('✓', ''))).toEqual([
@@ -47,12 +47,11 @@ describe('the frame of the product page', () => {
     expect(fields.length).toBeLessThanOrEqual(9);
   });
 
-  it('links to the step page for publishing only, and keeps offers and charges in reach', async () => {
+  it('links to no step page but the price one, and keeps offers and charges in reach', async () => {
     const { settle } = setup();
     await settle();
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
-    expect(hrefs).toContain('/admin/products/p1/check');
-    for (const step of ['photos', 'sizes']) expect(hrefs).not.toContain(`/admin/products/p1/${step}`);
+    for (const step of ['photos', 'sizes', 'check']) expect(hrefs).not.toContain(`/admin/products/p1/${step}`);
     expect(screen.getByRole('link', { name: 'Offers and charges', hidden: true }).closest('#section-details')).not.toBeNull();
     expect(screen.getByRole('link', { name: 'Back to products' })).toHaveAttribute('href', '/admin/products');
   });
@@ -74,8 +73,11 @@ describe('the frame of the product page', () => {
     const { settle } = setup({ over: { state: 'archived' } });
     await settle();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Copy this product' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Restore' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bring back as a draft' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    const menu = within(screen.getByRole('dialog', { name: 'More actions' }));
+    expect(menu.getByRole('button', { name: 'Copy product' })).toBeInTheDocument();
+    expect(menu.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument();
   });
 });
 

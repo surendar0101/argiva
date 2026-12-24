@@ -6,16 +6,21 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import page from '../page/page.module.css';
+import { useDrafts } from '../page/drafts';
+import { TypedSheet } from '../page/typed-sheet';
 import { useSavePage, useSaves } from '../saves/use-field';
 import styles from './preview.module.css';
 
 const TAB = 'argiva-preview';
 const WATCH_MS = 500;
 
-export function PreviewButton({ href }: { href: string }) {
+/** `inBar`: the one in the Ready bar, which shows on a phone too. */
+export function PreviewButton({ href, inBar = false }: { href: string; inBar?: boolean }) {
   const engine = useSaves();
   const { offline } = useSavePage();
   const [saving, setSaving] = useState(false);
+  const { drafts } = useDrafts();
+  const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState<'failed' | 'blocked' | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const watch = useRef<number | undefined>(undefined);
@@ -33,8 +38,10 @@ export function PreviewButton({ href }: { href: string }) {
     }, WATCH_MS);
   }
 
-  async function open() {
+  async function open(anyway = false) {
     if (saving) return;
+    // Typed prices and rows are not in the preview. The tab is opened by the answer's own tap.
+    if (!anyway && drafts.count().any) return setAsking(true);
     setProblem(null);
     const tab = window.open('', TAB);
     const fresh = tab?.location.href === 'about:blank';
@@ -55,7 +62,7 @@ export function PreviewButton({ href }: { href: string }) {
   }
 
   return (
-    <div className={styles.preview}>
+    <div className={inBar ? `${styles.preview} ${styles.inBar}` : styles.preview}>
       <button ref={button} type="button" className={page.button} disabled={offline} aria-busy={saving} onClick={() => void open()}>
         {saving ? 'Saving…' : 'Preview'}
       </button>
@@ -68,7 +75,7 @@ export function PreviewButton({ href }: { href: string }) {
             className={page.link}
             onClick={() => {
               engine.retry();
-              void open();
+              void open(true);
             }}
           >
             Try again
@@ -93,6 +100,20 @@ export function PreviewButton({ href }: { href: string }) {
             Open the preview
           </a>
         </p>
+      ) : null}
+      {asking ? (
+        <TypedSheet
+          count={drafts.count()}
+          lead="The preview shows saved prices and stock only."
+          goOn={{
+            words: 'Preview anyway',
+            run: () => {
+              setAsking(false);
+              void open(true);
+            },
+          }}
+          onStay={() => setAsking(false)}
+        />
       ) : null}
     </div>
   );

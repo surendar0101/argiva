@@ -22,9 +22,10 @@ export function createDrafts() {
   let drafts: ReadonlyMap<string, Draft> = new Map();
   const listeners = new Set<() => void>();
   const savers = new Map<string, SectionSave>();
+  const stuck = new Set<string>();
   return {
     /** The drafts no section can save any more (leftovers.tsx). */
-    stuck: new Set<string>(),
+    stuck,
     all: () => drafts,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
@@ -52,6 +53,8 @@ export function createDrafts() {
       return { rows, prices, photos, words, any: drafts.size > 0 };
     },
     savers,
+    /** Something a Save button can still save; photo uploads go by themselves. */
+    savable: () => [...drafts].some(([key, draft]) => !draft.photos && !stuck.has(key)),
     /** Saves every section that has something to save. */
     saveAll: async (): Promise<boolean> => {
       let done = true;

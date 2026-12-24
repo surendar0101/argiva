@@ -164,11 +164,11 @@ test('the shop page in the frame looks in the admin’s dark mode as it does in 
 });
 
 test('Preview on the product page opens a draft in one tap, changes view, and closing comes back to the button', async ({ page, db }, info) => {
-  test.skip(info.project.name !== 'desktop', 'On a phone the button belongs to the Ready bar, which is not built yet.');
   test.slow();
   const { seeded, band } = await preview(page, db);
   await page.goto(`/admin/products/${seeded.product.id}`, { waitUntil: 'networkidle' });
-  const button = page.getByRole('button', { name: 'Preview', exact: true });
+  // The header's on a computer, and the Ready bar's, which is the only one a phone shows.
+  const button = page.getByRole('button', { name: 'Preview', exact: true }).filter({ visible: true }).first();
   const name = page.getByLabel('Name', { exact: true }).and(page.locator('input, textarea'));
   await expect(name).toBeEnabled();
   // Typed and tapped at once: the preview waits for the save and shows the saved words.
@@ -179,9 +179,12 @@ test('Preview on the product page opens a draft in one tap, changes view, and cl
   await expect(inFrame(tab).getByRole('heading', { level: 1 })).toHaveText('Renamed just now');
   await expect(tab.getByText('Preview. Customers cannot see this yet.', { exact: false })).toBeVisible();
 
-  await expect(tab.getByRole('button', { name: 'Computer' })).toHaveAttribute('aria-pressed', 'true');
-  await tab.getByRole('button', { name: 'Phone' }).click();
-  expect((await tab.locator('iframe').boundingBox())!.width).toBe(390);
+  // The choice of size is the computer's alone.
+  if (info.project.name === 'desktop') {
+    await expect(tab.getByRole('button', { name: 'Computer' })).toHaveAttribute('aria-pressed', 'true');
+    await tab.getByRole('button', { name: 'Phone' }).click();
+    expect((await tab.locator('iframe').boundingBox())!.width).toBe(390);
+  }
   // By keyboard.
   await tab.getByRole('button', { name: 'In a list' }).press('Enter');
   await expect(inFrame(tab).getByRole('heading', { level: 2, name: 'Renamed just now' })).toBeVisible();

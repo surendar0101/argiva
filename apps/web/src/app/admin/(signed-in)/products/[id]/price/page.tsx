@@ -71,7 +71,7 @@ export default async function PricePage({ params }: { params: Promise<{ id: stri
         }
         next={
           <p className={styles.links}>
-            <Link href={`/admin/products/${product.id}/check`}>Next: check<LinkPending /></Link>
+            <Link href={`/admin/products/${product.id}#section-publish`}>Next: check<LinkPending /></Link>
           </p>
         }
       />

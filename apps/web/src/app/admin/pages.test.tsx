@@ -744,8 +744,8 @@ describe('products on home', () => {
   it.each(['owner', 'manager'] as const)('shows a %s which products are published, and that shoppers see none', async (role) => {
     await home(role);
     expect(links('Published')).toEqual([
-      ['Counted ring', '/admin/products/c/check'],
-      ['Pieced kada', '/admin/products/k/check'],
+      ['Counted ring', '/admin/products/c#section-publish'],
+      ['Pieced kada', '/admin/products/k#section-publish'],
     ]);
     expect(screen.getByRole('region', { name: 'Published' })).toHaveTextContent(/shoppers can see them in the shop/);
   });

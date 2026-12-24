@@ -20,7 +20,7 @@ it('is on the product page, goes where the desk says, and waits for the words st
   await page.settle();
   type('Name', 'Kada, new');
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Preview' })[0]!);
     await page.clock.settle();
   });
   expect(tab.location.replace).not.toHaveBeenCalled();

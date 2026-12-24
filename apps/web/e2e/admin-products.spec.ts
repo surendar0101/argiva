@@ -64,9 +64,9 @@ test('the Owner makes a size list, then a piece-rate product kept by piece, with
   await expect(page.getByText('Saved. The piece is now: sold.')).toBeVisible();
   await expect(page.getByRole('button', { name: `Put TR-${tag.toUpperCase()}-1 back` })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Check and publish' }).click();
-  await expect(page.getByText(/Once published, it appears in the shop/)).toBeVisible();
-  await page.getByRole('button', { name: 'Copy this product' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('button', { name: 'Copy product' }).click();
+  await page.getByRole('button', { name: 'Make a copy' }).click();
   await expect(heading(page, `Toe ring ${tag} (copy)`)).toBeVisible();
 
   const [saved] = await db.select().from(catalogProducts).where(eq(catalogProducts.code, `TR-${tag.toUpperCase()}`));
@@ -119,12 +119,6 @@ async function addOneSizeProduct(
   return address;
 }
 
-async function openStep(page: Page, step: '4 Price' | '5 Check and publish') {
-  await page.getByRole('link', { name: step }).click();
-  await expect(page.getByRole('link', { name: step })).toHaveAttribute('aria-current', 'step');
-  await page.waitForLoadState('networkidle');
-}
-
 /** The calculator's suggestion for one size or piece, in paise, as the screen words it. */
 async function suggestionFor(page: Page, target: string): Promise<number> {
   const line = page.getByRole('listitem', { name: target, exact: true }).getByText(/^Suggested price before GST:/);
@@ -132,9 +126,11 @@ async function suggestionFor(page: Page, target: string): Promise<number> {
   return Math.round(Number(rupees!.replaceAll(',', '')) * 100);
 }
 
+/** The last step is the bar at the foot of the product page. */
 async function expectChecked(page: Page) {
-  await openStep(page, '5 Check and publish');
-  await expect(page.getByText(/Once published, it appears in the shop/)).toBeVisible();
+  await page.getByRole('link', { name: '5 Check and publish' }).click();
+  await expect(page.getByRole('region', { name: 'Publishing' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
 }
 
 /** A silver category of this test's own, so that a calculator product has a rate and a charge. */

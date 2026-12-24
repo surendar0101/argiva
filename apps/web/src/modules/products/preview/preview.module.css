@@ -149,6 +149,16 @@
   flex: none;
 }
 
+.preview.inBar {
+  display: block;
+}
+
+/* At the foot of the screen what is said opens upwards. */
+.preview.inBar .said {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
 .preview .why {
   margin: 0;
   color: var(--admin-ink-soft);

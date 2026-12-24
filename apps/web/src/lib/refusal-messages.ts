@@ -124,14 +124,14 @@ const MAX_NAMED_PIECES = 3;
 export const orphanedPieceChargesMessage = (codes: readonly string[]) => {
   const named = codes.slice(0, MAX_NAMED_PIECES).join(', ');
   const more = codes.length > MAX_NAMED_PIECES ? ` and ${codes.length - MAX_NAMED_PIECES} more` : '';
-  return `Some pieces change a charge that this would take away: ${named}${more}. First open step 4, Price, set that charge back to “Keep as usual” for each of these pieces and save, then make this change. If a piece has a saved price, ask the Owner to do this.`;
+  return `Some pieces change a charge that this would take away: ${named}${more}. First open Offers and charges, set that charge back to “Keep as usual” for each of these pieces and save, then make this change. If a piece has a saved price, ask the Owner to do this.`;
 };
 
 /** Why no price can be worked out, and the way out, when a charge change names a charge that is gone. */
 export const MISSING_PRODUCT_CHARGE =
-  'This product changes a charge that is no longer in its silver category. Open step 4, Price, and under “Charges for this product” choose “Save charges”. Then work out the price again.';
+  'This product changes a charge that is no longer in its silver category. Open Offers and charges, and under “Charges for this product” choose “Save charges”. Then work out the price again.';
 export const missingPieceChargeMessage = (code: string) =>
-  `Piece ${code} changes a charge that is no longer there. Open step 4, Price, open “Charges for ${code} only” and choose “Save charges for ${code}”. Then work out the price again. If the piece has a saved price, ask the Owner to do this.`;
+  `Piece ${code} changes a charge that is no longer there. Open Offers and charges, open “Charges for ${code} only” and choose “Save charges for ${code}”. Then work out the price again. If the piece has a saved price, ask the Owner to do this.`;
 
 export const COPY_SILVER_DEACTIVATED =
   'This product’s silver category is deactivated, so it cannot be copied. Activate it on Categories, or add a new product with an active one.';
@@ -139,9 +139,9 @@ export const COPY_CATEGORY_DEACTIVATED =
   'This product’s shop category is deactivated, so it cannot be copied. Add a new product in an active category.';
 
 export const PUBLISH_SILVER_DEACTIVATED =
-  'This product’s silver category is deactivated, so it cannot be published. Activate it on Categories, or choose an active one in step 1, Details.';
+  'This product’s silver category is deactivated, so it cannot be published. Activate it on Categories, or choose an active one under Basics.';
 export const PUBLISH_CATEGORY_DEACTIVATED =
-  'This product’s shop category is deactivated, so it cannot be published. Choose an active category in step 1, Details.';
+  'This product’s shop category is deactivated, so it cannot be published. Choose an active category under Basics.';
 
 /** What publishing requires, as said in a sentence. */
 const PUBLISH_ITEM_NAMES: Record<PublishItem, string> = {

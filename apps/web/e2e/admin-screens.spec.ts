@@ -220,7 +220,7 @@ test('the product and list screens', async ({ page, db }) => {
   await visit(page, '/admin/lists', 'Size lists and tags');
   await visit(page, '/admin/products', 'Products');
   await visit(page, '/admin/products/new', 'Add a product');
-  for (const step of ['', '/photos', '/sizes', '/price', '/check']) {
+  for (const step of ['', '/photos', '/sizes', '/price']) {
     await visit(page, `/admin/products/${product!.id}${step}`, product!.name);
   }
   // The preview: its band page, and the shop's page in the frame on it. The checks of the band page
@@ -300,7 +300,7 @@ test('product screens with a price waiting, and as a Catalog Editor sees a live 
   const reading = await openBrowser();
   await reading.emulateMedia({ reducedMotion: 'reduce' });
   await signIn(reading, editor);
-  for (const step of ['', '/sizes', '/price', '/check']) await visit(reading, `${path}${step}`, product!.name);
+  for (const step of ['', '/sizes', '/price']) await visit(reading, `${path}${step}`, product!.name);
 });
 
 test('the price step with offer forms open, a saved offer, and as a Catalog Editor sees it', async ({ page, db, openBrowser }) => {

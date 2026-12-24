@@ -18,7 +18,7 @@ async function change(data: FormData, run: typeof publishProduct, done: string):
   });
   if (!result.ok) return refusedAt(result);
   revalidatePath('/admin', 'layout');
-  return { status: 'saved', message: done };
+  return { status: 'saved', message: done, target: { id: result.id, version: result.version } };
 }
 
 export async function publishProductAction(data: FormData): Promise<PricingFormState> {

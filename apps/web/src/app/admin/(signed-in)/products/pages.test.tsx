@@ -77,11 +77,11 @@ vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ get: () => und
 vi.mock('./list-actions', () => ({ loadMoreAction: vi.fn(), findPieceAction: vi.fn(), countProductsAction: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+  redirect: (to: string) => {
+    throw new Error(`REDIRECT ${to}`);
+  },
   notFound: () => {
     throw new Error('NOT FOUND');
-  },
-  redirect: (address: string) => {
-    throw new Error(`REDIRECT ${address}`);
   },
 }));
 
@@ -240,8 +240,7 @@ describe('product pages', () => {
   it('shows the product on one page, linking to the step that is still its own', async () => {
     render(await DetailsPage(at));
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
-    expect(hrefs).toContain('/admin/products/p1/check');
-    for (const step of ['photos', 'sizes']) expect(hrefs).not.toContain(`/admin/products/p1/${step}`);
+    for (const step of ['photos', 'sizes', 'check']) expect(hrefs).not.toContain(`/admin/products/p1/${step}`);
     expect(screen.getByRole('option', { name: 'Hand-made: 80% oxidised' })).toBeInTheDocument();
   });
 
@@ -358,59 +357,8 @@ describe('product pages', () => {
     expect(screen.getByText(/cannot be read.*out of date/)).toBeInTheDocument();
   });
 
-  it('lists what is missing, offers no Publish yet and says shoppers see nothing', async () => {
-    render(await CheckPage(at));
-    expect(screen.getByRole('heading', { name: 'Still missing before publishing' })).toBeInTheDocument();
-    expect(screen.getByText('Add a description (step 1).')).toBeInTheDocument();
-    expect(screen.getByText(/Add at least one product photo \(step 2\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Once published, it appears in the shop/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Archive' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /publish/i })).not.toBeInTheDocument();
-    expect(screen.getByText('The Publish button appears here when nothing is missing.')).toBeInTheDocument();
-  });
-
-  const complete = {
-    description: 'A kada',
-    careInstructions: 'Wipe',
-    photos: [{ id: 'a', pieceId: null, alt: 'Kada', src: '/admin/photo-files/photos/p1/a/400.webp', width: 400, height: 300 }],
-    pieces: [{ ...product.pieces[0]!, price: priced, state: 'available' as const }],
-  };
-
-  it.each([
-    ['draft', 'Publish', 'Ready to publish'],
-    ['published', 'Unpublish', 'Published'],
-  ] as const)('offers the Owner and a Manager the right button on a %s product', async (state, button, title) => {
-    as('manager');
-    found({ ...complete, state });
-    render(await CheckPage(at));
-    expect(screen.getByRole('heading', { level: 2, name: title })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: button })).toBeInTheDocument();
-    expect(screen.getByText('Product photos: 1.')).toBeInTheDocument();
-    expect(screen.getByText(/Once published, it appears in the shop/)).toBeInTheDocument();
-  });
-
-  it('tells an archived product’s check step to restore it, listing nothing missing', async () => {
-    found({ state: 'archived' });
-    render(await CheckPage(at));
-    expect(screen.getByText('Restore this product before publishing it.')).toBeInTheDocument();
-    expect(screen.queryByText('Add a description (step 1).')).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: /Still missing|Ready to publish/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /publish/i })).not.toBeInTheDocument();
-  });
-
-  it('gives a Catalog Editor no way to publish', async () => {
-    as('catalog_editor');
-    found(complete);
-    render(await CheckPage(at));
-    expect(screen.queryByRole('button', { name: /publish/i })).not.toBeInTheDocument();
-    expect(screen.getByText('Only the Owner or a Manager can publish or unpublish.')).toBeInTheDocument();
-  });
-
-  it('offers a Catalog Editor copy but not archive', async () => {
-    as('catalog_editor');
-    render(await CheckPage(at));
-    expect(screen.getByRole('button', { name: 'Copy this product' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument();
+  it('sends an old check address to the bar at the foot of the product page', async () => {
+    await expect(CheckPage(at)).rejects.toThrow('REDIRECT /admin/products/p1#section-publish');
   });
 
   it('puts size lists, occasions, styles and the low-stock limit on the Lists page', async () => {

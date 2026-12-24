@@ -8,7 +8,6 @@ import { mayEditDetails } from '@argiva/domain';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ProductChoices } from '../../../components/admin/products/choices';
-import { ProductActionButtons } from '../../../components/admin/products/product-action-buttons';
 import { countsUnsaved } from '../../../lib/unsaved-changes';
 import type { ProductDesk } from '../desk';
 import { BackToProducts } from '../list/back-link';
@@ -29,9 +28,9 @@ import styles from './page.module.css';
 import { sectionId, type SectionName } from './section';
 import { PageSheets, useClosedClashes } from './sheets';
 import { PriceSection } from './price';
+import { ReadyBar } from './ready-bar';
 import { SizesSection } from './sizes';
 import { PhotosSection } from './photos';
-import { PublishSummary } from './summaries';
 import { ARCHIVED_LOCK, changedWords, fieldId, LABELS, LIVE_LOCK, withOwnLines } from './words';
 
 export interface ProductPageProps {
@@ -315,10 +314,7 @@ function Screen({ desk, product, values, choices: loaded, openedPiece, suggested
         ))}
       </div>
       {archived ? (
-        <div className={styles.notice}>
-          <p>This product is archived, so nothing on it can be changed. Restore it first, or copy it.</p>
-          <ProductActionButtons product={product} role={desk.role} copy={desk.copy} archive={desk.archive} restore={desk.restore} />
-        </div>
+        <p className={styles.notice}>This product is archived, so nothing on it can be changed. Bring it back, or copy it.</p>
       ) : null}
       <Leftovers desk={desk} product={product} choices={choices} editable={editable} />
       <div className={styles.columns}>
@@ -338,9 +334,9 @@ function Screen({ desk, product, values, choices: loaded, openedPiece, suggested
           />
           <PriceSection desk={desk} product={product} suggested={suggested} />
           <MoreDetails desk={desk} product={product} choices={choices} lock={lock} />
-          <PublishSummary product={product} />
         </div>
       </div>
+      <ReadyBar desk={desk} product={product} />
       <Toast />
       <PageSheets page={page} choices={choices} clashes={clashes} moved={moved} />
       <LeaveGuard wait={wait} />

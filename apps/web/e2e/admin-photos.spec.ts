@@ -133,10 +133,9 @@ test('the Owner uploads photos, arranges them and publishes', async ({ page, db 
   await expect(section.getByText('Photo removed.')).toBeVisible();
   await loaded(page, 1);
 
-  await page.getByRole('link', { name: 'Check and publish' }).click();
-  await expect(page.getByRole('heading', { name: 'Ready to publish' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Publishing' }).getByText('Ready to publish')).toBeVisible();
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByText('Published. It is now in the shop.')).toBeVisible();
+  await expect(page.getByTestId('undo-toast')).toContainText('Published');
   await accessible(page);
 
   await page.goto('/admin/products?filter=published');
@@ -144,9 +143,10 @@ test('the Owner uploads photos, arranges them and publishes', async ({ page, db 
   await expect.poll(() => card.locator('img').evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBe(400);
   await accessible(page);
 
-  await page.goto(`${path}/check`);
+  await page.goto(path);
+  await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('button', { name: 'Unpublish' }).click();
-  await expect(page.getByText('Unpublished. It is a draft again.')).toBeVisible();
+  await expect(page.getByTestId('undo-toast')).toContainText('It is a draft again.');
   await expect(page.getByRole('button', { name: 'Publish', exact: true })).toBeVisible();
 });
 

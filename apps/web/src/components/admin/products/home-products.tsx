@@ -37,7 +37,7 @@ function ProductList({
   empty: string;
   hint: string;
   /** The product step where this is dealt with. */
-  step?: '' | '/price' | '#section-sizes' | '/check';
+  step?: '' | '/price' | '#section-sizes' | '#section-publish';
   detail?: (product: ProductSummary) => ReactNode;
 }) {
   const id = `home-${filter}`;
@@ -141,7 +141,7 @@ export function HomeProducts({ role, products }: { role: string; products: Produ
           products={products.filter((product) => product.state === 'published')}
           empty="Nothing is published."
           hint="Published: shoppers can see them in the shop."
-          step="/check"
+          step="#section-publish"
         />
       ) : null}
     </>

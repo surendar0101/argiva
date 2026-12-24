@@ -43,6 +43,7 @@ export interface PageProduct extends Omit<ProductDetails, 'lineOverrides'> {
   id: string;
   state: ProductView['state'];
   version: number;
+  publishedAt?: Date | null | undefined;
   composition: ProductView['composition'];
   /** The product's photos and its pieces', the main one first. */
   photos: ProductView['photos'];

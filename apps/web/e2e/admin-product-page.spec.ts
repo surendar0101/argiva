@@ -454,7 +454,7 @@ test('every sheet passes the accessibility checks, and a restored product saves 
   await looks(page, 'moved', project, sheet(page));
   await sheet(page).getByRole('button', { name: 'Close' }).last().click();
   await looks(page, 'moved-closed', project, page.getByRole('button', { name: 'See what is kept' }));
-  await page.getByRole('button', { name: 'Restore' }).click();
+  await page.getByRole('button', { name: 'Bring back as a draft' }).click();
   await expect(field(page, 'Name')).toHaveValue('Typed while it was archived');
   await expect(field(page, 'Name')).toBeEnabled();
   await page.getByTestId('state-name').getByRole('button', { name: 'Try again' }).click();

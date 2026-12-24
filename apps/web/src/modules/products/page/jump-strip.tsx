@@ -6,7 +6,7 @@ import styles from './page.module.css';
 import { sectionId, type SectionName } from './section';
 import { BASICS } from './words';
 
-const filled = (value: unknown): boolean =>
+export const filled = (value: unknown): boolean =>
   typeof value === 'object' && value !== null ? Object.values(value).every(filled) : typeof value === 'string' && value.trim() !== '';
 
 /**

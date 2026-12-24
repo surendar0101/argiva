@@ -4,7 +4,7 @@ export const PRODUCT_STEPS = [
   ['photos', '2 Photos', '#section-photos'],
   ['sizes', '3 Sizes and pieces', '#section-sizes'],
   ['price', '4 Price', '/price'],
-  ['check', '5 Check and publish', '/check'],
+  ['check', '5 Check and publish', '#section-publish'],
 ] as const;
 
 export type ProductStep = (typeof PRODUCT_STEPS)[number][0];

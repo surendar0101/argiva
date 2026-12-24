@@ -824,3 +824,16 @@ textarea.input {
     bottom: 0;
   }
 }
+
+/* The section a "Missing" link led to, for a moment. */
+@media (prefers-reduced-motion: no-preference) {
+  .screen section[data-flash] h2 {
+    box-shadow: inset 4px 0 0 var(--admin-mark);
+    padding-inline-start: 10px;
+  }
+}
+
+/* The save message sits above the Ready bar and its toast, not over them. */
+.screen .toast {
+  bottom: calc(200px + env(safe-area-inset-bottom));
+}

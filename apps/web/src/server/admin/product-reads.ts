@@ -100,6 +100,8 @@ export interface ProductView extends ProductDetails {
   version: number;
   createdAt: Date;
   updatedAt: Date;
+  /** When it went live; null unless published or archived from live. */
+  publishedAt?: Date | null;
   /** What the silver is: the product's own record, or its silver category's. */
   composition: { purity: PurityGrade; purityVerified: boolean; finish: FinishType };
   /** The product's own first, then each piece's; within each, the main one first. */
@@ -290,6 +292,7 @@ export async function getProduct(
         version: row.version,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
+        publishedAt: row.publishedAt,
         composition,
         photos: photos.map((photo) => ({ ...smallPhoto(photo), pieceId: photo.pieceId })),
         sizes: sizes.map(({ size, label }) => ({

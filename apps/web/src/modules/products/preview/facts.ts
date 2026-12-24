@@ -21,12 +21,9 @@ export const factsOf = ({ state, customersSee, missing, blockers, hasWaiting, sa
   samplesLeftOut,
 });
 
-/** The first sentence of a refusal: the rest names a step that the one-page product screen has not. */
-const first = (message: string) => message.slice(0, message.indexOf('.') + 1);
-
 const BLOCKERS: Record<Facts['blockers'][number], string> = {
-  category_off: first(PUBLISH_CATEGORY_DEACTIVATED),
-  silver_retired: first(PUBLISH_SILVER_DEACTIVATED),
+  category_off: PUBLISH_CATEGORY_DEACTIVATED,
+  silver_retired: PUBLISH_SILVER_DEACTIVATED,
   sample_photo: MESSAGES.sample_photo,
 };
 

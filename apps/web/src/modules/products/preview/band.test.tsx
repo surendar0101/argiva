@@ -28,12 +28,12 @@ describe('the band message', () => {
     [
       'a draft in a category that is off',
       { blockers: ['category_off'] },
-      'Preview. Customers cannot see this yet. This product’s shop category is deactivated, so it cannot be published.',
+      'Preview. Customers cannot see this yet. This product’s shop category is deactivated, so it cannot be published. Choose an active category under Basics.',
     ],
     [
       'retired silver and sample photos',
       { missing: ['care'], blockers: ['silver_retired', 'sample_photo'] },
-      'Preview. Customers cannot see this yet. Missing: care. This product’s silver category is deactivated, so it cannot be published. Replace the sample photos before publishing.',
+      'Preview. Customers cannot see this yet. Missing: care. This product’s silver category is deactivated, so it cannot be published. Activate it on Categories, or choose an active one under Basics. Replace the sample photos before publishing.',
     ],
   ])('%s', (_name, over, message) => {
     expect(say(over)).toBe(message);
