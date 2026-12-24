@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { forgetSignOutNoteAction } from '../../../app/admin/sign-out-action';
 import { currentPerson, LEAVING, noteSignedOut } from '../../../lib/kept-database';
 import { clearPractice, deviceStorage } from './clear-practice';
 import { forgetBaseline } from './cleared-baseline';
@@ -13,6 +14,8 @@ import { forgetBaseline } from './cleared-baseline';
 export function ClearPracticeOnLoad({ signedOut = false }: { signedOut?: boolean }) {
   useEffect(() => {
     if (signedOut || currentPerson() === LEAVING) noteSignedOut();
+    // Used once. If this fails, the note ends by itself within a minute.
+    if (signedOut) void forgetSignOutNoteAction().catch(() => {});
     clearPractice(deviceStorage());
     // This page did the clearing, so a screen opened after signing in starts afresh.
     forgetBaseline();

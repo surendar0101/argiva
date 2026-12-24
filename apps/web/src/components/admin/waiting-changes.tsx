@@ -3,8 +3,10 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { deviceDatabase, listKept, noteSignedIn, type KeptRow } from '../../lib/kept-database';
+import { deviceDatabase, KEPT_REMOVED_EVENT, listKept, noteSignedIn, type KeptRow } from '../../lib/kept-database';
 import styles from './admin.module.css';
+
+const READ_AGAIN_MS = 5000;
 
 /**
  * On every signed-in screen. It notes who is signed in on this device, so that pages open in other
@@ -18,11 +20,18 @@ export function WaitingChanges({ person }: { person: string }) {
   useEffect(() => noteSignedIn(person), [person]);
   useEffect(() => {
     let current = true;
-    void listKept(deviceDatabase(), person).then((found) => {
-      if (current) setRows(found);
-    });
+    const read = () =>
+      void listKept(deviceDatabase(), person).then((found) => {
+        if (current) setRows(found);
+      });
+    read();
+    // A page just left may still be saving. Another tab tells nobody, so it is asked once more.
+    const again = window.setTimeout(read, READ_AGAIN_MS);
+    window.addEventListener(KEPT_REMOVED_EVENT, read);
     return () => {
       current = false;
+      window.clearTimeout(again);
+      window.removeEventListener(KEPT_REMOVED_EVENT, read);
     };
   }, [person, pathname]);
 

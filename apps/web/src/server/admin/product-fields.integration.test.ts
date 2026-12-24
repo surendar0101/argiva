@@ -1,12 +1,15 @@
 // Field saves (product-fields.ts), Undo of Archive and one copy per tap (products.ts). Runs against
 // the throwaway Postgres (pnpm test:integration).
-import { adminOnce, catalogPhotos, catalogProducts, catalogProductSizes, categories, changeRequests, occasions, silverCategories, sizeLists, users } from '@argiva/db';
+import { adminOnce, catalogPhotos, catalogProducts, catalogProductSizes, categories, changeRequests, occasions, silverCategories, sizeLists, styles, users } from '@argiva/db';
 import { eq, sql, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { catalogFixtures, db, NOWHERE, ok, priceColumns } from '../../../test/catalog-fixtures';
 import type { Viewer } from '../auth/guard';
 import type { ProductDraft } from './product-draft';
-import { saveProductField, type FieldAnswer, type FieldSave } from './product-fields';
+import { createSaveEngine } from '../../modules/products/saves/engine';
+import { createKeptStore } from '../../modules/products/saves/kept-store';
+import { fieldValues, saveProductField, type FieldAnswer, type FieldName, type FieldSave } from './product-fields';
+import { getProduct } from './product-reads';
 import { PUBLISH_SILVER_DEACTIVATED } from '../../lib/refusal-messages';
 import { readGuide } from './guide';
 import { setPhotoAlt } from './photos';
@@ -343,18 +346,67 @@ describe('what else changed', () => {
     });
   });
 
-  it('does not report the person’s own changes, and says when History cannot explain a version', async () => {
+  it('reports the person’s own changes as theirs, and says when History cannot explain a version', async () => {
     const live = await published();
     ok(await unpublishProduct(f.owner, { id: live.product.id, expectedVersion: live.version }));
     const own = await save(f.owner, live.product.id, 'packageNote', null, 'Box', { seenVersion: live.version });
-    expect(own).toMatchObject({ status: 'saved', others: [], elsewhere: [] });
+    expect(own).toMatchObject({ status: 'saved', others: [], elsewhere: [{ what: 'state', mine: true, version: live.version + 1 }] });
     expect(own).not.toHaveProperty('unexplained');
+    // Nor is the save being made ever among them.
+    expect(own).not.toHaveProperty('wrote', false);
+    expect((own as { elsewhere: unknown[] }).elsewhere).toHaveLength(1);
     const before = await f.product(live.product.id);
     await db.update(catalogProducts).set({ version: before.version + 1 }).where(eq(catalogProducts.id, live.product.id));
     expect(await save(f.owner, live.product.id, 'packageNote', 'Box', 'Bag', { seenVersion: before.version })).toMatchObject({
       status: 'saved',
       unexplained: true,
     });
+  });
+
+  it('marks only the person’s own, gives the same answer again, and says whether it wrote', async () => {
+    const product = await f.make(f.draft({ name: 'Ring' }));
+    const seenVersion = product.expectedVersion;
+    ok(await updateProduct(f.owner, { ...product, description: 'Mine, from my laptop.' }));
+    const token = crypto.randomUUID();
+    const first = await save(f.owner, product.id, 'packageNote', null, 'Box', { seenVersion, token });
+    expect(first).toMatchObject({ status: 'saved', wrote: true, others: [{ field: 'description', mine: true, version: seenVersion + 1 }] });
+    expect(await save(f.owner, product.id, 'packageNote', null, 'Box', { seenVersion, token })).toEqual(first);
+    const again = await save(f.manager, product.id, 'packageNote', 'Box', 'Box', { seenVersion });
+    expect(again).not.toHaveProperty('wrote');
+    expect((again as { others: object[] }).others.every((other) => !('mine' in other))).toBe(true);
+  });
+
+  it('keeps a size table this page has not seen from being saved over, after the person’s own change elsewhere', async () => {
+    const product = await f.make(f.draft({ name: 'Ring', tracking: 'count' }));
+    const read = ok(await getProduct(f.owner, product.id)).product;
+    const engine = createSaveEngine({
+      productId: product.id,
+      person: f.owner.id,
+      space: 'real',
+      version: read.version,
+      values: fieldValues(read),
+      send: (input) => saveProductField(f.owner, input),
+      store: createKeptStore({ factory: null, person: f.owner.id }),
+      now: Date.now,
+      wait: (ms, run) => {
+        const timer = setTimeout(run, ms);
+        return () => clearTimeout(timer);
+      },
+      token: () => crypto.randomUUID(),
+      online: { get: () => true, subscribe: () => () => {} },
+      identity: { get: () => null, subscribe: () => () => {} },
+    });
+    const stop = engine.start();
+    await new Promise((done) => setTimeout(done, 0));
+    // The same person, on another device.
+    ok(await saveSizes(f.owner, { productId: product.id, expectedVersion: read.version, sizes: [{ sizeValueId: null }] }));
+    engine.set('name', 'Ring, wide', { now: true });
+    await engine.idle();
+    stop();
+    expect(await f.product(product.id)).toMatchObject({ name: 'Ring, wide' });
+    expect(engine.page()).toMatchObject({ unsaved: 0, outOfDate: true, actionVersion: read.version });
+    const stale = await saveSizes(f.owner, { productId: product.id, expectedVersion: engine.page().actionVersion, sizes: [] });
+    expect(stale).toMatchObject({ ok: false, reason: 'stale' });
   });
 
   it('gives back the value as kept, and every other field the save changed', async () => {
@@ -419,6 +471,50 @@ describe('the silver field', () => {
       status: 'refused',
       message: (full as { message: string }).message,
     });
+  });
+});
+
+describe('fieldValues', () => {
+  it.each(['calculator', 'piece_rate'] as const)('is taken back as the value each field started from, priced by %s', async (method) => {
+    const [occasion] = await db.insert(occasions).values({ name: f.next() }).returning();
+    const [style] = await db.insert(styles).values({ name: f.next() }).returning();
+    const [category] = await db.insert(categories).values({ name: f.next(), slug: `${f.next()}-${Date.now()}` }).returning();
+    const calculator = method === 'calculator';
+    const made = await f.make(
+      calculator
+        ? f.calculator({ description: ' Plain. ', occasionIds: [occasion!.id], shownFields: { weight: true, perPair: false, breakdownLineIds: ['design'] } })
+        : f.draft({ description: ' Plain. ', occasionIds: [occasion!.id], lowStockLimit: 3 }),
+    );
+    // As a page hands them to the browser.
+    const values = JSON.parse(JSON.stringify(fieldValues(ok(await getProduct(f.owner, made.id)).product))) as Record<FieldName, unknown>;
+    expect(values.silver).toEqual(calculator ? { silverCategoryId: f.silverId } : { purity: '92.5', finish: 'plain' });
+    const changes: Partial<Record<FieldName, unknown>> = {
+      // Before the silver, which changes what can be shown.
+      shownFields: { weight: true, perPair: true, breakdownLineIds: [] },
+      name: 'New name',
+      code: f.next().toUpperCase(),
+      categoryId: category!.id,
+      silver: calculator ? { silverCategoryId: await otherSilver() } : { purity: '60', finish: 'oxidised' },
+      ...(calculator ? {} : { purityVerified: true }),
+      description: 'Wider.',
+      careInstructions: 'Keep dry.',
+      returnEligibility: 'Seven days.',
+      dimensions: '2 cm',
+      shippingWeightCentigrams: 500,
+      packageNote: 'Box',
+      searchTitle: 'Band',
+      searchDescription: 'A band.',
+      soldAsPair: true,
+      lowStockLimit: 7,
+      occasionIds: [],
+      styleIds: [style!.id],
+    };
+    for (const [name, value] of Object.entries(changes) as [FieldName, unknown][]) {
+      const answer = await save(f.owner, made.id, name, values[name], value);
+      expect([name, answer.status]).toEqual([name, 'saved']);
+    }
+    // Every field that can be saved was tried.
+    expect(Object.keys(values).filter((name) => !(name in changes))).toEqual(calculator ? ['purityVerified'] : []);
   });
 });
 
@@ -528,7 +624,7 @@ describe('the person’s own publishing', () => {
     const { product } = await ready();
     ok(await publishProduct(f.owner, { id: product.id, expectedVersion: product.expectedVersion }));
     const old = { seenVersion: product.expectedVersion };
-    expect(await save(f.owner, product.id, 'name', 'Toe ring', 'Mine', old)).toMatchObject({ status: 'saved', elsewhere: [] });
+    expect(await save(f.owner, product.id, 'name', 'Toe ring', 'Mine', old)).toMatchObject({ status: 'saved', elsewhere: [{ what: 'state', mine: true }] });
     // Somebody else's page from then is still told.
     expect(await save(f.manager, product.id, 'packageNote', null, 'Box', old)).toMatchObject({ status: 'moved', by: f.owner.name });
   });

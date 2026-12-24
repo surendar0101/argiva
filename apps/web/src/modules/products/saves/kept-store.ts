@@ -1,4 +1,4 @@
-import { openKeptDatabase, runKept } from '../../../lib/kept-database';
+import { KEPT_REMOVED_EVENT, openKeptDatabase, runKept } from '../../../lib/kept-database';
 import type { FieldName } from '../../../server/admin/product-fields';
 
 /**
@@ -31,16 +31,17 @@ export interface KeptChange {
   /** Refused, or the product moved: kept, but not sent again unless the person asks. */
   held?: boolean;
   /** A save that may have reached the server without an answer. It is sent again before `value`. */
-  sent?: { value: unknown; base: unknown; token: string };
+  sent?: { value: unknown; base: unknown; token: string; seenVersion?: number };
 }
 
 export interface KeptStore {
   list(space: KeptChange['space'], productId: string): Promise<KeptChange[]>;
   /**
    * The last written stays. `replaces`, where given, says whether a change already there may be
-   * written over: a tab without the lock must not write over the other tab's.
+   * written over: a tab without the lock must not write over the other tab's. False when it was not
+   * written for that reason; a database that does not work is told by `working`.
    */
-  put(change: KeptChange, replaces?: (token: string) => boolean): Promise<void>;
+  put(change: KeptChange, replaces?: (token: string) => boolean): Promise<boolean>;
   /** Only while it still has that token, so that newer typing elsewhere is not removed. */
   remove(space: KeptChange['space'], productId: string, field: FieldName, token: string): Promise<void>;
   /** This person's. */
@@ -110,15 +111,17 @@ export function createKeptStore({ factory, person }: { factory: IDBFactory | nul
         });
     },
     put(change, replaces) {
-      if (change.person !== person) return Promise.resolve();
+      if (change.person !== person) return Promise.resolve(true);
       const key = keyOf(person, change.space, change.productId, change.field);
-      return run(undefined, 'readwrite', (store) => {
+      return run(true, 'readwrite', (store) => {
         const current = store.get(key);
+        let written = true;
         current.onsuccess = () => {
           const kept = current.result as Row | undefined;
           if (!kept || !replaces || replaces(kept.token)) store.put({ ...change, key });
+          else written = false;
         };
-        return () => undefined;
+        return () => written;
       });
     },
     remove(space, productId, field, token) {
@@ -129,6 +132,8 @@ export function createKeptStore({ factory, person }: { factory: IDBFactory | nul
           if ((current.result as Row | undefined)?.token === token) store.delete(key);
         };
         return () => undefined;
+      }).then(() => {
+        if (typeof window !== 'undefined') window.dispatchEvent(new Event(KEPT_REMOVED_EVENT));
       });
     },
     clear: () => removeWhere((row) => row.person === person),

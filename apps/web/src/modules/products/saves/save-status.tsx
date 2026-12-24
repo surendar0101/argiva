@@ -18,6 +18,8 @@ function movedLine({ state, by, at }: Moved, count: number) {
 export function statusLine(page: PageSnapshot): string {
   if (page.gone === 'signed_out') return 'You signed out. Sign in again.';
   if (page.gone) return 'Someone else signed in on this device. Reload this page.';
+  // Not "All changes saved" before the kept changes have loaded. A line, so that nothing jumps.
+  if (!page.ready) return 'Loading…';
   if (page.moved) return movedLine(page.moved, page.unsaved);
   if (page.signedOut) {
     const what = page.unsaved ? ` ${kept(page.unsaved)}.` : '';

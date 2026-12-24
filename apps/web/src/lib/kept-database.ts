@@ -20,6 +20,8 @@ const STORE = 'changes';
 export const PERSON_KEY = 'argiva.admin.person';
 /** Told to this tab when the note changes; other tabs get the browser's `storage` event. */
 export const PERSON_EVENT = 'argiva:person';
+/** Told to this tab when a kept change has been removed. */
+export const KEPT_REMOVED_EVENT = 'argiva:kept-removed';
 /** Noted while a sign-out is on its way: nothing is sent, and nothing is removed yet. */
 export const LEAVING = '?';
 
@@ -147,7 +149,8 @@ export function noteLeaving(storage: Storage | null = deviceNotes()): () => void
   const person = currentPerson(storage);
   note(storage, LEAVING);
   // Not known before is not known after: an empty name would read as signed out.
+  // A second tap must not put the first one's note back.
   return () => {
-    if (person) note(storage, person);
+    if (person && person !== LEAVING) note(storage, person);
   };
 }

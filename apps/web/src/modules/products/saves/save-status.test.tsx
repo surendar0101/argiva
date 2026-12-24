@@ -31,6 +31,8 @@ const page = (over: Partial<PageSnapshot> = {}): PageSnapshot => ({
 describe('the words of the status line', () => {
   it.each([
     [{}, 'All changes saved'],
+    [{ ready: false }, 'Loading…'],
+    [{ ready: false, gone: 'signed_out' as const }, 'You signed out. Sign in again.'],
     [{ saving: 'saving' as const }, 'Saving…'],
     [{ saving: 'slow' as const }, 'Still saving…'],
     [{ notSaved: 1, unsaved: 1 }, '1 change not saved'],
@@ -128,7 +130,9 @@ describe('the page', () => {
         <SaveStatus />
       </SaveProvider>,
     );
-    expect(html).toContain('All changes saved');
+    // Nothing is known to be saved before the kept changes have loaded.
+    expect(html).toContain('Loading…');
+    expect(html).not.toContain('All changes saved');
   });
 
   it('leaves nothing listening when it closes', async () => {

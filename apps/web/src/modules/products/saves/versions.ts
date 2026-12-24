@@ -9,9 +9,21 @@ import type { Elsewhere, OtherChange } from './engine';
 export function createVersions(initial: number, values: Record<string, unknown>) {
   /** The newest value of each field known to the page, and the version it is from. */
   const known = new Map(Object.entries(values).map(([name, value]) => [name, { value, version: initial }]));
-  /** Fields and parts someone else changed, by the version that must be on screen. */
-  const fields = new Map<string, number>();
-  const parts = new Map<Elsewhere['what'], { part: Elsewhere; version: number }>();
+  /**
+   * What was changed from somewhere else: the version that must be on screen. `mineAt` is set while
+   * the only such change is one the person's own account made, at that version: it may yet prove to
+   * be a save of this page's whose answer was lost.
+   */
+  interface Need {
+    version: number;
+    mineAt: number | null;
+  }
+  const fields = new Map<string, Need>();
+  const parts = new Map<Elsewhere['what'], Need & { part: Elsewhere }>();
+  /** Versions this page's own field saves made. */
+  const ours = new Set<number>();
+  /** The newest version the page has loaded: what it holds is on the screen. */
+  let shown = initial;
   let partList: Elsewhere[] = [];
   /** A version with a change that History cannot name, not loaded yet; 0 if none. */
   let unnamed = 0;
@@ -25,6 +37,21 @@ export function createVersions(initial: number, values: Record<string, unknown>)
     if (!outOfDate()) action = Math.max(action, clean);
   };
   const listParts = () => (partList = [...parts.values()].map((entry) => entry.part));
+  /** A change this page made itself. */
+  const isOwn = (change: { mine?: boolean; version?: number }) => Boolean(change.mine) && ours.has(change.version ?? NaN);
+  const blocks = (change: { mine?: boolean; version?: number }) => !isOwn(change) && !((change.version ?? Infinity) <= shown);
+  const need = (before: Need | undefined, change: { mine?: boolean; version?: number }, version: number): Need => {
+    const mineAt = change.mine ? (change.version ?? null) : null;
+    return { version, mineAt: before && before.mineAt !== mineAt ? null : mineAt };
+  };
+  /** This page's save made `version`, so nothing the account did there is from somewhere else. */
+  function claim(version: number) {
+    ours.add(version);
+    for (const [name, entry] of fields) if (entry.mineAt === version) fields.delete(name);
+    let removed = false;
+    for (const [what, entry] of parts) if (entry.mineAt === version) removed = parts.delete(what);
+    if (removed) listParts();
+  }
 
   return {
     /** Sent with field saves. */
@@ -33,6 +60,7 @@ export function createVersions(initial: number, values: Record<string, unknown>)
     outOfDate,
     parts: () => partList,
     stale: (name: string) => fields.has(name),
+    isOwn,
     value: (name: string): unknown => known.get(name)?.value ?? null,
     /** A value as of `version`; false if the page already has a newer one. */
     offer(name: string, version: number, value: unknown): boolean {
@@ -46,17 +74,22 @@ export function createVersions(initial: number, values: Record<string, unknown>)
     },
     /** The screen now shows the newest value of this field. */
     shows(name: string) {
-      const needed = fields.get(name);
+      const needed = fields.get(name)?.version;
       if (needed !== undefined && (known.get(name)?.version ?? initial) >= needed) fields.delete(name);
       settle();
     },
-    answered(version: number, others: readonly OtherChange[], elsewhere: readonly Elsewhere[], unexplained = false) {
+    /** `wrote`: this save made `version`. */
+    answered(version: number, others: readonly OtherChange[], elsewhere: readonly Elsewhere[], unexplained = false, wrote = false) {
       seen = Math.max(seen, version);
-      for (const { field } of others) fields.set(field, version);
-      for (const part of elsewhere) parts.set(part.what, { part, version });
-      if (elsewhere.length) listParts();
+      if (wrote) claim(version);
+      const changed = others.filter(blocks);
+      const changedParts = elsewhere.filter(blocks);
+      for (const change of changed) fields.set(change.field, need(fields.get(change.field), change, version));
+      for (const part of changedParts) parts.set(part.what, { part, ...need(parts.get(part.what), part, version) });
+      if (changedParts.length) listParts();
       if (unexplained) unnamed = Math.max(unnamed, version);
-      if (!others.length && !elsewhere.length && !unexplained) clean = Math.max(clean, version);
+      // The account's own changes hold the action version back only until they are shown.
+      if (!unexplained && [...changed, ...changedParts].every((change) => change.mine)) clean = Math.max(clean, version);
       settle();
     },
     /** An action of the person's own, which the server allows only on a version that is up to date. */
@@ -67,6 +100,7 @@ export function createVersions(initial: number, values: Record<string, unknown>)
     },
     /** The page has loaded this version: its parts are on screen. Its fields are offered one by one. */
     loaded(version: number) {
+      shown = Math.max(shown, version);
       seen = Math.max(seen, version);
       clean = Math.max(clean, version);
       let removed = false;

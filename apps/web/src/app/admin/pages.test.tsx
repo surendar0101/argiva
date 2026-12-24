@@ -58,6 +58,9 @@ vi.mock('../../components/admin/playground/playground', () => ({
 }));
 vi.mock('@argiva/config', () => ({ getConfig: () => m.config }));
 vi.mock('next/server', () => ({ connection: () => Promise.resolve() }));
+const note = vi.hoisted(() => ({ signedOut: false, forget: vi.fn(() => Promise.resolve()) }));
+vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ has: (name: string) => note.signedOut && name === 'argiva.admin.signed-out' }) }));
+vi.mock('./sign-out-action', () => ({ signOutPlainAction: vi.fn(), forgetSignOutNoteAction: note.forget }));
 vi.mock('next/navigation', () => ({
   redirect: (path: string) => {
     throw new Error(`REDIRECT ${path}`);
@@ -95,6 +98,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   m.config.auth = { secret: 's' };
   m.listProducts.mockResolvedValue({ ok: true, products: [] });
+  note.signedOut = false;
+  note.forget.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(cleanup);
@@ -120,6 +125,19 @@ describe('the sign-in page', () => {
     await signInPage();
     expect(keys.map((key) => window.localStorage.getItem(key))).toEqual([null, null]);
     expect(window.localStorage.getItem('argiva.practice.tried.u1')).toBe('yes');
+    window.localStorage.clear();
+  });
+
+  it('finishes a sign-out it was told of by the cookie, once, and takes no notice of the address', async () => {
+    window.localStorage.setItem('argiva.admin.person', 'asha|1');
+    await signInPage({ signedOut: '1' });
+    expect(window.localStorage.getItem('argiva.admin.person')).toBe('asha|1');
+    expect(note.forget).not.toHaveBeenCalled();
+    cleanup();
+    note.signedOut = true;
+    await signInPage();
+    expect(window.localStorage.getItem('argiva.admin.person')).toMatch(/^\|/);
+    expect(note.forget).toHaveBeenCalledTimes(1);
     window.localStorage.clear();
   });
 

@@ -1,10 +1,10 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeIndexedDb } from '../../../test/fake-indexed-db';
 import { signOutAction } from '../../app/admin/actions';
-import { currentPerson, LEAVING, noteSignedIn, openKeptDatabase, runKept } from '../../lib/kept-database';
+import { currentPerson, KEPT_REMOVED_EVENT, LEAVING, noteLeaving, noteSignedIn, openKeptDatabase, removeKept, runKept } from '../../lib/kept-database';
 import { AdminFrame } from './frame/admin-frame';
 import { clearPractice } from './playground/clear-practice';
 import { ClearPracticeOnLoad } from './playground/clear-on-sign-in';
@@ -73,6 +73,28 @@ describe('Sign out', () => {
     expect(keys()).toEqual(['a']);
   });
 
+  it('takes one tap: the button waits, and a sign-out that fails leaves saving on', async () => {
+    let fail: (error: Error) => void = () => {};
+    vi.mocked(signOutAction).mockReturnValue(new Promise<void>((_, reject) => (fail = reject)));
+    render(<SignOutButton />);
+    await press();
+    const button = screen.getByRole('button', { name: 'Signing out…' });
+    expect(button).toBeDisabled();
+    await userEvent.click(button);
+    expect(signOutAction).toHaveBeenCalledTimes(1);
+    fail(new Error('down'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled());
+    expect(currentPerson()).toBe('asha');
+  });
+
+  it('that was noted twice and failed twice leaves the person noted', () => {
+    const first = noteLeaving();
+    const second = noteLeaving();
+    first();
+    second();
+    expect(currentPerson()).toBe('asha');
+  });
+
   it('offline says it needs a connection and clears nothing', async () => {
     await keep({ key: 'a' });
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
@@ -86,7 +108,7 @@ describe('Sign out', () => {
     expect(keys()).toEqual(['a']);
   });
 
-  it('before the page is ready posts to an address that leads to a clearing sign-in page', async () => {
+  it('before the page is ready posts a form, and the sign-in page it leads to clears', async () => {
     const html = renderToString(<SignOutButton />);
     expect(html).toContain('<form');
     await keep({ key: 'a' });
@@ -133,6 +155,31 @@ describe('changes waiting for a product that is not open', () => {
     draw();
     expect(await screen.findByRole('link', { name: 'Open Kada' })).toHaveAttribute('href', '/admin/products/p1');
     expect(screen.getByText(/2 changes are waiting\./)).toBeInTheDocument();
+  });
+
+  it('are read again when one is removed', async () => {
+    await keep({ key: 'a', productName: 'Kada' });
+    draw();
+    expect(await screen.findByRole('link', { name: 'Open Kada' })).toBeInTheDocument();
+    await removeKept(fake.factory, () => true);
+    window.dispatchEvent(new Event(KEPT_REMOVED_EVENT));
+    await waitFor(() => expect(screen.queryByText(/waiting/)).not.toBeInTheDocument());
+  });
+
+  it('are read once more a few seconds later, and no more', async () => {
+    await keep({ key: 'a', productName: 'Kada' });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      draw();
+      expect(await screen.findByRole('link', { name: 'Open Kada' })).toBeInTheDocument();
+      // Saved by a page just left, or by another tab, which tells nobody.
+      await removeKept(fake.factory, () => true);
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      await waitFor(() => expect(screen.queryByText(/waiting/)).not.toBeInTheDocument());
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('are not mentioned on that product’s own page, or when another person’s or practice', async () => {

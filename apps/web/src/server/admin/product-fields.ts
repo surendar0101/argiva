@@ -94,15 +94,19 @@ export interface FieldSave {
   seenVersion: number;
 }
 
-interface Other {
-  field: FieldName;
+interface Who {
   by: string | null;
   at: string;
+  /** The person's own account made it, somewhere else or in a save whose answer this page never got. */
+  mine?: boolean;
+  /** The product version the change made. */
+  version?: number;
 }
-interface Change {
+interface Other extends Who {
+  field: FieldName;
+}
+interface Change extends Who {
   what: Elsewhere;
-  by: string | null;
-  at: string;
 }
 
 /** A null `by` (and `at`): History does not say who, so the screen says it was changed, by nobody named. */
@@ -113,7 +117,12 @@ export type FieldAnswer =
       savedAt: string;
       /** The saved field as kept, and any other field this save changed. */
       stored: Partial<Record<FieldName, unknown>>;
-      /** Fields, and then the rest, that other people changed since `seenVersion`: the latest of each. */
+      /** This save made `version`: false or absent when there was nothing to write. */
+      wrote?: boolean;
+      /**
+       * Fields, and then the rest, changed since `seenVersion`, by anyone and not by this save: the
+       * latest of each, with `mine` for the person's own.
+       */
       others: Other[];
       elsewhere: Change[];
       /** Present when a version since `seenVersion` has no History entry, so the lists may be short. */
@@ -156,6 +165,14 @@ function read(details: ProductDetails, field: FieldName): FieldValue {
 }
 
 /**
+ * A product's saved-field values as the saving engine starts from them (`values`, and `read()`): the
+ * same reading a save compares a base with, so that nothing clashes with itself.
+ */
+export function fieldValues(product: ProductDetails): Record<FieldName, unknown> {
+  return Object.fromEntries(NAMES.map((name) => [name, read(product, name)])) as Record<FieldName, unknown>;
+}
+
+/**
  * The details a sent value stands for. Null when a silver choice is not exactly the one this way of
  * pricing takes: half of it must not read as "clear the rest", and the other kind would be dropped.
  */
@@ -194,7 +211,7 @@ async function whoSet(tx: AuditTransaction, productId: string, actorId: string, 
   return { mine: entry.userId === actorId, by: entry.by, at: entry.at };
 }
 
-/** What other people changed since the version the person has seen, the latest of each. */
+/** What was changed since the version the person has seen, not counting this save: the latest of each. */
 async function since(
   tx: AuditTransaction,
   productId: string,
@@ -208,11 +225,13 @@ async function since(
   const elsewhere = new Map<Elsewhere, Change>();
   const explained = new Set<number>();
   for (const entry of await changesSince(tx, productId, seenVersion, DETAIL_KEYS)) {
-    if (entry.version <= version) explained.add(entry.version);
-    if (entry.userId === actorId) continue;
+    // The save being made.
+    if (entry.version > version) continue;
+    explained.add(entry.version);
     const { by, at } = entry;
+    const who = { by, at, version: entry.version, ...(entry.userId === actorId ? { mine: true } : {}) };
     const note = (what: Elsewhere) => {
-      if (!elsewhere.has(what)) elsewhere.set(what, { what, by, at });
+      if (!elsewhere.has(what)) elsewhere.set(what, { what, ...who });
     };
     const group = VERSION_ACTIONS[entry.action];
     if (group !== 'fields') {
@@ -224,7 +243,7 @@ async function since(
       else if (key === 'lineOverrides') note('charges');
       else if (key !== 'shownFields' || !same(...entry.shown)) {
         const field = isSilverKey(key) ? 'silver' : (key as ProductField);
-        if (field !== saving && !others.has(field)) others.set(field, { field, by, at });
+        if (field !== saving && !others.has(field)) others.set(field, { field, ...who });
       }
     }
   }
@@ -296,6 +315,7 @@ export async function saveProductField(viewer: Viewer, input: FieldSave, deps: P
       return {
         status: 'saved' as const,
         version,
+        ...(version > row.version ? { wrote: true } : {}),
         savedAt: (deps.now?.() ?? new Date()).toISOString(),
         stored: Object.fromEntries(changed.map((name) => [name, read(after, name)])),
         ...(changedSince

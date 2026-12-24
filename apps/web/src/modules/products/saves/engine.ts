@@ -150,10 +150,13 @@ interface Field {
   /** What the server keeps, as far as what is typed here builds on it. */
   base: unknown;
   value: unknown;
-  change: { value: unknown; token: string; at: number; order: number; held: boolean } | null;
+  /** `seen`: for a kept change, the version it was typed against. */
+  change: { value: unknown; token: string; at: number; order: number; held: boolean; seen?: number } | null;
   /** Sent, with no answer yet. */
-  sent: { value: unknown; base: unknown; token: string } | null;
+  sent: NonNullable<KeptChange['sent']> | null;
   sending: boolean;
+  /** The device did not keep the change: another tab holds this field. */
+  unkept: boolean;
   status: 'queued' | 'failed' | 'conflict' | null;
   message: string | null;
   conflict: Conflict | null;
@@ -192,6 +195,8 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
   let savedAt: string | null = null;
   let moved: Moved | null = null;
   let signedOut = false;
+  /** Signed out, and one save may go to find out whether that is still so. */
+  let trial = false;
   let gone: PageSnapshot['gone'] = null;
   let ready = false;
   let otherTab = false;
@@ -218,7 +223,7 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
     if (!field) {
       const base = gone ? null : versions.value(name);
       field = {
-        name, base, value: base, change: null, sent: null, sending: false, status: null, message: null, conflict: null,
+        name, base, value: base, change: null, sent: null, sending: false, unkept: false, status: null, message: null, conflict: null,
         savedAt: null, justSaved: false, visible: null, left: false, typed: false, tries: 0, triedToken: '',
         debounce: null, slow: [], tick: null, snapshot: null,
       };
@@ -242,14 +247,18 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
     if (!change || gone || notTheirs(identity.get())) return;
     const kept: KeptChange = {
       person, space, productId, field: field.name, base: field.base, value: change.value, token: change.token,
-      seenVersion: versions.seen(), at: change.at, order: change.order,
+      seenVersion: change.seen ?? versions.seen(), at: change.at, order: change.order,
       ...(options.productName ? { productName: options.productName } : {}),
       ...(change.held ? { held: true } : {}),
       ...(field.message ? { message: field.message } : {}),
       ...(conflict?.kept ? { earlier: conflict.theirs } : {}),
       ...(sent ? { sent } : {}),
     };
-    void store.put(kept, holder ? undefined : (token) => own.has(token));
+    void store.put(kept, holder ? undefined : (token) => own.has(token)).then((written) => {
+      if (field.unkept === !written) return;
+      field.unkept = !written;
+      emit();
+    });
   }
 
   function stopDebounce(field: Field) {
@@ -324,8 +333,8 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
   }
 
   function onSaved(field: Field, sent: NonNullable<Field['sent']>, answer: Saved) {
-    others = latest(others, answer.others, (change) => change.field);
-    versions.answered(answer.version, answer.others, answer.elsewhere, answer.unexplained);
+    versions.answered(answer.version, answer.others, answer.elsewhere, answer.unexplained, answer.wrote);
+    others = latest(others, answer.others, (change) => change.field).filter((change) => !versions.isOwn(change));
     // The field sent is always among them, whatever the answer lists.
     const all = { [field.name]: sent.value, ...answer.stored };
     for (const [name, stored] of Object.entries(all) as [FieldName, unknown][]) {
@@ -345,7 +354,10 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
     field.sent = null;
     field.savedAt = savedAt = answer.savedAt;
     const change = field.change!;
-    if (change.token === sent.token || (!field.debounce && equal(change.value, stored))) {
+    if (field.conflict?.kept) {
+      // A kept text met this save on its way: the person still has to choose.
+      persist(field);
+    } else if (change.token === sent.token || (!field.debounce && equal(change.value, stored))) {
       drop(field);
       // The text stays as typed (trimmed or not) until the person leaves it, unless it is out of date.
       takeCurrent(field, field.left);
@@ -361,14 +373,19 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
       if (!field.change) continue;
       stopDebounce(field);
       field.change.held = true;
-      field.status = 'failed';
-      field.conflict = null;
+      // An earlier kept text is still the person's to choose.
+      if (field.conflict?.kept) field.status = 'conflict';
+      else {
+        field.status = 'failed';
+        field.conflict = null;
+      }
       persist(field);
     }
   }
 
   function park() {
     signedOut = true;
+    trial = false;
     for (const field of fields.values()) {
       if (field.change && field.status === null) {
         stopDebounce(field);
@@ -385,7 +402,7 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
     abort = () => controller.abort();
     const limit = options.wait(SEND_LIMIT_MS, abort);
     try {
-      const input = { person, productId, field: field.name, base: sent.base, value: sent.value, token: sent.token, seenVersion: versions.seen() };
+      const input = { person, productId, field: field.name, base: sent.base, value: sent.value, token: sent.token, seenVersion: sent.seenVersion ?? versions.seen() };
       // A sender that takes no notice of the signal is left behind all the same.
       return await Promise.race([options.send(input, { signal: controller.signal, keepalive }), aborted]);
     } catch {
@@ -412,7 +429,8 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
   /** One try for one field. What is left to do is picked up by `pump`. */
   async function sendOne(field: Field) {
     const before = field.sent;
-    const sent = before ?? { value: field.change!.value, base: field.base, token: field.change!.token };
+    const { value, token, seen } = field.change!;
+    const sent = before ?? { value, base: field.base, token, ...(seen === undefined ? {} : { seenVersion: seen }) };
     if (sent.token !== field.triedToken) {
       field.triedToken = sent.token;
       field.tries = 0;
@@ -430,7 +448,20 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
     const who = identity.get();
     if (notTheirs(who)) return goGone(who === '' ? 'signed_out' : 'other_person');
 
-    if (answer.status === 'saved') {
+    if (answer.status !== 'signed_out' && answer.status !== 'unavailable') signedOut = false;
+    // A kept text that met this save on its way must not be lost, whatever the answer.
+    const met = field.conflict?.kept && answer.status !== 'saved' && answer.status !== 'moved' && answer.status !== 'other_person';
+    if (met) {
+      if (answer.status === 'signed_out') {
+        field.sent = before;
+        park();
+      } else if (answer.status !== 'unavailable') {
+        field.sent = null;
+        if (answer.status === 'conflict') versions.learned(field.name, answer.theirs);
+      }
+      field.status = 'conflict';
+      persist(field);
+    } else if (answer.status === 'saved') {
       onSaved(field, sent, answer);
     } else if (answer.status === 'other_person') {
       return goGone('other_person');
@@ -441,7 +472,7 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
       park();
       field.status = 'queued';
     } else if (answer.status === 'unavailable') {
-      if (!online.get() || stopped || who === LEAVING) {
+      if (!online.get() || stopped || signedOut || who === LEAVING) {
         field.status = 'queued';
       } else if (field.tries < RETRY_MS.length) {
         emit();
@@ -484,9 +515,10 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
     if (running) return;
     running = true;
     try {
-      while (ready && !stopped && !moved && !signedOut && !held && online.get() && samePerson()) {
+      while (ready && !stopped && !moved && (!signedOut || trial) && !held && online.get() && samePerson()) {
         const field = nextDue();
         if (!field) break;
+        trial = false;
         await sendOne(field);
       }
     } finally {
@@ -505,17 +537,21 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
 
   function resume() {
     if (!samePerson()) return;
-    signedOut = false;
+    // Coming back to the page does not show that the sign-in is back: one save finds out.
+    if (signedOut) trial = true;
     emit();
     void pump();
   }
+
+  const keptSent = (kept: KeptChange) =>
+    kept.sent ? { ...kept.sent, seenVersion: kept.sent.seenVersion ?? kept.seenVersion } : null;
 
   /** An earlier kept value meets what has been typed on this visit: both are shown. */
   function meet(field: Field, kept: KeptChange) {
     if (equal(kept.value, field.value) || field.conflict) return;
     stopDebounce(field);
     field.change ??= newChange(field.value);
-    field.sent ??= kept.sent ?? null;
+    field.sent ??= keptSent(kept);
     field.status = 'conflict';
     field.conflict = { theirs: kept.value, mine: true, by: null, at: new Date(kept.at).toISOString(), kept: true };
     persist(field);
@@ -529,8 +565,10 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
     }
     field.base = kept.base;
     field.value = kept.value;
-    field.change = { value: kept.value, token: kept.token, at: kept.at, order: kept.order, held: kept.held ?? false };
-    field.sent = kept.sent ?? null;
+    field.change = {
+      value: kept.value, token: kept.token, at: kept.at, order: kept.order, held: kept.held ?? false, seen: kept.seenVersion,
+    };
+    field.sent = keptSent(kept);
     field.message = kept.message ?? null;
     field.status = kept.held || moved ? 'failed' : 'queued';
     if (kept.earlier !== undefined) {
@@ -679,7 +717,8 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
       gone,
       ready,
       otherTab,
-      keptOnDevice: store.working(),
+      // Also false while a change could not be kept, so that the page asks to be kept open.
+      keptOnDevice: store.working() && !changed.some((field) => field.unkept),
       savedAt,
       actionVersion: versions.action(),
       outOfDate: versions.outOfDate(),
@@ -732,7 +771,7 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
       field.change = newChange(value);
       if (field.status !== 'conflict') {
         field.message = null;
-        field.status = moved ? 'failed' : signedOut || !online.get() ? 'queued' : null;
+        field.status = moved ? 'failed' : (signedOut && !trial) || !online.get() ? 'queued' : null;
       }
       persist(field);
       if (field.status === null) {
@@ -775,6 +814,8 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
       if (gone || moved) return;
       for (const field of name === undefined ? fields.values() : [get(name)]) {
         if (field.status !== 'failed' || !field.change) continue;
+        // Asked for again after a refusal, by someone looking at the page as it is now.
+        if (field.change.held) delete field.change.seen;
         field.change.held = false;
         field.status = null;
         field.message = null;
@@ -794,7 +835,7 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
         field.sent = null;
       }
       field.conflict = null;
-      field.status = null;
+      field.status = moved ? 'failed' : null;
       // A new thing meant, so a new token.
       field.change = newChange(field.value);
       persist(field);
@@ -808,7 +849,7 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
       field.value = conflict.theirs;
       field.conflict = null;
       if (conflict.kept) {
-        field.status = null;
+        field.status = moved ? 'failed' : null;
         field.change = newChange(field.value);
         persist(field);
         void pump();
@@ -839,8 +880,9 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
     },
     signedIn(who) {
       if (gone) return;
-      if (who !== person) goGone('other_person');
-      else resume();
+      if (who !== person) return goGone('other_person');
+      signedOut = false;
+      resume();
     },
   };
 }

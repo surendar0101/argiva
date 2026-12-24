@@ -22,6 +22,7 @@ const moved = (error: unknown) => {
  */
 export function SignOutButton() {
   const [says, setSays] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
 
   function signOut(event: FormEvent) {
     event.preventDefault();
@@ -32,12 +33,14 @@ export function SignOutButton() {
     // This page did the clearing, so it is not one to be told about.
     forgetBaseline();
     const stayed = noteLeaving();
+    setLeaving(true);
     startTransition(async () => {
       try {
         await signOutAction();
       } catch (error) {
         if (!moved(error)) {
           stayed();
+          setLeaving(false);
           setSays('Could not sign out. Try again.');
           return;
         }
@@ -48,8 +51,8 @@ export function SignOutButton() {
 
   return (
     <form action={signOutPlainAction} onSubmit={signOut}>
-      <Button type="submit" variant="outline">
-        Sign out
+      <Button type="submit" variant="outline" disabled={leaving}>
+        {leaving ? 'Signing out…' : 'Sign out'}
       </Button>
       {says ? (
         <p className={styles.error} role="alert">

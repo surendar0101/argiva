@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { KEPT_REMOVED_EVENT } from '../../../lib/kept-database';
 import { fakeIndexedDb } from '../../../../test/fake-indexed-db';
 import { createKeptStore, type KeptChange } from './kept-store';
 
@@ -17,6 +18,18 @@ const change = (over: Partial<KeptChange> = {}): KeptChange => ({
 });
 
 describe('the kept store', () => {
+  it('tells the other screens of this tab when a change is removed', async () => {
+    const window = new EventTarget();
+    vi.stubGlobal('window', window);
+    let told = 0;
+    window.addEventListener(KEPT_REMOVED_EVENT, () => (told += 1));
+    const store = createKeptStore({ factory: fakeIndexedDb().factory, person: 'asha' });
+    await store.put(change());
+    await store.remove('real', 'p1', 'name', 't1');
+    vi.unstubAllGlobals();
+    expect(told).toBe(1);
+  });
+
   it('gives back what was put, for this person, space and product, oldest first', async () => {
     const store = createKeptStore({ factory: fakeIndexedDb().factory, person: 'asha' });
     await store.put(change({ field: 'description', order: 2 }));
@@ -95,7 +108,7 @@ describe('the kept store', () => {
     expect(store.working()).toBe(true);
     let told = 0;
     store.subscribe(() => (told += 1));
-    await expect(store.put(change())).resolves.toBeUndefined();
+    await expect(store.put(change())).resolves.toBe(true);
     await expect(store.list('real', 'p1')).resolves.toEqual([]);
     expect(store.working()).toBe(false);
     expect(told).toBe(1);

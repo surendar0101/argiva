@@ -352,7 +352,7 @@ describe('offline', () => {
     expect(d.server.requests.map((request) => request.token)).toEqual(['t1', 't1']);
   });
 
-  it('sends what an earlier visit left behind, with the version of this visit', async () => {
+  it('sends what an earlier visit left behind, with the version it was typed against', async () => {
     const d = device();
     d.online.set(false);
     const first = await d.open();
@@ -363,7 +363,7 @@ describe('offline', () => {
     d.server.always(saved(8));
     const again = await d.open({ version: 7 });
     expect(d.server.requests).toEqual([
-      { person: 'asha', productId: 'p1', field: 'name', base: 'Ring', value: 'Band', token: 't1', seenVersion: 7 },
+      { person: 'asha', productId: 'p1', field: 'name', base: 'Ring', value: 'Band', token: 't1', seenVersion: 1 },
     ]);
     expect(again.engine.field('name').value).toBe('Band');
     expect(d.db.rows()).toEqual([]);
