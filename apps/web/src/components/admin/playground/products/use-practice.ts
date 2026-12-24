@@ -51,11 +51,14 @@ export function usePractice(userId: string) {
     [storage, take, userId, check],
   );
 
+  /** The practice as it is now, or null once it has ended. */
+  const read = useCallback(() => (check() ? null : current.current), [check]);
+
   const reset = useCallback(() => {
     if (check()) return;
     const fresh = resetProducts(storage);
     take(fresh.state, fresh.warning);
   }, [storage, take, check]);
 
-  return { state, warning, apply, reset };
+  return { state, warning, apply, read, reset };
 }

@@ -23,6 +23,8 @@ export interface PracticeSize {
   price: SavedPrice | null;
   /** Goes up whenever the saved price changes, so an older request is seen as out of date. */
   priceVersion: number;
+  /** As the real records': goes up when the record changes, not with its price. Missing reads as 1. */
+  version?: number | undefined;
 }
 
 export interface PracticePiece {
@@ -34,6 +36,7 @@ export interface PracticePiece {
   lineOverrides: ChargeOverride[];
   price: SavedPrice | null;
   priceVersion: number;
+  version?: number | undefined;
 }
 
 /**
@@ -58,6 +61,13 @@ export interface PracticeProduct extends ProductDetails {
   pieces: PracticePiece[];
   /** In order within the product, and within each piece. */
   photos: PracticePhoto[];
+  /** As the real product's. Practice saved before it was kept reads as 1. */
+  version?: number | undefined;
+  /** The version at which it was last published, unpublished, archived or restored. */
+  stateVersion?: number | undefined;
+  /** What an Undo of Archive needs. */
+  archivedFrom?: 'draft' | 'published' | undefined;
+  archivedAt?: string | undefined;
 }
 
 /** A price the practice Manager has asked for, waiting for the practice Owner. */

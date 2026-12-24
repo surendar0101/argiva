@@ -54,6 +54,8 @@ function owner(state: PracticeProducts, photoId: string): PracticeProduct {
 export function replacePhoto(state: PracticeProducts, tryAs: TryAs, { photoId }: { photoId: string }): Outcome {
   return change(state, tryAs, 'products.edit', (next) => {
     const product = editable(next, tryAs, owner(next, photoId).id);
+    // Nothing kept here changes, but the real photo does.
+    product.version = (product.version ?? 1) + 1;
     touch(product);
     return { id: photoId };
   });

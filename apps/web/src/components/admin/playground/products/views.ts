@@ -61,7 +61,10 @@ export function practiceView(state: PracticeProducts, productId: string, urls?: 
   const { sizes, pieces, photos, createdAt, updatedAt, ...details } = copy;
   delete (details as Partial<PracticeProduct>).nextPieceNumber;
   const silver = state.silver.find((one) => one.id === product.silverCategoryId);
-  const version = state.revision;
+  delete (details as Partial<PracticeProduct>).stateVersion;
+  delete (details as Partial<PracticeProduct>).archivedFrom;
+  delete (details as Partial<PracticeProduct>).archivedAt;
+  const version = product.version ?? 1;
   return {
     ...details,
     version,
@@ -78,11 +81,11 @@ export function practiceView(state: PracticeProducts, productId: string, urls?: 
       width: SHOWN_WIDTH,
       height: SHOWN_HEIGHT,
     })),
-    sizes: sizesOf(state, { ...product, sizes }).map((size) => ({ ...size, version })),
+    sizes: sizesOf(state, { ...product, sizes }).map((size) => ({ ...size, version: size.version ?? 1 })),
     // Shorter codes first, so CODE-10 follows CODE-9.
     pieces: pieces
       .sort((a, b) => a.code.length - b.code.length || a.code.localeCompare(b.code))
-      .map((piece) => ({ ...piece, version })),
+      .map((piece) => ({ ...piece, version: piece.version ?? 1 })),
     pendingPriceRequests: state.requests
       .filter((request) => request.productId === productId)
       .map((request) => ({
@@ -180,7 +183,7 @@ export function practiceSummaries(
         state: product.state,
         tracking: product.tracking,
         method: product.method,
-        version: state.revision,
+        version: product.version ?? 1,
         updatedAt: new Date(product.updatedAt),
         waitingPrice: isWaitingForPrice(
           product.tracking,

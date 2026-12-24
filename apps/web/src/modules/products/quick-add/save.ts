@@ -93,6 +93,7 @@ export function useSave(
     };
     const server: UploadServer = {
       ...(desk.photos.pause ? { pause: desk.photos.pause } : {}),
+      ...(desk.photos.put ? { put: desk.photos.put } : {}),
       request: async (input) => {
         const refusal = await ask();
         return refusal ? { status: 'error', message: refusal.message } : desk.photos.request(input);

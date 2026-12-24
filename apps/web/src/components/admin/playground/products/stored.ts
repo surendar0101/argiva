@@ -83,6 +83,7 @@ const size = z.strictObject({
   weightCentigrams: weight,
   price: price.nullable(),
   priceVersion: count,
+  version: count.optional(),
 });
 
 const piece = z.strictObject({
@@ -94,6 +95,7 @@ const piece = z.strictObject({
   lineOverrides: overridesSchema,
   price: price.nullable(),
   priceVersion: count,
+  version: count.optional(),
 });
 
 /** No picture is ever stored: only where the photo is and what it is described as. */
@@ -106,6 +108,10 @@ const productRecord = z.object({
   nextPieceNumber: z.number().int().min(1),
   createdAt: when,
   updatedAt: when,
+  version: count.optional(),
+  stateVersion: count.optional(),
+  archivedFrom: z.enum(['draft', 'published']).optional(),
+  archivedAt: when.optional(),
   sizes: z.array(size).max(MAX_SIZE_VALUES),
   pieces: z.array(piece).max(MAX_PRACTICE_PIECES),
   photos: z.array(photo).max(MAX_PHOTOS * (MAX_PRACTICE_PIECES + 1)).default([]),

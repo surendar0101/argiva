@@ -2,6 +2,7 @@ import { changeRequests, getDb, users, type ChangeTargetType, type ChangeValues 
 import { can, canonical, changeMode, type AdminAction } from '@argiva/domain';
 import { and, eq, isNull, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
+import { isId } from '../../lib/is-id';
 import { SAMPLE_RATE_PAISE_PER_GRAM } from '../../lib/pricing-limits';
 import { checkCalculable } from '../../lib/product-charges';
 import {
@@ -79,8 +80,7 @@ export function stop(reason: PricingRefusalReason, message?: string): never {
   throw new Refused(refuse(reason, message));
 }
 
-const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const isId = (value: unknown): value is string => typeof value === 'string' && UUID_SHAPE.test(value);
+export { isId };
 
 /** A first check on the viewer object, before any database work. The database check follows. */
 export const mayAttempt = (viewer: Viewer, action: AdminAction) => can(viewer.role, action) && isId(viewer.id);

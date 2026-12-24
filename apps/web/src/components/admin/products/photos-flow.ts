@@ -29,6 +29,8 @@ export interface UploadServer {
   cancel: (uploadId: string) => Promise<void>;
   /** The wait before the automatic second try. */
   pause?: () => Promise<void>;
+  /** Takes the file instead of `fetch`. Practice has one, and keeps the file in the browser. */
+  put?: typeof fetch;
 }
 
 /** Why a photo was not saved, and what can still be done with what was already sent. */
@@ -106,7 +108,7 @@ export async function uploadPhoto(
   target: UploadTarget,
   server: UploadServer,
   onStage: (stage: UploadStage) => void,
-  put: typeof fetch = fetch,
+  put: typeof fetch = server.put ?? fetch,
 ): Promise<UploadProblem | null> {
   const refused = quickRefusal(file);
   if (refused) return { message: refused };

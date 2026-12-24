@@ -4,15 +4,19 @@
  * in practice (the shop reads none of these products).
  */
 import { missingForPublishing } from '@argiva/domain';
-import { notReadyMessage, PUBLISH_CATEGORY_DEACTIVATED, PUBLISH_SILVER_DEACTIVATED } from '../../../../lib/refusal-messages';
+import { priceMark } from '../../../../lib/price-mark';
+import { notReadyMessage, PRICES_CHANGED, PUBLISH_CATEGORY_DEACTIVATED, PUBLISH_SILVER_DEACTIVATED } from '../../../../lib/refusal-messages';
 import { change, findProduct, stop, touch } from './change';
-import type { Outcome, PracticeProducts, TryAs } from './types';
+import type { Outcome, PracticeProduct, PracticeProducts, TryAs } from './types';
+
+export const pricesOf = (product: PracticeProduct): string =>
+  priceMark([...product.sizes, ...product.pieces].map((item) => ({ ...item, priced: item.price !== null })));
 
 /** Publishes, or with `publish: false` takes the product back to a draft. */
 export function setPublished(
   state: PracticeProducts,
   tryAs: TryAs,
-  { productId, publish }: { productId: string; publish: boolean },
+  { productId, publish, seenPrices }: { productId: string; publish: boolean; seenPrices?: string | undefined },
 ): Outcome {
   return change(state, tryAs, 'products.manage', (next) => {
     const product = findProduct(next, productId);
@@ -28,6 +32,8 @@ export function setPublished(
       }
       const missing = missingForPublishing(product);
       if (missing.length) stop('not_ready', notReadyMessage(missing));
+      // As the server: nothing goes live at a price the publisher never saw.
+      if (seenPrices !== undefined && seenPrices !== pricesOf(product)) stop('stale', PRICES_CHANGED);
     }
     product.state = publish ? 'published' : 'draft';
     touch(product);

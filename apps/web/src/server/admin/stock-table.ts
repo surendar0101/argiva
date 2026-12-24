@@ -2,9 +2,9 @@ import { catalogProductSizes } from '@argiva/db';
 import { can, changeMode, mayEditDetails } from '@argiva/domain';
 import { eq } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
-import { MAX_SIZE_VALUES } from '../../lib/pricing-limits';
 import { quantitySchema, typedPriceSchema, weightSchema, type TickedSizes } from '../../lib/product-schema';
 import { OTHERS_REQUEST_WAITING } from '../../lib/refusal-messages';
+import { readRows } from '../../lib/stock-table-rows';
 import type { Viewer } from '../auth/guard';
 import type { AuditTransaction } from './audit';
 import { once } from './once';
@@ -80,31 +80,6 @@ export type StockTableSaved = {
 
 type Actor = { id: string; role: string };
 type SizeRow = typeof catalogProductSizes.$inferSelect;
-
-/** The rows with only their known fields, or null if they cannot be read. */
-function readRows(input: unknown): StockTableRow[] | null {
-  if (!Array.isArray(input) || !input.length || input.length > MAX_SIZE_VALUES) return null;
-  const rows: StockTableRow[] = [];
-  for (const sent of input) {
-    if (!sent || typeof sent !== 'object') return null;
-    const { sizeValueId, ticked, quantity, weightCentigrams, expectedVersion, seenPriceVersion, price } = sent as StockTableRow;
-    if (sizeValueId !== null && !isId(sizeValueId)) return null;
-    if (typeof ticked !== 'boolean') return null;
-    if (expectedVersion !== null && !Number.isSafeInteger(expectedVersion)) return null;
-    if (seenPriceVersion !== undefined && !Number.isSafeInteger(seenPriceVersion)) return null;
-    if (price !== undefined && (!price || typeof price !== 'object' || !Number.isSafeInteger(price.expectedVersion))) return null;
-    rows.push({
-      sizeValueId: sizeValueId?.toLowerCase() ?? null,
-      ticked,
-      quantity,
-      weightCentigrams: weightCentigrams ?? null,
-      expectedVersion,
-      ...(seenPriceVersion === undefined ? {} : { seenPriceVersion }),
-      ...(price ? { price: { paise: price.paise, expectedVersion: price.expectedVersion } } : {}),
-    });
-  }
-  return new Set(rows.map((row) => row.sizeValueId)).size === rows.length ? rows : null;
-}
 
 const sizesOf = (tx: AuditTransaction, productId: string): Promise<SizeRow[]> =>
   tx.select().from(catalogProductSizes).where(eq(catalogProductSizes.productId, productId));

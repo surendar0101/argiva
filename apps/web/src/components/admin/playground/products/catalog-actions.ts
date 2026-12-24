@@ -140,7 +140,7 @@ function checkPieceChargesKept(state: PracticeProducts, product: PracticeProduct
   if (codes.length) stop('invalid_lines', orphanedPieceChargesMessage(codes));
 }
 
-function update(state: PracticeProducts, tryAs: TryAs, id: string, parsed: ProductDetails): void {
+function update(state: PracticeProducts, tryAs: TryAs, id: string, parsed: ProductDetails, needs = neededWhilePublishedMessage): void {
   const product = openProduct(state, id);
   if (!mayEditDetails(tryAs, product.state)) stop('forbidden');
   const current = detailsOf(product);
@@ -161,7 +161,7 @@ function update(state: PracticeProducts, tryAs: TryAs, id: string, parsed: Produ
       { ...current, photos: [], sizes: [], pieces: [] },
       { ...details, photos: [], sizes: [], pieces: [] },
     );
-    if (lost.length) stop('needed_while_published', neededWhilePublishedMessage(lost));
+    if (lost.length) stop('needed_while_published', needs(lost));
   }
   checkPieceChargesKept(state, product, current, details);
   checkCodeFree(state, details.code, id);
@@ -194,13 +194,15 @@ export function saveProduct(
   state: PracticeProducts,
   tryAs: TryAs,
   input: ProductDraft & { id?: string | undefined },
+  /** What is said when a published product would lose what it needs. */
+  needs?: typeof neededWhilePublishedMessage,
 ): Outcome {
   if (!can(tryAs, 'products.edit')) return refused('forbidden');
   const parsed = parseDraft(input);
   if (!parsed.ok) return { ok: false, message: parsed.message };
   return change(state, tryAs, 'products.edit', (next) => {
     if (input.id !== undefined) {
-      update(next, tryAs, input.id, parsed.details);
+      update(next, tryAs, input.id, parsed.details, needs);
       return { id: input.id };
     }
     const wanted = can(tryAs, 'products.price') ? parsed.details : { ...parsed.details, lineOverrides: [] };
