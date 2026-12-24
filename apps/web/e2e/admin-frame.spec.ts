@@ -265,8 +265,8 @@ test('after five idle minutes a tap is marked at once, and the mark never sticks
   await expect(heading(page, 'Help')).toBeVisible();
   await page.waitForLoadState('networkidle');
   // What was fetched in advance is too old to use now, so nothing shows until the server answers.
-  await page.clock.fastForward('06:00');
   const held = await hold(page, (request) => Boolean(request.headers()['rsc']));
+  await page.clock.fastForward('06:00');
   const products = menu(page).getByRole('link', { name: 'Products', exact: true });
   const prices = menu(page).getByRole('link', { name: 'Prices', exact: true });
   const height = (await products.boundingBox())!.height;
@@ -331,8 +331,10 @@ test('after five idle minutes a product step is marked at once', async ({ page, 
   // It is the last thing there, and a link is fetched in advance once it is on screen.
   await page.getByRole('link', { name: 'Offers and charges' }).scrollIntoViewIfNeeded();
   await ahead();
-  await page.clock.fastForward('06:00');
+  // Held before the clock moves: a link renews what it fetched ahead as soon as that is too old, and
+  // with a new copy the tap goes straight to the skeleton, with no mark.
   const held = await hold(page, (request) => Boolean(request.headers()['rsc']));
+  await page.clock.fastForward('06:00');
   const step = page.getByRole('link', { name: 'Offers and charges' });
   await step.click();
   await expect(pending(step)).toBeVisible();
@@ -344,8 +346,9 @@ test('after five idle minutes a product step is marked at once', async ({ page, 
 });
 
 /** Taps the link with the reply held: the mark and "Loading" show, nothing moves, and both go. */
-async function markedUntilItComes(page: Page, link: Locator) {
+async function markedUntilItComes(page: Page, link: Locator, idle?: string) {
   const held = await hold(page, (request) => Boolean(request.headers()['rsc']));
+  if (idle) await page.clock.fastForward(idle);
   // Where it is in the page, not in the window: the tap may scroll to reach it.
   const place = () => link.evaluate((a: HTMLElement) => ({ x: a.offsetLeft, y: a.offsetTop, width: a.offsetWidth, height: a.offsetHeight }));
   const before = await place();
@@ -387,8 +390,7 @@ test('after five idle minutes a product card and a back link are marked at once'
     [`/admin/products/${product.id}`, 'Back to products'],
   ] as const) {
     await page.goto(path, { waitUntil: 'networkidle' });
-    await page.clock.fastForward('06:00');
-    await markedUntilItComes(page, page.getByRole('main').getByRole('link', { name, exact: true }));
+    await markedUntilItComes(page, page.getByRole('main').getByRole('link', { name, exact: true }), '06:00');
   }
 });
 

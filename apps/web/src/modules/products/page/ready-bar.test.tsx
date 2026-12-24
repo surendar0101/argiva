@@ -232,9 +232,15 @@ describe('publishing', () => {
   describe('sends the prices that were seen', () => {
     const piece = view.pieces[0]!;
     const mark = (version: number) => `${piece.id}:${version}`;
-    const repriced = { ...complete, pieces: [{ ...(complete.pieces as ProductView['pieces'])[0]!, priceVersion: piece.priceVersion + 1 }], sizes: [] };
+    const first = (complete.pieces as ProductView['pieces'])[0]!;
+    /** The page with the piece's price at an amount, one version on. */
+    const priced = (rupees: number) => {
+      const price = { ...first.price!, finalPaise: rupees * 100, beforeGstPaise: rupees * 100 };
+      return { ...complete, pieces: [{ ...first, price, priceVersion: piece.priceVersion + 1 }], sizes: [] };
+    };
+    const repriced = priced(999);
     /** Taps Publish; the page is drawn with another price while it asks who is signed in. */
-    async function publishes(role: 'owner' | 'manager', savesFirst: boolean) {
+    async function publishes(role: 'owner' | 'manager', savesFirst: boolean, drawn = repriced) {
       const publish = vi.fn<(data: FormData) => Promise<{ status: 'saved'; message: string }>>(() => Promise.resolve({ status: 'saved', message: 'ok' }));
       const page = setup({ role, over: { ...complete, sizes: [] } });
       Object.assign(page.desk, { publish });
@@ -254,7 +260,7 @@ describe('publishing', () => {
         await press(button('Publish'));
       }
       await page.settle();
-      page.redraw(repriced);
+      page.redraw(drawn);
       await page.settle();
       go(null);
       await page.settle();
@@ -266,6 +272,9 @@ describe('publishing', () => {
     });
     it('the Owner’s own, just saved from the sheet', async () => {
       expect(await publishes('owner', true)).toBe(mark(piece.priceVersion + 1));
+    });
+    it('not a colleague’s, put over the Owner’s own meanwhile', async () => {
+      expect(await publishes('owner', true, priced(700))).toBe(mark(piece.priceVersion));
     });
     it('waits for the page to show the Owner’s own price, but not for ever', async () => {
       const publish = vi.fn(() => Promise.resolve({ status: 'saved' as const, message: 'ok' }));

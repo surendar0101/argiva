@@ -79,7 +79,7 @@ export function QuickAdd({ desk, choices, pricing, uploadsOn, code, leave }: Qui
     if (codeFree) {
       desk.quickAdd.nextCode(categoryId).then(
         (next) => {
-          if (!next || latest.current.categoryId !== categoryId || latest.current.code) return;
+          if (!next || save.closed() || latest.current.categoryId !== categoryId || latest.current.code) return;
           change({ code: next });
           setAuto((was) => ({ ...was, code: next }));
         },
@@ -89,7 +89,7 @@ export function QuickAdd({ desk, choices, pricing, uploadsOn, code, leave }: Qui
     if (careFree) {
       desk.quickAdd.careFrom(categoryId).then(
         (found) => {
-          if (!found || latest.current.categoryId !== categoryId || latest.current.care) return;
+          if (!found || save.closed() || latest.current.categoryId !== categoryId || latest.current.care) return;
           change({ care: found.care });
           setAuto((was) => ({ ...was, care: found.care, from: found.from }));
         },
@@ -354,38 +354,44 @@ export function QuickAdd({ desk, choices, pricing, uploadsOn, code, leave }: Qui
                 ) : null}
               </div>
 
-              <details className={styles.more}>
-                <summary>More details</summary>
-                {may.price ? (
-                  <>
-                    <button type="button" className={page.choice} aria-pressed={weights} onClick={() => change({ byWeight: !weights, silver: '' })}>
-                      Work it out from the weight
-                    </button>
-                    {weights && !typed.sizeListId ? (
-                      <div className={styles.field}>
-                        <label className={styles.label} htmlFor={`${id}-weight`}>
-                          Weight (g)
-                        </label>
-                        <input id={`${id}-weight`} className={page.input} inputMode="decimal" autoComplete="off" value={typed.one.weight} onChange={(event) => one({ weight: event.target.value })} />
-                        {boxProblem(oneProblem('weight'))}
-                        {offer ? (
-                          <button type="button" className={page.button} onClick={() => one({ price: offer.price })}>
-                            {offer.words}
-                          </button>
-                        ) : (
-                          <p className={page.hint}>{silver ? 'Type the weight to see a price.' : 'Choose the silver first.'}</p>
-                        )}
-                      </div>
-                    ) : null}
-                  </>
-                ) : null}
-                <p className={page.hint}>Everything else is on the product’s page. It is saved as a draft first.</p>
-                <button type="button" className={page.button} aria-disabled={draftWhy !== null || save.busy || undefined} onClick={() => press('page', draftWhy)}>
-                  Save draft and open the full page
-                </button>
-                {draftWhy ? <p className={page.hint}>{draftWhy}</p> : null}
-              </details>
             </fieldset>
+
+            <details className={styles.more}>
+              <summary>More details</summary>
+              {may.price ? (
+                <fieldset className={styles.typedMore} disabled={fixed}>
+                  <button type="button" className={page.choice} aria-pressed={weights} onClick={() => change({ byWeight: !weights, silver: '' })}>
+                    Work it out from the weight
+                  </button>
+                  {weights && !typed.sizeListId ? (
+                    <div className={styles.field}>
+                      <label className={styles.label} htmlFor={`${id}-weight`}>
+                        Weight (g)
+                      </label>
+                      <input id={`${id}-weight`} className={page.input} inputMode="decimal" autoComplete="off" value={typed.one.weight} onChange={(event) => one({ weight: event.target.value })} />
+                      {boxProblem(oneProblem('weight'))}
+                      {offer ? (
+                        <button type="button" className={page.button} onClick={() => one({ price: offer.price })}>
+                          {offer.words}
+                        </button>
+                      ) : (
+                        <p className={page.hint}>{silver ? 'Type the weight to see a price.' : 'Choose the silver first.'}</p>
+                      )}
+                    </div>
+                  ) : null}
+                </fieldset>
+              ) : null}
+              {/* Outside what a save locks: a button that locks itself loses the keyboard's place. */}
+              {!save.made || save.busy ? (
+                <>
+                  <p className={page.hint}>Everything else is on the product’s page. It is saved as a draft first.</p>
+                  <button type="button" className={page.button} aria-disabled={draftWhy !== null || save.busy || undefined} onClick={() => press('page', draftWhy)}>
+                    Save draft and open the full page
+                  </button>
+                  {draftWhy ? <p className={page.hint}>{draftWhy}</p> : null}
+                </>
+              ) : null}
+            </details>
 
             <div className={styles.foot}>
               {save.said ? (

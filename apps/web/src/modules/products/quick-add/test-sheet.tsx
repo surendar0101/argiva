@@ -15,11 +15,11 @@ export interface Given {
   choices?: ProductChoices;
   /** How many sends to storage fail. */
   failPuts?: number;
-  /** The server saves the photo, and its answer never comes. */
-  finishLost?: boolean;
+  /** What the server says to each asking to keep a photo, in turn: `lost` saves it and no answer comes. */
+  finishes?: ('retry' | 'lost')[];
 }
 
-export function setup({ role = 'owner', code, taken = [], choices, failPuts = 0, finishLost = false }: Given = {}) {
+export function setup({ role = 'owner', code, taken = [], choices, failPuts = 0, finishes = [] }: Given = {}) {
   const order: string[] = [];
   const online = signal(true);
   let fails = failPuts;
@@ -60,7 +60,9 @@ export function setup({ role = 'owner', code, taken = [], choices, failPuts = 0,
       },
       finish: () => {
         order.push('finish');
-        if (finishLost) return Promise.reject(new Error('gone'));
+        const next = finishes.shift();
+        if (next === 'lost') return Promise.reject(new Error('gone'));
+        if (next === 'retry') return Promise.resolve({ status: 'error', message: 'Busy.', retry: true });
         return Promise.resolve({ status: 'saved', message: 'ok' });
       },
       cancel: () => Promise.resolve(),

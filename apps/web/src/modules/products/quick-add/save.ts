@@ -24,10 +24,10 @@ export interface Said {
 }
 
 const A_DAY = 24 * 60 * 60 * 1000;
-/** These may come after the product was made. */
-const UNSURE = ['unavailable', 'busy'];
-/** Refused before the server looks at the token: they say nothing of an earlier try. */
-const NOT_LOOKED = ['signed_out', 'other_person', 'forbidden'];
+/** This may come after the product was made. */
+const UNSURE = ['unavailable'];
+/** Nothing was made by this try, and it says nothing of an earlier one. */
+const NOT_LOOKED = ['busy', 'signed_out', 'other_person', 'forbidden'];
 
 export function useSave(
   desk: QuickAddDesk,
@@ -78,13 +78,17 @@ export function useSave(
     return null;
   }
 
+  // Kept outside `upload`: a photo tried again answers through the call that first sent it.
+  const signIn = useRef(false);
+  const lost = useRef(false);
+
   async function upload(mode: Mode, product: QuickAdded, photos: Held[]): Promise<boolean> {
-    let signIn = false;
-    let lost = false;
+    signIn.current = false;
+    lost.current = false;
     // An action that finds the sign-in ended leaves the page, and the photos with it: asked first.
     const ask = async () => {
       const refusal = await desk.mayStillSave(product.id);
-      signIn = refusal?.reason === 'signed_out';
+      signIn.current = refusal?.reason === 'signed_out';
       return refusal;
     };
     const server: UploadServer = {
@@ -99,7 +103,7 @@ export function useSave(
         try {
           return await desk.photos.finish(uploadId);
         } catch (error) {
-          lost = true;
+          lost.current = true;
           throw error;
         }
       },
@@ -119,7 +123,7 @@ export function useSave(
         problem = { message: UNREACHED };
       }
       if (!alive.current) return false;
-      if (lost) {
+      if (lost.current) {
         // Sent again, it could be there twice.
         setSaid({ words: 'Saved as a draft. No answer came for a photo, so it may be there already. Open the product to check its photos and go on from there.' });
         return false;
@@ -129,7 +133,7 @@ export function useSave(
         const left = photos.length - progress.current.uploaded;
         setSaid({
           words: `Saved as a draft. ${left} ${left === 1 ? 'photo' : 'photos'} did not upload. ${problem.message}`,
-          signIn,
+          signIn: signIn.current,
           again: mode,
         });
         return false;
@@ -194,5 +198,7 @@ export function useSave(
     }
   }
 
-  return { busy, said, made, uploaded, run, dismiss: () => setSaid(null) };
+  /** What is typed was read already: nothing may fill a box by itself now. */
+  const closed = () => running.current || progress.current.made !== null;
+  return { busy, said, made, uploaded, run, closed, dismiss: () => setSaid(null) };
 }

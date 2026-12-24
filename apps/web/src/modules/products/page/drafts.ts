@@ -4,6 +4,7 @@
  * leaving the page can ask.
  */
 import { createContext, useContext, useState, useSyncExternalStore } from 'react';
+import type { OwnPrice } from './prices-seen';
 
 export interface Draft {
   /** What this adds to "2 rows not saved" and "2 prices not saved". */
@@ -44,8 +45,8 @@ export function createDrafts() {
       drafts = next;
       tell();
     },
-    /** The `priceMark` this person's own price save started from: until it is redrawn, the page is behind. */
-    savedOver: null as string | null,
+    /** The prices this person saved and has not yet published from a page that shows them. */
+    ownPrices: new Map<string, OwnPrice>(),
     refusals: () => refusals,
     setRefusals: (of: string, words: string[]) => {
       if (!words.length && !refusals.has(of)) return;

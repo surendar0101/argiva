@@ -263,13 +263,47 @@ describe('saving', () => {
   });
 
   it('does not send a photo twice when only its answer was lost', async () => {
-    const { calls } = await open({ finishLost: true });
+    const { calls } = await open({ finishes: ['lost'] });
     await fill();
     await click(button('Save and publish'));
     await settle();
     expect(screen.getByRole('alert')).toHaveTextContent('it may be there already');
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(calls.publish).not.toHaveBeenCalled();
+  });
+
+  it('does not send it twice either when the answer is lost on trying again', async () => {
+    const { order } = await open({ finishes: ['retry', 'retry', 'lost'] });
+    await fill();
+    await click(button('Save and publish'));
+    // The wait before the automatic second try.
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    await settle();
+    await click(button('Try again'));
+    await settle();
+    expect(screen.getByRole('alert')).toHaveTextContent('it may be there already');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(order.filter((one) => one === 'request')).toHaveLength(1);
+  });
+
+  it('keeps the keyboard’s place on the button in More details, and fills no box during a save', async () => {
+    const { calls } = await open();
+    await fill();
+    let care: (found: { care: string; from: string }) => void = () => {};
+    calls.careFrom.mockReturnValueOnce(new Promise((resolve) => (care = resolve)));
+    type('Category', 'c2');
+    await settle();
+    fireEvent.click(screen.getByText('More details'));
+    calls.create.mockReturnValueOnce(new Promise(() => {}));
+    const go = button('Save draft and open the full page');
+    go.focus();
+    await click(go);
+    expect(calls.create).toHaveBeenCalled();
+    expect(go).toBeEnabled();
+    expect(go).toHaveFocus();
+    care({ care: 'Late words.', from: 'Another' });
+    await settle();
+    expect(screen.getByLabelText('Care')).not.toHaveValue('Late words.');
   });
 
   it('says that a Manager’s draft sent its price too', async () => {

@@ -159,8 +159,16 @@ dialog.panel p {
   cursor: pointer;
 }
 
-.more > * + * {
+.more > * + *,
+.typedMore > * + * {
   margin-top: 8px;
+}
+
+.typedMore {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 /* Pinned to the foot of the sheet. */

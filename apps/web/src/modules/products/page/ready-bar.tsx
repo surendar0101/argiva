@@ -19,6 +19,7 @@ import { filled } from './jump-strip';
 import { FIELD_OF, jumpTo, targetId } from './missing';
 import type { PageProduct } from './page-product';
 import styles from './page.module.css';
+import { markToSend, pageBehind } from './prices-seen';
 import { ACTION_WAIT_MS, useProductActions, type ActionDone, type RunOptions } from './product-actions';
 import { CopySheet, ProductMenu, type MenuChoice } from './product-menu';
 import own from './ready-bar.module.css';
@@ -145,12 +146,12 @@ export function ReadyBar({ desk, product, above }: { desk: ProductDesk; product:
     return () => void (alive.current = false);
   }, []);
   const title = useRef<HTMLHeadingElement>(null);
-  const shown = useRef(product.priceMark);
+  const shown = useRef(product);
   const redrawn = useRef(() => {});
   useEffect(() => {
-    shown.current = product.priceMark;
+    shown.current = product;
     redrawn.current();
-  }, [product.priceMark]);
+  }, [product]);
   useFreshMissing(product);
 
   const prefix = desk.space === 'practice' ? 'Practice: ' : '';
@@ -182,18 +183,17 @@ export function ReadyBar({ desk, product, above }: { desk: ProductDesk; product:
   };
 
   /**
-   * Sent with the prices on the screen when the person decided, so that no other goes live. An Owner's
-   * own save changes them: the page is then waited for, and counts as it is when sent. A Manager's
-   * save only asks for a price.
+   * Sent with the prices this person knows: those on the screen when they decided and those they saved
+   * themselves (prices-seen.ts). The page is waited for until it shows their own.
    */
   async function publish() {
-    const seen = product.priceMark;
-    const own = drafts.savedOver === seen;
-    if (own && shown.current === seen) {
+    const own = drafts.ownPrices;
+    if (pageBehind(shown.current, own)) {
       setSaving(true);
       await new Promise<void>((resolve) => {
         const stop = clock.wait(REDRAW_WAIT_MS, resolve);
         redrawn.current = () => {
+          if (pageBehind(shown.current, own)) return;
           stop();
           resolve();
         };
@@ -202,7 +202,7 @@ export function ReadyBar({ desk, product, above }: { desk: ProductDesk; product:
       if (!alive.current) return;
       setSaving(false);
     }
-    const seenPrices = () => (own ? shown.current : seen);
+    const seenPrices = () => markToSend(product, shown.current, own);
     setTold(null);
     let reload = false;
     if (await run('publish', 'nothing was published', desk.publish, () => ({ seenPrices: seenPrices() }), { refused: (answer) => void (reload = Boolean(answer.reload)) })) {
