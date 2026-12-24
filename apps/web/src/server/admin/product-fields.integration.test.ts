@@ -1,7 +1,7 @@
 // Field saves (product-fields.ts), Undo of Archive and one copy per tap (products.ts). Runs against
 // the throwaway Postgres (pnpm test:integration).
 import { adminOnce, catalogPhotos, catalogProducts, catalogProductSizes, categories, changeRequests, occasions, silverCategories, sizeLists, users } from '@argiva/db';
-import { eq, sql } from 'drizzle-orm';
+import { eq, sql, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { catalogFixtures, db, NOWHERE, ok, priceColumns } from '../../../test/catalog-fixtures';
 import type { Viewer } from '../auth/guard';
@@ -19,6 +19,8 @@ const f = catalogFixtures('fields');
 beforeAll(() => f.setUp());
 afterAll(async () => {
   await db.delete(adminOnce);
+  await f.emptyCatalog();
+  await db.delete(silverCategories).where(inArray(silverCategories.id, others));
   await f.tearDown();
 });
 
@@ -280,12 +282,16 @@ describe('saveProductField', () => {
   });
 });
 
+/** The silver categories made by `otherSilver`, removed at the end: other files need an empty table. */
+const others: string[] = [];
+
 /** Another silver category, with a charge of its own name. */
 async function otherSilver(lines = [{ id: 'other', name: 'Other charge', basis: 'fixed' as const, value: 100, customerVisible: true }]) {
   const [row] = await db
     .insert(silverCategories)
     .values({ name: f.next(), ratePaisePerGram: 9000, purity: '60', finish: 'plain', lines })
     .returning();
+  others.push(row!.id);
   return row!.id;
 }
 
