@@ -23,7 +23,7 @@ import {
 } from './pricing-shared';
 import { applyOffer, offerRequestState, offerTargetName, previousOffer, requestedOffer } from './offers';
 import { findTarget, type PriceTargetType } from './price-target';
-import { applyPrice, priceRequestState } from './prices';
+import { applyPrice, priceRequestClosed, priceRequestState } from './prices';
 import { touchProduct } from './product-writes';
 import { readSavedPrice, requestedPrice } from './saved-price';
 import { templateKind, type TemplateDraft } from './templates';
@@ -376,7 +376,7 @@ async function decideOne(
   if ('price' in handler) {
     const state = await priceRequestState(tx, request, handler.price);
     if (!state) stop('not_found');
-    if (state.loaded.product.state === 'archived') stop('archived');
+    if (priceRequestClosed(state.loaded.product)) stop('archived');
     if (state.stale || !state.price) stop('stale', STALE_PRICE_MESSAGE);
     await claim('approved');
     const version = await applyPrice(tx, state.loaded, state.price, actorId, {

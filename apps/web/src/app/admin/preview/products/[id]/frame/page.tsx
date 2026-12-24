@@ -6,6 +6,7 @@ import { ShopLook } from '../../../../../../components/layout/shop-look';
 import { SiteFooter } from '../../../../../../components/layout/site-footer';
 import { ProductPageView } from '../../../../../../components/product/product-page-view';
 import { getCategories } from '../../../../../../lib/catalog';
+import { LeaveOwnPage } from '../../../../../../modules/products/preview/own-page';
 import { PreviewProvider } from '../../../../../../modules/products/preview/preview-provider';
 import { getWhatsapp } from '../../../../../../server/shop-settings';
 import { shopContent } from '../../../../../../shop-content';
@@ -27,6 +28,7 @@ export default async function PreviewFramePage(props: PreviewProps) {
   const [collections, whatsapp] = await Promise.all([getCategories(), getWhatsapp()]);
   return (
     <ShopLook lookId={getConfig().shopLookId}>
+      <LeaveOwnPage />
       <PreviewProvider>
         <ShopHeader categories={collections} suggestedSearches={shopContent.suggestedSearches} whatsappNumber={whatsapp?.number} />
         <ProductPageView product={product} related={related} collections={collections} whatsappNumber={whatsapp?.number ?? null} />

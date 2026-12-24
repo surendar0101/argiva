@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCart } from '../../../components/cart/cart-context';
 import { useAddToBag } from '../../../components/shop/use-add-to-bag';
@@ -51,6 +52,18 @@ describe('the preview provider', () => {
     expect(screen.getByText('bag 0')).toBeTruthy();
     expect(read).not.toHaveBeenCalled();
     expect(write).not.toHaveBeenCalled();
+  });
+
+  // Before the script has loaded nothing here listens, so nothing may be tappable at all.
+  it('leaves everything untouchable in the page as sent, and only until the script has loaded', () => {
+    const tree = (
+      <PreviewProvider>
+        <a href="/shop">Shop all</a>
+      </PreviewProvider>
+    );
+    expect(renderToString(tree)).toMatch(/<div inert="">.*href="\/shop"/s);
+    const { container } = render(tree);
+    expect(container.querySelector('[inert]')).toBeNull();
   });
 
   it('turns links and the header controls off', () => {

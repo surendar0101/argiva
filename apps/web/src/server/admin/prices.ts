@@ -5,6 +5,7 @@ import {
   isSamePrice,
   requestDiffers,
   stateAfterPricing,
+  workOutPrice,
   type SavedPrice,
 } from '@argiva/domain';
 import type { PriceResult } from '@argiva/pricing';
@@ -15,6 +16,7 @@ import type { Viewer } from '../auth/guard';
 import { recordAudit, type AuditTransaction } from './audit';
 import {
   findTarget,
+  inputFrom,
   loadTarget,
   priceContext,
   REQUEST_TYPE,
@@ -388,6 +390,26 @@ export interface PriceRequestState {
   price: SavedPrice | null;
 }
 
+/** A product no price request can be approved for: it is archived. */
+export const priceRequestClosed = (product: LoadedTarget['product']) => product.state === 'archived';
+
+/**
+ * The test approval applies to a price request, against the size or piece as given: read from the
+ * database to approve, or as earlier approvals would leave it for the preview. Writes nothing.
+ * `contextOf` is asked only when the price has to be worked out again.
+ */
+export async function judgePriceRequest(
+  loaded: Pick<LoadedTarget, 'type' | 'product' | 'size' | 'piece' | 'priceVersion'>,
+  request: { baseVersion: number; after: unknown },
+  contextOf: () => ReturnType<typeof priceContext>,
+): Promise<Omit<PriceRequestState, 'loaded'>> {
+  const stored = storedRequest(request.after);
+  if (!stored || unpriceable(loaded) || loaded.priceVersion !== request.baseVersion) return { stale: true, price: null };
+  const worked = workOutPrice(inputFrom(await contextOf(), loaded, stored.typedPricePaise));
+  if (!worked.ok) return { stale: true, price: null };
+  return { stale: requestDiffers(stored, worked), price: worked.price };
+}
+
 /** How a waiting price request stands now. Null when its size or piece no longer exists. */
 export async function priceRequestState(
   tx: AuditTransaction,
@@ -397,9 +419,5 @@ export async function priceRequestState(
   if (!request.targetId) return null;
   const loaded = await findTarget(tx, { type, id: request.targetId });
   if (!loaded) return null;
-  const stored = storedRequest(request.after);
-  if (!stored || unpriceable(loaded) || loaded.priceVersion !== request.baseVersion) return { loaded, stale: true, price: null };
-  const worked = await workOut(tx, loaded, stored.typedPricePaise);
-  if (!worked.ok) return { loaded, stale: true, price: null };
-  return { loaded, stale: requestDiffers(stored, worked), price: worked.price };
+  return { loaded, ...(await judgePriceRequest(loaded, request, () => priceContext(tx, loaded.product))) };
 }

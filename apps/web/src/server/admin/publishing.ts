@@ -21,6 +21,7 @@ import {
 } from './pricing-shared';
 import { detailsOf, findRow, type Row } from './product-reads';
 import type { ProductTarget } from './products';
+import type { Reader } from './read';
 import { bumpProduct } from './product-writes';
 
 /**
@@ -41,31 +42,54 @@ async function publishViewOf(tx: AuditTransaction, row: Row): Promise<PublishVie
   return { ...(await detailsOf(tx, row)), photos, sizes, pieces };
 }
 
+/** What, besides a missing item, stands between a product and going live. */
+export type GoLiveBlocker = 'category_off' | 'silver_retired' | 'sample_photo';
+
+async function categoryOff(tx: Reader, row: Row): Promise<boolean> {
+  const [category] = await tx.select({ active: categories.isActive }).from(categories).where(eq(categories.id, row.categoryId));
+  return !category!.active;
+}
+
+async function silverRetired(tx: Reader, row: Row): Promise<boolean> {
+  if (!row.silverCategoryId) return false;
+  const [silver] = await tx
+    .select({ active: silverCategories.active })
+    .from(silverCategories)
+    .where(eq(silverCategories.id, row.silverCategoryId));
+  return !silver!.active;
+}
+
+/** On the live site, a sample photo (the product's own or a piece's) keeps it from going live. */
+async function sampleInTheWay(tx: Reader, row: Row, deps: PricingDeps): Promise<boolean> {
+  if (!(deps.production ?? getConfig().appEnv === 'production')) return false;
+  const [sample] = await tx
+    .select({ id: catalogPhotos.id })
+    .from(catalogPhotos)
+    .where(and(eq(catalogPhotos.productId, row.id), eq(catalogPhotos.sample, true)))
+    .limit(1);
+  return Boolean(sample);
+}
+
+/** Every reason `goLiveProblem` would refuse for, besides missing items, for the preview to tell. */
+export async function goLiveBlockers(tx: Reader, row: Row, deps: PricingDeps): Promise<GoLiveBlocker[]> {
+  const found: GoLiveBlocker[] = [];
+  if (await categoryOff(tx, row)) found.push('category_off');
+  if (await silverRetired(tx, row)) found.push('silver_retired');
+  if (await sampleInTheWay(tx, row, deps)) found.push('sample_photo');
+  return found;
+}
+
 /**
  * Why a product may not go live, or null when it may. Publish and Undo of Archive both ask this. A
  * deactivated category unpublishes nothing, but nothing new goes live with one. On the live site,
  * nothing with a sample photo (its own or a piece's) goes live.
  */
 export async function goLiveProblem(tx: AuditTransaction, row: Row, deps: PricingDeps): Promise<PricingRefusal | null> {
-  const [category] = await tx.select({ active: categories.isActive }).from(categories).where(eq(categories.id, row.categoryId));
-  if (!category!.active) return refuse('invalid_category', PUBLISH_CATEGORY_DEACTIVATED);
-  if (row.silverCategoryId) {
-    const [silver] = await tx
-      .select({ active: silverCategories.active })
-      .from(silverCategories)
-      .where(eq(silverCategories.id, row.silverCategoryId));
-    if (!silver!.active) return refuse('invalid_silver_category', PUBLISH_SILVER_DEACTIVATED);
-  }
+  if (await categoryOff(tx, row)) return refuse('invalid_category', PUBLISH_CATEGORY_DEACTIVATED);
+  if (await silverRetired(tx, row)) return refuse('invalid_silver_category', PUBLISH_SILVER_DEACTIVATED);
   const missing = missingForPublishing(await publishViewOf(tx, row));
   if (missing.length) return refuse('not_ready', notReadyMessage(missing));
-  if (deps.production ?? getConfig().appEnv === 'production') {
-    const [sample] = await tx
-      .select({ id: catalogPhotos.id })
-      .from(catalogPhotos)
-      .where(and(eq(catalogPhotos.productId, row.id), eq(catalogPhotos.sample, true)))
-      .limit(1);
-    if (sample) return refuse('sample_photo');
-  }
+  if (await sampleInTheWay(tx, row, deps)) return refuse('sample_photo');
   return null;
 }
 

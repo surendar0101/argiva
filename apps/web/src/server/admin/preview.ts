@@ -26,11 +26,13 @@ import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 import { assembleDetail, getProductsByCategory, RELATED_LIMIT, type CatalogProduct, type ProductDetail } from '../../lib/catalog';
 import type { ShopPhoto } from '../../lib/shop-photos';
 import type { Viewer } from '../auth/guard';
-import { requestedOffer } from './offers';
+import { anyPriced, judgeOfferRequest } from './offers';
+import { priceContext, type PieceRow, type SizeRow } from './price-target';
+import { judgePriceRequest, priceRequestClosed } from './prices';
 import { defaultDeps, isId, mayAttempt, refuse, type PricingDeps, type PricingResult } from './pricing-shared';
-import { detailsOf, findRow, type Row } from './product-reads';
+import { detailsOf, findRow, savedPriceOf, type Row } from './product-reads';
+import { goLiveBlockers, type GoLiveBlocker } from './publishing';
 import { readFor } from './read';
-import { requestedPrice } from './saved-price';
 
 /**
  * One product as a customer would see it, whatever its state: the preview's own read. It only reads.
@@ -43,8 +45,12 @@ export interface PreviewPage {
   /** Published pieces only, as the shop would offer them. */
   related: CatalogProduct[];
   state: ProductState;
-  /** What publishing still asks for. */
+  /** Customers see this product now: published, in an active category. */
+  customersSee: boolean;
+  /** What publishing still asks for, counting only the photos the shop would show. */
   missing: PublishItem[];
+  /** Why publishing would refuse it besides `missing`, in the order publishing asks. */
+  blockers: GoLiveBlocker[];
   /** A price or offer is waiting for the Owner. Always false for a role that may not see prices. */
   hasWaiting: boolean;
   /** Sample photos were left out, as the live shop leaves them out. */
@@ -56,7 +62,6 @@ type Database = PricingDeps['db'];
 type ShopRead = Parameters<typeof assembleDetail>;
 type Listed = ShopRead[0];
 type Parts = ShopRead[1];
-type PieceRow = Parts['pieces'][number];
 type OfferRow = Parts['offers'][number];
 
 /** The rows of one product. Every state of a piece, so that a waiting one can be priced below. */
@@ -112,14 +117,16 @@ const priceColumnsOf = (price: SavedPrice) => ({
   priceInput: price.input,
 });
 
+/** A sold or withdrawn piece is not shown, so a price waiting for one changes nothing here. */
+const open = (piece: PieceRow) => piece.state === 'waiting_price' || piece.state === 'available';
+
 /**
  * The rows as they would be once every waiting price and offer of this product were approved, oldest
- * first. A request made against an older price or offer is left out: approving it would be refused.
+ * first. Each request is put to approval's own test against the rows as the ones before it leave
+ * them, and one that approval would refuse is left out.
  */
-async function withWaiting(db: Database, rows: Rows) {
-  const productId = rows.listed.product.id;
-  const sizeIds = rows.sizes.map(({ size }) => size.id);
-  const pieceIds = rows.pieces.map((piece) => piece.id);
+async function withWaiting(db: Database, rows: Rows, today: string) {
+  const product = rows.listed.product;
   const requests = await db
     .select()
     .from(changeRequests)
@@ -127,43 +134,64 @@ async function withWaiting(db: Database, rows: Rows) {
       and(
         eq(changeRequests.status, 'pending'),
         inArray(changeRequests.targetType, ['size_price', 'piece_price', 'product_offer', 'size_offer', 'piece_offer']),
-        inArray(changeRequests.targetId, [productId, ...sizeIds, ...pieceIds]),
+        inArray(changeRequests.targetId, [product.id, ...rows.sizes.map(({ size }) => size.id), ...rows.pieces.map((piece) => piece.id)]),
       ),
     )
     .orderBy(asc(changeRequests.createdAt), asc(changeRequests.id));
 
+  let context: ReturnType<typeof priceContext> | undefined;
+  const contextOf = () => (context ??= priceContext(db, product));
   let sizes = rows.sizes;
   let pieces: PieceRow[] = rows.pieces;
   let offers: OfferRow[] = rows.offers;
   let used = 0;
+  /** The size or piece a request is about, as it now stands here. */
+  const at = (type: 'size' | 'piece', id: string) => {
+    const piece = type === 'piece' ? pieces.find((one) => one.id === id) : null;
+    if (piece === undefined) return null;
+    const found = sizes.find(({ size }) => size.id === (piece ? piece.sizeId : id));
+    return found ? { piece, size: found.size } : null;
+  };
+
   for (const request of requests) {
     const target = request.targetId!;
-    const open = (piece: PieceRow) => piece.state === 'waiting_price' || piece.state === 'available';
-    if (request.targetType === 'size_price') {
-      const price = requestedPrice(request.after);
-      const found = sizes.find(({ size }) => size.id === target);
-      if (!price || !found || found.size.priceVersion !== request.baseVersion) continue;
-      sizes = sizes.map((one) => (one === found ? { ...one, size: { ...one.size, ...priceColumnsOf(price) } } : one));
-      // As `applyPrice`: the size's waiting pieces get the price too.
-      if (givesSizePriceToPieces('size', rows.listed.product)) {
-        pieces = pieces.map((piece) =>
-          piece.sizeId === target && piece.state === 'waiting_price' && piece.priceInput === null
-            ? { ...piece, ...priceColumnsOf(price), state: 'available' as const }
-            : piece,
-        );
+    if (request.targetType === 'size_price' || request.targetType === 'piece_price') {
+      const type = request.targetType === 'size_price' ? 'size' : 'piece';
+      const item = at(type, target);
+      if (!item || priceRequestClosed(product) || (item.piece && !open(item.piece))) continue;
+      const { size, piece } = item;
+      const priceVersion = (piece ?? size).priceVersion;
+      const { stale, price } = await judgePriceRequest({ type, product, size, piece, priceVersion }, request, contextOf);
+      if (stale || !price) continue;
+      // As `applyPrice`, price versions included, so that a later request is judged as approval would.
+      const priced = <T extends SizeRow | PieceRow>(row: T) => ({ ...row, ...priceColumnsOf(price), priceVersion: row.priceVersion + 1 });
+      if (piece) {
+        pieces = pieces.map((one) => (one === piece ? { ...priced(one), state: stateAfterPricing(one.state) } : one));
+      } else {
+        sizes = sizes.map((one) => (one.size === size ? { ...one, size: priced(size) } : one));
+        if (givesSizePriceToPieces('size', product)) {
+          pieces = pieces.map((one) =>
+            one.sizeId === target && one.state === 'waiting_price' && one.priceInput === null
+              ? { ...priced(one), state: 'available' as const }
+              : one,
+          );
+        }
       }
-    } else if (request.targetType === 'piece_price') {
-      const price = requestedPrice(request.after);
-      const found = pieces.find((piece) => piece.id === target);
-      if (!price || !found || !open(found) || found.priceVersion !== request.baseVersion) continue;
-      pieces = pieces.map((piece) =>
-        piece === found ? { ...piece, ...priceColumnsOf(price), state: stateAfterPricing(piece.state) } : piece,
-      );
     } else {
-      const offer = requestedOffer(request.after);
-      const key = request.targetType === 'product_offer' ? 'productId' : request.targetType === 'size_offer' ? 'sizeId' : 'pieceId';
+      const type = request.targetType === 'product_offer' ? 'product' : request.targetType === 'size_offer' ? 'size' : 'piece';
+      const item = type === 'product' ? null : at(type, target);
+      if (type !== 'product' && !item) continue;
+      const key = `${type}Id` as const;
       const current = offers.find((one) => one[key] === target);
-      if (offer === undefined || (current?.version ?? 0) !== request.baseVersion) continue;
+      const version = current?.version ?? 0;
+      const { offer, refusal } = await judgeOfferRequest(
+        { type, product, piece: item?.piece ?? null, price: item ? savedPriceOf(item.piece ?? item.size) : null },
+        version,
+        request,
+        today,
+        () => anyPriced(sizes.map(({ size }) => size), pieces),
+      );
+      if (refusal) continue;
       offers = offers.filter((one) => one !== current);
       if (offer !== null) {
         offers.push({
@@ -172,6 +200,7 @@ async function withWaiting(db: Database, rows: Rows) {
           sizeId: null,
           pieceId: null,
           [key]: target,
+          version: version + 1,
           percentBasisPoints: offer.percentBasisPoints ?? null,
           priceBeforeGstPaise: offer.priceBeforeGstPaise ?? null,
           startsOn: offer.startsOn,
@@ -223,7 +252,8 @@ export async function getPreviewPage(
   return readFor<PricingResult<PreviewPage>>(deps, viewer, 'products.view', async (db, role) => {
     const row = await findRow(db, id);
     const [stored, related] = await Promise.all([readRows(db, row), relatedTo(db, row)]);
-    const asked = can(await role, 'products.price') ? await withWaiting(db, stored) : null;
+    const today = indiaDate(deps.now?.() ?? new Date());
+    const asked = can(await role, 'products.price') ? await withWaiting(db, stored, today) : null;
     const rows = waiting && asked ? asked.rows : stored;
 
     const own = stored.photos.filter((photo) => photo.pieceId === null);
@@ -236,9 +266,15 @@ export async function getPreviewPage(
       photos: shownPhotos,
       occasions: rows.occasions,
     };
-    const detail = assembleDetail(rows.listed, parts, indiaDate(deps.now?.() ?? new Date()));
+    const detail = assembleDetail(rows.listed, parts, today);
+    // What the shop would show: on the live site, a sample photo is no photo.
+    const countedPhotos = production ? stored.photos.filter((photo) => !photo.sample) : stored.photos;
+    const blockers = await goLiveBlockers(db, row, { ...deps, production });
     return {
       ok: true,
+      // The shop lists published products of active categories only.
+      customersSee: row.state === 'published' && !blockers.includes('category_off'),
+      blockers,
       product: {
         ...detail,
         photo: detail.photo && staffPhoto(detail.photo),
@@ -249,7 +285,7 @@ export async function getPreviewPage(
       state: row.state,
       missing: missingForPublishing({
         ...stored.details,
-        photos: stored.photos.map(({ pieceId }) => ({ pieceId })),
+        photos: countedPhotos.map(({ pieceId }) => ({ pieceId })),
         sizes: stored.sizes.map(({ size }) => ({ price: size.priceInput })),
         pieces: stored.pieces.map(({ state }) => ({ state })),
       }),

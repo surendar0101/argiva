@@ -15,7 +15,8 @@ export default async function PreviewBandPage(props: PreviewProps) {
   return (
     <main>
       <h1>Preview</h1>
-      <iframe src={src} title="The shop page in this preview" width="100%" height="700" />
+      {/* No new windows, forms or leaving this page. The scripts and this site's signed-in photos need both. */}
+      <iframe src={src} title="The shop page in this preview" width="100%" height="700" sandbox="allow-scripts allow-same-origin" />
     </main>
   );
 }

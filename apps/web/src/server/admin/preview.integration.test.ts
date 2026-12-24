@@ -4,13 +4,18 @@ import {
   auditLogs,
   catalogOffers,
   catalogPhotos,
+  catalogPieces,
   catalogProducts,
+  catalogProductSizes,
   categories,
   changeRequests,
+  pricingSettings,
+  silverCategories,
 } from '@argiva/db';
-import { eq, inArray } from 'drizzle-orm';
+import type { Offer, OfferTargetType } from '@argiva/domain';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { catalogFixtures, db, designLine, NOWHERE, priceColumns, savedPrice } from '../../../test/catalog-fixtures';
+import { catalogFixtures, db, designLine, NOWHERE, ok, priceColumns } from '../../../test/catalog-fixtures';
 import {
   getProductBySlug,
   getProductPage,
@@ -20,14 +25,22 @@ import {
   getSitemapProducts,
 } from '../../lib/catalog';
 import { servePublicPhoto } from '../photos/public-photo';
+import { decideRequests } from './change-requests';
+import { saveOffer } from './offers';
 import { getPreviewPage } from './preview';
 import { defaultDeps } from './pricing-shared';
+import { savePrice } from './prices';
+import { publishProduct } from './publishing';
 
 const f = catalogFixtures('preview');
 const extraCategories: string[] = [];
-beforeAll(() => f.setUp());
+beforeAll(async () => {
+  await f.setUp();
+  await useGst(false);
+});
 afterAll(async () => {
   await f.emptyCatalog();
+  await db.delete(pricingSettings);
   if (extraCategories.length) await db.delete(categories).where(inArray(categories.id, extraCategories));
   await f.tearDown();
 });
@@ -52,14 +65,31 @@ async function addPhoto(productId: string, position: number, over: Partial<typeo
   return keyPrefix;
 }
 
-const price = (finalPaise: number) => ({ ...savedPrice, finalPaise });
-
-async function ask(targetType: 'size_price' | 'piece_price' | 'size_offer' | 'product_offer', targetId: string, after: object, baseVersion: number) {
-  await db.insert(changeRequests).values({ targetType, targetId, baseVersion, after: after as Record<string, unknown>, requestedBy: f.manager.id });
+/** The saved GST setting; prices are rounded to the rupee. */
+async function useGst(enabled: boolean) {
+  await db.delete(pricingSettings);
+  await db.insert(pricingSettings).values({ id: 1, gstEnabled: enabled, gstRateBasisPoints: 300, gstNumber: 'X', roundingStepPaise: 100, roundingMode: 'nearest' });
 }
 
-const preview = async (id: string, viewer = f.owner, waiting = false, production?: boolean) => {
-  const result = await getPreviewPage(viewer, id, { waiting }, { ...defaultDeps(), ...(production === undefined ? {} : { production }) });
+const at = (date?: string) => ({ ...defaultDeps(), ...(date ? { now: () => new Date(`${date}T06:00:00Z`) } : {}) });
+
+/** A price saved by a Manager (a request) unless another person is named, at the version there is now. */
+async function setPrice(type: 'size' | 'piece', id: string, typedPricePaise: number | undefined, viewer = f.manager) {
+  const row = type === 'size' ? await f.size(id) : await f.piece(id);
+  return ok(await savePrice(viewer, { target: { type, id }, expectedVersion: row.priceVersion, typedPricePaise }));
+}
+
+/** An offer saved by a Manager (a request) unless another person is named. */
+async function setOffer(type: OfferTargetType, id: string, offer: Offer | null, viewer = f.manager, date?: string) {
+  const column = { product: catalogOffers.productId, size: catalogOffers.sizeId, piece: catalogOffers.pieceId }[type];
+  const [row] = await db.select().from(catalogOffers).where(eq(column, id));
+  return ok(await saveOffer(viewer, { target: { type, id }, expectedVersion: row?.version ?? 0, offer }, at(date)));
+}
+
+const off = (priceBeforeGstPaise: number, over: Partial<Offer> = {}): Offer => ({ priceBeforeGstPaise, startsOn: null, endsOn: null, ...over });
+
+const preview = async (id: string, viewer = f.owner, waiting = false, production?: boolean, date?: string) => {
+  const result = await getPreviewPage(viewer, id, { waiting }, { ...at(date), ...(production === undefined ? {} : { production }) });
   if (!result.ok) throw new Error(`refused: ${result.reason}`);
   return result;
 };
@@ -148,7 +178,7 @@ describe('a draft in preview', () => {
 
   it('writes nothing', async () => {
     const draft = await made();
-    await ask('size_price', draft.size.id, { price: price(99900) }, draft.size.priceVersion);
+    await setPrice('size', draft.size.id, 99900);
     const snapshot = async () =>
       JSON.stringify([
         await f.product(draft.product.id),
@@ -179,20 +209,54 @@ describe('a live product in preview', () => {
   });
 });
 
+/**
+ * Previews with waiting prices, has the Owner approve everything that waits for the product, oldest
+ * first, and checks that the plain preview is then exactly what the waiting one showed.
+ */
+async function approvalGivesThePreview(productId: string, date?: string) {
+  const sizes = (await f.sizes(productId)).map((one) => one.id);
+  const pieces = (await f.pieces(productId)).map((one) => one.id);
+  const waiting = await preview(productId, f.owner, true, undefined, date);
+  const ids = await db
+    .select({ id: changeRequests.id })
+    .from(changeRequests)
+    .where(and(eq(changeRequests.status, 'pending'), inArray(changeRequests.targetId, [productId, ...sizes, ...pieces])))
+    .orderBy(asc(changeRequests.createdAt), asc(changeRequests.id));
+  const decided = ok(await decideRequests(f.owner, ids.map((one) => one.id), 'approve', undefined, at(date)));
+  const after = await preview(productId, f.owner, false, undefined, date);
+  expect(waiting.product).toEqual(after.product);
+  expect(waiting.hasWaiting).toBe(decided.done > 0);
+  return { waiting, after, done: decided.done, skipped: decided.skipped.length };
+}
+
+/** Piece rate, by count, one priced size. */
+const counted = () => live({}, { quantity: 2, ...priceColumns });
+
+/** Piece rate, tracked by piece: a size with one priced piece and one waiting for a price. */
+async function byPiece() {
+  const product = await f.make(f.draft({ name: `Pieces ${unique()}` }));
+  const size = await f.addSize(product.id);
+  const priced = await f.addPiece(product.id, size.id, priceColumns);
+  const waiting = await f.addPiece(product.id, size.id, { state: 'waiting_price' });
+  return { product, size, priced, waiting };
+}
+
+const paiseOf = (shown: Awaited<ReturnType<typeof preview>>) => shown.product.options.map((one) => one.pricePaise).sort((a, b) => Number(a) - Number(b));
+
 describe('waiting prices', () => {
   async function waitingPrice() {
-    const one = await live({}, { quantity: 2, ...priceColumns });
-    await ask('size_price', one.size.id, { price: price(99900) }, one.size.priceVersion);
+    const one = await counted();
+    await setPrice('size', one.size.id, 99900);
     return one;
   }
 
   it('are shown only when asked for, to the Owner and the Manager, and never to the shop', async () => {
     const one = await waitingPrice();
     for (const viewer of [f.owner, f.manager]) {
-      const off = await preview(one.product.id, viewer);
-      expect(off.hasWaiting).toBe(true);
-      expect(off.product.price?.paise).toBe(82400);
-      expect(JSON.stringify(off)).not.toContain('99900');
+      const plain = await preview(one.product.id, viewer);
+      expect(plain.hasWaiting).toBe(true);
+      expect(plain.product.price?.paise).toBe(82400);
+      expect(JSON.stringify(plain)).not.toContain('99900');
       expect((await preview(one.product.id, viewer, true)).product.price?.paise).toBe(99900);
     }
     expect((await getProductPage(one.product.code.toLowerCase()))!.product.price?.paise).toBe(82400);
@@ -210,40 +274,218 @@ describe('waiting prices', () => {
     }
   });
 
-  it('show a waiting offer, and a waiting removal of one', async () => {
-    const added = await live({}, { quantity: 2, ...priceColumns });
-    await ask('size_offer', added.size.id, { offer: { priceBeforeGstPaise: 70000, startsOn: null, endsOn: null } }, 0);
-    expect((await preview(added.product.id)).product.price?.wasPaise).toBeNull();
-    expect((await preview(added.product.id, f.owner, true)).product.price?.wasPaise).toBe(82400);
-
-    const removed = await live({}, { quantity: 2, ...priceColumns });
-    const [offer] = await db.insert(catalogOffers).values({ productId: removed.product.id, percentBasisPoints: 1000 }).returning();
-    await ask('product_offer', removed.product.id, { offer: null }, offer!.version);
-    expect((await preview(removed.product.id)).product.price?.wasPaise).toBe(82400);
-    expect((await preview(removed.product.id, f.owner, true)).product.price?.wasPaise).toBeNull();
-  });
-
-  it('show a piece that would be for sale once its price is approved', async () => {
-    const product = await f.make(f.draft({ name: `Pieces ${unique()}` }));
-    const size = await f.addSize(product.id);
-    const piece = await f.addPiece(product.id, size.id, { state: 'waiting_price' });
-    await ask('piece_price', piece.id, { price: price(55500) }, piece.priceVersion);
-    expect((await preview(product.id)).product.price).toBeNull();
-    expect((await preview(product.id, f.owner, true)).product.price?.paise).toBe(55500);
-
-    const sized = await f.make(f.draft({ name: `Sized ${unique()}` }));
-    const row = await f.addSize(sized.id);
-    await f.addPiece(sized.id, row.id, { state: 'waiting_price' });
-    await ask('size_price', row.id, { price: price(66600) }, row.priceVersion);
-    expect((await preview(sized.id, f.owner, true)).product.price?.paise).toBe(66600);
-  });
-
   it('leave out a request made against an older price', async () => {
-    const one = await live();
-    await ask('size_price', one.size.id, { price: price(99900) }, one.size.priceVersion + 1);
+    const one = await waitingPrice();
+    await db.update(catalogProductSizes).set({ priceVersion: one.size.priceVersion + 1 }).where(eq(catalogProductSizes.id, one.size.id));
     const shown = await preview(one.product.id, f.owner, true);
     expect(shown.hasWaiting).toBe(false);
     expect(shown.product.price?.paise).toBe(82400);
+  });
+});
+
+describe('the waiting preview is what approval then gives', () => {
+  it.each([false, true])('for a calculator size price, with GST %s', async (gst) => {
+    await useGst(gst);
+    const one = await f.withSize(f.calculator({ name: `Kada ${unique()}`, tracking: 'count' }), { quantity: 2, weightCentigrams: 1000 });
+    await setPrice('size', one.size.id, undefined);
+    const { waiting, done } = await approvalGivesThePreview(one.product.id);
+    expect(done).toBe(1);
+    expect(waiting.product.price).not.toBeNull();
+    await useGst(false);
+  });
+
+  it('for a size price and the waiting pieces it goes to', async () => {
+    const one = await byPiece();
+    await setPrice('size', one.size.id, 66600);
+    const { waiting } = await approvalGivesThePreview(one.product.id);
+    expect(paiseOf(waiting)).toEqual([66600, 82400]);
+  });
+
+  it('for a piece price', async () => {
+    const one = await byPiece();
+    await setPrice('piece', one.waiting.id, 55500);
+    expect((await preview(one.product.id)).product.options).toHaveLength(1);
+    const { waiting } = await approvalGivesThePreview(one.product.id);
+    expect(paiseOf(waiting)).toEqual([55500, 82400]);
+  });
+
+  it('for a piece price asked for before its size price', async () => {
+    const one = await byPiece();
+    await setPrice('piece', one.waiting.id, 55500);
+    await setPrice('size', one.size.id, 66600);
+    const { waiting, done, skipped } = await approvalGivesThePreview(one.product.id);
+    expect([done, skipped]).toEqual([2, 0]);
+    expect(paiseOf(waiting)).toEqual([55500, 82400]);
+  });
+
+  it('for a piece price asked for after its size price, which approval refuses', async () => {
+    const one = await byPiece();
+    await setPrice('size', one.size.id, 66600);
+    await setPrice('piece', one.waiting.id, 55500);
+    const { waiting, done, skipped } = await approvalGivesThePreview(one.product.id);
+    expect([done, skipped]).toEqual([1, 1]);
+    expect(paiseOf(waiting)).toEqual([66600, 82400]);
+  });
+
+  it('leaves out a price worked out from a rate that has since changed', async () => {
+    const one = await f.withSize(f.calculator({ name: `Kada ${unique()}`, tracking: 'count' }), { quantity: 2, weightCentigrams: 1000 });
+    await setPrice('size', one.size.id, undefined, f.owner);
+    await setPrice('size', one.size.id, 111100);
+    await db.update(silverCategories).set({ ratePaisePerGram: 11000 }).where(eq(silverCategories.id, f.silverId));
+    const { done, skipped } = await approvalGivesThePreview(one.product.id);
+    await db.update(silverCategories).set({ ratePaisePerGram: 10000 }).where(eq(silverCategories.id, f.silverId));
+    expect([done, skipped]).toEqual([0, 1]);
+  });
+
+  it('leaves out a price asked for before the GST setting changed', async () => {
+    const one = await counted();
+    await setPrice('size', one.size.id, 99900);
+    await useGst(true);
+    const result = await approvalGivesThePreview(one.product.id);
+    await useGst(false);
+    expect([result.done, result.skipped]).toEqual([0, 1]);
+  });
+
+  it('leaves out a price for an archived product', async () => {
+    const one = await counted();
+    await setPrice('size', one.size.id, 99900);
+    await f.setState(one.product.id, 'archived');
+    const { done, skipped } = await approvalGivesThePreview(one.product.id);
+    expect([done, skipped]).toEqual([0, 1]);
+  });
+
+  it('shows nothing new for a piece sold after its price was asked for', async () => {
+    const one = await byPiece();
+    await setPrice('piece', one.priced.id, 55500);
+    await db.update(catalogPieces).set({ state: 'sold' }).where(eq(catalogPieces.id, one.priced.id));
+    const shown = await preview(one.product.id, f.owner, true);
+    expect(shown.product).toEqual((await preview(one.product.id)).product);
+    expect(JSON.stringify(shown.product)).not.toContain('55500');
+    expect(shown.hasWaiting).toBe(false);
+  });
+
+  it('for an offer on a product', async () => {
+    const one = await counted();
+    await setOffer('product', one.product.id, { percentBasisPoints: 1000, startsOn: null, endsOn: null });
+    const { waiting } = await approvalGivesThePreview(one.product.id);
+    expect(waiting.product.price?.wasPaise).toBe(82400);
+  });
+
+  it('for an offer on a size', async () => {
+    const one = await counted();
+    await setOffer('size', one.size.id, off(70000));
+    expect((await preview(one.product.id)).product.price?.wasPaise).toBeNull();
+    const { waiting } = await approvalGivesThePreview(one.product.id);
+    expect(waiting.product.price?.wasPaise).toBe(82400);
+  });
+
+  it('for an offer on a piece', async () => {
+    const one = await byPiece();
+    await setOffer('piece', one.priced.id, off(70000));
+    const { waiting, done } = await approvalGivesThePreview(one.product.id);
+    expect(done).toBe(1);
+    expect(waiting.product.price?.wasPaise).toBe(82400);
+  });
+
+  it('for the removal of an offer', async () => {
+    const one = await counted();
+    await setOffer('product', one.product.id, { percentBasisPoints: 1000, startsOn: null, endsOn: null }, f.owner);
+    await setOffer('product', one.product.id, null);
+    expect((await preview(one.product.id)).product.price?.wasPaise).toBe(82400);
+    const { waiting } = await approvalGivesThePreview(one.product.id);
+    expect(waiting.product.price?.wasPaise).toBeNull();
+  });
+
+  it('for an offer that starts later', async () => {
+    const one = await counted();
+    await setOffer('size', one.size.id, off(75000), f.owner);
+    await setOffer('size', one.size.id, off(70000, { startsOn: '2099-01-01' }));
+    const { waiting, done } = await approvalGivesThePreview(one.product.id);
+    expect(done).toBe(1);
+    expect(waiting.product.price?.wasPaise).toBeNull();
+  });
+
+  it('keeps the running offer when the waiting one has ended', async () => {
+    const one = await counted();
+    await setOffer('size', one.size.id, off(75000), f.owner);
+    await setOffer('size', one.size.id, off(70000, { endsOn: '2030-01-01' }), f.manager, '2029-12-01');
+    const { waiting, done, skipped } = await approvalGivesThePreview(one.product.id, '2030-02-01');
+    expect([done, skipped]).toEqual([0, 1]);
+    // The running offer of 750 before GST, with the GST the saved price carries.
+    expect(paiseOf(waiting)).toEqual([77300]);
+  });
+
+  it('keeps the running offer when the waiting one is no longer lower than the price', async () => {
+    const one = await counted();
+    await setOffer('size', one.size.id, off(50000), f.owner);
+    await setOffer('size', one.size.id, off(70000));
+    await setPrice('size', one.size.id, 60000, f.owner);
+    const { waiting, done, skipped } = await approvalGivesThePreview(one.product.id);
+    expect([done, skipped]).toEqual([0, 1]);
+    expect(paiseOf(waiting)).toEqual([50000]);
+  });
+
+  it('leaves out an offer on a product that has lost its price', async () => {
+    const one = await counted();
+    await setOffer('product', one.product.id, { percentBasisPoints: 1000, startsOn: null, endsOn: null });
+    await db.update(catalogProductSizes).set({ priceBeforeGstPaise: null, priceFinalPaise: null, priceHandSet: null, priceInput: null }).where(eq(catalogProductSizes.id, one.size.id));
+    const { done, skipped } = await approvalGivesThePreview(one.product.id);
+    expect([done, skipped]).toEqual([0, 1]);
+  });
+
+  it('for several requests at once, each judged after the ones before it', async () => {
+    const one = await counted();
+    const other = await f.addSize(one.product.id, { sizeValueId: f.size12, quantity: 1, ...priceColumns });
+    await setPrice('size', one.size.id, 60000);
+    // Lower than the price now in use, but not than the one asked for just before.
+    await setOffer('size', one.size.id, off(70000), f.manager);
+    await setPrice('size', other.id, 99900);
+    await setOffer('size', other.id, off(90000), f.owner).catch(() => undefined);
+    await setOffer('product', one.product.id, { percentBasisPoints: 1000, startsOn: null, endsOn: null });
+    const { done, skipped } = await approvalGivesThePreview(one.product.id);
+    expect([done, skipped]).toEqual([3, 1]);
+  });
+});
+
+describe('whether customers see it, and what stands in the way of publishing', () => {
+  const retiredCategory = async () => {
+    const [row] = await db.insert(categories).values({ name: `Off ${unique()}`, slug: `off-${unique()}`.toLowerCase(), isActive: false }).returning();
+    extraCategories.push(row!.id);
+    return row!.id;
+  };
+
+  it('says customers see a published product in an active category only', async () => {
+    const one = await live();
+    expect((await preview(one.product.id)).customersSee).toBe(true);
+    expect((await preview((await made()).product.id)).customersSee).toBe(false);
+    await db.update(catalogProducts).set({ categoryId: await retiredCategory() }).where(eq(catalogProducts.id, one.product.id));
+    const hidden = await preview(one.product.id);
+    expect(hidden.state).toBe('published');
+    expect(hidden.customersSee).toBe(false);
+  });
+
+  it('names a deactivated category and silver type, as publishing does', async () => {
+    const one = await f.withSize(f.calculator({ name: `Kada ${unique()}`, tracking: 'count' }), { quantity: 2, ...priceColumns });
+    expect((await preview(one.product.id)).blockers).toEqual([]);
+    await db.update(silverCategories).set({ active: false }).where(eq(silverCategories.id, f.silverId));
+    const silver = await preview(one.product.id);
+    await db.update(catalogProducts).set({ categoryId: await retiredCategory() }).where(eq(catalogProducts.id, one.product.id));
+    const both = await preview(one.product.id);
+    await db.update(silverCategories).set({ active: true }).where(eq(silverCategories.id, f.silverId));
+    expect(silver.blockers).toEqual(['silver_retired']);
+    expect(both.blockers).toEqual(['category_off', 'silver_retired']);
+    expect(await publishProduct(f.owner, { id: one.product.id, expectedVersion: (await f.product(one.product.id)).version })).toMatchObject({ reason: 'invalid_category' });
+  });
+
+  it('counts only the photos the shop would show as photos, on the live site', async () => {
+    const draft = await made();
+    await addPhoto(draft.product.id, 0, { sample: true });
+    const onLive = await preview(draft.product.id, f.owner, false, true);
+    expect(onLive.missing).toContain('photo');
+    expect(onLive.blockers).toEqual(['sample_photo']);
+    const elsewhere = await preview(draft.product.id, f.owner, false, false);
+    expect(elsewhere.missing).not.toContain('photo');
+    expect(elsewhere.blockers).toEqual([]);
   });
 });
 

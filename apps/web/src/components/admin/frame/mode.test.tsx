@@ -8,6 +8,9 @@ import { ModeControl } from './mode-control';
 import { MODE_SCRIPT } from './mode-script';
 import { MODE_KEY, readModeChoice, resolveMode, saveModeChoice } from './mode';
 
+const path = vi.hoisted(() => ({ current: '/admin' }));
+vi.mock('next/navigation', () => ({ usePathname: () => path.current }));
+
 /** The device's light or dark setting, which a test can change. */
 function device(dark: boolean) {
   const listeners = new Set<() => void>();
@@ -251,5 +254,27 @@ describe("the browser's own colour", () => {
     view.unmount();
     expect(metas()).toEqual(['rgb(7, 8, 9)']);
     site.remove();
+  });
+});
+
+describe('the shop page inside a preview', () => {
+  afterEach(() => {
+    path.current = '/admin';
+  });
+
+  it('wears nothing of the admin look, so dark mode cannot reach the shop', () => {
+    device(true);
+    path.current = '/admin/preview/products/abc/frame';
+    show();
+    expect(wrapper()).toBeNull();
+    expect(document.querySelector('script')).toBeNull();
+    expect(radio('Dark')).toBeTruthy();
+  });
+
+  it('leaves the band page, and every other screen, in it', () => {
+    device(true);
+    path.current = '/admin/preview/products/abc';
+    show();
+    expect(wrapper()!.getAttribute('data-admin-mode')).toBe('dark');
   });
 });

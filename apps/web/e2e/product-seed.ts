@@ -12,7 +12,7 @@ import {
   sizeLists,
   sizeValues,
 } from '@argiva/db';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, notLike } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -81,7 +81,13 @@ export interface SeedOptions extends SeedKind {
 
 /** An active shop category, the same one every time: never a hidden one a test is about to remove. */
 export async function shopCategory(db: TestDatabase) {
-  const [category] = await db.select().from(categories).where(eq(categories.isActive, true)).orderBy(asc(categories.displayOrder), asc(categories.slug)).limit(1);
+  const [category] = await db
+    .select()
+    .from(categories)
+    // Not the one product.spec adds for a moment: it is active, sorts first and is removed again.
+    .where(and(eq(categories.isActive, true), notLike(categories.slug, 'long-name-%')))
+    .orderBy(asc(categories.displayOrder), asc(categories.slug))
+    .limit(1);
   return category!;
 }
 

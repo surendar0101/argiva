@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import FramePage, { metadata as frameMetadata } from './frame/page';
 import BandPage, { metadata as bandMetadata } from './page';
@@ -8,8 +8,23 @@ const read = vi.hoisted(() => vi.fn());
 vi.mock('../../../../../server/admin/open-admin', () => ({ openAdminPage: open }));
 vi.mock('../../../../../server/admin/preview', () => ({ getPreviewPage: read }));
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/admin/preview/products/abc/frame',
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
   notFound: () => {
     throw new Error('NOT_FOUND');
+  },
+}));
+
+const view = vi.hoisted(() => vi.fn());
+vi.mock('@argiva/config', () => ({ getConfig: () => ({ shopLookId: 'chandni' }) }));
+vi.mock('../../../../../lib/catalog', () => ({ getCategories: () => Promise.resolve([{ id: 'c1', name: 'Anklets', slug: 'anklets' }]) }));
+vi.mock('../../../../../server/shop-settings', () => ({ getWhatsapp: () => Promise.resolve(null) }));
+vi.mock('../../../../../components/layout/site-footer', () => ({ SiteFooter: () => <footer /> }));
+vi.mock('../../../../../components/product/product-page-view', () => ({
+  ProductPageView: (props: { children?: React.ReactNode }) => {
+    view(props);
+    return <main>{props.children}</main>;
   },
 }));
 
@@ -18,7 +33,8 @@ const props = (waiting?: string) => ({ params: Promise.resolve({ id: 'abc' }), s
 
 beforeEach(() => {
   open.mockReset().mockResolvedValue({ allowed: true, viewer });
-  read.mockReset().mockResolvedValue({ ok: true });
+  read.mockReset().mockResolvedValue({ ok: true, product: { name: 'Kada' }, related: [] });
+  view.mockReset();
 });
 afterEach(cleanup);
 
@@ -63,10 +79,30 @@ describe('the band page', () => {
     const frame = container.querySelector('iframe')!;
     expect(frame.getAttribute('src')).toBe('/admin/preview/products/abc/frame?waiting=1');
     expect(frame.title).toBe('The shop page in this preview');
+    // No new windows, forms or moving the band page; scripts and this site's own pictures still work.
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
     expect(read).toHaveBeenCalledWith(viewer, 'abc', { waiting: true });
     cleanup();
     const other = render(await BandPage(props('yes')));
     expect(other.container.querySelector('iframe')!.getAttribute('src')).toBe('/admin/preview/products/abc/frame');
     expect(read).toHaveBeenLastCalledWith(viewer, 'abc', { waiting: false });
+  });
+});
+
+describe('the inner frame', () => {
+  it('draws the real shop header and product page inside the preview provider, with no details for search engines', async () => {
+    const { container } = render(await FramePage(props('1')));
+    expect(read).toHaveBeenCalledWith(viewer, 'abc', { waiting: true });
+    expect(view).toHaveBeenCalledWith(expect.objectContaining({ product: { name: 'Kada' }, related: [], whatsappNumber: null }));
+    expect(view.mock.calls[0]![0]).not.toHaveProperty('children');
+    expect(container.querySelector('script[type="application/ld+json"]')).toBeNull();
+    // The shop's own header, turned off by the provider around it.
+    fireEvent.click(screen.getByRole('button', { name: /bag/i }));
+    expect(screen.getByRole('status').textContent).toBe('Links are off in a preview.');
+  });
+
+  it('passes a plain request on as one', async () => {
+    render(await FramePage(props()));
+    expect(read).toHaveBeenCalledWith(viewer, 'abc', { waiting: false });
   });
 });
