@@ -293,7 +293,7 @@ export async function getCategoryBySlug(slug: string): Promise<Category | null> 
 }
 
 /** The page's piece from the rows read for it. Pure. */
-function assembleDetail(listed: ListedProduct, parts: ProductParts, today: string): ProductDetail {
+export function assembleDetail(listed: ListedProduct, parts: ProductParts, today: string): ProductDetail {
   const { product } = listed;
   return {
     ...assembleProduct(listed, parts, today),

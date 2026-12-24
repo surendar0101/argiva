@@ -1,6 +1,6 @@
 import { getConfig } from '@argiva/config';
 import { NextResponse, type NextRequest } from 'next/server';
-import { contentSecurityPolicy, DEV_SOCKETS, uploadOrigin } from './security-headers';
+import { contentSecurityPolicy, DEV_SOCKETS, isPreviewFramePath, isPreviewPath, previewHeaders, uploadOrigin } from './security-headers';
 import { sessionCookies } from './server/auth/session-cookie';
 import { EDGE_HEADER, edgeGateRefuses } from './server/edge-gate';
 
@@ -20,14 +20,34 @@ export function proxy(request: NextRequest): NextResponse {
   if (edgeGateRefuses({ pathname: request.nextUrl.pathname, header: request.headers.get(EDGE_HEADER), secret: getConfig().edgeSecret })) {
     return new NextResponse('Forbidden', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
   }
-  if (!isAdminRequest(request)) return NextResponse.next();
+  const { pathname } = request.nextUrl;
+  const frame = isPreviewFramePath(pathname);
+  // The shop page of a preview belongs inside its band page. A browser that opens it as a page of its
+  // own says so, and is sent to the band page, which makes the person sign in if they must.
+  if (frame && request.headers.get('sec-fetch-dest') === 'document') {
+    const band = request.nextUrl.clone();
+    band.pathname = pathname.slice(0, -'/frame'.length);
+    const redirect = NextResponse.redirect(band, 307);
+    for (const { key, value } of previewHeaders) redirect.headers.set(key, value);
+    return redirect;
+  }
+  // A preview keeps its policy however the request names itself.
+  const admin = isAdminRequest(request);
+  if (!admin && !isPreviewPath(pathname)) return NextResponse.next();
   const response = NextResponse.next();
   // Scripts on the admin may connect to this site and to the photo storage, and nowhere else. It
   // depends on the settings of the running site, so it is set here and not at build time.
   const { storage, appEnv } = getConfig();
   const origin = uploadOrigin(storage);
   // On a developer's computer the dev server's hot reload also connects.
-  response.headers.set('Content-Security-Policy', contentSecurityPolicy([...(origin ? [origin] : []), ...(appEnv === 'local' ? DEV_SOCKETS : [])]));
+  response.headers.set(
+    'Content-Security-Policy',
+    contentSecurityPolicy([...(origin ? [origin] : []), ...(appEnv === 'local' ? DEV_SOCKETS : [])], frame ? "'self'" : "'none'"),
+  );
+  // Set here, not in next.config, whose addresses are matched whatever their case: this is the one
+  // address, to the letter, that says anything but DENY.
+  if (frame) response.headers.set('X-Frame-Options', 'SAMEORIGIN');
+  if (!admin) return response;
   if (request.method !== 'GET' && request.method !== 'HEAD') return response;
   const { sessionToken, dontRememberToken } = sessionCookies(getConfig().baseUrl);
   const value = request.cookies.get(sessionToken.name)?.value;

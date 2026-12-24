@@ -1,0 +1,63 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useCart } from '../../../components/cart/cart-context';
+import { useAddToBag } from '../../../components/shop/use-add-to-bag';
+import { PreviewProvider } from './preview-provider';
+
+const BAG = JSON.stringify([{ variantId: 'size:mine', productName: 'Mine', variantName: 'One size', pricePaise: 100, quantity: 2, imageUrl: '' }]);
+
+function Shop({ onSearch }: { onSearch: () => void }) {
+  const { totalCount } = useCart();
+  const add = useAddToBag({ slug: 'a', name: 'Kada', imageUrl: '' });
+  return (
+    <>
+      <header>
+        <button type="button" onClick={onSearch}>Search</button>
+      </header>
+      <p>bag {totalCount}</p>
+      <button type="button" onClick={() => add({ id: 'size:1', label: 'One size', pricePaise: 100, wasPaise: null, weightCentigrams: null, maxQuantity: 3 })}>
+        Add to bag
+      </button>
+      <a href="/shop">Shop all</a>
+    </>
+  );
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem('argiva-cart', BAG);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('the preview provider', () => {
+  const draw = (onSearch = vi.fn()) => {
+    render(
+      <PreviewProvider>
+        <Shop onSearch={onSearch} />
+      </PreviewProvider>,
+    );
+    return onSearch;
+  };
+
+  it("neither reads nor changes the person's bag", () => {
+    const read = vi.spyOn(Storage.prototype, 'getItem');
+    const write = vi.spyOn(Storage.prototype, 'setItem');
+    draw();
+    fireEvent.click(screen.getByRole('button', { name: 'Add to bag' }));
+    expect(screen.getByRole('status').textContent).toBe('Preview only. Nothing is added to a bag.');
+    expect(screen.getByText('bag 0')).toBeTruthy();
+    expect(read).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('turns links and the header controls off', () => {
+    const onSearch = draw();
+    expect(fireEvent.click(screen.getByRole('link', { name: 'Shop all' }))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    expect(onSearch).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toBe('Links are off in a preview.');
+  });
+});
