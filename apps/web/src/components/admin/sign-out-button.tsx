@@ -1,11 +1,14 @@
 'use client';
 
 import { Button } from '@argiva/ui';
-import { startTransition, useState, type FormEvent } from 'react';
+import { startTransition, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { signOutAction } from '../../app/admin/actions';
 import { signOutPlainAction } from '../../app/admin/sign-out-action';
-import { noteLeaving, noteSignedOut } from '../../lib/kept-database';
+import { currentPerson, deviceDatabase, listKept, noteLeaving, noteSignedOut } from '../../lib/kept-database';
+import { openPageUnsaved } from '../../lib/unsaved-changes';
 import styles from './admin.module.css';
+import { ModalSheet } from './frame/more-sheet';
 import { clearPractice, deviceStorage } from './playground/clear-practice';
 import { forgetBaseline } from './playground/cleared-baseline';
 
@@ -15,20 +18,50 @@ const moved = (error: unknown) => {
   return typeof digest === 'string' && digest.startsWith('NEXT_REDIRECT');
 };
 
+/** How long signing out waits for the device to say what it keeps. */
+const LOOK_MS = 800;
+
+/** How many changes signing out would delete: those kept on the device and those of the open page. */
+async function notSaved(): Promise<number> {
+  const person = currentPerson();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<[]>((done) => (timer = setTimeout(() => done([]), LOOK_MS)));
+  const kept = person ? await Promise.race([listKept(deviceDatabase(), person), late]) : [];
+  clearTimeout(timer);
+  // Practice is made up, and goes with its own screens.
+  const real = kept.filter((row) => row.space === 'real').map((row) => (row.field ? `${row.productId}/${row.field}` : row.key));
+  return new Set([...real, ...openPageUnsaved()]).size;
+}
+
 /**
  * A plain form, so signing out works even before the page is ready; the sign-in page it then leads to
- * clears the device. Once ready, it needs a connection, stops saves at the tap, and removes unsaved
- * changes only when the sign-out has happened.
+ * clears the device. Once ready, it needs a connection, asks first when there are unsaved changes,
+ * stops saves once signing out, and removes them only when the sign-out has happened.
  */
 export function SignOutButton() {
   const [says, setSays] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
 
-  function signOut(event: FormEvent) {
+  /** Set while asking: how many, and where the sheet is drawn (inside the admin's colours). */
+  const [asking, setAsking] = useState<{ count: number; into: Element } | null>(null);
+  const looking = useRef(false);
+
+  async function signOut(event: FormEvent) {
     event.preventDefault();
+    const form = event.currentTarget;
     // Nothing is cleared for a sign-out that cannot happen.
     if (navigator.onLine === false) return setSays('Needs a connection');
     setSays(null);
+    if (looking.current) return;
+    looking.current = true;
+    const count = await notSaved();
+    looking.current = false;
+    if (count) return setAsking({ count, into: form.closest('[data-admin-mode]') ?? document.body });
+    leave();
+  }
+
+  function leave() {
+    setAsking(null);
     clearPractice(deviceStorage());
     // This page did the clearing, so it is not one to be told about.
     forgetBaseline();
@@ -50,7 +83,7 @@ export function SignOutButton() {
   }
 
   return (
-    <form action={signOutPlainAction} onSubmit={signOut}>
+    <form action={signOutPlainAction} onSubmit={(event) => void signOut(event)}>
       <Button type="submit" variant="outline" disabled={leaving}>
         {leaving ? 'Signing out…' : 'Sign out'}
       </Button>
@@ -59,6 +92,28 @@ export function SignOutButton() {
           {says}
         </p>
       ) : null}
+      {asking
+        ? createPortal(
+            // Kept from the sheet this button may be in, which would close on the same key.
+            <div onKeyDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
+              <ModalSheet
+                title={`${asking.count} ${asking.count === 1 ? 'change is' : 'changes are'} not saved`}
+                onClose={() => setAsking(null)}
+              >
+                <p>Signing out removes {asking.count === 1 ? 'it' : 'them'} from this device.</p>
+                <div className={styles.actions}>
+                  <Button type="button" onClick={() => setAsking(null)}>
+                    Stay
+                  </Button>
+                  <Button type="button" variant="outline" onClick={leave}>
+                    Sign out anyway
+                  </Button>
+                </div>
+              </ModalSheet>
+            </div>,
+            asking.into,
+          )
+        : null}
     </form>
   );
 }

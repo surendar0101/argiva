@@ -125,6 +125,13 @@ export interface SaveEngine {
   subscribe: (listener: () => void) => () => void;
   field: (name: FieldName) => FieldSnapshot;
   page: () => PageSnapshot;
+  /**
+   * A field whose control holds text that cannot be read: nothing can be sent or kept, so it counts
+   * as a change that is not saved until the control says otherwise.
+   */
+  unreadable: (name: FieldName, is: boolean) => void;
+  /** Each change `page().unsaved` counts, as `product/field`. */
+  unsavedIds: () => string[];
   /** The page as the server draws it, for the first drawing in the browser. */
   firstPage: () => PageSnapshot;
   /** `now` for choices and ticks; text waits for a pause in the typing. */
@@ -343,7 +350,7 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
     // The server lists only what changed after the version sent. Past what this page has, its lists
     // leave out changes never shown here, so the page must load before it counts as up to date.
     const unlisted = ahead || (sent.seenVersion ?? 0) > versions.reported();
-    versions.answered(answer.version, answer.others, answer.elsewhere, unlisted || answer.unexplained, answer.wrote);
+    versions.answered(answer.version, answer.others, answer.elsewhere, unlisted || answer.unexplained || answer.reload, answer.wrote);
     others = latest(others, answer.others, (change) => change.field).filter((change) => !versions.isOwn(change));
     // The field sent is always among them, whatever the answer lists.
     const all = { [field.name]: sent.value, ...answer.stored };
@@ -720,11 +727,16 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
     return field.justSaved ? 'saved' : 'idle';
   }
 
+  /** Fields whose text cannot be read (see `unreadable`). */
+  const unread = new Set<FieldName>();
+  const unsavedNames = (changed: readonly Field[]) => (gone ? [] : [...new Set([...changed.map((field) => field.name), ...unread])]);
+
   function pageNow(): PageSnapshot {
     const changed = [...fields.values()].filter((field) => field.change);
+    const stuck = changed.filter((field) => field.status === 'failed' || field.status === 'conflict');
     return {
-      unsaved: changed.length,
-      notSaved: changed.filter((field) => field.status === 'failed' || field.status === 'conflict').length,
+      unsaved: unsavedNames(changed).length,
+      notSaved: unsavedNames(stuck).length,
       saving: changed.some((field) => field.visible === 'slow') ? 'slow' : changed.some((field) => field.visible) ? 'saving' : null,
       sending: changed.some((field) => field.sending),
       offline: !online.get(),
@@ -734,7 +746,7 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
       ready,
       otherTab,
       // Also false while a change could not be kept, so that the page asks to be kept open.
-      keptOnDevice: store.working() && !changed.some((field) => field.unkept),
+      keptOnDevice: store.working() && !changed.some((field) => field.unkept) && (gone !== null || unread.size === 0),
       savedAt,
       actionVersion: versions.action(),
       outOfDate: versions.outOfDate(),
@@ -765,6 +777,13 @@ export function createSaveEngine(options: SaveEngineOptions): SaveEngine {
       if (!pageSnapshot || !unchanged(next, pageSnapshot)) pageSnapshot = next;
       return pageSnapshot;
     },
+    unreadable(name, is) {
+      if (is === unread.has(name)) return;
+      if (is) unread.add(name);
+      else unread.delete(name);
+      emit();
+    },
+    unsavedIds: () => unsavedNames([...fields.values()].filter((field) => field.change)).map((name) => `${productId}/${name}`),
     // The server cannot know the connection, so the first drawing does not say.
     firstPage: () => (firstSnapshot ??= { ...pageNow(), offline: false }),
     set(name, value, { now = false } = {}) {

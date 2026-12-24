@@ -7,7 +7,7 @@ import { auditLogs, catalogProducts, sessions } from '@argiva/db';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
-import { accessible, expect, forgetCodeTries, heading, signIn, signOut, test } from './admin-fixtures';
+import { accessible, expect, forgetCodeTries, heading, signIn, signOut, test, violationsOn } from './admin-fixtures';
 import { seedProduct } from './product-seed';
 import { addOwnPerson, type TestDatabase, type TestPerson } from './test-people';
 
@@ -245,7 +245,7 @@ test('Back to products and the browser’s Back both show the new name, also fro
   await expect(heading(page, 'Renamed thrice')).toBeVisible();
 });
 
-test('signing out goes to the sign-in page and clears what the device keeps', async ({ page, db }) => {
+test('signing out asks about an unsaved change, and clears what the device keeps once confirmed', async ({ page, db }) => {
   const owner = await addOwnPerson(db, 'owner');
   const product = await draft(db, owner);
   const taken = await draft(db, owner);
@@ -256,6 +256,16 @@ test('signing out goes to the sign-in page and clears what the device keeps', as
   await expect.poll(async () => (await kept(page)).length).toBe(1);
   await page.goto('/admin');
   await signOut(page);
+  const asked = page.getByRole('dialog', { name: '1 change is not saved' });
+  await expect(asked).toContainText('Signing out removes it from this device.');
+  expect(await violationsOn(page)).toEqual([]);
+  await asked.getByRole('button', { name: 'Stay' }).click();
+  await expect(asked).toHaveCount(0);
+  await expect(page).toHaveURL(/\/admin$/);
+  expect(await kept(page)).toHaveLength(1);
+  // The "You" sheet is still open under it.
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await asked.getByRole('button', { name: 'Sign out anyway' }).click();
   await expect(page).toHaveURL(/\/admin\/sign-in$/);
   await expect.poll(async () => (await kept(page)).length).toBe(0);
 });
@@ -321,6 +331,16 @@ test('leaving during a save asks, and closing the tab would ask', async ({ page,
       return event.defaultPrevented;
     });
   expect(await asksToClose()).toBe(false);
+  // The section strip, on a phone, adds no step for Back to take.
+  const strip = page.getByRole('navigation', { name: 'Sections' });
+  if (await strip.isVisible()) {
+    const steps = await page.evaluate(() => window.history.length);
+    await strip.getByRole('link', { name: /^Price/ }).click();
+    await expect(page.locator('#section-price-title')).toBeFocused();
+    await expect(page.locator('#section-price-title')).toBeInViewport();
+    expect(await page.evaluate(() => window.history.length)).toBe(steps);
+    await expect(page).toHaveURL(new RegExp(`/admin/products/${product.id}$`));
+  }
 
   const saves = await holdSaves(page);
   await type(page, 'Name', 'Slow to save');

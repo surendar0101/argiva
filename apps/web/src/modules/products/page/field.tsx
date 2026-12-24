@@ -7,7 +7,7 @@ import type { ProductChoices } from '../../../components/admin/products/choices'
 import type { FieldName, FieldSnapshot } from '../saves/engine';
 import { useField } from '../saves/use-field';
 import styles from './page.module.css';
-import { fieldId, LABELS, valueWords } from './words';
+import { clashWords, fieldId, LABELS, valueWords } from './words';
 
 /** Opens the sheet with a clashing field's two values again. */
 export const CompareContext = createContext<(name: FieldName) => void>(() => {});
@@ -25,9 +25,9 @@ export function controlProps(name: FieldName, field: FieldSnapshot, problem?: st
   };
 }
 
-function clash(field: FieldSnapshot, words: (value: unknown) => string): string {
-  const { theirs, mine, by, kept } = field.conflict!;
-  const value = `“${words(theirs)}”`;
+function clash(field: FieldSnapshot, words: string): string {
+  const { mine, by, kept } = field.conflict!;
+  const value = `“${words}”`;
   if (kept) return `You typed ${value} here earlier and it was not saved. Both are kept, and neither is saved.`;
   if (mine) return `You changed this somewhere else. Saved there: ${value}. What is typed here is kept and is not saved.`;
   const who = by ? `${by} changed this.` : 'This was changed somewhere else.';
@@ -76,7 +76,7 @@ export function FieldState({
       ) : null}
       {state === 'conflict' && field.conflict ? (
         <>
-          <span>{clash(field, (value) => valueWords(name, value, choices))}</span>{' '}
+          <span>{clash(field, clashWords(name, field.value, field.conflict.theirs, choices)[1])}</span>{' '}
           <button type="button" className={styles.link} onClick={() => compare(name)}>
             Compare
           </button>

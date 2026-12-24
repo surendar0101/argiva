@@ -25,7 +25,7 @@ import styles from './page.module.css';
 import { sectionId, type SectionName } from './section';
 import { PageSheets, useClosedClashes } from './sheets';
 import { PhotosSummary, PriceSummary, PublishSummary, SizesSummary } from './summaries';
-import { ARCHIVED_LOCK, changedWords, fieldId, LABELS, LIVE_LOCK } from './words';
+import { ARCHIVED_LOCK, changedWords, fieldId, LABELS, LIVE_LOCK, withOwnLines } from './words';
 
 export interface ProductPageProps {
   desk: ProductDesk;
@@ -219,7 +219,8 @@ function useMoved(product: PageProduct, page: PageSnapshot, onRenew: () => void)
   };
 }
 
-function Screen({ desk, product, values, choices, openedPiece, onRenew }: ProductPageProps & { onRenew: () => void }) {
+function Screen({ desk, product, values, choices: loaded, openedPiece, onRenew }: ProductPageProps & { onRenew: () => void }) {
+  const choices = withOwnLines(loaded, product);
   const page = useSavePage();
   const moved = useMoved(product, page, onRenew);
   const clashes = useClosedClashes();

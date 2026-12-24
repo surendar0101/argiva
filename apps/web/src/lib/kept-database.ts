@@ -11,6 +11,7 @@ export interface KeptRow {
   space: string;
   productId: string;
   productName?: string;
+  field?: string;
   order: number;
 }
 

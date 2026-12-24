@@ -63,7 +63,7 @@ export function realDesk(viewer: { id: string; role: Viewer['role'] }): ProductD
     person: viewer.id,
     saves: () => saves,
     saveField: saves.send,
-    saveSetup: saveSetupAction,
+    saveSetup: (change) => saveSetupAction({ ...change, person: viewer.id }),
     addPieces: addPiecesAction,
     movePiece: movePieceAction,
     savePrice: savePriceAction,

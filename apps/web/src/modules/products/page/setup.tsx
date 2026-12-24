@@ -4,8 +4,7 @@
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { ProductChoices } from '../../../components/admin/products/choices';
-import { isRedirect } from '../../../components/admin/products/photos-flow';
-import type { ProductDesk, SetupChange } from '../desk';
+import type { ProductDesk, SetupAnswer, SetupChange } from '../desk';
 import { useSavePage, useSaves } from '../saves/use-field';
 import type { PageProduct } from './page-product';
 import styles from './page.module.css';
@@ -26,39 +25,58 @@ function useSetupSave(desk: ProductDesk, product: PageProduct) {
   const engine = useSaves();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
-  async function save(change: Omit<SetupChange, 'id' | 'expectedVersion'>) {
+  const [reason, setReason] = useState<Extract<SetupAnswer, { status: 'error' }>['reason']>();
+  const clear = () => {
     setProblem('');
+    setReason(undefined);
+  };
+  /** False when the server did not take it, so the sheet stays with what was chosen. */
+  async function save(change: Omit<SetupChange, 'id' | 'expectedVersion'>): Promise<boolean> {
+    clear();
     setBusy(true);
     try {
       await engine.idle();
-      if (engine.page().unsaved) return setProblem('Some changes are not saved yet. Save them first.');
+      if (engine.page().unsaved) {
+        // The changes are on the page, under the sheet.
+        setProblem('Some changes are not saved yet. Save them first.');
+        return true;
+      }
       const release = engine.hold();
       try {
         const answer = await desk.saveSetup({ id: product.id, expectedVersion: engine.page().actionVersion, ...change });
         if (answer.status === 'saved') engine.seen(answer.version);
-        else setProblem(answer.message);
+        else {
+          setProblem(answer.message);
+          setReason(answer.reason);
+          return false;
+        }
+        return true;
       } finally {
         release();
       }
-    } catch (error) {
-      // Sent to sign in: Next does that itself.
-      if (isRedirect(error)) throw error;
+    } catch {
       setProblem('The shop could not be reached. Try again.');
+      return false;
     } finally {
       setBusy(false);
     }
   }
-  return { busy, problem, save };
+  return { busy, problem, reason, save, clear };
 }
 
 function Ask({
   question,
   choices,
+  busy,
+  trouble,
   onChange,
   onClose,
 }: {
   question: Question;
   choices: ProductChoices | null;
+  busy: boolean;
+  /** Why the last try did not change it. */
+  trouble: ReactNode;
   onChange: (change: Omit<SetupChange, 'id' | 'expectedVersion'>) => void;
   onClose: () => void;
 }) {
@@ -90,6 +108,8 @@ function Ask({
           </select>
         </div>
       ) : null}
+      {busy ? <p className={styles.hint}>Changing…</p> : null}
+      {trouble}
       <div className={styles.row}>
         <button type="button" className={styles.button} onClick={onClose}>
           Keep it as it is
@@ -97,10 +117,9 @@ function Ask({
         <button
           type="button"
           className={styles.primary}
-          aria-disabled={(needsSilver && !silver) || undefined}
+          aria-disabled={busy || (needsSilver && !silver) || undefined}
           onClick={() => {
-            if (needsSilver && !silver) return;
-            onClose();
+            if (busy || (needsSilver && !silver)) return;
             onChange({ ...question.change, ...(needsSilver ? { silverCategoryId: silver } : {}) });
           }}
         >
@@ -133,9 +152,22 @@ function Choice({
 }) {
   const id = useId();
   const page = useSavePage();
-  const { busy, problem, save } = useSetupSave(desk, product);
+  const { busy, problem, reason: refusal, save, clear } = useSetupSave(desk, product);
   const [question, setQuestion] = useState<Question | null>(null);
   const why = reason ?? (page.offline ? 'Needs a connection.' : null);
+  const trouble = problem ? (
+    <p className={styles.problem} role="alert">
+      {problem}
+      {refusal === 'signed_out' ? (
+        <>
+          {' '}
+          <a href="/admin/sign-in" target="_blank" rel="noopener">
+            Sign in again
+          </a>
+        </>
+      ) : null}
+    </p>
+  ) : null;
   return (
     <div className={styles.field} role="group" aria-labelledby={`${id}-label`}>
       <div className={styles.labelRow}>
@@ -154,7 +186,9 @@ function Choice({
             aria-disabled={why || busy || !page.ready ? true : undefined}
             aria-describedby={why ? `${id}-why` : undefined}
             onClick={() => {
-              if (!why && !busy && page.ready && option.value !== current) setQuestion(option.question);
+              if (why || busy || !page.ready || option.value === current) return;
+              clear();
+              setQuestion(option.question);
             }}
           >
             {option.words}
@@ -166,14 +200,17 @@ function Choice({
           {why}
         </p>
       ) : null}
-      {busy ? <p className={styles.hint}>Changing…</p> : null}
-      {problem ? (
-        <p className={styles.problem} role="alert">
-          {problem}
-        </p>
-      ) : null}
+      {question ? null : busy ? <p className={styles.hint}>Changing…</p> : null}
+      {question ? null : trouble}
       {question ? (
-        <Ask question={question} choices={choices} onChange={(change) => void save(change)} onClose={() => setQuestion(null)} />
+        <Ask
+          question={question}
+          choices={choices}
+          busy={busy}
+          trouble={trouble}
+          onChange={(change) => void save(change).then((done) => (done ? setQuestion(null) : undefined))}
+          onClose={() => setQuestion(null)}
+        />
       ) : null}
     </div>
   );

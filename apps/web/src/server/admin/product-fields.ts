@@ -1,6 +1,7 @@
 import type { FinishType, PurityGrade } from '@argiva/db';
-import { canonical, mayEditDetails, type PricingMethod, type ProductState } from '@argiva/domain';
+import { can, canonical, mayEditDetails, type PricingMethod, type ProductState } from '@argiva/domain';
 import { createHash } from 'node:crypto';
+import { keptOverrides } from '../../lib/product-charges';
 import { liveProductNeedsMessage } from '../../lib/refusal-messages';
 import type { Viewer } from '../auth/guard';
 import type { AuditTransaction } from './audit';
@@ -126,6 +127,8 @@ export type FieldAnswer =
        */
       others: Other[];
       elsewhere: Change[];
+      /** The save also changed something the page draws that is no field, so it must load the product again. */
+      reload?: true;
       /** Present when a version since `seenVersion` has no History entry, so the lists may be short. */
       unexplained?: true;
     }
@@ -295,7 +298,12 @@ export async function saveProductField(viewer: Viewer, input: FieldSave, deps: P
         if (!same(stored, started.ok ? started.value : base)) {
           leave({ status: 'conflict', theirs: stored, ...(await whoSet(tx, productId, actor.id, current, field)) });
         }
-        const saved = await applyDetails(tx, actor, row, current, { ...current, ...wanted.patch }, liveProductNeedsMessage);
+        const next = { ...current, ...wanted.patch };
+        // A product's charge changes belong to one silver type's charges (lib/product-charges.ts).
+        if (field === 'silver' && current.method === 'calculator') {
+          next.lineOverrides = keptOverrides(can(actor.role, 'products.price'), current, next);
+        }
+        const saved = await applyDetails(tx, actor, row, current, next, liveProductNeedsMessage);
         // The checks can tidy the value back to what is stored: nothing was written.
         if (saved !== null) {
           version = saved;
@@ -307,6 +315,7 @@ export async function saveProductField(viewer: Viewer, input: FieldSave, deps: P
         status: 'saved' as const,
         version,
         ...(version > row.version ? { wrote: true } : {}),
+        ...(same(current.lineOverrides, after.lineOverrides) ? {} : { reload: true as const }),
         savedAt: (deps.now?.() ?? new Date()).toISOString(),
         stored: Object.fromEntries(changed.map((name) => [name, read(after, name)])),
         ...(changedSince

@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { product as view, silver } from '../../../components/admin/products/fixtures';
 import { LEAVING } from '../../../lib/kept-database';
+import { openPageUnsaved } from '../../../lib/unsaved-changes';
 import { fieldValues } from '../../../server/admin/product-fields';
 import { saved } from '../saves/test-kit';
 import { toPageProduct } from './page-product';
@@ -294,6 +295,59 @@ describe('a page the browser kept', () => {
   });
 });
 
+describe('another silver type chosen as a field', () => {
+  it('loads the page again when charges went with it, and then no longer says the product has its own', async () => {
+    const added = { kind: 'add' as const, line: { id: 'stone', name: 'Stone', basis: 'fixed' as const, value: 1, customerVisible: true } };
+    const { settle, answer, redraw } = setup({ over: { state: 'draft', silverCategoryId: 's0', lineOverrides: [added] } });
+    await settle();
+    const hint = /removes this product’s own charges/;
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    router.refresh.mockClear();
+    type('Silver', silver.id);
+    await settle();
+    await answer(saved(3, { reload: true, wrote: true, stored: { silver: { silverCategoryId: silver.id } } }));
+    expect(router.refresh).toHaveBeenCalled();
+    redraw({ version: 3, silverCategoryId: silver.id, lineOverrides: [] });
+    await settle();
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the section strip', () => {
+  it('goes to a section and focuses its title without a history step', async () => {
+    const { settle, container } = setup();
+    await settle();
+    const strip = within(screen.getByRole('navigation', { name: 'Sections' }));
+    for (const [name, title] of [['Basics, not done', 'Basics'], ['More', 'More details']] as const) {
+      // False: the browser is not to follow the link.
+      expect(fireEvent.click(strip.getByRole('link', { name: name.startsWith('More') ? name : /Basics/ }))).toBe(false);
+      expect(screen.getByRole('heading', { name: title })).toHaveFocus();
+    }
+    expect(container.querySelector('details')).toHaveAttribute('open');
+    expect(strip.getByRole('link', { name: 'More' })).toHaveAttribute('href', '#section-details');
+  });
+});
+
+describe('a number that cannot be read', () => {
+  it('counts as not saved in the status line, for leaving and for signing out', async () => {
+    const { settle } = setup();
+    await settle();
+    openMore();
+    type('Low-stock limit', '12x');
+    await settle();
+    expect(status()).toHaveTextContent('1 change not saved');
+    expect(openPageUnsaved()).toEqual(['p1/lowStockLimit']);
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+    type('Low-stock limit', '');
+    await settle();
+    expect(status()).toHaveTextContent('All changes saved');
+    expect(openPageUnsaved()).toEqual([]);
+  });
+});
+
 describe('how it is counted and priced', () => {
   const draft = { state: 'draft' as const, pieces: [] };
   const each = 'Each one is different: its own weight and code';
@@ -332,6 +386,30 @@ describe('how it is counted and priced', () => {
     fireEvent.click(sheet.getByRole('button', { name: 'Change' }));
     await settle();
     expect(saveSetup).toHaveBeenCalledWith({ id: 'p1', expectedVersion: 2, method: 'calculator', silverCategoryId: silver.id });
+  });
+
+  it.each([
+    ['signed_out', 'You are signed out, so nothing was saved. Sign in again in another tab, then save here.'],
+    ['other_person', 'Someone else is signed in on this device now, so nothing was saved.'],
+    ['forbidden', 'Your role does not allow this.'],
+  ] as const)('keeps the sheet and the choice when the answer is %s, and says what to do', async (reason, message) => {
+    const { settle, saveSetup } = setup({ over: { ...draft, method: 'piece_rate', silverCategoryId: null, purity: '80', finish: 'plain' } });
+    saveSetup.mockResolvedValueOnce({ status: 'error', reason, message });
+    await settle();
+    openMore();
+    fireEvent.click(screen.getByRole('button', { name: 'Work it out from the weight' }));
+    const sheet = within(screen.getByRole('dialog'));
+    fireEvent.change(sheet.getByLabelText('Silver type'), { target: { value: silver.id } });
+    fireEvent.click(sheet.getByRole('button', { name: 'Change' }));
+    await settle();
+    expect(sheet.getByRole('alert')).toHaveTextContent(message);
+    expect(sheet.getByLabelText('Silver type')).toHaveValue(silver.id);
+    if (reason === 'signed_out') expect(sheet.getByRole('link', { name: 'Sign in again' })).toHaveAttribute('target', '_blank');
+    // The same choice again, once it can be taken.
+    fireEvent.click(sheet.getByRole('button', { name: 'Change' }));
+    await settle();
+    expect(saveSetup).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it.each([

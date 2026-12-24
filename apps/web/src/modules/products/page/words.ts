@@ -37,17 +37,32 @@ const PURITY_SHORT: Record<PurityGrade, string> = { '92.5': '92.5%', '80': '80%'
 const FINISH_SHORT: Record<FinishType, string> = { plain: 'plain', oxidised: 'oxidised', rose_gold: 'rose gold' };
 export const silverWords = (purity: PurityGrade, finish: FinishType): string => `${PURITY_SHORT[purity]} ${FINISH_SHORT[finish]}`;
 
+type Named = { id: string; name: string };
+/** The choices, and the charge lines this product can show, so that they can be named. */
+export type PageChoices = ProductChoices & { ownLines?: Named[] };
+
+export function withOwnLines(
+  choices: ProductChoices | null,
+  product: { silverCategoryId: string | null; ownCharges: { added: Named[] } },
+): PageChoices | null {
+  const silver = choices?.silver.find((one) => one.id === product.silverCategoryId);
+  return choices && { ...choices, ownLines: [...(silver?.lines ?? []), ...product.ownCharges.added] };
+}
+
+/** The names of these ids, and how many have none here: never left out, as that would read as another value. */
+function names(list: Named[] | undefined, ids: string[], kind: string): string[] {
+  const found = (list ?? []).filter((item) => ids.includes(item.id));
+  const unknown = ids.length - found.length;
+  const rest = unknown ? [`${unknown} ${kind}${unknown === 1 ? ' (name' : 's (names'} not loaded)`] : [];
+  return [...found.map((item) => item.name), ...rest];
+}
+
 /** A field's value in words: for a locked product and for the other side of a clash. */
-export function valueWords(field: FieldName, value: unknown, choices: ProductChoices | null): string {
-  const named = (list: { id: string; name: string }[] | undefined, ids: unknown) =>
-    (list ?? [])
-      .filter((item) => (ids as string[]).includes(item.id))
-      .map((item) => item.name)
-      .join(', ');
+export function valueWords(field: FieldName, value: unknown, choices: PageChoices | null): string {
   if (value === null || value === undefined || value === '') return 'Nothing';
-  if (field === 'categoryId') return named(choices?.categories, [value]) || 'A category';
-  if (field === 'occasionIds') return named(choices?.occasions, value) || 'None';
-  if (field === 'styleIds') return named(choices?.styles, value) || 'None';
+  if (field === 'categoryId') return choices?.categories.find((one) => one.id === value)?.name ?? 'A category';
+  if (field === 'occasionIds') return names(choices?.occasions, value as string[], 'occasion').join(', ') || 'None';
+  if (field === 'styleIds') return names(choices?.styles, value as string[], 'style').join(', ') || 'None';
   if (field === 'silver') {
     const silver = value as { silverCategoryId?: string; purity?: PurityGrade; finish?: FinishType };
     if (silver.purity && silver.finish) return silverWords(silver.purity, silver.finish);
@@ -57,11 +72,21 @@ export function valueWords(field: FieldName, value: unknown, choices: ProductCho
   if (field === 'shippingWeightCentigrams') return weightText(value as number);
   if (field === 'shownFields') {
     const shown = value as { weight: boolean; perPair: boolean; breakdownLineIds: string[] };
-    const parts = [shown.weight && 'weight', shown.perPair && 'price per pair', shown.breakdownLineIds.length && 'charge lines'];
+    const own = choices?.ownLines ?? [];
+    const every = [...own, ...(choices?.silver.flatMap((one) => one.lines) ?? []).filter((line) => !own.some((one) => one.id === line.id))];
+    const lines = names(every, shown.breakdownLineIds, 'charge line');
+    const parts = [shown.weight && 'weight', shown.perPair && 'price per pair', lines.length && `charge lines: ${lines.join(', ')}`];
     return parts.filter(Boolean).join(', ') || 'Nothing extra';
   }
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   return typeof value === 'string' || typeof value === 'number' ? `${value}` : 'Something';
+}
+
+/** Both sides of a clash. The values differ, so where their words do not, the other side says so. */
+export function clashWords(field: FieldName, mine: unknown, theirs: unknown, choices: PageChoices | null): [string, string] {
+  const here = valueWords(field, mine, choices);
+  const there = valueWords(field, theirs, choices);
+  return [here, here === there ? `${there}, not the same as here` : there];
 }
 
 /** A part of the product that is not a field, as it is said, with its own "was" or "were". */

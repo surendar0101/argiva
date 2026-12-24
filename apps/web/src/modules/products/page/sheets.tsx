@@ -11,7 +11,7 @@ import { movedLine } from '../saves/save-status';
 import { useField, useSaves } from '../saves/use-field';
 import { diffWords, type Part } from './diff-words';
 import styles from './page.module.css';
-import { ago, fieldId, LABELS, valueWords } from './words';
+import { ago, clashWords, fieldId, LABELS, valueWords } from './words';
 
 const FIELDS = Object.keys(LABELS) as FieldName[];
 
@@ -95,8 +95,7 @@ function ConflictSheet({ name, choices, onClose }: { name: FieldName; choices: P
   const { copy, note } = useCopy();
   if (!field.conflict) return null;
   const words = wording(field.conflict);
-  const mine = valueWords(name, field.value, choices);
-  const theirs = valueWords(name, field.conflict.theirs, choices);
+  const [mine, theirs] = clashWords(name, field.value, field.conflict.theirs, choices);
   const [here, there] = diffWords(mine, theirs);
   return (
     <ModalSheet title={words.title} onClose={onClose} returnTo={() => document.getElementById(fieldId(name))}>

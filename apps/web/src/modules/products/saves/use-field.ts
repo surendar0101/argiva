@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, createElement, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { countsUnsaved } from '../../../lib/unsaved-changes';
 import type { FieldName, SaveEngine } from './engine';
 
 const Saves = createContext<SaveEngine | null>(null);
@@ -13,6 +14,7 @@ export function SaveProvider({ create, children }: { create: () => SaveEngine; c
   const [engine] = useState(create);
   useEffect(() => {
     const stop = engine.start();
+    const uncount = countsUnsaved(engine.unsavedIds);
     // A tab being closed or put away may get no later chance to keep what was just typed.
     const leaving = () => engine.flush(true);
     const hidden = () => {
@@ -23,6 +25,7 @@ export function SaveProvider({ create, children }: { create: () => SaveEngine; c
     return () => {
       window.removeEventListener('pagehide', leaving);
       document.removeEventListener('visibilitychange', hidden);
+      uncount();
       stop();
     };
   }, [engine]);

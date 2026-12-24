@@ -1,12 +1,12 @@
 /** More details: what a product may hold besides what publishing needs. Closed until asked for. */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ShownFields } from '@argiva/db';
 import type { ProductChoices } from '../../../components/admin/products/choices';
 import { MAX_NAME_LENGTH, MAX_PRODUCT_TEXT_LENGTH } from '../../../lib/pricing-limits';
 import { weightText } from '../../../lib/rupees';
 import type { ProductDesk } from '../desk';
 import type { FieldName } from '../saves/engine';
-import { useField } from '../saves/use-field';
+import { useField, useSaves } from '../saves/use-field';
 import { controlProps, FieldBox, FieldState, ReadOnly, TextField, Tick } from './field';
 import type { PageProduct } from './page-product';
 import styles from './page.module.css';
@@ -63,6 +63,13 @@ function NumberField({ name, kind, choices }: { name: FieldName; kind: NumberKin
     if (kind.parse(text) !== value) setText(kind.format(value));
   }
   const problem = kind.parse(text) === undefined ? kind.problem : undefined;
+  const engine = useSaves();
+  const unreadable = Boolean(problem);
+  // So that the page's status line and the question on leaving count it.
+  useEffect(() => {
+    engine.unreadable(name, unreadable);
+    return () => engine.unreadable(name, false);
+  }, [engine, name, unreadable]);
   return (
     <FieldBox name={name} field={field} choices={choices} problem={problem}>
       <input

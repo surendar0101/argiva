@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { catalogFixtures, db, NOWHERE, ok, priceColumns } from '../../../test/catalog-fixtures';
 import type { Viewer } from '../auth/guard';
 import type { ProductDraft } from './product-draft';
+import type { ChargeOverride } from '@argiva/pricing';
 import { createSaveEngine } from '../../modules/products/saves/engine';
 import { createKeptStore } from '../../modules/products/saves/kept-store';
 import { fieldValues, saveProductField, type FieldAnswer, type FieldName, type FieldSave } from './product-fields';
@@ -471,6 +472,57 @@ describe('the silver field', () => {
       status: 'refused',
       message: (full as { message: string }).message,
     });
+  });
+});
+
+describe('another silver type, saved as a field', () => {
+  const added: ChargeOverride = { kind: 'add', line: { id: 'stone', name: 'Stone setting', basis: 'fixed', value: 5000, customerVisible: true } };
+  const changed: ChargeOverride = { kind: 'change', id: 'design', value: 45_000 };
+  const cases = [
+    ['a charge the product added', [added]],
+    ['its own amount of a charge both types have', [changed]],
+    ['its own amount of a charge the new type lacks', [changed]],
+  ] as const;
+  const pick = (who: 'owner' | 'manager' | 'editor') => f[who];
+  async function made(name: string, own: ChargeOverride[]) {
+    const product = await f.make(f.calculator({ lineOverrides: own }));
+    const other = await otherSilver(
+      name.includes('both types') ? [{ id: 'design', name: 'Design charge', basis: 'fixed', value: 100, customerVisible: true }] : undefined,
+    );
+    return { product, other };
+  }
+  const change = (who: Viewer, id: string, to: string) =>
+    save(who, id, 'silver', { silverCategoryId: f.silverId }, { silverCategoryId: to });
+
+  describe.each(cases)('with %s', (name, own) => {
+    it.each(['owner', 'manager'] as const)('removes it for the %s, records it, and asks the page to load again', async (who) => {
+      const { product, other } = await made(name, [...own]);
+      expect(await change(pick(who), product.id, other)).toMatchObject({ status: 'saved', reload: true });
+      expect(await f.product(product.id)).toMatchObject({ silverCategoryId: other, lineOverrides: [] });
+      const entry = (await f.audit(product.id)).filter((row) => row.action === 'product.saved').at(-1)!;
+      const details = entry.details as { from: string; to: string };
+      expect((JSON.parse(details.from) as { lineOverrides: unknown }).lineOverrides).toEqual(own);
+      expect((JSON.parse(details.to) as { lineOverrides: unknown }).lineOverrides).toEqual([]);
+    });
+
+    it('is refused to an Editor, and nothing changes', async () => {
+      const { product, other } = await made(name, [...own]);
+      expect(await change(f.editor, product.id, other)).toMatchObject({ status: 'refused' });
+      expect(await f.product(product.id)).toMatchObject({ silverCategoryId: f.silverId, lineOverrides: own, version: product.expectedVersion });
+    });
+  });
+
+  it('drops nothing when it is the type the product already has', async () => {
+    const { product } = await made('added', [added]);
+    const answer = await change(f.owner, product.id, f.silverId);
+    expect(answer).toMatchObject({ status: 'saved', version: product.expectedVersion });
+    expect(answer).not.toHaveProperty('reload');
+    expect(await f.product(product.id)).toMatchObject({ lineOverrides: [added] });
+  });
+
+  it('asks for no reload when there were no charges of its own to remove', async () => {
+    const { product, other } = await made('added', []);
+    expect(await change(f.owner, product.id, other)).not.toHaveProperty('reload');
   });
 });
 
