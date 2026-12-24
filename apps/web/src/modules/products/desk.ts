@@ -25,8 +25,7 @@ import {
 import { publishProductAction, unpublishProductAction } from '../../app/admin/(signed-in)/products/publish-actions';
 import { saveStockTableAction } from '../../app/admin/(signed-in)/products/stock-actions';
 import { saveSetupAction, type SetupAnswer, type SetupChange } from '../../app/admin/(signed-in)/products/setup-actions';
-import type { PhotoStepActions } from '../../components/admin/products/photos-step';
-import type { UploadServer } from '../../components/admin/products/photos-flow';
+import type { UploadServer, PhotoStepActions } from '../../components/admin/products/photos-flow';
 import type { FormAction } from '../../components/admin/products/step-form';
 import { refuse, type PricingRefusal } from '../../lib/refusal-messages';
 import type { Viewer } from '../../server/auth/guard';

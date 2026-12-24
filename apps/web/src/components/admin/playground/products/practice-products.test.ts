@@ -22,7 +22,6 @@ import {
   movePiece,
   practiceChoices,
   practiceRequests,
-  practiceSummaries,
   practiceView,
   PRODUCTS_KEY,
   reset,
@@ -43,6 +42,13 @@ import {
   type Outcome,
   type PracticeProducts,
 } from './practice-products';
+import { toQuery } from '../../../../modules/products/list/query';
+import { readView } from '../../../../modules/products/list/read-view';
+import { practiceList } from './practice-list';
+
+/** The practice list's rows, by name, as the list screen asks for them. */
+const listed = (state: PracticeProducts, params: Record<string, string> = {}) =>
+  practiceList(state, toQuery(readView(params, 'name', true)), 'owner').rows;
 
 const PHOTO_ID = '11111111-1111-4111-8111-111111111111';
 const ROLES: AdminRole[] = ['owner', 'manager', 'catalog_editor'];
@@ -149,7 +155,7 @@ describe('samples and storage', () => {
     expect(toeRing(state)).toMatchObject({ method: 'piece_rate', tracking: 'count', state: 'draft' });
     expect(kada(state)).toMatchObject({ method: 'calculator', tracking: 'piece', state: 'draft' });
     expect(kada(state).pieces.map((piece) => piece.state)).toEqual(['available', 'waiting_price']);
-    expect(practiceSummaries(state).map((product) => [product.name, product.lowStock, product.waitingPrice])).toEqual([
+    expect(listed(state).map((product) => [product.name, product.stock.low, product.needsPrice])).toEqual([
       ['Practice kada', true, true],
       ['Practice toe ring', true, false],
     ]);
@@ -691,8 +697,8 @@ describe('sizes, structure, codes and copies', () => {
     ]) {
       expect(outcome).toEqual(refused(MESSAGES.archived));
     }
-    expect(practiceSummaries(state).map((product) => product.name)).not.toContain('Practice toe ring');
-    expect(practiceSummaries(state, { filter: 'archived' })).toMatchObject([{ lowStock: false }]);
+    expect(listed(state).map((product) => product.name)).not.toContain('Practice toe ring');
+    expect(listed(state, { chip: 'archived' })).toMatchObject([{ stock: { low: false } }]);
     expect(archive(state, 'owner', { productId: ring.id })).toEqual(refused(MESSAGES.nothing_changed));
     expect(copyProduct(state, 'catalog_editor', { productId: ring.id }).ok).toBe(true);
     const restored = done(archive(state, 'owner', { productId: ring.id, restore: true }));
@@ -702,16 +708,16 @@ describe('sizes, structure, codes and copies', () => {
   it('warns of low stock by the saved limit, overall and per product', () => {
     const state = sampleProducts();
     const ring = toeRing(state);
-    const low = (from: PracticeProducts) => practiceSummaries(from).find((product) => product.id === ring.id)!;
-    expect(low(state)).toMatchObject({ lowStock: true, stockLimit: 1, lowSizes: [{ label: '14', quantity: 1 }] });
-    expect(low(done(setLowStockLimit(state, 'manager', { limit: 0 }))).lowStock).toBe(false);
+    const low = (from: PracticeProducts) => listed(from).find((product) => product.id === ring.id)!;
+    expect(low(state).stock.low).toBe(true);
+    expect(low(done(setLowStockLimit(state, 'manager', { limit: 0 }))).stock.low).toBe(false);
     const own = done(saveProduct(state, 'owner', { ...ring, id: ring.id, lowStockLimit: 5 }));
-    expect(low(own).lowSizes).toHaveLength(2);
+    expect(low(own).stock.low).toBe(true);
     expect(setLowStockLimit(state, 'owner', { limit: -1 }).ok).toBe(false);
-    expect(practiceSummaries(state, { filter: 'low_stock', search: 'toe' })).toHaveLength(1);
+    expect(listed(state, { chip: 'low_stock', q: 'toe' })).toHaveLength(1);
     // By piece, only once it has had a piece.
     const empty = made('piece', 'piece_rate');
-    expect(practiceSummaries(empty.state).find((product) => product.id === empty.id)!.lowStock).toBe(false);
+    expect(listed(empty.state).find((product) => product.id === empty.id)!.stock.low).toBe(false);
   });
 
   it('saves size lists: used values are retired, not deleted, and cannot be newly ticked', () => {

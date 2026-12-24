@@ -1,14 +1,12 @@
 'use server';
 
-import { can, type AdminAction, type PieceState } from '@argiva/domain';
+import { type AdminAction, type PieceState } from '@argiva/domain';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { CodeState, PricingFormState } from '../../../../components/admin/form-state';
 import { savedAnswer, unreadAnswer } from '../../../../lib/pricing-answer';
-import { DETAILS_FIELDS, refusedAt, type RefusalFields } from '../../../../lib/product-answer';
-import { keptOverrides } from '../../../../lib/product-charges';
+import { refusedAt, type RefusalFields } from '../../../../lib/product-answer';
 import {
-  readDetailsForm,
   readOfferForm,
   readOverridesForm,
   readPieceWeightForm,
@@ -22,7 +20,7 @@ import { openAdminAction } from '../../../../server/admin/open-admin';
 import { addPieces, movePiece, updatePiece } from '../../../../server/admin/pieces';
 import { savePrice } from '../../../../server/admin/prices';
 import { getProduct } from '../../../../server/admin/product-reads';
-import { archiveProduct, copyProduct, createProduct, restoreProduct, suggestProductCode, undoArchive, updateProduct } from '../../../../server/admin/products';
+import { archiveProduct, copyProduct, restoreProduct, suggestProductCode, undoArchive, updateProduct } from '../../../../server/admin/products';
 
 /*
  * Every action asks the guard first, and each service checks the role again. A refusal never redraws
@@ -47,31 +45,6 @@ const text = (data: FormData, name: string): string => {
   return typeof value === 'string' ? value : '';
 };
 const version = (data: FormData): number => Number(text(data, 'expectedVersion') || Number.NaN);
-
-export async function saveDetailsAction(data: FormData): Promise<PricingFormState> {
-  return gated('products.edit', async (viewer): Promise<PricingFormState> => {
-    const read = readDetailsForm(data);
-    if (!read.ok) return unreadAnswer(read);
-    const { id, expectedVersion, ...draft } = read.input;
-    if (id === undefined) {
-      const created = await createProduct(viewer, draft);
-      if (!created.ok) return refusedAt(created, DETAILS_FIELDS);
-      redraw();
-      redirect(`/admin/products/${created.id}#section-photos`);
-      return { status: 'saved', message: 'Saved as a draft.' };
-    }
-    const current = await getProduct(viewer, id);
-    if (!current.ok) return refusedAt(current);
-    const result = await updateProduct(viewer, {
-      ...draft,
-      lineOverrides: keptOverrides(can(viewer.role, 'products.price'), current.product, draft),
-      id,
-      expectedVersion: expectedVersion!,
-    });
-    if (!result.ok) return refusedAt(result, DETAILS_FIELDS);
-    return saved('Details saved.', { id: result.id, version: result.version });
-  });
-}
 
 export async function suggestCodeAction(categoryId: string): Promise<CodeState> {
   return gated('products.edit', async (viewer): Promise<CodeState> => {

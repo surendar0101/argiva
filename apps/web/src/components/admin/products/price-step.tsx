@@ -93,7 +93,7 @@ export function PriceStep({
   actions: PriceActions;
   /** The offers on the product and its sizes and pieces; left out when they could not be read. */
   offers?: ProductOffers | undefined;
-  /** "step 3", as a way back to it. */
+  /** A way back to where sizes and pieces are added. */
   sizesLink: ReactNode;
   /** Where the Owner decides a waiting price; the argument is its words. */
   decideLink: (label: string) => ReactNode;
@@ -240,7 +240,7 @@ export function PriceStep({
       {product.tracking === 'piece' && product.sizes.length ? (
         <>
           <h2>Pieces</h2>
-          {pieces.length ? <ul className={styles.people}>{pieces.map(card)}</ul> : <p>No pieces yet. Add them on step 3.</p>}
+          {pieces.length ? <ul className={styles.people}>{pieces.map(card)}</ul> : <p>No pieces yet. Add them on {sizesLink}.</p>}
         </>
       ) : null}
       {calculator && !mayCharge && silver ? (

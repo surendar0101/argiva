@@ -140,6 +140,17 @@ describe('adding pieces', () => {
     expect(screen.getByText('Added 2 pieces.')).toBeInTheDocument();
     expect(box('Weights in grams').value).toBe('');
   });
+
+  it('says which weight cannot be read, and takes a number of pieces only for a typed price', async () => {
+    const run = page();
+    await run.settle();
+    type('Weights in grams', '24,6');
+    expect(screen.getByTestId('weight-preview')).toHaveTextContent(/"24,6" is not a weight.*with a dot/);
+    expect(screen.queryByLabelText('Or how many, without weights')).not.toBeInTheDocument();
+    cleanup();
+    await page({ over: { method: 'piece_rate', silverCategoryId: null } }).settle();
+    expect(screen.getByLabelText('Or how many, without weights')).toBeInTheDocument();
+  });
 });
 
 describe('a page that is out of date', () => {

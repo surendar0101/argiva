@@ -5,6 +5,7 @@
 import { MAX_PHOTO_BYTES, PHOTO_TYPES } from '../../../lib/photo-files';
 import { MESSAGES } from '../../../lib/refusal-messages';
 import type { PricingFormState } from '../form-state';
+import type { FormAction } from './step-form';
 
 export interface UploadTarget {
   productId: string;
@@ -129,4 +130,12 @@ export async function uploadPhoto(
   } catch (error) {
     return unreachable(error);
   }
+}
+
+export interface PhotoStepActions {
+  /** Sends one file; null when it was saved, or why it was not. */
+  upload: (file: File, target: UploadTarget, onStage: (stage: UploadStage) => void) => Promise<UploadProblem | null>;
+  reorder: FormAction;
+  remove: FormAction;
+  saveAlt: FormAction;
 }

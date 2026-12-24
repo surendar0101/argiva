@@ -99,7 +99,7 @@ export function PricesPractice({
         </>
       )}
       <p className={styles.hint}>
-        Offers are tried on a product’s Price step: choose Products, open a product and go to step 4.
+        Offers are tried on a practice product: choose Products, open one, then More details, then Offers and charges.
       </p>
     </>
   );

@@ -23,7 +23,9 @@ import { LowStockForm } from '../../products/list-forms';
 import { ListsPanel } from '../../products/lists-panel';
 import { useHydrated } from '../../use-hydrated';
 import own from '../playground.module.css';
+import { Gone } from './gone';
 import { PhotoUrls } from './photo-urls';
+import { PracticePrice } from './practice-price';
 import { practiceAnswers } from './practice-answers';
 import { practiceDesk, practiceQuickAddDesk } from './practice-desk';
 import { practiceFind, practiceList } from './practice-list';
@@ -98,12 +100,10 @@ function Board({ userId, role, start }: { userId: string; role: AdminRole; start
   const answers = practiceAnswers({
     tryAs,
     apply,
-    openProduct: (id) => nav.go(`/admin/products/${id}`),
     added: setAdded,
-    urls,
   });
   const waiting = practiceRequests(state);
-  const onProduct = route.at === 'product';
+  const onProduct = route.at === 'product' || route.at === 'price';
 
   const tab = (to: string, label: string, at: readonly string[]) => (
     <ProductLink className={own.tab} href={to} aria-current={at.includes(route.at) ? 'page' : undefined}>
@@ -121,7 +121,7 @@ function Board({ userId, role, start }: { userId: string; role: AdminRole; start
               at sign-out, and nothing is sent to the shop. Photos you add here are shown from your device, are never uploaded and are gone
               when you leave the page.
             </p>
-            <p>To practise on one of your real products, open its Price step and press Try in Practice.</p>
+            <p>To practise on one of your real products, open it, then More details, then Offers and charges, and press Try in Practice.</p>
           </>
         )}
         {warning ? (
@@ -146,7 +146,7 @@ function Board({ userId, role, start }: { userId: string; role: AdminRole; start
           {resets ? 'Practice products are back to the samples.' : ''}
         </p>
         <nav aria-label="Practice products" className={styles.actions}>
-          {tab('/admin/products', 'Products', ['list', 'add', 'product'])}
+          {tab('/admin/products', 'Products', ['list', 'add', 'product', 'price'])}
           {tab('/admin/prices', 'Prices', ['prices'])}
           {tab('/admin/lists', 'Size lists and tags', ['lists'])}
           {tab('/admin/categories', 'Silver and settings', ['values'])}
@@ -160,6 +160,9 @@ function Board({ userId, role, start }: { userId: string; role: AdminRole; start
           ) : null}
           {route.at === 'product' ? (
             <OneProduct state={state} userId={userId} role={tryAs} route={route} apply={apply} read={read} urls={urls} nav={nav} />
+          ) : null}
+          {route.at === 'price' ? (
+            <PracticePrice state={state} productId={route.id} host={{ userId, role: tryAs, apply, read }} urls={urls} />
           ) : null}
           {route.at === 'prices' ? (
             <>
@@ -291,16 +294,7 @@ function OneProduct({ state, userId, role, route, apply, read, urls, nav }: Scre
   const page = useMemo(() => practicePage(state, route.id, role, urls), [state, route.id, role, urls]);
   const choices = useMemo(() => practiceChoices(state), [state]);
 
-  if (!page) {
-    return (
-      <>
-        <p>This practice product is not here any more.</p>
-        <p>
-          <ProductLink href="/admin/products">Back to products</ProductLink>
-        </p>
-      </>
-    );
-  }
+  if (!page) return <Gone />;
   return (
     <ProductPage
       desk={desk}

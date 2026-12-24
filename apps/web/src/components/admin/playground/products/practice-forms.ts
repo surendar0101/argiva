@@ -189,8 +189,8 @@ type Forms = Pick<
   'saveWeight' | 'addPieces' | 'movePiece' | 'savePrice' | 'saveOffer' | 'publish' | 'unpublish' | 'archive' | 'restore' | 'undoArchive' | 'copy'
 >;
 
-export function practiceForms(host: PracticeHost, { urls, openProduct }: FormOptions): Forms {
-  const answers = practiceAnswers({ tryAs: host.role, apply: host.apply, urls, openProduct: () => {}, added: () => {} });
+export function practiceForms(host: PracticeHost, { openProduct }: FormOptions): Forms {
+  const answers = practiceAnswers({ tryAs: host.role, apply: host.apply, added: () => {} });
 
   /** `outOfDate` is asked only of a role that may do it, so that others are told that first. */
   const checked = (
@@ -253,4 +253,12 @@ export function practiceForms(host: PracticeHost, { urls, openProduct }: FormOpt
     undoArchive: undoing(host),
     copy: copying(host, openProduct),
   };
+}
+
+/** The charges forms of the offers and charges page: for the product, and for one piece of its own. */
+export function practiceCharges(host: PracticeHost): { saveCharges: FormAction; savePieceCharges: FormAction } {
+  const answers = practiceAnswers({ tryAs: host.role, apply: host.apply, added: () => {} });
+  const action = (work: (data: FormData) => Promise<PricingFormState>) =>
+    formAction(host, async (data) => inPractice(asServer(await work(data))));
+  return { saveCharges: action(answers.saveCharges), savePieceCharges: action(answers.savePieceCharges) };
 }

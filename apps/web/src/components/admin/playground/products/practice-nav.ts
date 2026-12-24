@@ -14,16 +14,19 @@ export const addressOfHash = (hash: string): string | null => (hash.startsWith('
 export type Route =
   | { at: 'list' | 'add'; params: Record<string, string[]> }
   | { at: 'product'; id: string; piece: string | undefined }
+  /** The offers and charges of a product. */
+  | { at: 'price'; id: string }
   | { at: 'prices' | 'lists' | 'values' | 'approvals' };
 
 export function routeOf(address: string): Route {
   const url = new URL(address, 'http://practice.invalid'); // allow-hardcoded: only to read the address's parts
-  const [, , section, id] = url.pathname.split('/');
+  const [, , section, id, part] = url.pathname.split('/');
   const params: Record<string, string[]> = {};
   for (const key of new Set(url.searchParams.keys())) params[key] = url.searchParams.getAll(key);
   if (section === 'products') {
     if (!id) return { at: 'list', params };
     if (id === 'new') return { at: 'add', params };
+    if (part === 'price') return { at: 'price', id: decodeURIComponent(id) };
     return { at: 'product', id: decodeURIComponent(id), piece: params.piece?.[0] };
   }
   if (section === 'prices' || section === 'lists' || section === 'approvals') return { at: section };

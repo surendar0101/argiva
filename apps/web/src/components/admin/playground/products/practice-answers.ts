@@ -5,33 +5,26 @@
 import { can, type PieceState } from '@argiva/domain';
 import { decidedTogetherAnswer, publishedAnswer, savedAnswer, unreadAnswer } from '../../../../lib/pricing-answer';
 import { readCategoryForm, readSettingsForm, readWhatsappForm, type Read } from '../../../../lib/pricing-form';
-import { keptOverrides } from '../../../../lib/product-charges';
 import {
-  readDetailsForm,
   readLimitForm,
   readOfferForm,
   readOverridesForm,
   readPieceWeightForm,
   readPiecesForm,
   readPriceForm,
-  readQuantityForm,
   readSizeListForm,
-  readSizesForm,
   readTagForm,
 } from '../../../../lib/product-form';
 import { PIECE_STATE_LABELS } from '../../../../lib/product-labels';
 import { MESSAGES } from '../../../../lib/refusal-messages';
-import { quickRefusal, type UploadProblem, type UploadStage, type UploadTarget } from '../../products/photos-flow';
-import type { BatchDecisionState, CodeState, DecisionState, PricingFormState, PublishState } from '../../form-state';
+import { saveList, saveProduct } from './catalog-actions';
+import type { BatchDecisionState, DecisionState, PricingFormState, PublishState } from '../../form-state';
 import type { PublishRowInput } from '../../prices/types';
-import { archive, copyProduct, saveList, saveProduct, suggestCode } from './catalog-actions';
-import { addPhoto, removePhoto, reorderPhotos, replacePhoto, setPhotoAlt } from './photo-actions';
-import type { PhotoUrls } from './photo-urls';
-import { setPublished } from './publish-actions';
+import { removePhoto, reorderPhotos, setPhotoAlt } from './photo-actions';
 import { saveOffer } from './offer-actions';
 import { decideRequest, decideRequests, publishPrices, savePrice, saveSettings, saveSilver } from './price-actions';
 import { saveWhatsapp } from './whatsapp-action';
-import { addPieces, movePiece, saveSizes, setLowStockLimit, setQuantity, updatePiece } from './stock-actions';
+import { addPieces, movePiece, setLowStockLimit, updatePiece } from './stock-actions';
 import type { Outcome, PracticeProducts, TryAs } from './types';
 import type { Apply } from './use-practice';
 
@@ -64,15 +57,11 @@ const later =
 export interface PracticeWork {
   tryAs: TryAs;
   apply: Apply;
-  /** A new product, or a copy, was made: show it. */
-  openProduct: (id: string, step: 'details' | 'sizes') => void;
   /** A silver category was added. */
   added: (message: string) => void;
-  /** Where this page's practice photos are shown from. */
-  urls: PhotoUrls;
 }
 
-export function practiceAnswers({ tryAs, apply, openProduct, added, urls }: PracticeWork) {
+export function practiceAnswers({ tryAs, apply, added }: PracticeWork) {
   /** Runs one action and says how it went. */
   const run = (action: (state: PracticeProducts) => Outcome, message: string | ((done: Done) => string)): PricingFormState => {
     const outcome = apply(action);
@@ -83,40 +72,8 @@ export function practiceAnswers({ tryAs, apply, openProduct, added, urls }: Prac
   const read = <T,>(result: Read<T>, then: (input: T) => PricingFormState): PricingFormState =>
     result.ok ? then(result.input) : unreadAnswer(result);
 
-  const lifecycle = (restore: boolean) =>
-    later((data: FormData) =>
-      run(
-        (state) => archive(state, tryAs, { productId: text(data, 'id'), restore }),
-        restore ? 'Restored as a draft.' : 'Archived. It can be restored at any time.',
-      ),
-    );
-
-  const publishing = (publish: boolean) =>
-    later((data: FormData) =>
-      run(
-        (state) => setPublished(state, tryAs, { productId: text(data, 'id'), publish }),
-        publish
-          ? 'Published. In practice nothing changes in the shop: practice products are never shown to shoppers.'
-          : 'Unpublished. It is a draft again.',
-      ),
-    );
-
-  /** Practice photos: chosen on this device, shown from it, never sent anywhere. */
+  /** Changes to practice photos, which stay on this device. Choosing one is in practice-photos.ts. */
   const photos = {
-    upload: (file: File, target: UploadTarget, onStage: (stage: UploadStage) => void): Promise<UploadProblem | null> => {
-      const refusal = quickRefusal(file);
-      if (refusal) return Promise.resolve({ message: refusal });
-      onStage('preparing');
-      const outcome = apply((state) =>
-        target.replacesPhotoId === null
-          ? addPhoto(state, tryAs, { productId: target.productId, pieceId: target.pieceId })
-          : replacePhoto(state, tryAs, { photoId: target.replacesPhotoId }),
-      );
-      if (!outcome.ok) return Promise.resolve({ message: outcome.message });
-      urls.hold(outcome.id!, file);
-      return Promise.resolve(null);
-    },
-
     reorder: later((data: FormData) =>
       run(
         (state) =>
@@ -138,32 +95,6 @@ export function practiceAnswers({ tryAs, apply, openProduct, added, urls }: Prac
 
   return {
     photos,
-    publishProduct: publishing(true),
-    unpublishProduct: publishing(false),
-    saveDetails: later((data: FormData) => 
-      read(readDetailsForm(data), ({ id, ...draft }) => {
-        let made: string | undefined;
-        const answer = run((state) => {
-          const current = state.products.find((one) => one.id === id);
-          const outcome = saveProduct(state, tryAs, {
-            ...draft,
-            ...(current ? { lineOverrides: keptOverrides(can(tryAs, 'products.price'), current, draft) } : {}),
-            id,
-          });
-          if (outcome.ok && id === undefined) made = outcome.id;
-          return outcome;
-        }, id === undefined ? 'Saved as a draft.' : 'Details saved.');
-        if (made) openProduct(made, 'sizes');
-        return answer;
-      })),
-
-    suggestCode: (state: PracticeProducts) =>
-      later((categoryId: string): CodeState => {
-        if (!categoryId) return { status: 'error', message: 'Choose a shop category first.' };
-        const code = suggestCode(state, categoryId);
-        return code ? { status: 'code', code } : { status: 'error', message: MESSAGES.invalid_category };
-      }),
-
     saveCharges: later((data: FormData) => {
       if (!can(tryAs, 'products.price')) return refused(MESSAGES.forbidden);
       return read(readOverridesForm(data), (lineOverrides) =>
@@ -175,12 +106,6 @@ export function practiceAnswers({ tryAs, apply, openProduct, added, urls }: Prac
         }, 'Charges saved. Saved prices do not change by themselves.'),
       );
     }),
-
-    saveSizes: later((data: FormData) => 
-      read(readSizesForm(data), (input) => run((state) => saveSizes(state, tryAs, input), 'Sizes saved.'))),
-
-    setQuantity: later((data: FormData) => 
-      read(readQuantityForm(data), (input) => run((state) => setQuantity(state, tryAs, input), 'Quantity saved.'))),
 
     addPieces: later((data: FormData) => 
       read(readPiecesForm(data), (input) =>
@@ -234,20 +159,6 @@ export function practiceAnswers({ tryAs, apply, openProduct, added, urls }: Prac
       const outcome = apply((state) => decideRequests(state, tryAs, { requestIds, decision }));
       return outcome.ok ? decidedTogetherAnswer(decision, outcome.batch!) : { status: 'error', message: outcome.message };
     }),
-
-    copyProduct: later((data: FormData) => {
-      let made: string | undefined;
-      const answer = run((state) => {
-        const outcome = copyProduct(state, tryAs, { productId: text(data, 'id') });
-        if (outcome.ok) made = outcome.id;
-        return outcome;
-      }, 'Copied.');
-      if (made) openProduct(made, 'details');
-      return answer;
-    }),
-
-    archiveProduct: lifecycle(false),
-    restoreProduct: lifecycle(true),
 
     saveSizeList: later((data: FormData) => 
       read(readSizeListForm(data), (list) =>

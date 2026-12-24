@@ -406,3 +406,73 @@ describe('photos on the product page', () => {
     expect(title()).toHaveFocus();
   });
 });
+
+describe('photos: sending, moving and replacing', () => {
+  it('shows each photo at its stored size, takes several from the picker and no focus on appearing', () => {
+    setup({ over: { photos: two } });
+    expect(section().getByRole('img', { name: 'Front' })).toHaveAttribute('width', '400');
+    expect(section().getByRole('img', { name: 'Front' })).toHaveAttribute('height', '400');
+    expect(section().getByLabelText('Choose')).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp');
+    expect(section().getByLabelText('Choose')).toHaveAttribute('multiple');
+    expect(document.body).toHaveFocus();
+  });
+
+  it('sends one photo at a time, and keeps typed words when the next one fails', async () => {
+    const page = setup({ over: { photos: two } });
+    await settle(page);
+    options(2);
+    fireEvent.change(section().getByLabelText('Description of photo 2'), { target: { value: 'Typed' } });
+    let finish!: () => void;
+    page.photos.finish.mockImplementationOnce(() => new Promise((done) => (finish = () => done({ status: 'saved', message: 'ok' }))));
+    pick('Choose', jpeg('one.jpg'), jpeg('two.jpg'));
+    await settle(page);
+    expect(page.photos.request).toHaveBeenCalledTimes(1);
+    page.photos.request.mockResolvedValueOnce({ status: 'error', message: 'No room.' });
+    act(() => finish());
+    await settle(page);
+    expect(page.photos.request).toHaveBeenCalledTimes(2);
+    expect(section().getByText('No room.')).toBeInTheDocument();
+    expect(section().getByLabelText('Description of photo 2')).toHaveValue('Typed');
+  });
+
+  it('keeps the move buttons in place but off at the ends, and keeps the focus on the one used', async () => {
+    const page = setup({ over: { photos: two } });
+    await settle(page);
+    options(2);
+    const later = screen.getByRole('button', { name: 'Move photo 2 later' });
+    expect(later).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(later);
+    await settle(page);
+    expect(page.photos.reorder).not.toHaveBeenCalled();
+    const earlier = screen.getByRole('button', { name: 'Move photo 2 earlier' });
+    earlier.focus();
+    fireEvent.click(earlier);
+    await settle(page);
+    expect(document.activeElement).toBe(earlier);
+  });
+
+  it('replaces one photo', async () => {
+    const page = setup({ over: { photos: two } });
+    await settle(page);
+    options(2);
+    pick('Replace photo 2', jpeg('new.jpg'));
+    await settle(page);
+    expect(page.photos.request).toHaveBeenCalledWith(expect.objectContaining({ replacesPhotoId: 'p2' }));
+    expect(page.photos.finish).toHaveBeenCalled();
+    expect(openPageUnsaved().length).toBe(0);
+  });
+
+  it('tries the same upload again when the server was busy, without sending the file twice', async () => {
+    const page = setup({ over: { photos: [] } });
+    page.photos.finish.mockResolvedValue({ status: 'error', message: 'Busy.', retry: true });
+    pick('Choose', jpeg());
+    await settle(page);
+    // The upload asks once more by itself before it says so.
+    expect(section().getByText('Busy.')).toBeInTheDocument();
+    page.photos.finish.mockResolvedValue({ status: 'saved', message: 'Photo saved.' });
+    press('Try again with ring.jpg');
+    await settle(page);
+    expect(page.photos.request).toHaveBeenCalledTimes(1);
+    expect(openPageUnsaved().length).toBe(0);
+  });
+});

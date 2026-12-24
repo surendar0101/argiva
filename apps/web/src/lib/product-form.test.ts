@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  readDetailsForm,
   readLimitForm,
   readOverridesForm,
   readOfferForm,
   readPieceWeightForm,
   readPiecesForm,
   readPriceForm,
-  readQuantityForm,
   readSizeListForm,
-  readSizesForm,
   readTagForm,
 } from './product-form';
 
@@ -23,103 +20,24 @@ const input = <T>(read: { ok: true; input: T } | { ok: false; message: string })
   return read.input;
 };
 
-const details = {
-  name: ' Toe ring ',
-  code: 'tr-1',
-  categoryId: 'c1',
-  tracking: 'count',
-  method: 'piece_rate',
-  purity: '92.5',
-  finish: 'plain',
-  sizeListId: '',
-  shippingWeight: '12.5',
-  lowStockLimit: '',
-};
+describe('prices', () => {
+  const price = { targetType: 'size', targetId: 's1', expectedVersion: '4' };
 
-describe('product details', () => {
-  it('reads grams as hundredths, empty boxes as nothing and ticks as lists', () => {
-    expect(
-      input(readDetailsForm(form({ ...details, 'occasion-o1': 'yes', 'style-s1': 'yes', soldAsPair: 'yes', showWeight: 'yes', 'shown-design': 'yes' }))),
-    ).toMatchObject({
-      name: 'Toe ring',
-      code: 'tr-1',
-      categoryId: 'c1',
-      tracking: 'count',
-      method: 'piece_rate',
-      purity: '92.5',
-      purityVerified: false,
-      finish: 'plain',
-      silverCategoryId: null,
-      sizeListId: null,
-      shippingWeightCentigrams: 1250,
-      lowStockLimit: null,
-      soldAsPair: true,
-      occasionIds: ['o1'],
-      styleIds: ['s1'],
-      shownFields: { weight: true, perPair: false, breakdownLineIds: ['design'] },
+  it('turns rupees into exact paise, and leaves an empty box out to take the suggestion', () => {
+    expect(input(readPriceForm(form({ ...price, price: '1,200.50' })))).toEqual({
+      target: { type: 'size', id: 's1' },
+      expectedVersion: 4,
+      typedPricePaise: 120050,
     });
+    expect(input(readPriceForm(form({ ...price, price: ' ' })))).toEqual({ target: { type: 'size', id: 's1' }, expectedVersion: 4 });
   });
 
-  it('sends no purity or finish for a calculator product', () => {
-    const read = input(readDetailsForm(form({ ...details, method: 'calculator', silverCategoryId: 's1' })));
-    expect(read).toMatchObject({ silverCategoryId: 's1', purity: null, finish: null, purityVerified: null });
-  });
-
-  it.each([
-    [{ name: '' }, 'name'],
-    [{ code: ' ' }, 'code'],
-    [{ categoryId: '' }, 'categoryId'],
-    [{ tracking: '' }, 'tracking'],
-    [{ method: '' }, 'method'],
-    [{ method: 'calculator' }, 'silverCategoryId'],
-    [{ purity: '' }, 'purity'],
-    [{ finish: '' }, 'finish'],
-    [{ shippingWeight: '12,5' }, 'shippingWeight'],
-    [{ lowStockLimit: '1.5' }, 'lowStockLimit'],
-  ])('says which box is wrong for %j', (over, field) => {
-    expect(readDetailsForm(form({ ...details, ...over }))).toMatchObject({ ok: false, field });
-  });
-
-  it('carries the id and version of a product being changed', () => {
-    expect(input(readDetailsForm(form({ ...details, id: 'p1', expectedVersion: '3' })))).toMatchObject({ id: 'p1', expectedVersion: 3 });
+  it.each(['', '0', '1.005', '99999999999'])('refuses %j when a price is needed', (typed) => {
+    expect(readPriceForm(form({ ...price, price: typed, priceRequired: 'yes' }))).toMatchObject({ ok: false, field: 'price' });
   });
 });
 
-const sizes = { productId: 'p1', expectedVersion: '2' };
-
-describe('sizes', () => {
-  it('sends weights only where the product takes them', () => {
-    const typed = { ...sizes, 'size-a': 'yes', 'size-b': 'yes', 'weight-a': '24.1', 'weight-b': '' };
-    expect(input(readSizesForm(form({ ...typed, takesWeights: 'yes' })))).toEqual({
-      productId: 'p1',
-      expectedVersion: 2,
-      sizes: [{ sizeValueId: 'a', weightCentigrams: 2410 }, { sizeValueId: 'b' }],
-    });
-    // A piece-rate or by-piece product must not send a weight, even if one arrives.
-    expect(input(readSizesForm(form(typed))).sizes).toEqual([{ sizeValueId: 'a' }, { sizeValueId: 'b' }]);
-  });
-
-  it('reads the one size, and ignores a weight of an unticked size', () => {
-    expect(input(readSizesForm(form({ ...sizes, 'size-one': 'yes', 'weight-z': '2', takesWeights: 'yes' }))).sizes).toEqual([
-      { sizeValueId: null },
-    ]);
-  });
-
-  it('names the size whose weight cannot be read', () => {
-    expect(
-      readSizesForm(form({ ...sizes, 'size-a': 'yes', 'weight-a': '2,4', 'label-a': 'Size 12', takesWeights: 'yes' })),
-    ).toMatchObject({ ok: false, field: 'weight-a', message: expect.stringMatching(/^Size 12: /) as string });
-  });
-});
-
-describe('quantities, pieces and piece weights', () => {
-  it('reads a whole quantity only', () => {
-    expect(input(readQuantityForm(form({ sizeId: 's', expectedVersion: '1', quantity: '0' })))).toMatchObject({ quantity: 0 });
-    for (const quantity of ['', '-1', '1.5', 'two']) {
-      expect(readQuantityForm(form({ sizeId: 's', expectedVersion: '1', quantity }))).toMatchObject({ ok: false, field: 'quantity' });
-    }
-  });
-
+describe('pieces and piece weights', () => {
   const pieces = { productId: 'p1', expectedVersion: '2', sizeId: 's1' };
 
   it('sends the weights as typed, or the count, never both', () => {
@@ -143,23 +61,6 @@ describe('quantities, pieces and piece weights', () => {
     expect(input(readPieceWeightForm(form({ pieceId: 'x', expectedVersion: '1', weight: '' })))).toMatchObject({ weightCentigrams: null });
     expect(input(readPieceWeightForm(form({ pieceId: 'x', expectedVersion: '1', weight: '3.05' })))).toMatchObject({ weightCentigrams: 305 });
     expect(readPieceWeightForm(form({ pieceId: 'x', expectedVersion: '1', weight: '0' }))).toMatchObject({ ok: false, field: 'weight' });
-  });
-});
-
-describe('prices', () => {
-  const price = { targetType: 'size', targetId: 's1', expectedVersion: '4' };
-
-  it('turns rupees into exact paise, and leaves an empty box out to take the suggestion', () => {
-    expect(input(readPriceForm(form({ ...price, price: '1,200.50' })))).toEqual({
-      target: { type: 'size', id: 's1' },
-      expectedVersion: 4,
-      typedPricePaise: 120050,
-    });
-    expect(input(readPriceForm(form({ ...price, price: ' ' })))).toEqual({ target: { type: 'size', id: 's1' }, expectedVersion: 4 });
-  });
-
-  it.each(['', '0', '1.005', '99999999999'])('refuses %j when a price is needed', (typed) => {
-    expect(readPriceForm(form({ ...price, price: typed, priceRequired: 'yes' }))).toMatchObject({ ok: false, field: 'price' });
   });
 });
 

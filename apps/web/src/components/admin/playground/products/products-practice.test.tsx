@@ -65,7 +65,7 @@ describe('what practice says', () => {
   it('says how to copy a real product', () => {
     open();
     expect(
-      screen.getByText('To practise on one of your real products, open its Price step and press Try in Practice.'),
+      screen.getByText('To practise on one of your real products, open it, then More details, then Offers and charges, and press Try in Practice.'),
     ).toBeInTheDocument();
   });
 
@@ -281,7 +281,7 @@ describe('the real product screens on practice data', () => {
     await follow('Practice kada');
     expect(await screen.findByRole('heading', { level: 1, name: 'Practice kada' })).toBeInTheDocument();
     noRealLink();
-    expect(screen.queryByRole('link', { name: 'Offers and charges' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Offers and charges' })).toHaveAttribute('href', expect.stringMatching(/#\/products\/[^/]+\/price$/));
     await follow('Back to products');
     expect(await screen.findByRole('searchbox')).toBeInTheDocument();
   });
@@ -476,5 +476,71 @@ describe('practising prices', () => {
     await press('Reset practice products');
     expect(window.localStorage.getItem(PRODUCTS_KEY)).toBeNull();
     // The check that nothing was sent is in afterEach.
+  });
+});
+
+describe('offers and charges of a practice product', () => {
+  const offers = async (name: string) => {
+    await openProduct(name);
+    await userEvent.click(screen.getByText('More details'));
+    await follow('Offers and charges');
+  };
+
+  it('has its own practice address and leads back to the product', async () => {
+    open();
+    await offers('Practice toe ring');
+    expect(window.location.hash).toBe(`#/products/${product('Practice toe ring').id}/price`);
+    expect(screen.getByRole('heading', { name: 'Offer for the whole product' })).toBeInTheDocument();
+    await follow('Back to the product');
+    expect(window.location.hash).toBe(`#/products/${product('Practice toe ring').id}`);
+    expect(screen.getByText('More details')).toBeInTheDocument();
+  });
+
+  it('saves and removes an offer, and marks it in the list', async () => {
+    open();
+    await offers('Practice toe ring');
+    await userEvent.type(screen.getByLabelText('Percentage off every size and piece of Practice toe ring'), '10');
+    await press('Save offer for Practice toe ring');
+    await said('Practice: Saved. The change applies now.');
+    expect(stored().offers).toHaveLength(1);
+    await follow('Products');
+    expect(screen.getByRole('link', { name: 'Practice toe ring' }).closest('li, tr')).toHaveTextContent('10% off');
+    await offers('Practice toe ring');
+    await press(/^Remove the offer/);
+    await said(/^Practice: /);
+    expect(screen.queryByText(/^Practice: Practice:/)).not.toBeInTheDocument();
+  });
+
+  it('sends a Manager’s offer to the Owner, who approves it in practice', async () => {
+    open();
+    await tryAs('Manager');
+    await offers('Practice toe ring');
+    await userEvent.type(screen.getByLabelText('Percentage off every size and piece of Practice toe ring'), '10');
+    await press('Send offer for Practice toe ring for approval');
+    await said(/^Practice: Sent for approval\./);
+    expect(stored().offers).toHaveLength(0);
+    await tryAs('Owner');
+    await follow(/^Approvals/);
+    await press(/^Approve the change/);
+    await said('Approved. The change applies now.');
+    expect(stored().offers).toHaveLength(1);
+  });
+
+  it('changes charges for the product and for one piece', async () => {
+    open();
+    await offers('Practice kada');
+    const charge = async (button: string) => {
+      const form = within(screen.getByRole('button', { name: button }).closest('form')!);
+      await userEvent.selectOptions(form.getAllByRole('combobox')[0]!, 'remove');
+      await press(button);
+    };
+    // The second charge for the product, the first for the piece: a charge a piece changes cannot go.
+    await userEvent.selectOptions(within(screen.getByRole('button', { name: 'Save charges' }).closest('form')!).getAllByRole('combobox')[1]!, 'remove');
+    await press('Save charges');
+    await said(/^Practice: /);
+    expect(product('Practice kada').lineOverrides).toEqual([{ kind: 'remove', id: 'making' }]);
+    await charge('Save charges for PK-1-2');
+    await said('Practice: Charges saved for this piece.');
+    expect(product('Practice kada').pieces[1]!.lineOverrides).toEqual([{ kind: 'remove', id: 'design' }]);
   });
 });

@@ -17,7 +17,7 @@ import type { PracticeProducts } from './types';
 const ADDRESS = 'practice-upload:';
 
 export function practicePhotos(host: PracticeHost, urls: PhotoUrls): ProductDesk['photos'] {
-  const answers = practiceAnswers({ tryAs: host.role, apply: host.apply, urls, openProduct: () => {}, added: () => {} }).photos;
+  const answers = practiceAnswers({ tryAs: host.role, apply: host.apply, added: () => {} }).photos;
   const { uploads } = memoryOf(host);
   const place = (state: PracticeProducts, { productId, pieceId, replacesPhotoId }: Omit<UploadRequest, 'contentType' | 'bytes'>) =>
     replacesPhotoId === null

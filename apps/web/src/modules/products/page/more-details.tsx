@@ -1,5 +1,5 @@
 /** More details: what a product may hold besides what publishing needs. Closed until asked for. */
-import { ProductLink, useProductNav } from '../nav';
+import { ProductLink } from '../nav';
 import { LinkPending } from '../../../components/admin/frame/waiting';
 import { useEffect, useState } from 'react';
 import type { ShownFields } from '@argiva/db';
@@ -176,7 +176,6 @@ export function MoreDetails({
   choices: ProductChoices | null;
   lock: string | null;
 }) {
-  const practice = useProductNav() !== null;
   const id = sectionId('details');
   return (
     <section className={styles.section} id={id} aria-labelledby={`${id}-title`}>
@@ -225,7 +224,7 @@ export function MoreDetails({
             <Shown product={product} choices={choices} />
           </>
         )}
-        {product.prices && !practice ? (
+        {product.prices ? (
           <p className={styles.stepLink}>
             <ProductLink href={`/admin/products/${product.id}/price`} className={styles.button}>
               Offers and charges

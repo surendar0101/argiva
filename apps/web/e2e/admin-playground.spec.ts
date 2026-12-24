@@ -263,3 +263,39 @@ test('practice is cleared when a session ended by itself and the sign-in page is
   await expect(heading(page, 'Sign in')).toBeVisible();
   await expect.poll(() => keptPractice(page)).toEqual([false, false]);
 });
+
+test('an offer is made in Practice, and the list and the preview show it', async ({ page, db }) => {
+  const owner = await addOwnPerson(db, 'owner');
+  await signIn(page, owner);
+  await page.goto('/admin/playground?tab=products', { waitUntil: 'networkidle' });
+  const requests: Request[] = [];
+  page.context().on('request', (request) => requests.push(request));
+
+  await page.getByRole('link', { name: 'Practice toe ring' }).click();
+  await page.getByText('More details', { exact: true }).click();
+  await page.getByRole('link', { name: 'Offers and charges' }).click();
+  await expect(page.getByRole('heading', { name: 'Offer for the whole product' })).toBeVisible();
+  await page.getByText('Add an offer for Practice toe ring').click();
+  await page.getByLabel('Percentage off every size and piece of Practice toe ring').fill('10');
+  await page.getByRole('button', { name: 'Save offer for Practice toe ring' }).click();
+  await expect(page.getByText('Practice: Saved. The change applies now.').first()).toBeVisible();
+  await accessible(page);
+  if (process.env.SHOTS_DIR) {
+    const width = test.info().project.name === 'phone' ? 390 : 1440;
+    await page.setViewportSize({ width, height: 900 });
+    await page.screenshot({ path: `${process.env.SHOTS_DIR}/practice-offers-${width}.png`, fullPage: true });
+  }
+
+  await page.getByRole('link', { name: 'Back to the product' }).click();
+  const opening = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
+  const preview = await opening;
+  // The shop's own price parts: the normal price struck through.
+  await expect(preview.frameLocator('iframe').locator('s').first()).toContainText('Was ');
+  await preview.close();
+  await page.getByRole('navigation', { name: 'Practice products' }).getByRole('link', { name: 'Products' }).click();
+  await expect(page.getByText(/10% off/).filter({ visible: true }).first()).toBeVisible();
+
+  const changing = requests.filter((request) => !['GET', 'HEAD'].includes(request.method()));
+  expect(changing.map((request) => `${request.method()} ${request.url()}`)).toEqual([]);
+});

@@ -9,7 +9,6 @@ import {
   restoreProductAction,
   undoArchiveAction,
   saveChargesAction,
-  saveDetailsAction,
   saveOfferAction,
   savePieceChargesAction,
   savePieceWeightAction,
@@ -70,8 +69,6 @@ const form = (fields: Record<string, string>) => {
   return data;
 };
 const target = { id: 'p1', expectedVersion: '2' };
-const details = (over: Record<string, string> = {}) =>
-  form({ name: 'Toe ring', code: 'TR-1', categoryId: 'c1', tracking: 'count', method: 'piece_rate', purity: '92.5', finish: 'plain', ...over });
 const product = {
   id: 'p1',
   version: 2,
@@ -82,7 +79,6 @@ const product = {
 };
 
 const cases = [
-  ['saveDetailsAction', () => saveDetailsAction(details()), 'products.edit'],
   ['suggestCodeAction', () => suggestCodeAction('c1'), 'products.edit'],
   ['addPiecesAction', () => addPiecesAction(form({ productId: 'p1', expectedVersion: '1', sizeId: 's', weights: '2' })), 'stock.edit'],
   ['movePieceAction', () => movePieceAction(form({ pieceId: 'x', expectedVersion: '1', to: 'sold' })), 'stock.edit'],
@@ -126,30 +122,6 @@ describe('product and list actions', () => {
     m.openAdminAction.mockRejectedValue(new Error('REDIRECT /admin/code'));
     await expect(run()).rejects.toThrow('REDIRECT /admin/code');
     for (const service of services()) expect(service).not.toHaveBeenCalled();
-  });
-});
-
-describe('saving details', () => {
-  it('creates a draft and moves on to photos', async () => {
-    await saveDetailsAction(details());
-    expect(m.createProduct).toHaveBeenCalledWith(viewer, expect.objectContaining({ name: 'Toe ring' }));
-    expect(m.redirect).toHaveBeenCalledWith('/admin/products/new#section-photos');
-  });
-
-  it('keeps the charge changes while the silver category stays, and drops them when it changes', async () => {
-    const kada = (silver: string) => details({ ...target, method: 'calculator', silverCategoryId: silver });
-    expect(await saveDetailsAction(kada('s1'))).toMatchObject({ status: 'saved', target: { id: 'new', version: 3 } });
-    expect(m.updateProduct).toHaveBeenLastCalledWith(viewer, expect.objectContaining({ lineOverrides: product.lineOverrides, expectedVersion: 2 }));
-    await saveDetailsAction(kada('s2'));
-    expect(m.updateProduct).toHaveBeenLastCalledWith(viewer, expect.objectContaining({ lineOverrides: [] }));
-    expect(m.redirect).not.toHaveBeenCalled();
-  });
-
-  it('puts a refusal at its box without redrawing', async () => {
-    m.createProduct.mockResolvedValue({ ok: false, reason: 'duplicate_code', message: 'This product code is already used.' });
-    expect(await saveDetailsAction(details())).toEqual({ status: 'error', field: 'code', message: 'This product code is already used.' });
-    expect(m.revalidatePath).not.toHaveBeenCalled();
-    expect(m.redirect).not.toHaveBeenCalled();
   });
 });
 
@@ -260,13 +232,7 @@ describe('a Catalog Editor and saved prices', () => {
     m.openAdminAction.mockResolvedValue({ allowed: true, viewer: editor });
   });
 
-  it('sends the stored charge changes with details, even when the silver category changes', async () => {
-    await saveDetailsAction(details({ ...target, method: 'calculator', silverCategoryId: 's2' }));
-    expect(m.updateProduct).toHaveBeenCalledWith(editor, expect.objectContaining({ lineOverrides: product.lineOverrides }));
-  });
-
   it.each([
-    ['the details', () => m.updateProduct, () => saveDetailsAction(details(target)), 'charges_locked'],
     ['a piece weight', () => m.updatePiece, () => savePieceWeightAction(form({ pieceId: 'x', expectedVersion: '1', weight: '2' })), 'price_protected'],
   ])('shows the service refusing %s, without redrawing', async (_name, service, run, reason) => {
     service().mockResolvedValue({ ok: false, reason, message: 'Plain words.' });

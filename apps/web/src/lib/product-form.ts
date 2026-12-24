@@ -11,26 +11,16 @@ import {
   MAX_NAME_LENGTH,
   MAX_PERCENT_BASIS_POINTS,
   MAX_PIECES_AT_ONCE,
-  MAX_PRODUCT_CODE_LENGTH,
-  MAX_QUANTITY,
   MAX_SIZE_LABEL_LENGTH,
   MAX_WEIGHT_CENTIGRAMS,
 } from './pricing-limits';
-import { choice, readLines, reading, readName, readTarget, readVersion, stop, text, ticked, type Read, type Target } from './pricing-form';
-import { FINISH_LABELS, PURITY_LABELS } from './pricing-labels';
-import { METHOD_LABELS, TRACKING_LABELS } from './product-labels';
+import { readLines, reading, readName, readTarget, readVersion, stop, text, ticked, type Read } from './pricing-form';
 import { formatPercent, formatRupees, parsePercent, parseRupees, parseWeight } from './rupees';
 import { weightsProblem } from './weights';
 import type { SizeListInput, TagInput, TagKind } from '../server/admin/lists';
 import type { SaveOfferInput } from '../server/admin/offers';
 import type { AddPiecesInput, UpdatePieceInput } from '../server/admin/pieces';
 import type { SavePriceInput } from '../server/admin/prices';
-import type { ProductDraft } from '../server/admin/product-draft';
-import type { SaveSizesInput, SetQuantityInput } from '../server/admin/stock';
-
-/** The ids of ticked boxes named `prefix-<id>`. */
-const tickedIds = (data: FormData, prefix: string): string[] =>
-  [...data.keys()].filter((key) => key.startsWith(prefix) && ticked(data, key)).map((key) => key.slice(prefix.length));
 
 function wholeNumber(typed: string, field: string, max: number, message: string): number {
   if (!/^\d{1,7}$/.test(typed.trim()) || Number(typed) > max) stop(message, field);
@@ -45,88 +35,6 @@ function itemWeight(typed: string, field: string, prefix = ''): number {
     stop(`${prefix}enter a weight above 0 and at most ${MAX_WEIGHT_CENTIGRAMS / 100} g.`, field);
   }
   return parsed.centigrams;
-}
-
-export function readDetailsForm(data: FormData): Read<ProductDraft & Target> {
-  return reading(() => {
-    const target = readTarget(data);
-    const name = readName(data, 'name', MAX_NAME_LENGTH);
-    const code = text(data, 'code').trim();
-    if (!code) stop('Enter a product code, or press "Suggest a code".', 'code');
-    if (code.length > MAX_PRODUCT_CODE_LENGTH) stop(`Keep the product code to ${MAX_PRODUCT_CODE_LENGTH} characters.`, 'code');
-    const categoryId = text(data, 'categoryId');
-    if (!categoryId) stop('Choose a shop category.', 'categoryId');
-    const tracking = choice(data, 'tracking', TRACKING_LABELS, 'Choose how you keep count.');
-    const method = choice(data, 'method', METHOD_LABELS, 'Choose how the price is set.');
-    const calculator = method === 'calculator';
-    const silverCategoryId = calculator ? text(data, 'silverCategoryId') : '';
-    if (calculator && !silverCategoryId) stop('Choose a silver category.', 'silverCategoryId');
-    const purity = calculator ? null : choice(data, 'purity', PURITY_LABELS, 'Choose a purity.');
-    const finish = calculator ? null : choice(data, 'finish', FINISH_LABELS, 'Choose a finish.');
-    const shipping = text(data, 'shippingWeight').trim();
-    let shippingWeightCentigrams: number | null = null;
-    if (shipping) {
-      const parsed = parseWeight(shipping);
-      if (!parsed.ok) stop(parsed.message, 'shippingWeight');
-      shippingWeightCentigrams = parsed.centigrams;
-    }
-    const limit = text(data, 'lowStockLimit').trim();
-    const lowStockLimit = limit
-      ? wholeNumber(limit, 'lowStockLimit', MAX_LOW_STOCK_LIMIT, 'Enter a whole number, zero or more, or leave it empty.')
-      : null;
-    return {
-      ...target,
-      name,
-      code,
-      categoryId,
-      tracking,
-      method,
-      silverCategoryId: silverCategoryId || null,
-      purity,
-      purityVerified: calculator ? null : ticked(data, 'purityVerified'),
-      finish,
-      sizeListId: text(data, 'sizeListId') || null,
-      description: text(data, 'description'),
-      careInstructions: text(data, 'careInstructions'),
-      returnEligibility: text(data, 'returnEligibility'),
-      dimensions: text(data, 'dimensions'),
-      shippingWeightCentigrams,
-      packageNote: text(data, 'packageNote'),
-      searchTitle: text(data, 'searchTitle'),
-      searchDescription: text(data, 'searchDescription'),
-      soldAsPair: ticked(data, 'soldAsPair'),
-      lowStockLimit,
-      occasionIds: tickedIds(data, 'occasion-'),
-      styleIds: tickedIds(data, 'style-'),
-      shownFields: {
-        weight: ticked(data, 'showWeight'),
-        perPair: ticked(data, 'perPair'),
-        breakdownLineIds: tickedIds(data, 'shown-'),
-      },
-    };
-  });
-}
-
-export function readSizesForm(data: FormData): Read<SaveSizesInput> {
-  return reading(() => {
-    const expectedVersion = readVersion(data);
-    const takesWeights = ticked(data, 'takesWeights');
-    const sizes = tickedIds(data, 'size-').map((value) => {
-      const size: SaveSizesInput['sizes'][number] = { sizeValueId: value === 'one' ? null : value };
-      const typed = takesWeights ? text(data, `weight-${value}`).trim() : '';
-      if (typed) size.weightCentigrams = itemWeight(typed, `weight-${value}`, `${text(data, `label-${value}`) || 'One size'}: `);
-      return size;
-    });
-    return { productId: text(data, 'productId'), expectedVersion, sizes };
-  });
-}
-
-export function readQuantityForm(data: FormData): Read<SetQuantityInput> {
-  return reading(() => {
-    const expectedVersion = readVersion(data);
-    const quantity = wholeNumber(text(data, 'quantity'), 'quantity', MAX_QUANTITY, `Enter a whole number from 0 to ${MAX_QUANTITY}.`);
-    return { sizeId: text(data, 'sizeId'), expectedVersion, quantity };
-  });
 }
 
 export function readPiecesForm(data: FormData): Read<AddPiecesInput> {
