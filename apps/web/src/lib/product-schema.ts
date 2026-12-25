@@ -121,6 +121,8 @@ const wholeNumber = z
   .nullish()
   .transform((value) => value ?? null);
 
+export const limitSchema = z.number().int().min(0).max(MAX_LOW_STOCK_LIMIT);
+
 const reference = z
   .string()
   .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
@@ -170,7 +172,7 @@ const draftSchema = z.object({
   searchTitle: text('search title'),
   searchDescription: text('search description'),
   soldAsPair: z.boolean().default(false),
-  lowStockLimit: wholeNumber,
+  lowStockLimit: limitSchema.nullish().transform((value) => value ?? null),
   occasionIds: references,
   styleIds: references,
   lineOverrides: overridesSchema.default([]),
@@ -292,7 +294,6 @@ const sizesSchema = z
   .array(z.object({ sizeValueId: z.string().nullable(), weightCentigrams: weightSchema.nullish() }))
   .max(MAX_SIZE_VALUES);
 export const quantitySchema = z.number().int().min(0).max(MAX_QUANTITY);
-export const limitSchema = z.number().int().min(0).max(MAX_LOW_STOCK_LIMIT);
 export const typedPriceSchema = z.number().int().min(1).max(MAX_AMOUNT_PAISE).optional();
 
 export type TickedSizes = { sizeValueId: string | null; weightCentigrams: number | null }[];

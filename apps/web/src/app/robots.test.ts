@@ -9,12 +9,12 @@ const disallowed = () => [robots().rules].flat().flatMap((rule) => [rule.disallo
 describe('robots.txt', () => {
   it('disallows /admin in production and still allows the shop', () => {
     config.appEnv = 'production';
-    expect(disallowed()).toEqual(['/admin', '/search-suggestions']);
+    expect(disallowed()).toEqual(['/admin', '/api/admin', '/search-suggestions']);
     expect([robots().rules].flat()[0]!.allow).toBe('/');
   });
 
   it('disallows everything, /admin included, elsewhere', () => {
     config.appEnv = 'staging';
-    expect(disallowed()).toEqual(['/', '/admin']);
+    expect(disallowed()).toEqual(['/', '/admin', '/api/admin']);
   });
 });

@@ -1,4 +1,4 @@
-import { catalogPieces, catalogProductSizes, pieceStateEnum, silverCategories } from '@argiva/db';
+import { catalogPieces, catalogProductSizes, changeRequests, pieceStateEnum, silverCategories } from '@argiva/db';
 import {
   can,
   canonical,
@@ -37,7 +37,7 @@ import {
 } from './pricing-shared';
 import { checkOverrides } from './product-draft';
 import { findRow, type Row } from './product-reads';
-import { bumpProduct, NO_PRICE, supersedePriceRequests } from './product-writes';
+import { bumpProduct, NO_PRICE, supersedePriceRequests, touchProduct } from './product-writes';
 
 /**
  * The pieces of a product tracked by piece: adding them, moving them between states and changing one.
@@ -156,7 +156,7 @@ export async function addPieces(viewer: Viewer, input: AddPiecesInput, deps: Pri
         weightCentigrams,
       })),
     );
-    const version = await bumpProduct(tx, product, { nextPieceNumber: next });
+    const version = await bumpProduct(tx, product, { nextPieceNumber: next }, actor.id);
     await recordAudit(tx, {
       userId: actor.id,
       action: 'stock.pieces_added',
@@ -209,6 +209,13 @@ const checkTarget = (input: PieceTarget): PricingRefusal | null => {
   return Number.isSafeInteger(input.expectedVersion) ? null : refuse('invalid_details');
 };
 
+/** Whether the piece has a price of its own waiting for the Owner. */
+const priceAsked = async (tx: AuditTransaction, pieceId: string): Promise<boolean> =>
+  (await tx.$count(
+    changeRequests,
+    and(eq(changeRequests.targetType, 'piece_price'), eq(changeRequests.targetId, pieceId), eq(changeRequests.status, 'pending')),
+  )) > 0;
+
 export async function movePiece(viewer: Viewer, input: MovePieceInput, deps: PricingDeps = defaultDeps()): Promise<Changed> {
   if (!mayAttempt(viewer, 'stock.edit')) return refuse('forbidden');
   const bad = checkTarget(input);
@@ -221,9 +228,11 @@ export async function movePiece(viewer: Viewer, input: MovePieceInput, deps: Pri
     const { piece, product } = await findPiece(tx, input.pieceId);
     if (piece.version !== input.expectedVersion) stop('stale');
     // A piece put back is available only if it has a price, whichever of the two was asked for. One
-    // without its own takes what a new piece of its size would.
+    // without its own takes what a new piece of its size would, unless a price for it is waiting.
     const taken =
-      isPutBack(piece.state, input.to) && piece.priceInput === null ? await sizePriceFor(tx, product, piece.sizeId) : null;
+      isPutBack(piece.state, input.to) && piece.priceInput === null && !(await priceAsked(tx, piece.id))
+        ? await sizePriceFor(tx, product, piece.sizeId)
+        : null;
     const to = movedTo(piece.state, input.to, piece.priceInput !== null || taken !== null);
     if (!mayMovePiece(actor.role, piece.state, to)) {
       // No move an owner cannot make is open to anyone.
@@ -233,6 +242,7 @@ export async function movePiece(viewer: Viewer, input: MovePieceInput, deps: Pri
       state: to,
       ...(taken ? { ...taken, priceVersion: sql`${catalogPieces.priceVersion} + 1` } : {}),
     });
+    await touchProduct(tx, piece.productId, actor.id);
     await recordAudit(tx, {
       userId: actor.id,
       action: 'stock.piece_changed',
@@ -296,6 +306,7 @@ export async function updatePiece(viewer: Viewer, input: UpdatePieceInput, deps:
       state,
       ...(priceCleared ? { ...NO_PRICE, priceVersion: sql`${catalogPieces.priceVersion} + 1` } : {}),
     });
+    await touchProduct(tx, piece.productId, actor.id);
     await recordAudit(tx, {
       userId: actor.id,
       action: 'stock.piece_changed',

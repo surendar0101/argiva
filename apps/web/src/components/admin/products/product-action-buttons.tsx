@@ -11,7 +11,7 @@ export function ProductActionButtons({
   archive,
   restore,
 }: {
-  product: ProductView;
+  product: Pick<ProductView, 'id' | 'version' | 'state'>;
   role: string;
   copy: FormAction;
   archive: FormAction;
@@ -19,11 +19,11 @@ export function ProductActionButtons({
 }) {
   const target = { id: product.id, expectedVersion: product.version };
   const buttons: ActionButton[] = [];
-  if (can(role, 'products.edit')) buttons.push({ label: 'Copy this product', action: copy, fields: target });
+  if (can(role, 'products.edit')) buttons.push({ label: 'Copy this product', action: copy, fields: target, once: true });
   if (can(role, 'products.manage')) {
     buttons.push(
       product.state === 'archived'
-        ? { label: 'Restore', action: restore, fields: target }
+        ? { label: 'Bring back as a draft', action: restore, fields: target }
         : { label: 'Archive', action: archive, fields: target },
     );
   }

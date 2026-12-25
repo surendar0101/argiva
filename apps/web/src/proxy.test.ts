@@ -176,3 +176,61 @@ describe('the edge gate', () => {
     expect(send('/cart').status).toBe(200);
   });
 });
+
+describe('the field save address', () => {
+  it('is admin: it gets the admin policy, and no cookie of its own', () => {
+    expect(isAdminRequest(new NextRequest(`${settings.baseUrl}/api/admin/products/field`, { method: 'POST' }))).toBe(true);
+    expect(policyOf('/api/admin/products/field', 'POST')).toContain("frame-ancestors 'none'");
+    expect(run(`better-auth.session_token=${VALUE}`, 'POST', '/api/admin/products/field')).toEqual([]);
+  });
+
+  it('leaves the other api addresses as they were', () => {
+    for (const path of ['/api/auth/sign-in', '/api/administer']) {
+      expect(isAdminRequest(new NextRequest(`${settings.baseUrl}${path}`))).toBe(false);
+    }
+  });
+});
+
+describe('the preview frame', () => {
+  const band = '/admin/preview/products/0b7e';
+  const frame = `${band}/frame`;
+  const send = (path: string, headers: Record<string, string> = {}, method = 'GET') =>
+    proxy(new NextRequest(`${settings.baseUrl}${path}`, { method, headers }));
+
+  it('may be framed by this site only', () => {
+    const policy = send(frame, { 'sec-fetch-dest': 'iframe' }).headers.get('content-security-policy');
+    expect(policy).toContain("frame-ancestors 'self';");
+    expect(policy).toMatch(/connect-src 'self'$/);
+    expect(send(frame).headers.get('x-frame-options')).toBe('SAMEORIGIN');
+  });
+
+  it.each([band, `${frame}x`, '/admin', '/admin/preview/look/chandni'])('every other address stays unframeable: %s', (path) => {
+    expect(policyOf(path)).toContain("frame-ancestors 'none';");
+    // The proxy leaves next.config's DENY in place.
+    expect(send(path).headers.get('x-frame-options')).toBeNull();
+    expect(send('/ADMIN/preview/products/0b7e/frame').headers.get('x-frame-options')).toBeNull();
+  });
+
+  it('keeps its policy when the request claims to be a prefetch', () => {
+    expect(send(frame, { purpose: 'prefetch' }).headers.get('content-security-policy')).toContain("frame-ancestors 'self';");
+    expect(send(band, { 'next-router-prefetch': '1' }).headers.get('content-security-policy')).toContain("frame-ancestors 'none';");
+  });
+
+  it('opened by itself goes to the band page, keeping what was asked for', () => {
+    const res = send(`${frame}?waiting=1`, { 'sec-fetch-dest': 'document' });
+    expect(res.status).toBe(307);
+    expect(res.headers.get('location')).toBe(`${settings.baseUrl}${band}?waiting=1`);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+  });
+
+  it('is served inside a frame, and the band page is never redirected', () => {
+    expect(send(frame, { 'sec-fetch-dest': 'iframe' }).status).toBe(200);
+    expect(send(frame).status).toBe(200);
+    expect(send(band, { 'sec-fetch-dest': 'document' }).status).toBe(200);
+  });
+
+  it('is behind the edge gate like everything else', () => {
+    settings.edgeSecret = 'edge-secret-for-tests-only-0123456789';
+    expect(send(frame, { 'sec-fetch-dest': 'document' }).status).toBe(403);
+  });
+});

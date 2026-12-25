@@ -97,29 +97,28 @@ test('a real product is copied into practice and practised on, changing and send
   await expect(heading(page, 'Practice')).toBeVisible();
   await page.waitForLoadState('networkidle');
   loaded = requests.length;
-  await page.getByRole('button', { name: `Copied ring ${tag}` }).click();
-  await page.getByRole('button', { name: '3 Sizes and pieces' }).click();
-  await page.getByLabel('Quantity of One size').fill('0');
-  await page.getByRole('button', { name: 'Save quantity of One size' }).click();
-  await expect(page.getByText('Quantity saved.')).toBeVisible();
-  await page.getByRole('radio', { name: 'Manager' }).check();
-  await page.getByRole('button', { name: '4 Price' }).click();
-  await page.getByLabel('Price of One size in rupees, before GST').fill('450');
-  await page.getByRole('button', { name: 'Send price for One size for approval' }).click();
-  await expect(page.getByText(/^Sent for approval/)).toBeVisible();
-  await page.getByRole('radio', { name: 'Owner' }).check();
-  await page.getByRole('button', { name: /^Approvals/ }).click();
-  await page.getByRole('button', { name: /^Approve the change/ }).click();
-  await expect(page.getByText('Approved. The change applies now.')).toBeVisible();
+  await page.getByRole('link', { name: `Copied ring ${tag}` }).click();
+  await expect(page.getByRole('heading', { level: 1, name: `Copied ring ${tag}` })).toBeVisible();
+  // No address on the screen leads to the real product.
+  expect(await page.getByRole('tabpanel', { name: 'Products' }).locator(`a[href^="/admin/products"]`).evaluateAll((links) => links.map((link) => link.getAttribute('href')))).not.toContainEqual(
+    expect.stringContaining('/admin/products/'),
+  );
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('dialog', { name: 'More actions' }).getByRole('button', { name: 'Archive' }).click();
+  await expect(page.getByText(/^Practice: Archived/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText(/^Practice: Put back/).first()).toBeVisible();
   // Nothing was asked of the server while practising, plain files aside.
   const asked = requests.slice(loaded).filter((request) => !new URL(request.url()).pathname.startsWith('/_next/static/'));
   expect(asked.map((request) => request.url())).toEqual([]);
 
   const [size] = await db.select().from(catalogProductSizes).where(eq(catalogProductSizes.productId, product!.id));
   expect(size).toMatchObject({ quantity: 4, priceFinalPaise: null });
+  const [real] = await db.select().from(catalogProducts).where(eq(catalogProducts.id, product!.id));
+  expect(real!.state).toBe('draft');
 });
 
-test('practising price changes and offers works on a phone and a computer and sends nothing', async ({ page, db }) => {
+test('practising prices, Quick add and the preview works on a phone and a computer and sends nothing', async ({ page, db }) => {
   test.slow();
   const owner = await addOwnPerson(db, 'owner');
   const requests: Request[] = [];
@@ -140,7 +139,7 @@ test('practising price changes and offers works on a phone and a computer and se
   await category.getByLabel('Silver rate per gram (rupees)').fill('120');
   await category.getByRole('button', { name: 'Save category' }).click();
   await expect(page.getByText('Saved. Saved prices do not change by themselves.').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Prices', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Practice products' }).getByRole('link', { name: 'Prices', exact: true }).click();
   const row = page.getByRole('row', { name: /Practice kada/ });
   await expect(row.getByRole('checkbox')).toBeChecked();
   await accessible(page);
@@ -150,19 +149,33 @@ test('practising price changes and offers works on a phone and a computer and se
   await expect(page.getByText('Saved 1 price. They apply now.')).toBeVisible();
   await expect(page.getByText('Every price is up to date.')).toBeVisible();
 
-  // An offer on the price step, with its form open, on a computer.
+  // Quick add on a phone, then its product's page and preview on a computer.
+  await page.getByRole('navigation', { name: 'Practice products' }).getByRole('link', { name: 'Products' }).click();
+  await accessible(page);
+  await page.getByRole('link', { name: 'Add product' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add a product' });
+  await sheet.getByLabel('Name').fill('Practice anklet');
+  await sheet.getByLabel('Category').selectOption({ label: 'Practice toe rings' });
+  await sheet.getByLabel('Silver').selectOption('92.5|plain');
+  await sheet.getByRole('button', { name: 'Save as draft' }).click();
+  await expect(page.getByText('Practice: Saved Practice anklet as a draft.')).toBeVisible();
+
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.getByRole('button', { name: 'Products', exact: true }).click();
-  await page.getByRole('button', { name: 'Practice toe ring' }).click();
-  await page.getByRole('button', { name: '4 Price' }).click();
-  const size = page.getByRole('listitem', { name: 'Size 12' });
-  await size.getByText('Add an offer').click();
+  await page.getByRole('link', { name: 'Practice anklet' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Practice anklet' })).toBeVisible();
   await accessible(page);
-  await size.getByLabel('Offer price of Size 12 in rupees, before GST').fill('400');
-  await size.getByRole('button', { name: 'Save offer for Size 12' }).click();
-  await expect(page.getByText('Saved. The change applies now.')).toBeVisible();
-  await expect(size.getByText(/Customers will see/)).toContainText('₹400');
-  await accessible(page);
+  const opening = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
+  const preview = await opening;
+  await expect(preview.getByText('Preview. Practice only. Customers never see this.')).toBeVisible();
+  await expect(preview.frameLocator('iframe').getByRole('heading', { name: 'Practice anklet' })).toBeVisible();
+  await preview.close();
+  // Back returns to the list, and a reload keeps the place.
+  await page.goBack();
+  await expect(page.getByRole('link', { name: 'Practice anklet' })).toBeVisible();
+  await page.goForward();
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.getByRole('heading', { level: 1, name: 'Practice anklet' })).toBeVisible();
 
   const changing = requests.slice(loaded).filter((request) => !['GET', 'HEAD'].includes(request.method()));
   expect(changing.map((request) => `${request.method()} ${request.url()}`)).toEqual([]);
@@ -177,7 +190,7 @@ async function practise(page: Page) {
   const sample = page.getByRole('region', { name: 'Practice 92.5', exact: true });
   await sample.getByLabel('Silver rate per gram (rupees)').fill('110');
   await page.getByRole('tab', { name: 'Products' }).click();
-  await page.getByRole('button', { name: 'Size lists and tags', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Practice products' }).getByRole('link', { name: 'Size lists and tags' }).click();
   await page.getByLabel('Overall low-stock limit').fill('3');
   await page.getByRole('button', { name: 'Save limit' }).click();
   await expect.poll(() => keptPractice(page)).toEqual([true, true]);
@@ -249,4 +262,40 @@ test('practice is cleared when a session ended by itself and the sign-in page is
   await page.goto('/admin/playground');
   await expect(heading(page, 'Sign in')).toBeVisible();
   await expect.poll(() => keptPractice(page)).toEqual([false, false]);
+});
+
+test('an offer is made in Practice, and the list and the preview show it', async ({ page, db }) => {
+  const owner = await addOwnPerson(db, 'owner');
+  await signIn(page, owner);
+  await page.goto('/admin/playground?tab=products', { waitUntil: 'networkidle' });
+  const requests: Request[] = [];
+  page.context().on('request', (request) => requests.push(request));
+
+  await page.getByRole('link', { name: 'Practice toe ring' }).click();
+  await page.getByText('More details', { exact: true }).click();
+  await page.getByRole('link', { name: 'Offers and charges' }).click();
+  await expect(page.getByRole('heading', { name: 'Offer for the whole product' })).toBeVisible();
+  await page.getByText('Add an offer for Practice toe ring').click();
+  await page.getByLabel('Percentage off every size and piece of Practice toe ring').fill('10');
+  await page.getByRole('button', { name: 'Save offer for Practice toe ring' }).click();
+  await expect(page.getByText('Practice: Saved. The change applies now.').first()).toBeVisible();
+  await accessible(page);
+  if (process.env.SHOTS_DIR) {
+    const width = test.info().project.name === 'phone' ? 390 : 1440;
+    await page.setViewportSize({ width, height: 900 });
+    await page.screenshot({ path: `${process.env.SHOTS_DIR}/practice-offers-${width}.png`, fullPage: true });
+  }
+
+  await page.getByRole('link', { name: 'Back to the product' }).click();
+  const opening = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
+  const preview = await opening;
+  // The shop's own price parts: the normal price struck through.
+  await expect(preview.frameLocator('iframe').locator('s').first()).toContainText('Was ');
+  await preview.close();
+  await page.getByRole('navigation', { name: 'Practice products' }).getByRole('link', { name: 'Products' }).click();
+  await expect(page.getByText(/10% off/).filter({ visible: true }).first()).toBeVisible();
+
+  const changing = requests.filter((request) => !['GET', 'HEAD'].includes(request.method()));
+  expect(changing.map((request) => `${request.method()} ${request.url()}`)).toEqual([]);
 });

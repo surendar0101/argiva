@@ -26,7 +26,6 @@ import {
   pieceRateRows,
   practiceOffers,
   practiceRequests,
-  practiceSummaries,
   publishPrices,
   reviewRows,
   sampleProducts,
@@ -39,6 +38,13 @@ import {
   type PracticeProducts,
 } from './practice-products';
 import { readStored } from './stored';
+import { toQuery } from '../../../../modules/products/list/query';
+import { readView } from '../../../../modules/products/list/read-view';
+import { practiceList } from './practice-list';
+
+/** The practice list's rows, by name, as the list screen asks for them. */
+const listed = (state: PracticeProducts, params: Record<string, string> = {}) =>
+  practiceList(state, toQuery(readView(params, 'name', true)), 'owner').rows;
 
 const refused = (message: string) => ({ ok: false, message });
 const done = (outcome: Outcome): PracticeProducts => {
@@ -313,8 +319,7 @@ describe('offers', () => {
     expect(shown.sizes[ringSize(next).id]).toEqual({ version: 1, offer: offer() });
     expect(shown.sizes[ringSize(next, 1).id]).toEqual({ version: 0, offer: null });
     expect(shown.product).toEqual({ version: 0, offer: null });
-    expect(practiceSummaries(next).find((one) => one.name === 'Practice toe ring')!.onOffer).toBe(true);
-    expect(practiceSummaries(next).find((one) => one.name === 'Practice kada')!.onOffer).toBe(false);
+    expect(listed(next, { chip: 'on_offer' }).map((one) => one.name)).toEqual(['Practice toe ring']);
   });
 
   it('puts a percentage off a whole product, and a price on a piece', () => {
@@ -389,7 +394,7 @@ describe('offers', () => {
     const state = done(putOffer(sampleProducts(), 'owner', onRing(sampleProducts()), offer()));
     const removed = done(putOffer(state, 'owner', onRing(state), null, 1));
     expect(practiceOffers(removed, ring(removed).id).sizes[ringSize(removed).id]).toEqual({ version: 2, offer: null });
-    expect(practiceSummaries(removed).find((one) => one.name === 'Practice toe ring')!.onOffer).toBe(false);
+    expect(listed(removed, { chip: 'on_offer' })).toEqual([]);
   });
 
   it('is held to the real rules: lower than the price, a price to compare with, right kind of value', () => {

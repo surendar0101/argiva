@@ -5,16 +5,18 @@ import {
   isSamePrice,
   requestDiffers,
   stateAfterPricing,
+  workOutPrice,
   type SavedPrice,
 } from '@argiva/domain';
 import type { PriceResult } from '@argiva/pricing';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, notExists, sql } from 'drizzle-orm';
 import { typedPriceSchema } from '../../lib/product-schema';
 import { OWN_REQUEST_WAITING, PRICE_CHANGED_MESSAGE } from '../../lib/refusal-messages';
 import type { Viewer } from '../auth/guard';
 import { recordAudit, type AuditTransaction } from './audit';
 import {
   findTarget,
+  inputFrom,
   loadTarget,
   priceContext,
   REQUEST_TYPE,
@@ -42,7 +44,7 @@ import {
   type SaveResult,
 } from './pricing-shared';
 import { findRow } from './product-reads';
-import { supersedePriceRequests } from './product-writes';
+import { supersedePriceRequests, touchProduct } from './product-writes';
 import { requestedPrice } from './saved-price';
 
 /**
@@ -150,10 +152,33 @@ const priceColumns = (price: SavedPrice, actorId: string) => ({
 });
 
 /**
+ * The pieces a size price goes to: waiting for a price, with none of their own saved or asked for. A
+ * piece with its own request waits for the Owner's answer to that.
+ */
+export const takesSizePrice = (tx: AuditTransaction, sizeId: string) =>
+  and(
+    eq(catalogPieces.sizeId, sizeId),
+    eq(catalogPieces.state, 'waiting_price'),
+    isNull(catalogPieces.priceInput),
+    notExists(
+      tx
+        .select({ id: changeRequests.id })
+        .from(changeRequests)
+        .where(
+          and(
+            eq(changeRequests.targetType, 'piece_price'),
+            eq(changeRequests.targetId, catalogPieces.id),
+            eq(changeRequests.status, 'pending'),
+          ),
+        ),
+    ),
+  );
+
+/**
  * Saves the price on the target, only at the price version that was read, and records it. A piece
  * waiting for a price becomes available; one sold or withdrawn stays so. A size price of a piece-rate
  * product tracked by piece also goes to that size's pieces waiting for one (plan decision 2); pieces
- * with a price keep theirs. Returns the new price version.
+ * with a price, or a request for one, keep theirs. Returns the new price version.
  */
 export async function applyPrice(
   tx: AuditTransaction,
@@ -196,7 +221,7 @@ export async function applyPrice(
           priceVersion: sql`${catalogPieces.priceVersion} + 1`,
           version: sql`${catalogPieces.version} + 1`,
         })
-        .where(and(eq(catalogPieces.sizeId, loaded.id), eq(catalogPieces.state, 'waiting_price'), isNull(catalogPieces.priceInput)))
+        .where(takesSizePrice(tx, loaded.id))
         .returning({ id: catalogPieces.id, priceVersion: catalogPieces.priceVersion });
     }
   }
@@ -320,7 +345,10 @@ export async function savePriceIn(
     return withdrawOwnRequest(tx, REQUEST_TYPE[loaded.type], loaded.id, saver.id);
   }
   if (mode === 'apply') {
-    return { ok: true, status: 'applied', id: loaded.id, version: await applyPrice(tx, loaded, price, saver.id) };
+    const version = await applyPrice(tx, loaded, price, saver.id);
+    // With `seen`, many products are being repriced at once (see `touchProduct`).
+    if (!seen) await touchProduct(tx, loaded.product.id, saver.id);
+    return { ok: true, status: 'applied', id: loaded.id, version };
   }
   // Asking again for what the person already asked for changes nothing: their first request stays.
   const own = await tx
@@ -385,6 +413,26 @@ export interface PriceRequestState {
   price: SavedPrice | null;
 }
 
+/** A product no price request can be approved for: it is archived. */
+export const priceRequestClosed = (product: LoadedTarget['product']) => product.state === 'archived';
+
+/**
+ * The test approval applies to a price request, against the size or piece as given: read from the
+ * database to approve, or as earlier approvals would leave it for the preview. Writes nothing.
+ * `contextOf` is asked only when the price has to be worked out again.
+ */
+export async function judgePriceRequest(
+  loaded: Pick<LoadedTarget, 'type' | 'product' | 'size' | 'piece' | 'priceVersion'>,
+  request: { baseVersion: number; after: unknown },
+  contextOf: () => ReturnType<typeof priceContext>,
+): Promise<Omit<PriceRequestState, 'loaded'>> {
+  const stored = storedRequest(request.after);
+  if (!stored || unpriceable(loaded) || loaded.priceVersion !== request.baseVersion) return { stale: true, price: null };
+  const worked = workOutPrice(inputFrom(await contextOf(), loaded, stored.typedPricePaise));
+  if (!worked.ok) return { stale: true, price: null };
+  return { stale: requestDiffers(stored, worked), price: worked.price };
+}
+
 /** How a waiting price request stands now. Null when its size or piece no longer exists. */
 export async function priceRequestState(
   tx: AuditTransaction,
@@ -394,9 +442,5 @@ export async function priceRequestState(
   if (!request.targetId) return null;
   const loaded = await findTarget(tx, { type, id: request.targetId });
   if (!loaded) return null;
-  const stored = storedRequest(request.after);
-  if (!stored || unpriceable(loaded) || loaded.priceVersion !== request.baseVersion) return { loaded, stale: true, price: null };
-  const worked = await workOut(tx, loaded, stored.typedPricePaise);
-  if (!worked.ok) return { loaded, stale: true, price: null };
-  return { loaded, stale: requestDiffers(stored, worked), price: worked.price };
+  return { loaded, ...(await judgePriceRequest(loaded, request, () => priceContext(tx, loaded.product))) };
 }

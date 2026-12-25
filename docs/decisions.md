@@ -47,6 +47,7 @@ Short index of decisions. Details, options and consequences are in [docs/adr/](a
 ## Admin redesign
 - 14 December 2026: the admin redesign comes first; the shop's bag and checkout (redesign Part 4) move later, with payment and delivery. Nothing is moved from staging to production. Admin sign-in: a browser stays trusted for 8 hours after the code, sign-in ends after 8 hours, idle sign-out after 60 minutes.
 - 14 December 2026: the architecture and every critical workflow will be written down once the architecture is mature; until then ADRs, READMEs and the runbook stay current.
+- 25 December 2026: product fields save by themselves, clashes are per field, Publish sends only prices the person has seen, the preview is the shop's page in a frame, and real and Practice screens share one interface ([ADR 0026](adr/0026-product-screens-and-preview.md)).
 
 ## Open owner items
 Legal name, address and grievance officer contact; flat shipping fee; shipping aggregator; GST rate and number confirmation; how long to keep the audit log and, once the production Cloud Run address is known, putting it in the Worker's production setting (the restriction of direct Cloud Run access is built: ADR 0020); Razorpay account status; support email/phone and WhatsApp number; trademark search.

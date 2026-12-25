@@ -600,6 +600,8 @@ The site limits how often one visitor address may try to sign in. **If you later
 
 From here on, the [runbook](runbook.md) covers releases to production, rollback and costs.
 
+The admin redesign (Part 2, products) needs no new account, setting or secret. It changes the database, and the deploy workflow applies that change itself (it runs the migrations and the seed before the new version goes live). After a staging deploy, do the [check in runbook section 21](runbook.md#21-staging-check-after-admin-redesign-part-2).
+
 ---
 
 ## 8. Create the first Owner and check sign-in

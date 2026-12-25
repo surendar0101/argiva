@@ -6,6 +6,7 @@ import { explainPrice, missingCharge } from '../../lib/product-charges';
 import type { AuditTransaction } from './audit';
 import { stop } from './pricing-shared';
 import { findRow, savedPriceOf, type Row } from './product-reads';
+import type { Reader } from './read';
 import { settingsIn } from './settings';
 
 /**
@@ -66,10 +67,10 @@ export async function loadTarget(tx: AuditTransaction, target: PriceTarget): Pro
 }
 
 /** Why no price can be set on this target, if so (see `priceProblem`). */
-export const unpriceable = (loaded: LoadedTarget) => priceProblem(loaded.type, loaded.product);
+export const unpriceable = (loaded: Pick<LoadedTarget, 'type' | 'product'>) => priceProblem(loaded.type, loaded.product);
 
 /** What every price of one product shares: the saved rounding and GST, and its silver category. */
-export async function priceContext(tx: AuditTransaction, product: Row) {
+export async function priceContext(tx: Reader, product: Row) {
   const { rounding, gst } = await settingsIn(tx);
   if (product.method === 'piece_rate') return { rounding, gst, silver: null };
   // The database requires a silver category for a calculator product.

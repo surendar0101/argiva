@@ -172,7 +172,7 @@ async function record(
     photoId = row!.id;
   }
   await tx.delete(catalogPhotoUploads).where(eq(catalogPhotoUploads.id, upload.id));
-  const version = await bumpProduct(tx, product);
+  const version = await bumpProduct(tx, product, {}, actorId);
   await recordAudit(tx, {
     userId: actorId,
     action: upload.replacesPhotoId ? 'photo.replaced' : 'photo.added',

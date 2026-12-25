@@ -14,10 +14,25 @@ export function uploadOrigin(storage: StorageConfig): string | null {
   return storage.driver === 'r2' ? `https://${storage.accountId}.r2.cloudflarestorage.com` : null; // allow-hardcoded: R2's fixed S3 host
 }
 
-export function contentSecurityPolicy(extraConnect: readonly string[] = []): string {
+export function contentSecurityPolicy(extraConnect: readonly string[] = [], framedBy: "'none'" | "'self'" = "'none'"): string {
   const connect = ["'self'", ...extraConnect].join(' ');
-  return `frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; connect-src ${connect}`;
+  return `frame-ancestors ${framedBy}; base-uri 'self'; form-action 'self'; object-src 'none'; connect-src ${connect}`;
 }
+
+/** The preview of an unpublished page: the band page and the shop page it holds. */
+export const isPreviewPath = (pathname: string): boolean => /^\/admin\/(playground\/)?preview\//.test(pathname);
+
+/**
+ * The one address that may be shown inside another page, and only by this site: the shop page inside
+ * the preview's band page. Every other address is `frame-ancestors 'none'` and `DENY`.
+ */
+export const isPreviewFramePath = (pathname: string): boolean => /^\/admin\/(playground\/)?preview\/products\/[^/]+\/frame$/.test(pathname);
+
+/** Never kept by any cache, shared or the browser's own, and never indexed. */
+export const previewHeaders: { key: string; value: string }[] = [
+  { key: 'Cache-Control', value: 'private, no-store' },
+  { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+];
 
 /** Everything but the policy, which the admin gets from the proxy. */
 export const otherSecurityHeaders: { key: string; value: string }[] = [
@@ -41,8 +56,11 @@ export const securityHeaders: { key: string; value: string }[] = [policyHeader([
 export function headerRules(developing = false) {
   const policy = policyHeader(developing ? DEV_SOCKETS : []);
   return [
-    { source: '/((?!admin(?:/|$)).*)', headers: [policy, ...otherSecurityHeaders] },
+    { source: '/((?!(?:api/)?admin(?:/|$)).*)', headers: [policy, ...otherSecurityHeaders] },
     { source: '/admin/:path*', headers: otherSecurityHeaders },
+    { source: '/api/admin/:path*', headers: otherSecurityHeaders },
     { source: '/admin/photo-files/:path*', headers: [policy] },
+    // After the admin's rule, so that these win.
+    { source: '/admin/preview/:path*', headers: previewHeaders },
   ];
 }

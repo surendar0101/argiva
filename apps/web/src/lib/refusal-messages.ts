@@ -47,8 +47,9 @@ export const MESSAGES = {
   structure_locked:
     'The way of tracking and of pricing can change only while the product is a draft with no pieces, stock or prices.',
   sizes_in_use: 'The size list cannot change while a size has pieces, stock or a price.',
-  archived: 'This product is archived. Restore it before changing it.',
+  archived: 'This product is archived. Bring it back before changing it.',
   not_ready: 'This product is not ready to publish.',
+  undo_expired: 'It is too late to undo. Bring it back as a draft instead.',
   needed_while_published: 'A published product must keep what publishing needs. Unpublish it first, then make this change.',
   invalid_sizes: "Choose sizes from this product's size list, each once. A product without a size list has one size.",
   size_in_use: 'A size with pieces or stock cannot be removed.',
@@ -71,6 +72,7 @@ export const MESSAGES = {
   offer_closed: 'A sold or withdrawn piece cannot have an offer.',
   already_decided: 'This request has already been approved or rejected.',
   superseded: 'This request was replaced or withdrawn by a newer change. Reload the page to see what is waiting now.',
+  other_person: 'Someone else is signed in on this device now, so nothing was saved.',
   signed_out: 'Your sign-in is no longer complete, so nothing was saved. Reload the page, sign in as it asks, and try again.',
   photos_off:
     'Photo uploads are switched off because photo storage is not set up on this site. Ask the Owner to finish the photo storage setup.',
@@ -114,6 +116,13 @@ export const NO_LONGER_FOR_SALE = 'This piece is no longer for sale, so its pric
 /** When a price in a list no longer matches what the person saw. */
 export const PRICE_CHANGED_MESSAGE = 'This price changed while you were looking. Review it again.';
 
+/** When a price is not the one the person publishing was looking at. */
+export const PRICES_CHANGED = 'The price changed, so nothing was published. Check it, then publish again.';
+
+/** When someone who may not clear prices changes the weight of a size that a price is waiting for. */
+export const SIZE_PRICE_WAITING =
+  'A price for this size is waiting for the Owner, and it was worked out from this weight. Ask the Owner to decide it, then change the weight.';
+
 export const CHARGES_LOCKED_BY_CHANGES =
   'This product has charge changes, so only the Owner or a Manager can change its silver category or the way it is priced.';
 
@@ -122,14 +131,14 @@ const MAX_NAMED_PIECES = 3;
 export const orphanedPieceChargesMessage = (codes: readonly string[]) => {
   const named = codes.slice(0, MAX_NAMED_PIECES).join(', ');
   const more = codes.length > MAX_NAMED_PIECES ? ` and ${codes.length - MAX_NAMED_PIECES} more` : '';
-  return `Some pieces change a charge that this would take away: ${named}${more}. First open step 4, Price, set that charge back to “Keep as usual” for each of these pieces and save, then make this change. If a piece has a saved price, ask the Owner to do this.`;
+  return `Some pieces change a charge that this would take away: ${named}${more}. First open Offers and charges, set that charge back to “Keep as usual” for each of these pieces and save, then make this change. If a piece has a saved price, ask the Owner to do this.`;
 };
 
 /** Why no price can be worked out, and the way out, when a charge change names a charge that is gone. */
 export const MISSING_PRODUCT_CHARGE =
-  'This product changes a charge that is no longer in its silver category. Open step 4, Price, and under “Charges for this product” choose “Save charges”. Then work out the price again.';
+  'This product changes a charge that is no longer in its silver category. Open Offers and charges, and under “Charges for this product” choose “Save charges”. Then work out the price again.';
 export const missingPieceChargeMessage = (code: string) =>
-  `Piece ${code} changes a charge that is no longer there. Open step 4, Price, open “Charges for ${code} only” and choose “Save charges for ${code}”. Then work out the price again. If the piece has a saved price, ask the Owner to do this.`;
+  `Piece ${code} changes a charge that is no longer there. Open Offers and charges, open “Charges for ${code} only” and choose “Save charges for ${code}”. Then work out the price again. If the piece has a saved price, ask the Owner to do this.`;
 
 export const COPY_SILVER_DEACTIVATED =
   'This product’s silver category is deactivated, so it cannot be copied. Activate it on Categories, or add a new product with an active one.';
@@ -137,9 +146,9 @@ export const COPY_CATEGORY_DEACTIVATED =
   'This product’s shop category is deactivated, so it cannot be copied. Add a new product in an active category.';
 
 export const PUBLISH_SILVER_DEACTIVATED =
-  'This product’s silver category is deactivated, so it cannot be published. Activate it on Categories, or choose an active one in step 1, Details.';
+  'This product’s silver category is deactivated, so it cannot be published. Activate it on Categories, or choose an active one under Basics.';
 export const PUBLISH_CATEGORY_DEACTIVATED =
-  'This product’s shop category is deactivated, so it cannot be published. Choose an active category in step 1, Details.';
+  'This product’s shop category is deactivated, so it cannot be published. Choose an active category under Basics.';
 
 /** What publishing requires, as said in a sentence. */
 const PUBLISH_ITEM_NAMES: Record<PublishItem, string> = {
@@ -161,6 +170,10 @@ export const neededWhilePublishedMessage = (lost: readonly PublishItem[]) => {
   const named = lost.map((item) => PUBLISH_ITEM_NAMES[item].replace(/^a /, 'its ')).join(' and ');
   return `A published product must keep ${named}. Unpublish it first, then make this change.`;
 };
+
+/** The same rule as a field save says it: the screen keeps what was typed beside these words. */
+export const liveProductNeedsMessage = (lost: readonly PublishItem[]) =>
+  `A live product needs ${lost.map((item) => PUBLISH_ITEM_NAMES[item]).join(' and ')}.`;
 
 /** `label` is the size's, or null or missing for the one size. */
 const named = (label: string | null | undefined) => (label ? `Size ${label}` : 'The one size');

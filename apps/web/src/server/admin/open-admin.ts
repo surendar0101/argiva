@@ -1,5 +1,8 @@
 import type { AdminAction } from '@argiva/domain';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { refuse, type PricingRefusal } from '../../lib/refusal-messages';
+import { getAuth } from '../auth/auth';
 import {
   AdminAccessError,
   getAdminAccess,
@@ -16,6 +19,8 @@ import {
  * - a page behind sign-in starts with `openAdminPage(action)`;
  * - a server action behind sign-in starts with `openAdminAction(action)`, or with
  *   `openAdminSessionAction(action)` where the service checks the session again (photo uploads);
+ * - a save the screen makes by itself starts with `openAdminSave(action)`, which never redirects, and
+ *   a server action that must keep what was typed with `openAdminSaveAs(action, person)`;
  * - the change-password, set-up and code steps start with `requireStep(step)`;
  * - the sign-in page starts with `leaveSignIn()`.
  */
@@ -83,6 +88,57 @@ export async function openAdminAction(action: AdminAction): Promise<AdminActionG
   } catch (error) {
     return refusedAction(error);
   }
+}
+
+export type AdminSaveGate =
+  | { allowed: true; viewer: Viewer }
+  | { allowed: false; answer: { status: 'signed_out' } | { status: 'refused'; message: string } };
+
+/**
+ * For a save made while the person types: a redirect would throw away what is on the screen, so an
+ * ended sign-in is answered, and so is one still waiting for its code or a password change: signing
+ * in is what mends it. The checks are those of `openAdminAction`. Until they are fully signed in no
+ * cookie is set or removed: either one in a server action makes Next draw the page again, which then
+ * sends the person away.
+ */
+export async function openAdminSave(action: AdminAction): Promise<AdminSaveGate> {
+  try {
+    return { allowed: true, viewer: await requireAdmin(action, { cookieOnlyWhenSignedIn: true }) };
+  } catch (error) {
+    if (!(error instanceof AdminAccessError)) throw error;
+    if (error.outcome !== 'forbidden') return { allowed: false, answer: { status: 'signed_out' } };
+    return { allowed: false, answer: { status: 'refused', message: FORBIDDEN_MESSAGE } };
+  }
+}
+
+export type AdminSaveAsGate = { allowed: true; viewer: Viewer } | { allowed: false; refusal: PricingRefusal };
+
+/** Who is signed in, whatever their role and step; null when nobody is. */
+async function signedInId(): Promise<string | null> {
+  const session = await getAuth().api.getSession({ headers: await headers() });
+  return session?.user.id ?? null;
+}
+
+/**
+ * `openAdminSave` for a server action whose page says whose it is (`person`). The page may be left
+ * open on a shared phone, so someone else being signed in now is said first, and nothing is said
+ * about what they may do. `person` only refuses: the actor is always the signed-in viewer.
+ */
+export async function openAdminSaveAs(action: AdminAction, person: unknown): Promise<AdminSaveAsGate> {
+  const gate = await openAdminSave(action);
+  const who = gate.allowed ? gate.viewer.id : await signedInId();
+  if (typeof person === 'string' && person && who !== null && who !== person) {
+    return { allowed: false, refusal: refuse('other_person') };
+  }
+  if (!gate.allowed) {
+    const refusal =
+      gate.answer.status === 'signed_out'
+        ? refuse('signed_out', 'You are signed out, so nothing was saved. Sign in again in another tab, then save here.')
+        : refuse('forbidden', gate.answer.message);
+    return { allowed: false, refusal };
+  }
+  if (typeof person !== 'string' || !person) return { allowed: false, refusal: refuse('invalid_details') };
+  return gate;
 }
 
 export type AdminSessionGate = { allowed: true; session: AdminSession } | { allowed: false; message: string };

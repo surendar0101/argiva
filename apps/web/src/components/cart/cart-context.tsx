@@ -15,7 +15,7 @@ export interface CartItem {
   maxQuantity?: number;
 }
 
-interface CartContextValue {
+export interface CartContextValue {
   items: CartItem[];
   addItem: (item: CartItem) => void;
   removeItem: (variantId: string) => void;
@@ -28,9 +28,11 @@ interface CartContextValue {
   isDrawerOpen: boolean;
   openDrawer: () => void;
   closeDrawer: () => void;
+  /** A preview of the shop: nothing is kept, and adding says so. */
+  inPreview?: boolean;
 }
 
-const CartContext = createContext<CartContextValue | undefined>(undefined);
+export const CartContext = createContext<CartContextValue | undefined>(undefined);
 
 const STORAGE_KEY = 'argiva-cart';
 const EMPTY_CART: CartItem[] = [];

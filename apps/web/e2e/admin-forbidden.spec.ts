@@ -13,6 +13,7 @@ import {
   users,
 } from '@argiva/db';
 import { eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { expect, openForm, SENT_FOR_APPROVAL, sendNewCategory, signIn, test } from './admin-fixtures';
 import { captureAction, expectRefused, passwordOnly, send, signedIn } from './admin-requests';
 import { addOwnPerson, type TestDatabase, type TestPerson } from './test-people';
@@ -171,16 +172,23 @@ test('direct requests about products and lists are refused to those who may not'
 
   // The details of a published product: a Catalog Editor may edit drafts, but not this.
   await page.goto(`/admin/products/${product!.id}`, { waitUntil: 'networkidle' });
+  // The page saves each field by itself, through its own address.
+  const sent = page.waitForRequest((request) => request.url().endsWith('/api/admin/products/field'));
   await page.getByLabel('Name', { exact: true }).fill(`${name} renamed`);
-  const rename = await captureAction(page, page.getByRole('button', { name: 'Save details' }));
-  expect((await send(asEditor, rename)).text).toContain('You do not have permission to do this.');
-  expect((await stored()).name).toBe(name);
-  expect((await send(page, rename)).text).toContain('Details saved.');
+  const save = (await sent).postDataJSON() as { person: string };
+  await expect.poll(async () => (await stored()).name).toBe(`${name} renamed`);
+  // The same save from a Catalog Editor, under their own name, is refused.
+  const theirs = await asEditor.request.post('/api/admin/products/field', {
+    headers: { origin: new URL(page.url()).origin, 'content-type': 'application/json' },
+    data: { ...save, person: editor.id, base: `${name} renamed`, value: `${name} taken`, token: randomUUID() },
+  });
+  expect(await theirs.json()).toMatchObject({ status: 'refused' });
   expect((await stored()).name).toBe(`${name} renamed`);
 
   // Archiving.
-  await page.goto(`/admin/products/${product!.id}/check`, { waitUntil: 'networkidle' });
-  const archive = await captureAction(page, page.getByRole('button', { name: 'Archive' }));
+  await page.goto(`/admin/products/${product!.id}`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'More actions' }).click();
+  const archive = await captureAction(page, page.getByRole('dialog', { name: 'More actions' }).getByRole('button', { name: 'Archive' }));
   await expectRefused(archive, { wrongRoles: asEditorOnly, ...others }, async () => {
     expect((await stored()).state).toBe('published');
   });

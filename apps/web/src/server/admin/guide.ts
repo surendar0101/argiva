@@ -5,7 +5,7 @@
  */
 import { catalogPhotos, catalogProducts, changeRequests, pricingSettings, silverCategories, users } from '@argiva/db';
 import { can, changeMode, type AdminAction, type AdminRole } from '@argiva/domain';
-import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Viewer } from '../auth/guard';
 import { defaultDeps, inTransaction, mayAttempt, refuse, type PricingDeps, type PricingResult } from './pricing-shared';
 import { readFor } from './read';
@@ -60,7 +60,8 @@ export async function readGuide(viewer: Viewer, deps: PricingDeps = defaultDeps(
       done('products.edit', () => db.select({ id: catalogProducts.id }).from(catalogProducts).limit(1)),
       done('products.edit', () => db.select({ id: catalogPhotos.id }).from(catalogPhotos).limit(1)),
       done('products.manage', () =>
-        db.select({ id: catalogProducts.id }).from(catalogProducts).where(isNotNull(catalogProducts.publishedAt)).limit(1),
+        // By state: an archived product keeps its publish date.
+        db.select({ id: catalogProducts.id }).from(catalogProducts).where(eq(catalogProducts.state, 'published')).limit(1),
       ),
     ]);
     return { ok: true, guide: { role: await role, dismissed, categoryDone, roundingDone, productDone, photoDone, publishDone } };

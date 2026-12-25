@@ -1,7 +1,7 @@
 'use client';
 
 import type { AdminRole } from '@argiva/domain';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useHydrated } from '../use-hydrated';
 import styles from './frame.module.css';
 import { Icon } from './icons';
@@ -22,6 +22,8 @@ export function Sheet({
   triggerLabel,
   triggerClass,
   current,
+  panelClass,
+  onOpen,
   children,
 }: {
   title: string;
@@ -30,6 +32,9 @@ export function Sheet({
   triggerLabel?: string;
   triggerClass: string | undefined;
   current?: boolean;
+  /** Places the dialog elsewhere than the usual bottom or middle. */
+  panelClass?: string | undefined;
+  onOpen?: () => void;
   children: ReactNode;
 }) {
   const hydrated = useHydrated();
@@ -79,6 +84,7 @@ export function Sheet({
           dialog.current?.showModal();
           closeButton.current?.focus();
           setOpen(true);
+          onOpen?.();
         }}
       >
         {trigger}
@@ -86,7 +92,7 @@ export function Sheet({
       <dialog
         ref={dialog}
         id={id}
-        className={styles.sheet}
+        className={panelClass ? `${styles.sheet} ${panelClass}` : styles.sheet}
         aria-labelledby={`${id}-title`}
         onClose={() => {
           setOpen(false);
@@ -102,18 +108,105 @@ export function Sheet({
           if (event.target === dialog.current || (event.target as Element).closest('a')) close();
         }}
       >
-        <div className={styles.sheetInner}>
-          <span className={styles.grab} aria-hidden="true" />
-          <div className={styles.sheetHead}>
-            <span id={`${id}-title`}>{title}</span>
-            <button ref={closeButton} type="button" className={styles.close} aria-label="Close" onClick={close}>
-              <Icon name="close" />
-            </button>
-          </div>
-          <div className={styles.sheetBody}>{children}</div>
-        </div>
+        <SheetInside titleId={`${id}-title`} title={title} closeRef={closeButton} onClose={close}>
+          {children}
+        </SheetInside>
       </dialog>
     </>
+  );
+}
+
+/** A modal sheet's grab bar, title, close button and body. */
+function SheetInside({
+  titleId,
+  title,
+  closeRef,
+  onClose,
+  children,
+}: {
+  titleId: string;
+  title: string;
+  closeRef: Ref<HTMLButtonElement>;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className={styles.sheetInner}>
+      <span className={styles.grab} aria-hidden="true" />
+      <div className={styles.sheetHead}>
+        <span id={titleId}>{title}</span>
+        <button ref={closeRef} type="button" className={styles.close} aria-label="Close" onClick={onClose}>
+          <Icon name="close" />
+        </button>
+      </div>
+      <div className={styles.sheetBody}>{children}</div>
+    </div>
+  );
+}
+
+/**
+ * A sheet the page opens by itself: it is shown for as long as it is drawn, and closing it (Escape,
+ * the close button, a tap outside) only asks. The focus goes back to where it was.
+ */
+export function ModalSheet({
+  title,
+  onClose,
+  panelClass,
+  returnTo,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  panelClass?: string | undefined;
+  /** Where the focus goes when there was nowhere it came from. */
+  returnTo?: () => HTMLElement | null;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const closing = useRef(false);
+  const back = useRef(returnTo);
+  useLayoutEffect(() => {
+    const element = dialog.current!;
+    const before = document.activeElement as HTMLElement | null;
+    const otherwise = back.current;
+    closing.current = false;
+    element.showModal();
+    closeButton.current?.focus();
+    return () => {
+      closing.current = true;
+      element.close();
+      const target = before && before !== document.body && before.isConnected ? before : otherwise?.();
+      target?.focus();
+    };
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className={panelClass ? `${styles.sheet} ${panelClass}` : styles.sheet}
+      aria-labelledby={`${id}-title`}
+      // Closed by the browser itself, as after Escape pressed twice.
+      onClose={() => {
+        if (!closing.current && !dialog.current?.open) onClose();
+      }}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === dialog.current) onClose();
+      }}
+    >
+      <SheetInside titleId={`${id}-title`} title={title} closeRef={closeButton} onClose={onClose}>
+        {children}
+      </SheetInside>
+    </dialog>
   );
 }
 

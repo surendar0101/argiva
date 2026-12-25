@@ -12,13 +12,16 @@ async function change(data: FormData, run: typeof publishProduct, done: string):
   const gate = await openAdminAction('products.manage');
   if (!gate.allowed) return { status: 'error', message: gate.message };
   const id = data.get('id');
+  const seen = data.get('seenPrices');
   const result = await run(gate.viewer, {
     id: typeof id === 'string' ? id : '',
     expectedVersion: Number(data.get('expectedVersion') || Number.NaN),
+    // Not sent, it matches no priced product, so nothing is published unseen.
+    seenPrices: typeof seen === 'string' ? seen : '',
   });
   if (!result.ok) return refusedAt(result);
   revalidatePath('/admin', 'layout');
-  return { status: 'saved', message: done };
+  return { status: 'saved', message: done, target: { id: result.id, version: result.version } };
 }
 
 export async function publishProductAction(data: FormData): Promise<PricingFormState> {

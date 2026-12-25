@@ -2,6 +2,7 @@
 
 /** Practice products held in memory and kept on this device. Nothing here talks to the server. */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { deviceDatabase, removeKept } from '../../../../lib/kept-database';
 import { deviceStorage, markTriedProducts } from '../practice-store';
 import { useCleared } from '../use-cleared';
 import { loadProducts, PRODUCTS_KEY, resetProducts, saveProducts } from './store';
@@ -51,11 +52,16 @@ export function usePractice(userId: string) {
     [storage, take, userId, check],
   );
 
+  /** The practice as it is now, or null once it has ended. */
+  const read = useCallback(() => (check() ? null : current.current), [check]);
+
   const reset = useCallback(() => {
     if (check()) return;
     const fresh = resetProducts(storage);
     take(fresh.state, fresh.warning);
+    // The samples get their ids again, so what was typed for them before must not come back.
+    void removeKept(deviceDatabase(), (row) => row.space === 'practice');
   }, [storage, take, check]);
 
-  return { state, warning, apply, reset };
+  return { state, warning, apply, read, reset };
 }

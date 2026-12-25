@@ -10,6 +10,7 @@ import { useAdminAction } from '../use-admin-action';
 import { useHydrated } from '../use-hydrated';
 import guide from './guide.module.css';
 import type { GuideStep } from './steps';
+import { LinkPending } from '../frame/waiting';
 
 /** Another tab of this browser may tick the playground step. */
 function watchStorage(changed: () => void) {
@@ -86,7 +87,7 @@ export function GuidePanel({
                 </p>
                 <p className={styles.hint}>{step.text}</p>
                 <p className={styles.links}>
-                  <Link href={step.href}>{step.linkLabel}</Link>
+                  <Link href={step.href}>{step.linkLabel}<LinkPending /></Link>
                 </p>
               </li>
             ))}

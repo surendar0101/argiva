@@ -21,7 +21,13 @@ export type StaffFormState = FormState | { status: 'password'; name: string; tem
 export type PricingFormState =
   | IdleState
   | { status: 'error'; message: string; field?: string; reload?: boolean }
-  | { status: 'saved'; message: string; target?: { id?: string; version: number } };
+  | {
+      status: 'saved';
+      message: string;
+      target?: { id?: string; version: number };
+      /** Waiting changes that archiving set aside. */
+      setAside?: { prices: number; offers: number };
+    };
 
 /** A suggested product code, or why there is none. */
 export type CodeState = { status: 'code'; code: string } | { status: 'error'; message: string };

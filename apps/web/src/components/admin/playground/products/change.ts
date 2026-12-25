@@ -2,7 +2,7 @@
  * How every practice action runs, like a transaction: on a copy, which is kept only if nothing
  * refused and the result can be stored. Also finding what an action is about.
  */
-import { can, type AdminAction } from '@argiva/domain';
+import { can, canonical, type AdminAction } from '@argiva/domain';
 import { MESSAGES, type PricingRefusalReason } from '../../../../lib/refusal-messages';
 import { MAX_STORED_LENGTH, readStored } from './stored';
 import type { Outcome, PracticeProduct, PracticeProducts, TryAs } from './types';
@@ -35,9 +35,47 @@ export function change(
     throw error;
   }
   next.revision += 1;
+  bumpVersions(state, next);
   const stored = JSON.stringify(next);
   if (stored.length > MAX_STORED_LENGTH || !readStored(JSON.parse(stored))) return { ok: false, message: FULL };
   return { ok: true, state: next, ...extras };
+}
+
+const without = <T extends object>(record: T, ...keys: string[]): string =>
+  canonical(Object.fromEntries(Object.entries(record).filter(([key, value]) => !keys.includes(key) && value !== undefined)));
+
+/** What the real product's version counts: not prices, quantities or what is on a piece. */
+const productMark = (product: PracticeProduct): string =>
+  without(
+    { ...product, sizes: product.sizes.map(({ sizeValueId, weightCentigrams }) => ({ sizeValueId, weightCentigrams })) },
+    'pieces',
+    'updatedAt',
+    'version',
+    'stateVersion',
+    'archivedAt',
+  );
+
+/**
+ * Sets each record's version from how it was before: one more if it changed (or was already moved on
+ * by the action), else as it was. Also run over several actions that are one save to the person.
+ */
+export function bumpVersions(before: PracticeProducts, next: PracticeProducts): void {
+  const step = <T extends { id: string; version?: number | undefined }>(old: T | undefined, record: T, changed: (old: T) => boolean) => {
+    if (!old) return;
+    const was = old.version ?? 1;
+    if (changed(old) || (record.version ?? 1) > was) record.version = was + 1;
+    else if (old.version !== undefined) record.version = old.version;
+    else delete record.version;
+  };
+  const mark = (record: object) => without(record, 'price', 'priceVersion', 'version');
+  for (const product of next.products) {
+    const old = before.products.find((one) => one.id === product.id);
+    step(old, product, (was) => productMark(was) !== productMark(product));
+    if (!old) continue;
+    if (old.state !== product.state) product.stateVersion = product.version ?? 1;
+    for (const size of product.sizes) step(old.sizes.find((one) => one.id === size.id), size, (was) => mark(was) !== mark(size));
+    for (const piece of product.pieces) step(old.pieces.find((one) => one.id === piece.id), piece, (was) => mark(was) !== mark(piece));
+  }
 }
 
 /** Reads something by the same checks as a change, without making one. */

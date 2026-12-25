@@ -164,6 +164,11 @@
   pointer-events: none;
 }
 
+/* The mark is laid along the foot of its link. */
+:where(a):has(> .pending) {
+  position: relative;
+}
+
 .pending {
   position: absolute;
   inset: auto 6px 1px;
@@ -561,6 +566,8 @@
    they take the same room back: without that, focusing one (as when a sheet closes) moves the page. */
 :global(html):has(.bar) {
   scroll-padding-bottom: 7rem;
+  /* Until the bar has said how tall it is (bottom-bar.tsx, which then sets it here too). */
+  --admin-bottom-bar: calc(64px + env(safe-area-inset-bottom));
 }
 
 .bar .slot,

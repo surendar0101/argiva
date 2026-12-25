@@ -1,7 +1,7 @@
 {
   "$comment": "Single source of truth for resuming ARGIVA work in any agentic editor. Update after every decision or completed task.",
   "project": "ARGIVA Silvers e-commerce platform",
-  "updated": "2026-12-23",
+  "updated": "2026-12-25",
   "sources": {
     "prompt": ".github/prompts/scaffold-argiva.prompt.md",
     "brandContent": "docs/brand-content.md",
@@ -23,10 +23,12 @@
     "Record the architecture and every critical workflow in docs as they are built, so someone new can understand the code without the agent; keep them current through every phase (owner, 2026-12-14)."
   ],
   "currentPhase": "redesign",
-  "currentStep": "2026-12-24: Continuous run (decisions.continuous-admin-run). Part 1 committed locally on admin-1-foundation. L1 (Reset authenticator also replaces the password) built and reviewed on admin-1b-authenticator-reset; whole Linux run, then a local commit. Next: Part 2 (products) plan and build. The owner pushes, merges and deploys with sdd/redesign/admin/handover.md.",
+  "currentStep": "2026-12-25: Admin redesign Part 2 (products) is finished and committed on admin-2-products (Task 14 done), not pushed. Next: the owner pushes, opens the pull request, merges with a merge commit after CI passes, then does the staging check (sdd/redesign/admin/handover.md, Part 2; migrations 0010 and 0011). Parts 1 and 1b are merged and on staging. History: sdd/redesign.md.",
   "awaitingOwner": [
-    "For information, can be reversed: --cpu-boost was added to the deploy command (faster start after a quiet period). Estimate: two thirds of the free Cloud Run CPU at 100 starts a day; about 1.44 USD a month if that guess is wrong by the whole boost. Check the Cloud Run billing report a week after deploy, or say no and it comes out.",
-    "BEFORE MERGING Part 1 (the merge deploys staging): take the 'before' page speeds, step 1 of sdd/redesign/admin/handover.md, or agree that the agent reads the log with the owner's gcloud sign-in. Then push, open the pull request and merge with a merge commit (steps 2 to 4).",
+    "Question, not blocking (price rule A): when the Owner rejects a piece's own price request, the piece stays without a price, and saving the size's price again changes nothing, so it must be priced by itself. Should it take the size's price on rejection instead? Default: leave as it is. Related, unchanged: a Manager or Editor who unticks a size (and may tick it again with another weight), or an Editor who changes a piece's weight, still drops a waiting price request; and offers are not part of rule C.",
+    "For information, can be reversed: --cpu-boost was added to the deploy command (faster start after a quiet period). Estimate: two thirds of the free Cloud Run CPU at 100 starts a day; about 1.44 USD a month if that guess is wrong by the whole boost. Check the Cloud Run billing report a week after deploy, or say no and it comes out. 2026-12-25: owner reports Cloud Run cost Rs 0; the boost had been live only since 2026-12-24, so look once more about 2027-01-01.",
+    "Optional, not blocking: the 'before' speeds (in runbook section 19) cover only sign-in and code; Today, Products and Prices had no full loads 17 to 24 December. The owner may try the same command from 2026-11-25. 'After' figures: a day of normal use after the Part 1b deploy.",
+    "Skipped for now by the owner (2026-12-25), not blocking: try staging on the phone (runbook section 20) and the authenticator check (handover.md, Part 1b).",
     "Try the private link (https://claude.ai/artifact/GU2EENoMmtfXrCVBHb9qJG): do clicks change the screen now? Then open a product and tap Preview (Round 6 part A).",
     "Optional: try the Round 5 mock (Today, Approvals, Categories, Size lists, People, History, Settings, Help) at https://claude.ai/artifact/GU2EENoMmtfXrCVBHb9qJG with the corrected test script in mocks/round-5/spec.md section 11.",
     "Optional: try the Round 4 mock (products list, prices) at https://claude.ai/artifact/GU2EENoMmtfXrCVBHb9qJG with the test script in sdd/redesign/admin/mocks/round-4/spec.md section 10. Optional: say if all prices (offers too) should not use one owner-set rounding step (default nearest rupee).",
@@ -190,6 +192,9 @@
     "closedNote": "2026-12-13: closed as done through Stage 2, Stage 3 and the redesign. Owner delegated the two leftovers: hero 'Discover Our Story' button dropped (the Our Story teaser with 'Get to know ARGIVA' covers it); style filter deferred until products are tagged with styles (styles tables exist). Stock reservation, damage claims and re-polishing move to Phase 5; permission tables to Phase 6; pricing formula was built in Stage 1."
   },
   "nextActions": [
+    "[waiting on the owner] Push admin-2-products and merge after CI (handover.md Part 2), then the staging check (runbook section 21). After that: plan admin redesign Part 3.",
+    "[todo, admin build later part] The admin's first frame on a dark device can be a blank light one for a few milliseconds: React's stylesheet holds back the inline mode script (components/admin/frame/mode-script.tsx, from Part 1). No admin content shows light. Found 2026-12-25 on Linux; the test now waits for content.",
+    "[in progress 2026-12-24, Part 2 on admin-2-products] 1) Task 9 Quick add screens (copy fix7), 2) fixes of the review of 7b and 8: M1-M6, L1-L5, L7, L8, L10 (copy fix6), 3) the whole browser suite again once 1 and 2 are in; then 12, 13, 14.",
     "[started 2026-12-24 02:05, continuous run, see decisions.continuous-admin-run] 1) and 2) DONE and handed over (lint, image and smoke pass too). Was: 1) wait for the Linux browser run of Part 1 (started 01:52 by another session; build, typecheck, unit, integration pass; lint ran out of memory, exit 134: rerun it); 2) image build and smoke; 3) local commits on admin-1-foundation, CI mirror fix as its own commit; 4) git steps for the owner in sdd/redesign/admin/handover.md; 5) L1 on its own branch; 6) Parts 2 to 5, plan then build, one stacked branch each. Only one session may edit the tree: the other open sessions were told.",
     "[done 2026-12-24, owner asleep and asked the agent to continue and complete the plan] Overnight order: 1) Tasks 12 fixes and 13, joint review, fixes; 2) Task 14 (docs, ADR 0025, whole browser suite in a clean Linux copy); 3) final Opus review of Part 1, one fix round; 4) code map .ua/, restore sdd/redesign/part-3/*.png to HEAD; 5) git steps and staging list for the owner. Not without the owner: commit, push, merge, deploy, reading production logs. The Reset authenticator fix (L1) starts after Part 1 is committed, on its own branch.",
     "[todo, admin build Part 2, one line per link] Put <LinkPending /> (components/admin/frame/waiting.tsx) on the links still without it: Getting started (guide-panel.tsx:89), Help, 'categories and charges', 'step 3', 'on Today', 'Try it in Practice', refused and not-found pages.",
@@ -973,7 +978,17 @@
       "D3": "Fingerprint or face sign-in later, after the shop opens",
       "D4": "Lost Owner phone: paper backup codes plus a second trusted Owner; no reset by email"
     },
-    "round7ReviewDecisions": "2026-12-23, owner: yes to all three. Q1: keep the 'Remember this browser' tick on the 'You are signed out' cover. Q2: on a computer only, sign-in starts with the cursor in the first field (not on phones). L1: fix 'Reset authenticator' straight after Part 1, as a small separate change: a reset also replaces the password with a temporary one."
+    "round7ReviewDecisions": "2026-12-23, owner: yes to all three. Q1: keep the 'Remember this browser' tick on the 'You are signed out' cover. Q2: on a computer only, sign-in starts with the cursor in the first field (not on phones). L1: fix 'Reset authenticator' straight after Part 1, as a small separate change: a reset also replaces the password with a temporary one.",
+    "priceRules2026-12-24": {
+      "date": "2026-12-24",
+      "decision": "Owner: yes to all three.",
+      "rules": [
+        "A) A size's price skips a piece that has its own price request waiting; the preview uses the same rule.",
+        "B) A new weight is refused while a price request for that size waits, for those who may not clear prices.",
+        "C) Publish is refused with 'The price changed, check it' when a price is not the one on the publisher's screen."
+      ],
+      "status": "built, reviewed three times by Opus and committed locally (8eabb26, d57ae08, 5067075) 2026-12-25; Practice has all three rules in its desk (c158f3e), used once Practice runs on the new screens."
+    }
   },
   "openItems": [
     "Legal name, address, grievance officer contact, flat shipping fee amount",

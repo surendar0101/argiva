@@ -1,6 +1,8 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { isPreviewFramePath } from '../../../security-headers';
 import { currentChoice, DARK_DEVICE, resolveMode, subscribeToChoice } from './mode';
 import { ModeScript } from './mode-script';
 import styles from './mode.module.css';
@@ -20,9 +22,12 @@ function switching(wrapper: HTMLElement) {
  */
 export function AdminLook({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  // The shop page inside a preview must look as the shop does, so it wears none of this.
+  const shop = isPreviewFramePath(usePathname() ?? '');
 
   useLayoutEffect(() => {
-    const wrapper = ref.current!;
+    const wrapper = ref.current;
+    if (!wrapper) return;
     const device = window.matchMedia(DARK_DEVICE);
     // The browser's own colour (its address bar): the admin's top bar. First in the head, so that it
     // wins over any the site has, and those are left as they are.
@@ -46,8 +51,9 @@ export function AdminLook({ children }: { children: ReactNode }) {
       device.removeEventListener('change', change);
       themeColour.remove();
     };
-  }, []);
+  }, [shop]);
 
+  if (shop) return children;
   return (
     <div ref={ref} className={styles.look} data-admin-mode="light" suppressHydrationWarning>
       <ModeScript />

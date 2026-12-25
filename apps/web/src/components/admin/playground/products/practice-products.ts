@@ -17,4 +17,4 @@ export { sampleProducts } from './samples';
 export { addPieces, movePiece, saveSizes, setLowStockLimit, setQuantity, updatePiece } from './stock-actions';
 export { loadProducts, PRODUCTS_KEY, resetProducts, saveProducts, type LoadedProducts } from './store';
 export type * from './types';
-export { practiceChoices, practiceOffers, practiceRequests, practiceSummaries, practiceView } from './views';
+export { practiceChoices, practiceOffers, practiceRequests, practiceView } from './views';

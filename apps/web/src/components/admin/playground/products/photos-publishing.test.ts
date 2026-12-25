@@ -8,7 +8,6 @@ import {
   loadProducts,
   movePiece,
   PhotoUrls,
-  practiceSummaries,
   practiceView,
   removePhoto,
   reorderPhotos,
@@ -22,6 +21,13 @@ import {
   type Outcome,
   type PracticeProducts,
 } from './practice-products';
+import { toQuery } from '../../../../modules/products/list/query';
+import { readView } from '../../../../modules/products/list/read-view';
+import { practiceList } from './practice-list';
+
+/** The practice list's rows, by name, as the list screen asks for them. */
+const listed = (state: PracticeProducts, params: Record<string, string> = {}) =>
+  practiceList(state, toQuery(readView(params, 'name', true)), 'owner').rows;
 
 const done = (outcome: Outcome): PracticeProducts => {
   if (!outcome.ok) throw new Error(outcome.message);
@@ -170,9 +176,9 @@ describe('practice publishing', () => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
     const { state, id } = published();
-    expect(practiceSummaries(state, { filter: 'published' }).map((one) => one.id)).toEqual([id]);
-    expect(practiceSummaries(state, { filter: 'draft' }).map((one) => one.id)).not.toContain(id);
-    expect(practiceSummaries(state).find((one) => one.id === id)!.state).toBe('published');
+    expect(listed(state, { chip: 'live' }).map((one) => one.id)).toEqual([id]);
+    expect(listed(state, { chip: 'draft' }).map((one) => one.id)).not.toContain(id);
+    expect(listed(state).find((one) => one.id === id)!.state).toBe('published');
     expect(fetch).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
@@ -206,7 +212,7 @@ describe('practice publishing', () => {
     const archived = done(archive(state, 'manager', { productId: id }));
     expect(kada(archived).state).toBe('archived');
     expect(setPublished(archived, 'owner', { productId: id, publish: true })).toEqual(refused(MESSAGES.archived));
-    expect(practiceSummaries(archived, { filter: 'published' })).toEqual([]);
+    expect(listed(archived, { chip: 'live' })).toEqual([]);
     const back = done(archive(archived, 'owner', { productId: id, restore: true }));
     expect(kada(back).state).toBe('draft');
     expect(kada(back).photos).toHaveLength(1);

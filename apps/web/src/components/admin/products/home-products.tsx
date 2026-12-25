@@ -2,12 +2,22 @@ import { can, changeMode } from '@argiva/domain';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { sizeName, STATE_LABELS, TRACKING_LABELS } from '../../../lib/product-labels';
+import type { ListChip } from '../../../server/admin/product-list';
 import type { ProductFilter, ProductSummary } from '../../../server/admin/product-reads';
 import styles from '../admin.module.css';
 import { LinkPending } from '../frame/waiting';
 
 /** How many of each list Today shows; the rest are on the Products screen. */
 const SHOWN = 5;
+
+/** The chip of the Products screen that holds each list. */
+const CHIP: Record<ProductFilter, ListChip> = {
+  draft: 'draft',
+  published: 'live',
+  waiting_price: 'needs_price',
+  low_stock: 'low_stock',
+  archived: 'archived',
+};
 
 function ProductList({
   title,
@@ -27,7 +37,7 @@ function ProductList({
   empty: string;
   hint: string;
   /** The product step where this is dealt with. */
-  step?: '' | '/price' | '/sizes' | '/check';
+  step?: '' | '/price' | '#section-sizes' | '#section-publish';
   detail?: (product: ProductSummary) => ReactNode;
 }) {
   const id = `home-${filter}`;
@@ -57,7 +67,7 @@ function ProductList({
           </ul>
           {products.length > SHOWN ? (
             <p className={styles.links}>
-              <Link href={`/admin/products?filter=${filter}`}>See all {products.length} {all} in Products<LinkPending /></Link>
+              <Link href={`/admin/products?chip=${CHIP[filter]}`}>See all {products.length} {all} in Products<LinkPending /></Link>
             </p>
           ) : null}
         </>
@@ -119,7 +129,7 @@ export function HomeProducts({ role, products }: { role: string; products: Produ
           products={products.filter((product) => product.lowStock)}
           empty="Nothing is low on stock."
           hint="Open one to update its stock."
-          step="/sizes"
+          step="#section-sizes"
           detail={lowDetail}
         />
       ) : null}
@@ -131,7 +141,7 @@ export function HomeProducts({ role, products }: { role: string; products: Produ
           products={products.filter((product) => product.state === 'published')}
           empty="Nothing is published."
           hint="Published: shoppers can see them in the shop."
-          step="/check"
+          step="#section-publish"
         />
       ) : null}
     </>

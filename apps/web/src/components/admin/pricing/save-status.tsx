@@ -1,7 +1,7 @@
 'use client';
 
+import { ProductLink } from '../../../modules/products/nav';
 import { Button } from '@argiva/ui';
-import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import styles from '../admin.module.css';
 import type { PricingFormState } from '../form-state';
@@ -50,7 +50,7 @@ export function SaveStatus({
       </p>
       {saved && reviewLink ? (
         <p className={styles.links}>
-          Saved prices do not change by themselves. <Link href="/admin/prices">Review the prices<LinkPending /></Link>
+          Saved prices do not change by themselves. <ProductLink href="/admin/prices">Review the prices<LinkPending /></ProductLink>
         </p>
       ) : null}
     </>

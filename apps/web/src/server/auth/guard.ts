@@ -217,11 +217,21 @@ export async function forwardCookies(responseHeaders: Headers): Promise<void> {
  */
 const readRequestAccess = cache(async (): Promise<AccessRead> => readAccess({ auth: getAuth(), db: getDb() }, await headers()));
 
+export interface AccessOptions {
+  /**
+   * Set no cookie, refreshed or removed, unless the person is fully signed in (`allow` or
+   * `forbidden`), see `openAdminSave`. Changes nothing about who is let in.
+   */
+  cookieOnlyWhenSignedIn?: boolean;
+}
+
 /** The access decision for the current request, for pages that send people to sign-in or the code step. */
-export async function getAdminAccess(action: AdminAction): Promise<Omit<AdminAccess, 'responseHeaders'>> {
+export async function getAdminAccess(action: AdminAction, options: AccessOptions = {}): Promise<Omit<AdminAccess, 'responseHeaders'>> {
   const read = await readRequestAccess();
-  await forwardCookies(read.responseHeaders);
-  return decideAccess(read, action);
+  const access = decideAccess(read, action);
+  const signedIn = access.outcome === 'allow' || access.outcome === 'forbidden';
+  if (signedIn || !options.cookieOnlyWhenSignedIn) await forwardCookies(read.responseHeaders);
+  return access;
 }
 
 /**
@@ -245,8 +255,8 @@ export async function requireAdminSession(action: AdminAction): Promise<AdminSes
  * The only way pages and server actions get a viewer. Call it first, before reading or changing
  * anything. Throws `AdminAccessError` with the outcome when access is refused.
  */
-export async function requireAdmin(action: AdminAction): Promise<Viewer> {
-  const { outcome, viewer } = await getAdminAccess(action);
+export async function requireAdmin(action: AdminAction, options?: AccessOptions): Promise<Viewer> {
+  const { outcome, viewer } = await getAdminAccess(action, options);
   if (outcome !== 'allow' || !viewer) throw new AdminAccessError(outcome === 'allow' ? 'forbidden' : outcome);
   return viewer;
 }

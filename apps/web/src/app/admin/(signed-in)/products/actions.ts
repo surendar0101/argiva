@@ -1,21 +1,17 @@
 'use server';
 
-import { can, type AdminAction, type PieceState } from '@argiva/domain';
+import { type AdminAction, type PieceState } from '@argiva/domain';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { CodeState, PricingFormState } from '../../../../components/admin/form-state';
 import { savedAnswer, unreadAnswer } from '../../../../lib/pricing-answer';
-import { DETAILS_FIELDS, refusedAt, type RefusalFields } from '../../../../lib/product-answer';
-import { keptOverrides } from '../../../../lib/product-charges';
+import { refusedAt, type RefusalFields } from '../../../../lib/product-answer';
 import {
-  readDetailsForm,
   readOfferForm,
   readOverridesForm,
   readPieceWeightForm,
   readPiecesForm,
   readPriceForm,
-  readQuantityForm,
-  readSizesForm,
 } from '../../../../lib/product-form';
 import { PIECE_STATE_LABELS } from '../../../../lib/product-labels';
 import type { Viewer } from '../../../../server/auth/guard';
@@ -24,8 +20,7 @@ import { openAdminAction } from '../../../../server/admin/open-admin';
 import { addPieces, movePiece, updatePiece } from '../../../../server/admin/pieces';
 import { savePrice } from '../../../../server/admin/prices';
 import { getProduct } from '../../../../server/admin/product-reads';
-import { archiveProduct, copyProduct, createProduct, restoreProduct, suggestProductCode, updateProduct } from '../../../../server/admin/products';
-import { saveSizes, setQuantity } from '../../../../server/admin/stock';
+import { archiveProduct, copyProduct, restoreProduct, suggestProductCode, undoArchive, updateProduct } from '../../../../server/admin/products';
 
 /*
  * Every action asks the guard first, and each service checks the role again. A refusal never redraws
@@ -51,31 +46,6 @@ const text = (data: FormData, name: string): string => {
 };
 const version = (data: FormData): number => Number(text(data, 'expectedVersion') || Number.NaN);
 
-export async function saveDetailsAction(data: FormData): Promise<PricingFormState> {
-  return gated('products.edit', async (viewer): Promise<PricingFormState> => {
-    const read = readDetailsForm(data);
-    if (!read.ok) return unreadAnswer(read);
-    const { id, expectedVersion, ...draft } = read.input;
-    if (id === undefined) {
-      const created = await createProduct(viewer, draft);
-      if (!created.ok) return refusedAt(created, DETAILS_FIELDS);
-      redraw();
-      redirect(`/admin/products/${created.id}/photos`);
-      return { status: 'saved', message: 'Saved as a draft.' };
-    }
-    const current = await getProduct(viewer, id);
-    if (!current.ok) return refusedAt(current);
-    const result = await updateProduct(viewer, {
-      ...draft,
-      lineOverrides: keptOverrides(can(viewer.role, 'products.price'), current.product, draft),
-      id,
-      expectedVersion: expectedVersion!,
-    });
-    if (!result.ok) return refusedAt(result, DETAILS_FIELDS);
-    return saved('Details saved.', { id: result.id, version: result.version });
-  });
-}
-
 export async function suggestCodeAction(categoryId: string): Promise<CodeState> {
   return gated('products.edit', async (viewer): Promise<CodeState> => {
     if (!categoryId) return { status: 'error', message: 'Choose a shop category first.' };
@@ -95,24 +65,6 @@ export async function saveChargesAction(data: FormData): Promise<PricingFormStat
     const result = await updateProduct(viewer, { ...current.product, lineOverrides: read.input, expectedVersion: version(data) });
     if (!result.ok) return refusedAt(result);
     return saved('Charges saved. Saved prices do not change by themselves.');
-  });
-}
-
-export async function saveSizesAction(data: FormData): Promise<PricingFormState> {
-  return gated('products.edit', async (viewer): Promise<PricingFormState> => {
-    const read = readSizesForm(data);
-    if (!read.ok) return unreadAnswer(read);
-    const result = await saveSizes(viewer, read.input);
-    return result.ok ? saved('Sizes saved.') : refusedAt(result);
-  });
-}
-
-export async function setQuantityAction(data: FormData): Promise<PricingFormState> {
-  return gated('stock.edit', async (viewer): Promise<PricingFormState> => {
-    const read = readQuantityForm(data);
-    if (!read.ok) return unreadAnswer(read);
-    const result = await setQuantity(viewer, read.input);
-    return result.ok ? saved('Quantity saved.') : refusedAt(result, { invalid_quantity: 'quantity' });
   });
 }
 
@@ -191,7 +143,7 @@ export async function saveOfferAction(data: FormData): Promise<PricingFormState>
 
 export async function copyProductAction(data: FormData): Promise<PricingFormState> {
   return gated('products.edit', async (viewer): Promise<PricingFormState> => {
-    const result = await copyProduct(viewer, text(data, 'id'));
+    const result = await copyProduct(viewer, text(data, 'id'), text(data, 'token'));
     if (!result.ok) return refusedAt(result);
     redraw();
     redirect(`/admin/products/${result.id}`);
@@ -202,13 +154,32 @@ export async function copyProductAction(data: FormData): Promise<PricingFormStat
 export async function archiveProductAction(data: FormData): Promise<PricingFormState> {
   return gated('products.manage', async (viewer): Promise<PricingFormState> => {
     const result = await archiveProduct(viewer, { id: text(data, 'id'), expectedVersion: version(data) });
-    return result.ok ? saved('Archived. It can be restored at any time.') : refusedAt(result);
+    if (!result.ok) return refusedAt(result);
+    redraw();
+    return {
+      status: 'saved',
+      message: 'Archived. It can be restored at any time.',
+      target: { id: result.id, version: result.version },
+      setAside: result.setAside,
+    };
   });
 }
 
 export async function restoreProductAction(data: FormData): Promise<PricingFormState> {
   return gated('products.manage', async (viewer): Promise<PricingFormState> => {
     const result = await restoreProduct(viewer, { id: text(data, 'id'), expectedVersion: version(data) });
-    return result.ok ? saved('Restored as a draft.') : refusedAt(result);
+    return result.ok ? saved('Brought back as a draft.', { id: result.id, version: result.version }) : refusedAt(result);
+  });
+}
+
+export async function undoArchiveAction(data: FormData): Promise<PricingFormState> {
+  return gated('products.manage', async (viewer): Promise<PricingFormState> => {
+    const result = await undoArchive(viewer, { id: text(data, 'id'), expectedVersion: version(data) });
+    if (!result.ok) return refusedAt(result);
+    const draft = result.whyNotLive ? `Put back as a draft. ${result.whyNotLive}` : 'Put back as a draft.';
+    return saved(result.state === 'published' ? 'Put back. It is live again.' : draft, {
+      id: result.id,
+      version: result.version,
+    });
   });
 }

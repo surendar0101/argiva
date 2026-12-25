@@ -1,9 +1,10 @@
-import Link from 'next/link';
 import { formatWhen } from '../../../lib/when';
+import { ProductLink } from '../../../modules/products/nav';
 import type { PendingRequest } from '../../../server/admin/change-requests';
 import type { PendingFor } from '../../../server/admin/pending-for';
 import styles from '../admin.module.css';
 import { Unavailable } from './unavailable';
+import { LinkPending } from '../frame/waiting';
 
 /*
  * Said on an item's page about a change to it that has not been decided. The form below may hold
@@ -11,9 +12,9 @@ import { Unavailable } from './unavailable';
  */
 
 const today = (words: string) => (
-  <Link className={styles.cardLink} href="/admin">
-    {words}
-  </Link>
+  <ProductLink className={styles.cardLink} href="/admin">
+    {words}<LinkPending />
+  </ProductLink>
 );
 
 function PendingNotice({ request, own, canDecide }: { request: PendingRequest; own: boolean; canDecide: boolean }) {

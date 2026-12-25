@@ -1,5 +1,5 @@
-import { PageSkeleton } from '../../../../../components/admin/frame/page-skeleton';
+import { ProductSkeleton } from '../../../../../modules/products/page/skeleton';
 
 export default function ProductsIdLoading() {
-  return <PageSkeleton kind="form" />;
+  return <ProductSkeleton />;
 }

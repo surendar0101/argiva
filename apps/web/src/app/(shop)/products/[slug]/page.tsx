@@ -1,11 +1,7 @@
 import { getConfig } from '@argiva/config';
-import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { BrandFoot } from '../../../../components/product/brand-foot';
-import { GoesWellWith } from '../../../../components/product/goes-well-with';
-import { ProductDetailClient } from '../../../../components/product/product-detail-client';
-import { ProductGallery } from '../../../../components/product/product-gallery';
+import { ProductPageView } from '../../../../components/product/product-page-view';
 import { getProductPage } from '../../../../lib/catalog';
 import {
   buildBreadcrumbJsonLd,
@@ -14,7 +10,6 @@ import {
   serializeJsonLd,
 } from '../../../../lib/seo';
 import { getWhatsapp } from '../../../../server/shop-settings';
-import styles from './page.module.css';
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
@@ -56,7 +51,12 @@ export default async function ProductPage({ params }: ProductPageProps) {
   );
 
   return (
-    <main className={styles.page}>
+    <ProductPageView
+      product={product}
+      related={related}
+      collections={collections}
+      whatsappNumber={whatsapp?.number ?? null}
+    >
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(productJsonLd) }}
@@ -65,22 +65,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }}
       />
-      <nav className={styles.breadcrumbs} aria-label="Breadcrumb">
-        <ol>
-          <li><Link href="/">Home</Link></li>
-          <li><Link href="/collections">Collections</Link></li>
-          <li><Link href={`/collections/${product.category.slug}`}>{product.category.name}</Link></li>
-          <li aria-current="page">{product.name}</li>
-        </ol>
-      </nav>
-
-      <ProductDetailClient
-        product={product}
-        whatsappNumber={whatsapp?.number ?? null}
-        gallery={<ProductGallery name={product.name} photos={product.photos} />}
-      />
-      <GoesWellWith pieces={related} />
-      <BrandFoot collections={collections} />
-    </main>
+    </ProductPageView>
   );
 }

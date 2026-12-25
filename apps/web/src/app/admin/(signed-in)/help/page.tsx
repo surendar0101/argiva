@@ -11,6 +11,7 @@ import { openAdminPage } from '../../../../server/admin/open-admin';
 import { showGuideAction } from '../../guide/actions';
 import { helpExamples } from './examples';
 import help from './help.module.css';
+import { LinkPending } from '../../../../components/admin/frame/waiting';
 
 export const metadata = { title: 'Help' };
 
@@ -28,57 +29,79 @@ export default async function HelpPage() {
       <PageHeader title="Help" />
       <div className={help.help}>
         <p>
-          The examples use made-up numbers. Try your own in <Link href="/admin/playground">Practice</Link>, which
+          The examples use made-up numbers. Try your own in <Link href="/admin/playground">Practice<LinkPending /></Link>, which
           changes nothing real.
         </p>
         <p>
-          Products, sizes, stock and prices can be entered now, starting on <Link href="/admin/products">Products</Link>. The
+          Products, sizes, stock and prices can be entered now, starting on <Link href="/admin/products">Products<LinkPending /></Link>. The
           Owner and Managers set prices; a Manager’s price waits for the Owner. Shoppers see a product once it is published.
         </p>
         <p>
-          Each product can have up to {MAX_PHOTOS} photos of its own, and up to {MAX_PHOTOS} for each piece, added on step 2. They stay private to staff
-          while the product is a draft; once it is published, shoppers see them. Only the Owner and Managers can publish a product (step 5), once nothing is
+          Each product can have up to {MAX_PHOTOS} photos of its own, and up to {MAX_PHOTOS} for each piece, added under Photos on the product’s page or in Quick add. They stay private to staff
+          while the product is a draft; once it is published, shoppers see them. Only the Owner and Managers can publish a product, with the bar at the foot of its page, once nothing is
           missing, and unpublish it again.
         </p>
         <p>
-          To practise first, open <Link href="/admin/playground?tab=products">the Products tab of Practice</Link>. It
+          To practise first, open <Link href="/admin/playground?tab=products">the Products tab of Practice<LinkPending /></Link>. It
           follows the same rules and changes nothing real. What you practise stays on this device only and is cleared when you
           sign out. Photos you add in practice are shown from your device only: they are never uploaded and are gone when you leave the page. One difference: practice does not ask for or check a GST number, while the real Settings screen needs one before GST can be switched on.
         </p>
 
-        <h2>By piece and by count</h2>
-        <p>You choose one of these for each product. It says how you keep count of what you have.</p>
+        <h2>Adding and changing a product</h2>
+        <ul className={styles.charges}>
+          <li>
+            On <Link href="/admin/products">Products<LinkPending /></Link>, <strong>Add product</strong> opens one sheet: photos, name, category,
+            code, silver, sizes, stock, price, description and care.
+          </li>
+          <li>
+            A product then has one page: Photos, Basics, Sizes and stock, Price and More details. Words and ticks save by themselves. Stock,
+            sizes, pieces and prices are saved with their own button.
+          </li>
+          <li>
+            “Not saved” means the shop does not have it yet. Press Try again. Words and ticks you typed stay on this phone, so open
+            the product again if you left it. Prices, stock rows and photos that are not saved yet do not stay: finish them before you close the
+            page. Signing out removes everything not saved, and asks first.
+          </li>
+          <li>
+            <strong>Preview</strong> shows the product as a customer would see it. Customers cannot see a preview.
+          </li>
+          <li>After Publish or Archive, <strong>Undo</strong> stays for 10 seconds.</li>
+        </ul>
+
+        <h2>All the same, or each one different</h2>
+        <p>Under Sizes and stock you choose one of these for each product. It says how you keep count of what you have.</p>
         <dl className={styles.details}>
           <div>
-            <dt>By piece</dt>
+            <dt>Each one is different</dt>
             <dd>
               Every single item is entered on its own, with its own code (such as CODE-3), size and price, and often its own
               weight. A sold piece is marked sold. A code is never used again.
             </dd>
           </div>
           <div>
-            <dt>By count</dt>
+            <dt>All the same</dt>
             <dd>Items of one size are alike. Each size has one price and a number in stock, which you change as it changes.</dd>
           </div>
         </dl>
-        <p>The way of counting and of pricing can change only while the product is a draft with no pieces, stock or prices.</p>
+        <p>This choice, and how the price is set, can change only while the product is a draft with no pieces, stock or prices.</p>
+        <p>Quick add makes products that are all the same. For one-off pieces, set How many to 0 with no price, then choose Save draft and open the full page.</p>
 
-        <h2>Piece rate and calculator</h2>
-        <p>You also choose one of these for each product. It says where the price comes from.</p>
+        <h2>Typing a price, or working it out from the weight</h2>
+        <p>You also choose one of these for each product, under More details. It says where the price comes from.</p>
         <dl className={styles.details}>
           <div>
-            <dt>Piece rate</dt>
+            <dt>I type the price</dt>
             <dd>
               You type the price, for example {formatRupees(example.ring.finalPaise)} for a small item such as a toe ring. The
               silver rate and charges never change it. GST, when on at the time it is saved, is added to it.
             </dd>
           </div>
           <div>
-            <dt>Calculator</dt>
+            <dt>Work it out from the weight</dt>
             <dd>
               The price is worked out from the weight, the silver category’s rate and the charges. It is a suggestion until
               someone saves it, or types a different price over it. A weight is needed for each piece, or for each size of a
-              product kept by count.
+              product where all are the same.
             </dd>
           </div>
         </dl>
@@ -97,7 +120,7 @@ export default async function HelpPage() {
             Managers can change its details or photos; an Editor can still restock.
           </li>
           <li>
-            The Owner and Managers publish a product when nothing is missing from the checklist on step 5: a name, a code, a
+            The Owner and Managers publish a product when the bar at the foot of its page shows nothing missing: a name, a code, a
             category, a product photo, the silver details, a description, care instructions, and a priced size or an available
             piece.
           </li>
@@ -105,7 +128,8 @@ export default async function HelpPage() {
             A published product must keep those items. A change that would take one away, such as removing its last product
             photo, is refused and names the item. Unpublish it first. Losing a price or stock is allowed.
           </li>
-          <li>Archiving a product unpublishes it, and restoring it brings it back as a draft.</li>
+          <li>Archiving a product unpublishes it. Bring back as a draft restores it later.</li>
+          <li>If a price changed since you saw it, Publish says so and publishes nothing. Check the price, then publish again.</li>
         </ul>
 
         <h2>Restocking: what waits for the Owner and what does not</h2>
@@ -115,34 +139,34 @@ export default async function HelpPage() {
         </p>
         <ol className={styles.charges}>
           <li>
-            Size 6 of a made-up piece-rate toe ring, kept by piece, has an approved price of{' '}
+            Size 6 of a made-up toe ring with a typed price, each one different, has an approved price of{' '}
             {formatRupees(example.ring.finalPaise)}. A Catalog Editor adds {stock.added} pieces of size 6: each of the {stock.added} new pieces takes{' '}
             {formatRupees(stock.pieceRate.price!.finalPaise)} and is {PIECE_STATE_LABELS[stock.pieceRate.state]} at once.
             Nobody has to approve anything.
           </li>
           <li>
-            The same Editor adds a made-up calculator kada of {weight} g, also kept by piece. It is {PIECE_STATE_LABELS[stock.calculator.state]}.
-            The calculator suggests {formatRupees(price.finalPaise)}. If the Owner saves that price, the piece becomes
+            The same Editor adds a made-up kada of {weight} g, priced from its weight and also each one different. It is {PIECE_STATE_LABELS[stock.calculator.state]}.
+            The shop suggests {formatRupees(price.finalPaise)}. If the Owner saves that price, the piece becomes
             available at once. If a Manager saves it, it goes to the Owner and the piece waits until it is approved.
           </li>
         </ol>
         <p>
-          A piece-rate piece of a size with no approved price waits too. By count, a new number in stock keeps the size’s
-          price.
+          With a typed price, a new piece of a size with no approved price waits too. Where all are the same, a new number in stock keeps the
+          size’s price.
         </p>
 
         <h2>Low stock</h2>
         <p>
-          A product shows as low when it has the limit or fewer left. By count, each size is checked, so one size running
-          out is enough. By piece, all the available pieces of the product are counted together. A product kept by piece shows
+          A product shows as low when it has the limit or fewer left. Where all are the same, each size is checked, so one size running
+          out is enough. Where each one is different, all the available pieces of the product are counted together, and the product shows
           only once it has had a piece. An archived product never shows.
         </p>
         <p>
           The limit starts at 1. The Owner or a Manager changes it for everything on the Size lists and tags screen. A product can have its
-          own limit, in its details, which is used instead.
+          own limit, under More details, which is used instead.
         </p>
         <p>
-          For example, a product kept by piece has {stock.added} pieces. With {stock.added} pieces available and a limit of {stock.limit},
+          For example, a product whose pieces are each different has {stock.added} pieces. With {stock.added} pieces available and a limit of {stock.limit},
           it is {stock.lowBefore ? 'low' : 'not low'}. After {stock.sold} are sold, {stock.left} is left, so it{' '}
           {stock.lowAfter ? 'shows as low' : 'does not show as low'}.
         </p>
@@ -151,15 +175,16 @@ export default async function HelpPage() {
         <ul className={styles.charges}>
           <li>A later change to a silver rate, a charge, rounding or GST changes no saved price yet.</li>
           <li>
-            Changing the weight of a calculator piece or size clears its price. The price was worked out from that weight, so
+            Changing the weight of a piece or size priced from its weight clears its price. The price was worked out from that weight, so
             a new one is needed. Changing the charges of one piece clears that piece’s price too.
           </li>
           <li>
             Only the Owner can make a change that clears or removes a saved price. A Manager or Catalog Editor is told to
-            ask the Owner. That covers the weight of a calculator piece or size, one piece’s charges and removing a priced
+            ask the Owner. That covers the weight of a piece or size priced from its weight, one piece’s charges and removing a priced
             size.
           </li>
           <li>A price that is only waiting for approval is not a saved price.</li>
+          <li>While a price for a size waits for the Owner, a Manager or Catalog Editor cannot change that size’s weight.</li>
           <li>A Catalog Editor can never change a saved price or charges.</li>
           <li>
             If what a Manager’s price was worked out from changes before the Owner approves it, it cannot be approved and has
@@ -167,7 +192,7 @@ export default async function HelpPage() {
           </li>
         </ul>
 
-        <h2>How a calculator price is worked out</h2>
+        <h2>How a price is worked out from the weight</h2>
         <p>
           A piece weighs {weight} g. Its silver category has a made-up rate of {formatRupees(kada.ratePaisePerGram!)} per
           gram, a design charge and a making charge.
@@ -204,7 +229,7 @@ export default async function HelpPage() {
             (a Manager can ask for a rate change, which the Owner approves).
           </li>
           <li>
-            <strong>Review.</strong> Open <Link href="/admin/prices">Prices</Link>. It lists the saved prices that no longer match, with the
+            <strong>Review.</strong> Open <Link href="/admin/prices">Prices<LinkPending /></Link>. It lists the saved prices that no longer match, with the
             price now, the new price and the difference. A calculated price is ticked. A typed price is left unticked, and shows a choice:{' '}
             <em>Keep my price</em> (your typed price, worked out again with today’s settings) or <em>Use calculated price</em>. The filters
             never change a tick.
@@ -219,7 +244,7 @@ export default async function HelpPage() {
 
         <h2>Changing many prices at once</h2>
         <p>
-          On <Link href="/admin/prices?tab=many">Prices, Change many</Link>, tick piece-rate prices and raise or lower them by an amount in
+          On <Link href="/admin/prices?tab=many">Prices, Change many<LinkPending /></Link>, tick typed prices and raise or lower them by an amount in
           rupees or a percentage, or type a new price into a row. A percentage follows your rounding rule; a typed price is used exactly as
           typed. With GST on, the changes and typed prices are before GST. The new price, as the customer pays it, shows before anything is
           published.
@@ -237,17 +262,17 @@ export default async function HelpPage() {
           </li>
           <li>Each item has one offer. Saving a new one replaces it. A piece’s offer beats its size’s, and a size’s beats the whole product’s.</li>
           <li>The Owner’s offers apply at once. A Manager’s are sent to the Owner to approve. A Catalog Editor can only look.</li>
-          <li>Offers are set on the Price step of a product. Shoppers see an offer while it runs, with the normal price struck through.</li>
+          <li>Offers are set under Offers and charges, in More details on a product’s page. Shoppers see an offer while it runs, with the normal price struck through.</li>
         </ul>
 
         <h2>History</h2>
         <p>
-          <Link href="/admin/history">History</Link> lists changes to rates, prices, offers and approvals: what changed, who did it and
+          <Link href="/admin/history">History<LinkPending /></Link> lists changes to rates, prices, offers and approvals: what changed, who did it and
           when, in India time. The Owner and Managers can open it.
         </p>
         <p>
           You can practise all of this first on{' '}
-          <Link href="/admin/playground?tab=products&view=prices">Prices in Practice</Link>. It uses made-up products, and nothing
+          <Link href="/admin/playground?tab=products&view=prices">Prices in Practice<LinkPending /></Link>. It uses made-up products, and nothing
           real changes.
         </p>
 

@@ -2,7 +2,8 @@ import { getConfig } from '@argiva/config';
 import { catalogPhotos, catalogPieces, catalogProductSizes, categories, silverCategories } from '@argiva/db';
 import { missingForPublishing, type PublishView } from '@argiva/domain';
 import { and, eq } from 'drizzle-orm';
-import { notReadyMessage, PUBLISH_CATEGORY_DEACTIVATED, PUBLISH_SILVER_DEACTIVATED } from '../../lib/refusal-messages';
+import { priceMark } from '../../lib/price-mark';
+import { notReadyMessage, PRICES_CHANGED, PUBLISH_CATEGORY_DEACTIVATED, PUBLISH_SILVER_DEACTIVATED } from '../../lib/refusal-messages';
 import type { Viewer } from '../auth/guard';
 import { recordAudit, type AuditTransaction } from './audit';
 import {
@@ -11,20 +12,23 @@ import {
   isId,
   mayAttempt,
   refuse,
+  Refused,
   requireActor,
   stop,
   takePricingLock,
   type PricingDeps,
+  type PricingRefusal,
   type PricingResult,
 } from './pricing-shared';
 import { detailsOf, findRow, type Row } from './product-reads';
 import type { ProductTarget } from './products';
+import { readFor, type Reader } from './read';
 import { bumpProduct } from './product-writes';
 
 /**
  * Publishing and unpublishing (`products.manage`). What publishing requires is
  * `missingForPublishing`; keeping it while published is up to products.ts and photos.ts. The shop
- * does not read these products yet, so nothing shoppers see changes.
+ * reads the published ones (lib/catalog.ts), so what is done here changes what shoppers see.
  */
 
 type Saved = PricingResult<{ id: string; version: number }>;
@@ -39,32 +43,84 @@ async function publishViewOf(tx: AuditTransaction, row: Row): Promise<PublishVie
   return { ...(await detailsOf(tx, row)), photos, sizes, pieces };
 }
 
-/** A deactivated category unpublishes nothing, but nothing new is published with one. */
-async function checkCategoriesActive(tx: AuditTransaction, row: Row): Promise<void> {
+/** What, besides a missing item, stands between a product and going live. */
+export type GoLiveBlocker = 'category_off' | 'silver_retired' | 'sample_photo';
+
+async function categoryOff(tx: Reader, row: Row): Promise<boolean> {
   const [category] = await tx.select({ active: categories.isActive }).from(categories).where(eq(categories.id, row.categoryId));
-  if (!category!.active) stop('invalid_category', PUBLISH_CATEGORY_DEACTIVATED);
-  if (!row.silverCategoryId) return;
+  return !category!.active;
+}
+
+async function silverRetired(tx: Reader, row: Row): Promise<boolean> {
+  if (!row.silverCategoryId) return false;
   const [silver] = await tx
     .select({ active: silverCategories.active })
     .from(silverCategories)
     .where(eq(silverCategories.id, row.silverCategoryId));
-  if (!silver!.active) stop('invalid_silver_category', PUBLISH_SILVER_DEACTIVATED);
+  return !silver!.active;
 }
 
-/** On the live site, a product with a sample photo (its own or a piece's) is not published. */
-async function checkNoSamplePhotos(tx: AuditTransaction, row: Row): Promise<void> {
+/** On the live site, a sample photo (the product's own or a piece's) keeps it from going live. */
+async function sampleInTheWay(tx: Reader, row: Row, deps: PricingDeps): Promise<boolean> {
+  if (!(deps.production ?? getConfig().appEnv === 'production')) return false;
   const [sample] = await tx
     .select({ id: catalogPhotos.id })
     .from(catalogPhotos)
     .where(and(eq(catalogPhotos.productId, row.id), eq(catalogPhotos.sample, true)))
     .limit(1);
-  if (sample) stop('sample_photo');
+  return Boolean(sample);
 }
 
-async function setPublished(viewer: Viewer, target: ProductTarget, publish: boolean, deps: PricingDeps): Promise<Saved> {
+/** Every reason `goLiveProblem` would refuse for, besides missing items, for the preview to tell. */
+export async function goLiveBlockers(tx: Reader, row: Row, deps: PricingDeps): Promise<GoLiveBlocker[]> {
+  const found: GoLiveBlocker[] = [];
+  if (await categoryOff(tx, row)) found.push('category_off');
+  if (await silverRetired(tx, row)) found.push('silver_retired');
+  if (await sampleInTheWay(tx, row, deps)) found.push('sample_photo');
+  return found;
+}
+
+/** The same, for the product page to say before Publish is pressed. None where it cannot be read. */
+export function getGoLiveBlockers(viewer: Viewer, id: string, deps: PricingDeps = defaultDeps()): Promise<GoLiveBlocker[]> {
+  return readFor<GoLiveBlocker[] | PricingRefusal>(deps, viewer, 'products.view', async (db) =>
+    goLiveBlockers(db, await findRow(db, id), deps),
+  ).then((found) => (Array.isArray(found) ? found : []));
+}
+
+/**
+ * Why a product may not go live, or null when it may. Publish and Undo of Archive both ask this. A
+ * deactivated category unpublishes nothing, but nothing new goes live with one. On the live site,
+ * nothing with a sample photo (its own or a piece's) goes live.
+ */
+export async function goLiveProblem(tx: AuditTransaction, row: Row, deps: PricingDeps): Promise<PricingRefusal | null> {
+  if (await categoryOff(tx, row)) return refuse('invalid_category', PUBLISH_CATEGORY_DEACTIVATED);
+  if (await silverRetired(tx, row)) return refuse('invalid_silver_category', PUBLISH_SILVER_DEACTIVATED);
+  const missing = missingForPublishing(await publishViewOf(tx, row));
+  if (missing.length) return refuse('not_ready', notReadyMessage(missing));
+  if (await sampleInTheWay(tx, row, deps)) return refuse('sample_photo');
+  return null;
+}
+
+/** The prices as they are, to compare with those the publisher saw. */
+async function pricesNow(tx: AuditTransaction, productId: string): Promise<string> {
+  const sizes = await tx
+    .select({ id: catalogProductSizes.id, priceVersion: catalogProductSizes.priceVersion, price: catalogProductSizes.priceInput })
+    .from(catalogProductSizes)
+    .where(eq(catalogProductSizes.productId, productId));
+  const pieces = await tx
+    .select({ id: catalogPieces.id, priceVersion: catalogPieces.priceVersion, price: catalogPieces.priceInput })
+    .from(catalogPieces)
+    .where(eq(catalogPieces.productId, productId));
+  return priceMark([...sizes, ...pieces].map((item) => ({ ...item, priced: item.price !== null })));
+}
+
+/** `seenPrices` is the `priceMark` of what the person publishing was looking at; the page always sends it. */
+export type PublishTarget = ProductTarget & { seenPrices?: string | undefined };
+
+async function setPublished(viewer: Viewer, target: PublishTarget, publish: boolean, deps: PricingDeps): Promise<Saved> {
   if (!mayAttempt(viewer, 'products.manage')) return refuse('forbidden');
   if (!target || typeof target !== 'object') return refuse('invalid_details');
-  const { id, expectedVersion } = target;
+  const { id, expectedVersion, seenPrices } = target;
   if (!isId(id)) return refuse('not_found');
   if (!Number.isSafeInteger(expectedVersion)) return refuse('invalid_details');
   return inTransaction<Saved>(deps, async (tx) => {
@@ -75,16 +131,17 @@ async function setPublished(viewer: Viewer, target: ProductTarget, publish: bool
     if (row.version !== expectedVersion) stop('stale');
     if ((row.state === 'published') === publish) stop('nothing_changed');
     if (publish) {
-      await checkCategoriesActive(tx, row);
-      const missing = missingForPublishing(await publishViewOf(tx, row));
-      if (missing.length) stop('not_ready', notReadyMessage(missing));
-      if (deps.production ?? getConfig().appEnv === 'production') await checkNoSamplePhotos(tx, row);
+      const problem = await goLiveProblem(tx, row, deps);
+      if (problem) throw new Refused(problem);
+      // A new price leaves the product's version alone, so it is checked by itself.
+      if (seenPrices !== undefined && seenPrices !== (await pricesNow(tx, id))) stop('stale', PRICES_CHANGED);
     }
-    const version = await bumpProduct(tx, row, {
-      state: publish ? 'published' : 'draft',
+    const changes = {
+      state: publish ? ('published' as const) : ('draft' as const),
       publishedAt: publish ? new Date() : null,
       publishedBy: publish ? actor.id : null,
-    });
+    };
+    const version = await bumpProduct(tx, row, changes, actor.id);
     await recordAudit(tx, {
       userId: actor.id,
       action: publish ? 'product.published' : 'product.unpublished',
@@ -96,7 +153,7 @@ async function setPublished(viewer: Viewer, target: ProductTarget, publish: bool
   });
 }
 
-export function publishProduct(viewer: Viewer, target: ProductTarget, deps: PricingDeps = defaultDeps()): Promise<Saved> {
+export function publishProduct(viewer: Viewer, target: PublishTarget, deps: PricingDeps = defaultDeps()): Promise<Saved> {
   return setPublished(viewer, target, true, deps);
 }
 

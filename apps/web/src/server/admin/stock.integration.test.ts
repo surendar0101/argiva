@@ -1,7 +1,9 @@
 // Sizes, quantities and the low-stock limit. Runs against the throwaway Postgres (pnpm test:integration).
-import { stockSettings } from '@argiva/db';
+import { changeRequests, stockSettings } from '@argiva/db';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { catalogFixtures, db, NOWHERE, ok, priceColumns } from '../../../test/catalog-fixtures';
+import { SIZE_PRICE_WAITING } from '../../lib/refusal-messages';
 import { addPieces, movePiece } from './pieces';
 import { listProducts } from './product-reads';
 import { saveLowStockLimit, saveSizes, setQuantity } from './stock';
@@ -85,6 +87,19 @@ describe('ticking sizes', () => {
     ok(await reweigh(product.id, 900));
     expect(await f.size(size.id)).toMatchObject({ version: 2, priceVersion: 1 });
     expect((await f.request(requestId)).status).toBe('superseded');
+  });
+
+  it.each(['editor', 'manager'] as const)('refuses a new weight from the %s while a price for the size waits', async (who) => {
+    const { product, size } = await weighed({ weightCentigrams: 500 });
+    const requestId = await f.pendingRequest('size_price', size.id);
+    const save = (viewer: typeof f.owner, weightCentigrams: number) =>
+      saveSizes(viewer, { productId: product.id, expectedVersion: 1, sizes: [{ sizeValueId: null, weightCentigrams }] });
+    expect(await save(f[who], 900)).toMatchObject({ reason: 'price_protected', message: SIZE_PRICE_WAITING });
+    expect(await f.size(size.id)).toMatchObject({ weightCentigrams: 500, version: 1 });
+    expect((await f.request(requestId)).status).toBe('pending');
+    // Decided, the weight may change again.
+    await db.update(changeRequests).set({ status: 'rejected', decidedAt: new Date() }).where(eq(changeRequests.id, requestId));
+    ok(await save(f[who], 900));
   });
 
   it('leaves the price and request of a size whose weight is the same', async () => {

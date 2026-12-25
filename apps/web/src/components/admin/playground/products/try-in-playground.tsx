@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import type { ProductView } from '../../../../server/admin/product-reads';
 import styles from '../../admin.module.css';
+import { LinkPending } from '../../frame/waiting';
 import type { ProductChoices } from '../../products/choices';
 import { useHydrated } from '../../use-hydrated';
 import { deviceStorage } from '../practice-store';
@@ -63,7 +64,7 @@ export function TryInPlayground({ role, product, choices }: { role: AdminRole; p
       ) : null}
       {shown?.ok ? (
         <p className={styles.links}>
-          <Link href="/admin/playground?tab=products">Open practice products</Link>
+          <Link href="/admin/playground?tab=products">Open practice products<LinkPending /></Link>
         </p>
       ) : null}
     </div>

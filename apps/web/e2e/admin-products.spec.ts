@@ -3,7 +3,7 @@
  * each of the four kinds (piece rate or calculator, kept by piece or by count), then the work that
  * passes between roles.
  */
-import { catalogPieces, catalogProducts, catalogProductSizes, changeRequests, silverCategories } from '@argiva/db';
+import { catalogPieces, catalogProducts, catalogProductSizes, changeRequests, silverCategories, sizeLists } from '@argiva/db';
 import type { Page } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import { expect, heading, SENT_FOR_APPROVAL, signIn, test } from './admin-fixtures';
@@ -26,48 +26,47 @@ test('the Owner makes a size list, then a piece-rate product kept by piece, with
   await expect(page.getByRole('heading', { name: `Toe ${tag}` })).toBeVisible();
   await expect(fresh.getByLabel('Name of the list')).toHaveValue('');
 
-  await page.goto('/admin/products/new');
-  await page.waitForLoadState('networkidle');
-  await page.getByLabel('Name', { exact: true }).fill(`Toe ring ${tag}`);
-  await page.getByLabel('Shop category').selectOption({ index: 1 });
-  await page.getByRole('button', { name: 'Suggest a code' }).click();
-  await expect(page.getByLabel('Product code')).not.toHaveValue('');
-  await page.getByLabel('Product code').fill(`TR-${tag}`);
-  await page.getByLabel('How you keep count').selectOption('piece');
-  await page.getByLabel('How the price is set').selectOption('piece_rate');
-  await page.getByLabel('Purity', { exact: true }).selectOption('92.5');
-  await page.getByLabel('Finish', { exact: true }).selectOption('plain');
-  await page.getByLabel('Size list').selectOption({ label: `Toe ${tag}` });
-  await page.getByRole('button', { name: 'Save and continue' }).click();
-
-  await expect(page).toHaveURL(/\/admin\/products\/[0-9a-f-]+\/photos$/);
-  await page.getByRole('link', { name: 'Next: sizes and pieces' }).click();
-  await expect(page).toHaveURL(/\/sizes$/);
-  await page.waitForLoadState('networkidle');
-  await page.getByLabel('Size 6').check();
-  await page.getByRole('button', { name: 'Save sizes' }).click();
-  await expect(page.getByText('Sizes saved.')).toBeVisible();
+  // Made straight in the database: Quick add has its own tests, and it makes no piece-rate product.
+  const [list] = await db.select().from(sizeLists).where(eq(sizeLists.name, `Toe ${tag}`));
+  const [made] = await db
+    .insert(catalogProducts)
+    .values({
+      name: `Toe ring ${tag}`,
+      code: `TR-${tag}`.toUpperCase(),
+      categoryId: (await shopCategory(db)).id,
+      tracking: 'piece',
+      method: 'piece_rate',
+      purity: '92.5',
+      finish: 'plain',
+      sizeListId: list!.id,
+    })
+    .returning();
+  await page.goto(`/admin/products/${made!.id}`, { waitUntil: 'networkidle' });
+  const address = new URL(page.url()).pathname;
+  await page.getByLabel('Make size 6').check();
+  await page.getByRole('button', { name: 'Save 1 size' }).click();
+  await expect(page.getByText('Saved 1 size.')).toBeVisible();
   // A second save on the same page starts from the new version, not the one first shown.
   await page.getByLabel('Weights in grams').fill('2.5, 3');
-  await expect(page.getByTestId('weight-preview')).toHaveText('This adds 2 pieces: 2.5 g, 3 g.');
-  await page.getByRole('button', { name: 'Add pieces' }).click();
+  await expect(page.getByTestId('weight-preview')).toHaveText('2 pieces: 2.5 g, 3 g');
+  await page.getByRole('button', { name: 'Add 2 pieces' }).click();
   await expect(page.getByText(/^Added 2 pieces:/)).toBeVisible();
   await expect(page.getByLabel('Weights in grams')).toHaveValue('');
 
-  await page.getByRole('link', { name: '4 Price' }).click();
+  await page.goto(`${address}/price`, { waitUntil: 'networkidle' });
   await expect(page.getByRole('button', { name: 'Save price for Size 6' })).toBeEnabled();
   await page.getByLabel('Price of Size 6 in rupees, before GST').fill('450');
   await page.getByRole('button', { name: 'Save price for Size 6' }).click();
   await expect(page.getByText('Saved. The change applies now.')).toBeVisible();
 
-  await page.getByRole('link', { name: '3 Sizes and pieces' }).click();
+  await page.getByRole('link', { name: 'Back to the product', exact: true }).click();
   await page.getByRole('button', { name: `Mark TR-${tag.toUpperCase()}-1 sold` }).click();
   await expect(page.getByText('Saved. The piece is now: sold.')).toBeVisible();
   await expect(page.getByRole('button', { name: `Put TR-${tag.toUpperCase()}-1 back` })).toBeVisible();
 
-  await page.getByRole('link', { name: '5 Check and publish' }).click();
-  await expect(page.getByText(/Once published, it appears in the shop/)).toBeVisible();
-  await page.getByRole('button', { name: 'Copy this product' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('button', { name: 'Copy product' }).click();
+  await page.getByRole('button', { name: 'Make a copy' }).click();
   await expect(heading(page, `Toe ring ${tag} (copy)`)).toBeVisible();
 
   const [saved] = await db.select().from(catalogProducts).where(eq(catalogProducts.code, `TR-${tag.toUpperCase()}`));
@@ -87,48 +86,34 @@ const savedProduct = async (db: TestDatabase, code: string) => {
   return { product: product!, sizes, pieces };
 };
 
-/** Step 1 for a new product in one size, then step 2 with that size saved. */
+/** A new product in one size, then that size saved on its page, with its stock if it is counted. */
 async function addOneSizeProduct(
   page: Page,
-  product: { name: string; code: string; tracking: 'piece' | 'count'; silver: string | null; sizeWeight?: string },
+  db: TestDatabase,
+  product: { name: string; code: string; tracking: 'piece' | 'count'; silver: string | null; sizeWeight?: string; quantity?: string },
 ) {
-  await page.goto('/admin/products/new');
-  await page.waitForLoadState('networkidle');
-  await page.getByLabel('Name', { exact: true }).fill(product.name);
-  await page.getByLabel('Shop category').selectOption({ index: 1 });
-  await page.getByLabel('Product code').fill(product.code);
-  await page.getByLabel('How you keep count').selectOption(product.tracking);
-  if (product.silver === null) {
-    await page.getByLabel('How the price is set').selectOption('piece_rate');
-    await page.getByLabel('Purity', { exact: true }).selectOption('92.5');
-    await page.getByLabel('Finish', { exact: true }).selectOption('plain');
-  } else {
-    await page.getByLabel('How the price is set').selectOption('calculator');
-    await page.getByLabel('Silver category').selectOption({ label: product.silver });
-  }
-  await page.getByRole('button', { name: 'Save and continue' }).click();
-
-  await expect(page).toHaveURL(/\/admin\/products\/[0-9a-f-]+\/photos$/);
-  await page.getByRole('link', { name: 'Next: sizes and pieces' }).click();
-  await expect(page).toHaveURL(/\/sizes$/);
-  await page.waitForLoadState('networkidle');
-  // The only size is ticked already.
-  await expect(page.getByRole('checkbox', { name: 'One size' })).toBeChecked();
-  if (product.sizeWeight) await page.getByLabel('Weight of One size (grams)').fill(product.sizeWeight);
-  await page.getByRole('button', { name: 'Save sizes' }).click();
-  await expect(page.getByText('Sizes saved.')).toBeVisible();
-}
-
-async function setQuantity(page: Page, quantity: string) {
-  await page.getByLabel('Quantity of One size').fill(quantity);
-  await page.getByRole('button', { name: 'Save quantity of One size' }).click();
-  await expect(page.getByText('Quantity saved.')).toBeVisible();
-}
-
-async function openStep(page: Page, step: '4 Price' | '5 Check and publish') {
-  await page.getByRole('link', { name: step }).click();
-  await expect(page.getByRole('link', { name: step })).toHaveAttribute('aria-current', 'step');
-  await page.waitForLoadState('networkidle');
+  const [silver] = product.silver ? await db.select().from(silverCategories).where(eq(silverCategories.name, product.silver)) : [];
+  const [made] = await db
+    .insert(catalogProducts)
+    .values({
+      name: product.name,
+      code: product.code.toUpperCase(),
+      categoryId: (await shopCategory(db)).id,
+      tracking: product.tracking,
+      ...(silver
+        ? { method: 'calculator' as const, silverCategoryId: silver.id }
+        : { method: 'piece_rate' as const, purity: '92.5' as const, finish: 'plain' as const }),
+    })
+    .returning();
+  await page.goto(`/admin/products/${made!.id}`, { waitUntil: 'networkidle' });
+  const address = new URL(page.url()).pathname;
+  // Typing ticks the only size; with nothing to type it is ticked by hand.
+  if (product.sizeWeight) await page.getByLabel('Weight of one size in grams').fill(product.sizeWeight);
+  if (product.quantity) await page.getByLabel('How many of one size').fill(product.quantity);
+  await page.getByLabel('Make one size').check();
+  await page.getByRole('button', { name: 'Save 1 size' }).click();
+  await expect(page.getByText('Saved 1 size.')).toBeVisible();
+  return address;
 }
 
 /** The calculator's suggestion for one size or piece, in paise, as the screen words it. */
@@ -138,9 +123,11 @@ async function suggestionFor(page: Page, target: string): Promise<number> {
   return Math.round(Number(rupees!.replaceAll(',', '')) * 100);
 }
 
+/** Publishing is the bar at the foot of the product page. */
 async function expectChecked(page: Page) {
-  await openStep(page, '5 Check and publish');
-  await expect(page.getByText(/Once published, it appears in the shop/)).toBeVisible();
+  await page.getByRole('link', { name: 'Back to the product', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Publishing' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
 }
 
 /** A silver category of this test's own, so that a calculator product has a rate and a charge. */
@@ -159,10 +146,9 @@ test('the Owner enters a piece-rate product kept by count', async ({ page, db })
   const tag = freshTag(owner.id);
   const code = `RC-${tag}`.toUpperCase();
   await signIn(page, owner);
-  await addOneSizeProduct(page, { name: `Rate count ${tag}`, code, tracking: 'count', silver: null });
-  await setQuantity(page, '7');
+  const address = await addOneSizeProduct(page, db, { name: `Rate count ${tag}`, code, tracking: 'count', silver: null, quantity: '7' });
 
-  await openStep(page, '4 Price');
+  await page.goto(`${address}/price`, { waitUntil: 'networkidle' });
   await page.getByLabel('Price of One size in rupees, before GST').fill('450');
   await page.getByRole('button', { name: 'Save price for One size' }).click();
   await expect(page.getByText(APPLIED)).toBeVisible();
@@ -181,10 +167,9 @@ test('the Owner enters a calculator product kept by count and takes the suggeste
   const code = `CC-${tag}`.toUpperCase();
   const silver = await addSilver(db, tag);
   await signIn(page, owner);
-  await addOneSizeProduct(page, { name: `Calculated count ${tag}`, code, tracking: 'count', silver, sizeWeight: '10' });
-  await setQuantity(page, '3');
+  const address = await addOneSizeProduct(page, db, { name: `Calculated count ${tag}`, code, tracking: 'count', silver, sizeWeight: '10', quantity: '3' });
 
-  await openStep(page, '4 Price');
+  await page.goto(`${address}/price`, { waitUntil: 'networkidle' });
   const suggested = await suggestionFor(page, 'One size');
   expect(suggested).toBeGreaterThan(0);
   // The box is left empty, which takes the suggestion.
@@ -207,12 +192,12 @@ test('the Owner enters a calculator product kept by piece and prices each piece'
   const code = `CP-${tag}`.toUpperCase();
   const silver = await addSilver(db, tag);
   await signIn(page, owner);
-  await addOneSizeProduct(page, { name: `Calculated piece ${tag}`, code, tracking: 'piece', silver });
+  const address = await addOneSizeProduct(page, db, { name: `Calculated piece ${tag}`, code, tracking: 'piece', silver });
   await page.getByLabel('Weights in grams').fill('10, 12.5');
-  await page.getByRole('button', { name: 'Add pieces' }).click();
+  await page.getByRole('button', { name: 'Add 2 pieces' }).click();
   await expect(page.getByText(/^Added 2 pieces:/)).toBeVisible();
 
-  await openStep(page, '4 Price');
+  await page.goto(`${address}/price`, { waitUntil: 'networkidle' });
   const suggested: number[] = [];
   for (const piece of [`${code}-1`, `${code}-2`]) {
     suggested.push(await suggestionFor(page, piece));
@@ -282,10 +267,9 @@ test("a Manager's price waits for the Owner, then a Catalog Editor restocks the 
   await restocking.goto(`/admin/products/${product!.id}`, { waitUntil: 'networkidle' });
   await expect(heading(restocking, name)).toBeVisible();
   await expect(restocking.getByRole('button', { name: 'Save details' })).toHaveCount(0);
-  await restocking.goto(`/admin/products/${product!.id}/sizes`, { waitUntil: 'networkidle' });
-  await expect(restocking.getByRole('button', { name: 'Save sizes' })).toHaveCount(0);
-  await restocking.getByLabel('Or how many pieces').fill('1');
-  await restocking.getByRole('button', { name: 'Add pieces' }).click();
+  await expect(restocking.getByLabel('Make one size')).toBeDisabled();
+  await restocking.getByLabel('Or how many, without weights').fill('1');
+  await restocking.getByRole('button', { name: 'Add 1 piece' }).click();
   await expect(restocking.getByText(`Added 1 piece: ${code}-2.`)).toBeVisible();
   // At the approved price, so it is on sale at once.
   expect((await savedProduct(db, code)).pieces).toMatchObject([
@@ -320,7 +304,7 @@ test('Today shows each role only what it can act on', async ({ page, db, openBro
   for (const [title, path] of [
     ['Drafts', ''],
     ['Waiting for a price', '/price'],
-    ['Low stock', '/sizes'],
+    ['Low stock', '#section-sizes'],
   ] as const) {
     const link = page.getByRole('region', { name: title }).getByRole('link', { name, exact: true });
     await expect(link).toHaveAttribute('href', `/admin/products/${product!.id}${path}`);
@@ -333,5 +317,5 @@ test('Today shows each role only what it can act on', async ({ page, db, openBro
   await expect(theirs.getByRole('region', { name: 'Drafts' }).getByRole('link', { name, exact: true })).toBeVisible();
   await expect(theirs.getByRole('region', { name: 'Waiting for a price' })).toHaveCount(0);
   await low.getByRole('link', { name, exact: true }).click();
-  await expect(theirs).toHaveURL(/\/sizes$/);
+  await expect(theirs).toHaveURL(/#section-sizes$/);
 });

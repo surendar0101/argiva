@@ -309,6 +309,11 @@ export const auditLogs = pgTable('audit_logs', {
 }, (table) => [
   // For the history screen, which reads the newest entries first.
   index('audit_logs_created_at_idx').on(table.createdAt.desc(), table.id.desc()),
+  // For a field save, which reads one product's entries by the version they made (product-history.ts).
+  // Nulls first is what a plain "order by ... desc" asks for.
+  index('audit_logs_product_version_idx')
+    .on(table.entityId, sql`((${table.details} ->> 'version')::int) desc nulls first`)
+    .where(sql`${table.entityType} = 'product'`),
 ]);
 
 export const silverCategories = pgTable('silver_categories', {
@@ -530,8 +535,22 @@ export const catalogProducts = pgTable(
     updatedAt: timestampTz('updated_at').defaultNow().notNull(),
     publishedAt: timestampTz('published_at'),
     publishedBy: uuid('published_by').references(() => users.id),
+    /**
+     * Who last changed the product or one of its prices, offers, quantities or pieces; empty on a
+     * product not changed since this was recorded. Not every such change raises `version`, so this
+     * must not be used to name who raised it.
+     */
+    updatedBy: uuid('updated_by'),
+    /** The state an archived product was in, so an Undo can put it back. */
+    archivedFrom: text('archived_from', { enum: ['draft', 'published'] }),
+    archivedAt: timestampTz('archived_at'),
   },
   (table) => [
+    // The list is read newest change first and searched by any part of a name or code.
+    index('catalog_products_name_trgm_idx').using('gin', sql`lower(${table.name}) gin_trgm_ops`),
+    index('catalog_products_code_trgm_idx').using('gin', sql`lower(${table.code}) gin_trgm_ops`),
+    // Nulls first is what a plain "order by ... desc" asks for, so the list can use this index.
+    index('catalog_products_updated_at_idx').on(table.updatedAt.desc().nullsFirst(), table.id.desc().nullsFirst()),
     check(
       'catalog_products_calculator_silver',
       sql`${table.method} <> 'calculator' or ${table.silverCategoryId} is not null`,
@@ -830,3 +849,20 @@ export type CatalogPhoto = typeof catalogPhotos.$inferSelect;
 export type NewCatalogPhoto = typeof catalogPhotos.$inferInsert;
 export type CatalogPhotoUpload = typeof catalogPhotoUploads.$inferSelect;
 export type NewCatalogPhotoUpload = typeof catalogPhotoUploads.$inferInsert;
+
+/**
+ * One row for each token a screen has used, so the same save arriving twice (a double tap, or a
+ * retry after a lost answer) is done once. Kept for a day; see the web app's once.ts.
+ */
+export const adminOnce = pgTable(
+  'admin_once',
+  {
+    token: uuid('token').primaryKey(),
+    userId: uuid('user_id').notNull(),
+    action: text('action').notNull(),
+    /** What the first call answered; written in the same transaction as the token. */
+    answer: jsonb('answer').$type<object>(),
+    createdAt: timestampTz('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('admin_once_created_at_idx').on(table.createdAt)],
+);

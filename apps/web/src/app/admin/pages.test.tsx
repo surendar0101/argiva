@@ -58,6 +58,9 @@ vi.mock('../../components/admin/playground/playground', () => ({
 }));
 vi.mock('@argiva/config', () => ({ getConfig: () => m.config }));
 vi.mock('next/server', () => ({ connection: () => Promise.resolve() }));
+const note = vi.hoisted(() => ({ signedOut: false, forget: vi.fn(() => Promise.resolve()) }));
+vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ has: (name: string) => note.signedOut && name === 'argiva.admin.signed-out' }) }));
+vi.mock('./sign-out-action', () => ({ signOutPlainAction: vi.fn(), forgetSignOutNoteAction: note.forget }));
 vi.mock('next/navigation', () => ({
   redirect: (path: string) => {
     throw new Error(`REDIRECT ${path}`);
@@ -95,6 +98,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   m.config.auth = { secret: 's' };
   m.listProducts.mockResolvedValue({ ok: true, products: [] });
+  note.signedOut = false;
+  note.forget.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(cleanup);
@@ -120,6 +125,19 @@ describe('the sign-in page', () => {
     await signInPage();
     expect(keys.map((key) => window.localStorage.getItem(key))).toEqual([null, null]);
     expect(window.localStorage.getItem('argiva.practice.tried.u1')).toBe('yes');
+    window.localStorage.clear();
+  });
+
+  it('finishes a sign-out it was told of by the cookie, once, and takes no notice of the address', async () => {
+    window.localStorage.setItem('argiva.admin.person', 'asha|1');
+    await signInPage({ signedOut: '1' });
+    expect(window.localStorage.getItem('argiva.admin.person')).toBe('asha|1');
+    expect(note.forget).not.toHaveBeenCalled();
+    cleanup();
+    note.signedOut = true;
+    await signInPage();
+    expect(window.localStorage.getItem('argiva.admin.person')).toMatch(/^\|/);
+    expect(note.forget).toHaveBeenCalledTimes(1);
     window.localStorage.clear();
   });
 
@@ -696,8 +714,8 @@ describe('products on home', () => {
     expect(links('Drafts')).toEqual([['Draft ring', '/admin/products/d']]);
     expect(links('Waiting for a price')).toEqual([['Draft ring', '/admin/products/d/price']]);
     expect(links('Low stock')).toEqual([
-      ['Counted ring', '/admin/products/c/sizes'],
-      ['Pieced kada', '/admin/products/k/sizes'],
+      ['Counted ring', '/admin/products/c#section-sizes'],
+      ['Pieced kada', '/admin/products/k#section-sizes'],
     ]);
   });
 
@@ -726,8 +744,8 @@ describe('products on home', () => {
   it.each(['owner', 'manager'] as const)('shows a %s which products are published, and that shoppers see none', async (role) => {
     await home(role);
     expect(links('Published')).toEqual([
-      ['Counted ring', '/admin/products/c/check'],
-      ['Pieced kada', '/admin/products/k/check'],
+      ['Counted ring', '/admin/products/c#section-publish'],
+      ['Pieced kada', '/admin/products/k#section-publish'],
     ]);
     expect(screen.getByRole('region', { name: 'Published' })).toHaveTextContent(/shoppers can see them in the shop/);
   });
@@ -755,11 +773,11 @@ describe('products on home', () => {
     await home('owner', many);
     for (const [name, filter, all] of [
       ['Drafts', 'draft', 'See all 7 drafts in Products'],
-      ['Waiting for a price', 'waiting_price', 'See all 7 waiting for a price in Products'],
+      ['Waiting for a price', 'needs_price', 'See all 7 waiting for a price in Products'],
       ['Low stock', 'low_stock', 'See all 7 low on stock in Products'],
     ] as const) {
       expect(links(name)).toHaveLength(6);
-      expect(links(name).at(-1)).toEqual([all, `/admin/products?filter=${filter}`]);
+      expect(links(name).at(-1)).toEqual([all, `/admin/products?chip=${filter}`]);
     }
   });
 
@@ -783,8 +801,9 @@ describe('help about products', () => {
   };
 
   it.each([
-    'By piece and by count',
-    'Piece rate and calculator',
+    'Adding and changing a product',
+    'All the same, or each one different',
+    'Typing a price, or working it out from the weight',
     'Restocking: what waits for the Owner and what does not',
     'Low stock',
     'Saved prices stay as they are',
@@ -796,7 +815,7 @@ describe('help about products', () => {
   it.each([
     'Shoppers see a product once it is published.',
     'A Catalog Editor can never change a saved price or charges.',
-    'Changing the weight of a calculator piece or size clears its price.',
+    'Changing the weight of a piece or size priced from its weight clears its price.',
     'Only the Owner can make a change that clears or removes a saved price. A Manager or Catalog Editor is told to ask the Owner.',
     'A price that is only waiting for approval is not a saved price.',
     'A later change to a silver rate, a charge, rounding or GST changes no saved price yet.',
@@ -813,25 +832,25 @@ describe('help about products', () => {
   });
 
   it('says when a product can show as low at all', async () => {
-    expect(await read()).toHaveTextContent('A product kept by piece shows only once it has had a piece. An archived product never shows.');
+    expect(await read()).toHaveTextContent('Where each one is different, all the available pieces of the product are counted together, and the product shows only once it has had a piece. An archived product never shows.');
   });
 
-  it('explains piece rate in one place', async () => {
+  it('explains a typed price in one place', async () => {
     await read();
     expect(screen.queryByRole('heading', { name: 'Piece rate' })).not.toBeInTheDocument();
-    const part = screen.getByRole('heading', { name: 'Piece rate and calculator' });
+    const part = screen.getByRole('heading', { name: 'Typing a price, or working it out from the weight' });
     expect(part.parentElement).toHaveTextContent(/You type the price, for example ₹500.*GST, when on at the time it is saved, is added to it\./);
   });
 
   it('works the restocking rule through with the shared rules', async () => {
     const page = await read();
     for (const words of [
-      'Size 6 of a made-up piece-rate toe ring, kept by piece, has an approved price of ₹500.',
+      'Size 6 of a made-up toe ring with a typed price, each one different, has an approved price of ₹500.',
       'each of the 3 new pieces takes ₹500 and is Available at once',
-      'a made-up calculator kada of 24.1 g, also kept by piece',
+      'a made-up kada of 24.1 g, priced from its weight and also each one different',
       'is Waiting for a price',
-      'The calculator suggests ₹3,192',
-      'For example, a product kept by piece has 3 pieces.',
+      'The shop suggests ₹3,192',
+      'For example, a product whose pieces are each different has 3 pieces.',
       'With 3 pieces available and a limit of 1, it is not low.',
       'After 2 are sold, 1 is left, so it shows as low.',
     ]) {
@@ -852,10 +871,15 @@ describe('rules for every admin screen', () => {
 
   it('getPricingSettings is only called after a check', () => {
     const callers = sources('..').filter((f) => /getPricingSettings\(/.test(readFileSync(f, 'utf8')));
-    expect(callers).toEqual([join(__dirname, '(signed-in)/settings/page.tsx')]);
-    const source = readFileSync(callers[0]!, 'utf8');
-    expect(source.indexOf("openAdminPage('settings.edit')")).toBeGreaterThan(0);
-    expect(source.indexOf("openAdminPage('settings.edit')")).toBeLessThan(source.indexOf('getPricingSettings('));
+    // Quick add reads rounding and GST, to work a price out, only for those who may set prices.
+    const checked = { 'products/new': 'products.edit', settings: 'settings.edit' };
+    expect(callers.sort()).toEqual(Object.keys(checked).map((at) => join(__dirname, `(signed-in)/${at}/page.tsx`)));
+    for (const [at, action] of Object.entries(checked)) {
+      const source = readFileSync(join(__dirname, `(signed-in)/${at}/page.tsx`), 'utf8');
+      expect(source.indexOf(`openAdminPage('${action}')`)).toBeGreaterThan(0);
+      expect(source.indexOf(`openAdminPage('${action}')`)).toBeLessThan(source.indexOf('getPricingSettings('));
+    }
+    expect(readFileSync(callers[0]!, 'utf8')).toContain("can(viewer.role, 'products.price') ? getPricingSettings()");
   });
 
   it('getShopSettings is only called after a check', () => {
@@ -874,7 +898,7 @@ describe('rules for every admin screen', () => {
     expect(actions.length).toBeGreaterThanOrEqual(7);
     for (const file of actions) {
       expect(readFileSync(file, 'utf8')).toMatch(/^'use server';/);
-      expect(readFileSync(file, 'utf8')).toMatch(/openAdminAction\(|requireStep\(/);
+      expect(readFileSync(file, 'utf8')).toMatch(/openAdminAction\(|openAdminSave(As)?\(|requireStep\(/);
     }
   });
 

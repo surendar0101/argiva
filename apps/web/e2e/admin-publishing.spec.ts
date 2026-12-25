@@ -1,6 +1,6 @@
 /**
  * Publishing a product of each of the four kinds (piece rate or calculator, kept by piece or by
- * count), by the Owner and by a Manager, and what the check screen says when something is missing.
+ * count), by the Owner and by a Manager, and what the Ready bar says when something is missing.
  * Each screen is checked with axe.
  */
 import { catalogProducts } from '@argiva/db';
@@ -20,20 +20,21 @@ KINDS.forEach((kind, index) => {
     const stored = async () => (await db.select().from(catalogProducts).where(eq(catalogProducts.id, product.id)))[0]!;
 
     await signIn(page, person);
-    await page.goto(`/admin/products/${product.id}/check`);
-    await expect(page.getByRole('heading', { name: 'Ready to publish' })).toBeVisible();
-    await expect(page.getByText('Product photos: 1.')).toBeVisible();
+    await page.goto(`/admin/products/${product.id}`);
+    const bar = page.getByRole('region', { name: 'Publishing' });
+    await expect(bar.getByText('Ready to publish')).toBeVisible();
     await accessible(page);
 
-    await page.getByRole('button', { name: 'Publish', exact: true }).click();
-    await expect(page.getByText('Published. It is now in the shop.')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Published', exact: true })).toBeVisible();
+    await bar.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(page.getByTestId('undo-toast')).toContainText('Published');
+    await expect(bar.getByText(/^Live since /)).toBeVisible();
     expect(await stored()).toMatchObject({ state: 'published', publishedBy: person.id });
     expect((await stored()).publishedAt).not.toBeNull();
     await accessible(page);
 
+    await bar.getByRole('button', { name: 'More actions' }).click();
     await page.getByRole('button', { name: 'Unpublish' }).click();
-    await expect(page.getByText('Unpublished. It is a draft again.')).toBeVisible();
+    await expect(page.getByTestId('undo-toast')).toContainText('It is a draft again.');
     expect(await stored()).toMatchObject({ state: 'draft', publishedBy: null, publishedAt: null });
     await expect(page.getByRole('button', { name: 'Publish', exact: true })).toBeVisible();
   });
@@ -44,12 +45,12 @@ test('a product with something missing says what, and offers no Publish button',
   const owner = await addOwnPerson(db, 'owner');
   const { product } = await seedProduct(db, { ...KINDS[0]!, tag: owner.id.slice(0, 8), createdBy: owner.id, withoutCare: true });
   await signIn(page, owner);
-  await page.goto(`/admin/products/${product.id}/check`);
-  await expect(page.getByRole('heading', { name: 'Still missing before publishing' })).toBeVisible();
-  await expect(page.getByText('Add at least one product photo (step 2).', { exact: false })).toBeVisible();
-  await expect(page.getByText('Add care instructions (step 1).')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0);
-  await expect(page.getByText('The Publish button appears here when nothing is missing.')).toBeVisible();
+  await page.goto(`/admin/products/${product.id}`);
+  const bar = page.getByRole('region', { name: 'Publishing' });
+  await expect(bar.getByText('Missing:')).toBeVisible();
+  await expect(bar.getByRole('link', { name: 'photo' })).toBeVisible();
+  await expect(bar.getByRole('link', { name: 'care' })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0);
   await accessible(page);
   expect((await db.select().from(catalogProducts).where(eq(catalogProducts.id, product.id)))[0]!.state).toBe('draft');
 });

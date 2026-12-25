@@ -46,7 +46,7 @@ import {
   type SaveResult,
 } from './pricing-shared';
 import { findRow, type Row } from './product-reads';
-import { supersedePriceRequests } from './product-writes';
+import { supersedePriceRequests, touchProduct } from './product-writes';
 import { readFor } from './read';
 
 /**
@@ -155,13 +155,20 @@ async function currentOffer(tx: AuditTransaction, type: OfferTargetType, id: str
 
 type Refusal = { reason: PricingRefusalReason; message?: string };
 
+/** The piece states in which a piece's price counts for an offer on its product. */
+const PRICED_STATES: readonly PieceRow['state'][] = ['waiting_price', 'available'];
+
+/** `hasPrice`, over rows already in hand. */
+export const anyPriced = (sizes: readonly SizeRow[], pieces: readonly PieceRow[]): boolean =>
+  sizes.some((size) => size.priceInput !== null) || pieces.some((piece) => piece.priceInput !== null && PRICED_STATES.includes(piece.state));
+
 /** Whether any size, or piece still for sale, of the product has a saved price. */
 async function hasPrice(tx: AuditTransaction, productId: string): Promise<boolean> {
   const sizes = await tx.$count(catalogProductSizes, and(eq(catalogProductSizes.productId, productId), isNotNull(catalogProductSizes.priceInput)));
   if (sizes > 0) return true;
   const pieces = await tx.$count(
     catalogPieces,
-    and(eq(catalogPieces.productId, productId), isNotNull(catalogPieces.priceInput), inArray(catalogPieces.state, ['waiting_price', 'available'])),
+    and(eq(catalogPieces.productId, productId), isNotNull(catalogPieces.priceInput), inArray(catalogPieces.state, [...PRICED_STATES])),
   );
   return pieces > 0;
 }
@@ -170,7 +177,13 @@ async function hasPrice(tx: AuditTransaction, productId: string): Promise<boolea
  * Why this offer cannot be saved on this item as things are now, or null. Used to save it and again
  * to approve a request for it, so a request is held to every rule on the day it is approved.
  */
-async function offerRefusal(tx: AuditTransaction, loaded: LoadedOffer, offer: Offer, today: string): Promise<Refusal | null> {
+const offerRefusal = (tx: AuditTransaction, loaded: LoadedOffer, offer: Offer, today: string) =>
+  judgeOffer(loaded, offer, today, () => hasPrice(tx, loaded.product.id));
+
+type Judged = Pick<LoadedOffer, 'type' | 'product' | 'piece' | 'price'>;
+
+/** `offerRefusal` against the item as given. `productPriced` is asked only for a whole-product offer. */
+async function judgeOffer(loaded: Judged, offer: Offer, today: string, productPriced: () => boolean | Promise<boolean>): Promise<Refusal | null> {
   const { type, product, piece, price } = loaded;
   if (product.state === 'archived') return { reason: 'archived' };
   if (type === 'size') {
@@ -180,7 +193,7 @@ async function offerRefusal(tx: AuditTransaction, loaded: LoadedOffer, offer: Of
   if (piece && (piece.state === 'sold' || piece.state === 'withdrawn')) return { reason: 'offer_closed' };
   const problem = checkOffer(type, offer, today);
   if (problem) return { reason: problem };
-  if (type === 'product') return (await hasPrice(tx, product.id)) ? null : { reason: 'offer_no_price' };
+  if (type === 'product') return (await productPriced()) ? null : { reason: 'offer_no_price' };
   if (!price) return { reason: 'offer_no_price' };
   if ('ignored' in offerPrice(price, offer)) return { reason: 'offer_not_lower', message: notLowerMessage(formatRupees(price.finalPaise)) };
   return null;
@@ -358,7 +371,9 @@ export async function saveOffer(viewer: Viewer, input: SaveOfferInput, deps: Pri
       if (refusal) refusalStop(refusal);
     }
     if (mode === 'apply') {
-      return { ok: true, status: 'applied', id: loaded.id, version: await applyOffer(tx, loaded, current, wanted, actor.id) };
+      const version = await applyOffer(tx, loaded, current, wanted, actor.id);
+      await touchProduct(tx, loaded.product.id, actor.id);
+      return { ok: true, status: 'applied', id: loaded.id, version };
     }
     // Asking again for what the person already asked for changes nothing: their first request stays.
     const own = await tx
@@ -423,20 +438,28 @@ export async function offerRequestState(
   const loaded = await findOfferTarget(tx, { type, id: request.targetId });
   if (!loaded) return null;
   const current = await currentOffer(tx, type, loaded.id);
+  const judged = await judgeOfferRequest(loaded, current?.version ?? 0, request, indiaDate(at), () => hasPrice(tx, loaded.product.id));
+  return { loaded, current, ...judged, stale: judged.refusal !== null };
+}
+
+/**
+ * The test approval applies to an offer request, against the item and the offer version as given:
+ * read from the database to approve, or as earlier approvals would leave them for the preview.
+ */
+export async function judgeOfferRequest(
+  loaded: Judged,
+  currentVersion: number,
+  request: { baseVersion: number; after: unknown },
+  today: string,
+  productPriced: () => boolean | Promise<boolean>,
+): Promise<Pick<OfferRequestState, 'offer' | 'refusal' | 'readable'>> {
   const offer = requestedOffer(request.after);
-  const out = (refusal: Refusal | null, readable = true): OfferRequestState => ({
-    loaded,
-    current,
-    offer: offer ?? null,
-    stale: refusal !== null,
-    refusal,
-    readable,
-  });
+  const out = (refusal: Refusal | null, readable = true) => ({ offer: offer ?? null, refusal, readable });
   if (offer === undefined) return out({ reason: 'stale', message: STALE_OFFER_MESSAGE }, false);
-  if ((current?.version ?? 0) !== request.baseVersion) return out({ reason: 'stale', message: STALE_OFFER_MESSAGE });
+  if (currentVersion !== request.baseVersion) return out({ reason: 'stale', message: STALE_OFFER_MESSAGE });
   // Taking an offer away is always allowed.
   if (offer === null) return out(null);
-  return out(await offerRefusal(tx, loaded, offer, indiaDate(at)));
+  return out(await judgeOffer(loaded, offer, today, productPriced));
 }
 
 export interface OfferView {

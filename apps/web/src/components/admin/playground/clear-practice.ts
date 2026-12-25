@@ -1,3 +1,5 @@
+import { deviceDatabase, removeKept } from '../../../lib/kept-database';
+
 /**
  * Removing the practice kept on this device, which happens at sign-out and when the sign-in page is
  * reached. It stands alone, so that the admin's other pages do not load the playground with it.
@@ -23,6 +25,8 @@ export function deviceStorage(): PracticeStorage {
  * stay. It never throws: signing out must not depend on the browser's storage.
  */
 export function clearPractice(storage: PracticeStorage): void {
+  // Changes to practice products that were still waiting go with them.
+  void removeKept(deviceDatabase(), (row) => row.space === 'practice');
   for (const key of [PRACTICE_KEY, PRODUCTS_KEY]) {
     try {
       storage?.removeItem(key);

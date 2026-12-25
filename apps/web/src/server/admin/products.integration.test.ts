@@ -230,7 +230,7 @@ describe('who may do what with products', () => {
     const allowed = role !== 'support';
     const results = [
       await createProduct(viewer, pieceRate()),
-      await copyProduct(viewer, id),
+      await copyProduct(viewer, id, crypto.randomUUID()),
       await getProduct(viewer, id),
       await listProducts(viewer),
       await suggestProductCode(viewer, categoryId),
@@ -594,7 +594,7 @@ describe('archive and restore', () => {
     const target = { id: NOWHERE, expectedVersion: 1 };
     expect(await archiveProduct(owner, target)).toMatchObject({ reason: 'not_found' });
     expect(await getProduct(owner, 'nonsense')).toMatchObject({ reason: 'not_found' });
-    expect(await copyProduct(owner, NOWHERE)).toMatchObject({ reason: 'not_found' });
+    expect(await copyProduct(owner, NOWHERE, crypto.randomUUID())).toMatchObject({ reason: 'not_found' });
   });
 });
 
@@ -606,7 +606,7 @@ describe('copying', () => {
     await addPiece(source.id, size.id, 'available');
     await db.update(catalogProducts).set({ state: 'published', nextPieceNumber: 9 }).where(eq(catalogProducts.id, source.id));
 
-    const copied = ok(await copyProduct(editor, source.id));
+    const copied = ok(await copyProduct(editor, source.id, crypto.randomUUID()));
     const [from, copy] = [await view(source.id), await view(copied.id)];
     const { id, code, name, state, version, createdAt, updatedAt, sizes, pieces, ...details } = from;
     expect([id, code, name, state, version, createdAt, updatedAt, pieces]).toBeDefined();
@@ -622,7 +622,7 @@ describe('copying', () => {
 
   it('keeps the copied name within 80 characters', async () => {
     const { id } = await make(pieceRate({ name: 'a'.repeat(80) }));
-    const copied = ok(await copyProduct(owner, id));
+    const copied = ok(await copyProduct(owner, id, crypto.randomUUID()));
     expect((await row(copied.id)).name).toBe(`${'a'.repeat(73)} (copy)`);
   });
 });

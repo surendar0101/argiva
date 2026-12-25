@@ -20,8 +20,6 @@ It only reads the log. Keep the table it prints and put the figures in [runbook 
 ### 2. Push and open the pull request
 
 ```sh
-git switch admin-1-foundation
-git status          # expect: nothing to commit
 git push -u origin admin-1-foundation
 ```
 
@@ -60,9 +58,10 @@ Branch: `admin-1b-authenticator-reset`, built on Part 1. Merge Part 1 first.
 ### Push and open the pull request
 
 ```sh
-git switch admin-1b-authenticator-reset
 git push -u origin admin-1b-authenticator-reset
 ```
+
+There is no `git switch` here on purpose: the next part is being built in the same folder, and pushing works from any branch.
 
 Open a pull request into `main`, wait for the checks, then **Create a merge commit**.
 
@@ -74,3 +73,35 @@ Open a pull request into `main`, wait for the checks, then **Create a merge comm
 4. Deactivate the test person.
 
 Nothing in the database changed, so reverting the merge is safe.
+
+## Part 2: products
+
+Branch: `admin-2-products`. Parts 1 and 1b are already in `main`.
+
+### What changed
+
+- **Products** is one quick list with search and chips. A product is one page that saves as you type, keeps your changes if the phone goes offline, and has **Preview**, **Publish** and **Undo**.
+- **Add product** is a short sheet with a photo from the phone.
+- **Practice → Products** works the same way on made-up products.
+
+**This release changes the database** (migrations `0010` and `0011`). The staging deploy applies them by itself. They only add things: one table, three empty columns and some indexes.
+
+### 1. Push and open the pull request
+
+From the repository folder:
+
+```sh
+git push -u origin admin-2-products
+```
+
+Open a pull request into `main` on GitHub. Wait for `verify`, `container` and `e2e` to pass, then choose **Create a merge commit**, not squash: the next parts are built on top of this branch.
+
+If a job stops with "Data limit exceeded", it is the image download, not the code: run that job again.
+
+### 2. Try it on staging (ten minutes, on your phone)
+
+Check that the deploy workflow on GitHub turned green, then follow [runbook section 21](../../../docs/runbook.md#21-staging-check-after-admin-redesign-part-2). Use a made-up product.
+
+### If something is wrong
+
+[Roll back](../../../docs/runbook.md#7-rollback) the staging service, or revert the merge on GitHub. Leave the new database pieces where they are: the earlier app ignores them.

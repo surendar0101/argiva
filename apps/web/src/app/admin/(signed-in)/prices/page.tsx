@@ -39,7 +39,7 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
           : 'Prices you publish here are sent to the Owner for approval. Nothing changes until the Owner approves them.'}
       </p>
       <p>
-        <Link href="/admin/playground?tab=products&view=prices">Try it in Practice</Link>: practise these screens on made-up products
+        <Link href="/admin/playground?tab=products&view=prices">Try it in Practice<LinkPending /></Link>: practise these screens on made-up products
         first. It changes nothing real.
       </p>
       <nav aria-label="Price screens">

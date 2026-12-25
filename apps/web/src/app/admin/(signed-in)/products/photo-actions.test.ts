@@ -136,16 +136,17 @@ const cases = [
   [
     'publish',
     'products.manage',
-    () => publishProductAction(form({ id: 'p1', expectedVersion: '2' })),
+    () => publishProductAction(form({ id: 'p1', expectedVersion: '2', seenPrices: 's1:1' })),
     () => m.publishProduct,
-    { id: 'p1', expectedVersion: 2 },
+    { id: 'p1', expectedVersion: 2, seenPrices: 's1:1' },
   ],
   [
     'unpublish',
     'products.manage',
     () => unpublishProductAction(form({ id: 'p1', expectedVersion: '2' })),
     () => m.unpublishProduct,
-    { id: 'p1', expectedVersion: 2 },
+    // Prices that were not sent match no priced product: nothing is published unseen.
+    { id: 'p1', expectedVersion: 2, seenPrices: '' },
   ],
 ] as const;
 

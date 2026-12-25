@@ -42,6 +42,10 @@ export const unreadAnswer = ({ message, field, reload }: FormProblem): PricingFo
   ...(reload ? { reload } : {}),
 });
 
+/** Said when saving the price in use took back a request that was still waiting. */
+export const WITHDRAWN_MESSAGE =
+  'The change that was waiting for approval has been withdrawn, because you saved this as it is now. Nothing needs approval.';
+
 export function savedAnswer(result: Extract<SaveResult, { ok: true }>): PricingFormState {
   switch (result.status) {
     case 'applied':
@@ -54,7 +58,7 @@ export function savedAnswer(result: Extract<SaveResult, { ok: true }>): PricingF
     case 'withdrawn':
       return {
         status: 'saved',
-        message: 'The change that was waiting for approval has been withdrawn, because you saved this as it is now. Nothing needs approval.',
+        message: WITHDRAWN_MESSAGE,
       };
   }
 }

@@ -35,6 +35,7 @@ import {
   NO_PIECE_CHARGES,
   PRICED_PIECE_WEIGHT,
   refusalFor,
+  SIZE_PRICE_WAITING,
   SIZE_WEIGHTS_NOT_TAKEN,
   sizeInUseMessage,
   WEIGHT_EACH_PIECE,
@@ -87,12 +88,18 @@ export function saveSizes(
         ticked,
       );
       if (touched) stop('price_protected');
+      const asked = existing.some(
+        (size) =>
+          next.requests.some((request) => request.targetId === size.id) &&
+          ticked.some((one) => one.sizeValueId === size.sizeValueId && one.weightCentigrams !== size.weightCentigrams),
+      );
+      if (asked && product.method === 'calculator') stop('price_protected', SIZE_PRICE_WAITING);
     }
     dropRequests(next, removed.map((size) => size.id));
     dropOfferRequests(next, removed.map((size) => size.id));
     product.sizes = ticked.map((one) => {
       const current = existing.find((size) => size.sizeValueId === one.sizeValueId);
-      if (!current) return { ...one, id: newId(), quantity: 0, price: null, priceVersion: 0 };
+      if (!current) return { ...one, id: newId(), quantity: 0, price: null, priceVersion: 1 };
       if (current.weightCentigrams === one.weightCentigrams) return current;
       // A calculator price was worked out from the old weight.
       const calculator = product.method === 'calculator';
@@ -149,7 +156,7 @@ export function addPieces(
         lineOverrides: [],
         state: start.state,
         price: structuredClone(start.price),
-        priceVersion: 0,
+        priceVersion: 1,
       });
     }
     touch(product);
@@ -176,7 +183,7 @@ export function movePiece(
     const { product, piece } = openPiece(next, input.pieceId);
     // One put back without its own price takes what a new piece of its size would.
     let taken: SavedPrice | null = null;
-    if (isPutBack(piece.state, input.to) && !piece.price) {
+    if (isPutBack(piece.state, input.to) && !piece.price && !next.requests.some((request) => request.targetId === piece.id)) {
       taken = newPiece(product.method, product.sizes.find((size) => size.id === piece.sizeId)!.price).price;
     }
     const to = movedTo(piece.state, input.to, piece.price !== null || taken !== null);

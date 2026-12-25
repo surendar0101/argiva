@@ -1,6 +1,6 @@
-import { catalogPieces, changeRequests, chargeTemplates, silverCategories, users, type ChangeTargetType } from '@argiva/db';
+import { catalogPieces, catalogProductSizes, changeRequests, chargeTemplates, silverCategories, users, type ChangeTargetType } from '@argiva/db';
 import { givesSizePriceToPieces, type Offer, type OfferTargetType, type SavedPrice } from '@argiva/domain';
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { MAX_NOTE_LENGTH, PLAIN_TEXT } from '../../lib/pricing-limits';
 import { STALE_PRICE_MESSAGE } from '../../lib/refusal-messages';
 import type { Viewer } from '../auth/guard';
@@ -23,7 +23,8 @@ import {
 } from './pricing-shared';
 import { applyOffer, offerRequestState, offerTargetName, previousOffer, requestedOffer } from './offers';
 import { findTarget, type PriceTargetType } from './price-target';
-import { applyPrice, priceRequestState } from './prices';
+import { applyPrice, priceRequestClosed, priceRequestState, takesSizePrice } from './prices';
+import { touchProduct } from './product-writes';
 import { readSavedPrice, requestedPrice } from './saved-price';
 import { templateKind, type TemplateDraft } from './templates';
 
@@ -159,10 +160,7 @@ async function priceListing(tx: AuditTransaction, request: typeof changeRequests
   // The same pieces `applyPrice` prices with a size price.
   const waitingPieces =
     givesSizePriceToPieces(type, loaded.product)
-      ? await tx.$count(
-          catalogPieces,
-          and(eq(catalogPieces.sizeId, loaded.id), eq(catalogPieces.state, 'waiting_price'), isNull(catalogPieces.priceInput)),
-        )
+      ? await tx.$count(catalogPieces, takesSizePrice(tx, loaded.id))
       : 0;
   return {
     name: loaded.product.name,
@@ -244,7 +242,7 @@ export async function decideRequest(
   return inTransaction<DecideResult>(deps, async (tx) => {
     const actor = await requireActor(tx, viewer, 'pricing.approve');
     await takePricingLock(tx);
-    return decideOne(tx, actor.id, requestId, decision, checked.note, nowOf(deps));
+    return decideOne(tx, actor.id, requestId, decision, checked.note, nowOf(deps), true);
   });
 }
 
@@ -263,6 +261,27 @@ async function requestName(tx: AuditTransaction, request: typeof changeRequests.
   }
   const { name } = request.after as { name?: unknown };
   return typeof name === 'string' ? name : 'A request';
+}
+
+/** Whether every one of these requests is a price or an offer of one and the same product. */
+async function forOneProduct(tx: AuditTransaction, ids: string[]): Promise<boolean> {
+  const sizeProduct = sql`(select ${catalogProductSizes.productId} from ${catalogProductSizes} where ${catalogProductSizes.id} = ${changeRequests.targetId})`;
+  const pieceProduct = sql`(select ${catalogPieces.productId} from ${catalogPieces} where ${catalogPieces.id} = ${changeRequests.targetId})`;
+  const found = await tx
+    .select({
+      id: changeRequests.id,
+      // Null for a request that is not about a product.
+      productId: sql<string | null>`case
+        when ${changeRequests.targetType} = 'product_offer' then ${changeRequests.targetId}
+        when ${changeRequests.targetType} in ('size_price', 'size_offer') then ${sizeProduct}
+        when ${changeRequests.targetType} in ('piece_price', 'piece_offer') then ${pieceProduct}
+      end`,
+    })
+    .from(changeRequests)
+    .where(inArray(changeRequests.id, ids.filter(isId)));
+  const byId = new Map(found.map((one) => [one.id, one.productId]));
+  const products = new Set(ids.map((id) => byId.get(id.toLowerCase()) ?? null));
+  return products.size === 1 && !products.has(null);
 }
 
 /**
@@ -290,12 +309,14 @@ export async function decideRequests(
     await takePricingLock(tx);
     const skipped: { id: string; name: string; message: string }[] = [];
     let done = 0;
+    // A price review arrives as requests for many products; see `touchProduct`.
+    const touches = await forOneProduct(tx, ids);
     for (const id of ids) {
       const [request] = isId(id) ? await tx.select().from(changeRequests).where(eq(changeRequests.id, id)) : [];
       const name = request ? await requestName(tx, request) : 'A request that no longer exists';
       try {
         // A refusal undoes only this request.
-        await tx.transaction((savepoint) => decideOne(savepoint, actor.id, id, decision, checked.note, nowOf(deps)));
+        await tx.transaction((savepoint) => decideOne(savepoint, actor.id, id, decision, checked.note, nowOf(deps), touches));
         done += 1;
       } catch (error) {
         if (!(error instanceof Refused)) throw error;
@@ -314,6 +335,8 @@ async function decideOne(
   decision: Decision,
   note: string | null,
   at: Date,
+  /** Record the approver on the product of an approved price or offer. */
+  touches: boolean,
 ): Promise<Extract<DecideResult, { ok: true }>> {
   if (!isId(requestId)) stop('not_found');
   const [request] = await tx.select().from(changeRequests).where(eq(changeRequests.id, requestId));
@@ -350,13 +373,14 @@ async function decideOne(
   if ('price' in handler) {
     const state = await priceRequestState(tx, request, handler.price);
     if (!state) stop('not_found');
-    if (state.loaded.product.state === 'archived') stop('archived');
+    if (priceRequestClosed(state.loaded.product)) stop('archived');
     if (state.stale || !state.price) stop('stale', STALE_PRICE_MESSAGE);
     await claim('approved');
     const version = await applyPrice(tx, state.loaded, state.price, actorId, {
       requestId: request.id,
       requestedBy: request.requestedBy,
     });
+    if (touches) await touchProduct(tx, state.loaded.product.id, actorId);
     await audit('change_request.approved', state.loaded.id);
     return { ok: true, status: 'approved', targetType, targetId: state.loaded.id, version };
   }
@@ -370,6 +394,7 @@ async function decideOne(
       requestId: request.id,
       requestedBy: request.requestedBy,
     });
+    if (touches) await touchProduct(tx, state.loaded.product.id, actorId);
     await audit('change_request.approved', state.loaded.id);
     return { ok: true, status: 'approved', targetType, targetId: state.loaded.id, version };
   }

@@ -1,37 +1,41 @@
-import Link from 'next/link';
-import { PageHeader } from '../../../../../components/admin/frame/page-header';
-import styles from '../../../../../components/admin/admin.module.css';
-import { LinkPending } from '../../../../../components/admin/frame/waiting';
+import { can } from '@argiva/domain';
 import { Unavailable } from '../../../../../components/admin/pricing/unavailable';
-import { DetailsForm } from '../../../../../components/admin/products/details-form';
 import { loadChoices } from '../../../../../components/admin/products/open-product';
 import { Refused } from '../../../../../components/admin/refused';
+import { RealQuickAdd } from '../../../../../modules/products/quick-add/real-quick-add';
 import { openAdminPage } from '../../../../../server/admin/open-admin';
-import { saveDetailsAction, suggestCodeAction } from '../actions';
+import { getPricingSettings } from '../../../../../server/admin/settings';
+import { photoStorage } from '../../../../../server/storage';
+import ProductsPage from '../page';
 
 export const metadata = { title: 'Add a product' };
 
-export default async function NewProductPage() {
+/** Quick add, as a sheet over the list. */
+export default async function NewProductPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const page = await openAdminPage('products.edit');
   if (!page.allowed) return <Refused viewer={page.viewer} />;
-  const result = await loadChoices(page.viewer);
+  const { viewer } = page;
+  const [list, result, pricing, { code }] = await Promise.all([
+    // Called, not drawn, so that it can be tested like any page.
+    ProductsPage({ searchParams: Promise.resolve({}) }),
+    loadChoices(viewer),
+    can(viewer.role, 'products.price') ? getPricingSettings() : null,
+    searchParams,
+  ]);
 
   return (
     <>
-      <PageHeader title="Add a product" />
-      <p className={styles.links}>
-        <Link href="/admin/products">Back to products<LinkPending /></Link>
-      </p>
-      <p>
-        Step 1 of 5: the details. Saving keeps it as a draft; then come photos, sizes and pieces, price and a final check. You can leave and come back
-        at any time.
-      </p>
+      {list}
       {!result.ok ? (
         <Unavailable message={result.message} />
-      ) : !result.choices.categories.some((category) => category.active) ? (
-        <p>There are no shop categories yet, so a product cannot be added. Ask for the shop’s categories to be set up.</p>
       ) : (
-        <DetailsForm action={saveDetailsAction} suggest={suggestCodeAction} choices={result.choices} />
+        <RealQuickAdd
+          viewer={{ id: viewer.id, role: viewer.role }}
+          choices={result.choices}
+          pricing={pricing && { rounding: pricing.rounding, gst: pricing.gst }}
+          uploadsOn={photoStorage() !== null}
+          code={typeof code === 'string' ? code : undefined}
+        />
       )}
     </>
   );

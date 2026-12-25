@@ -123,14 +123,17 @@ test('a tap shows the skeleton and marks Products at once, and the menu stays', 
   await expect(menu(page)).toHaveAttribute('data-kept', 'yes');
   await page.unrouteAll({ behavior: 'wait' });
 
-  // Between two steps of one product.
+  // From a product to the one step page it still has.
   const price = fetchedAhead(page, `/admin/products/${product.id}/price`);
-  await page.goto(`/admin/products/${product.id}`);
+  await page.goto(`/admin/products/${product.id}`, { waitUntil: 'networkidle' });
   await expect(heading(page, product.name)).toBeVisible();
+  await page.locator('summary').filter({ hasText: 'More details' }).click();
+  // It is the last thing there, and a link is fetched in advance once it is on screen.
+  await page.getByRole('link', { name: 'Offers and charges' }).scrollIntoViewIfNeeded();
   await price();
   await menu(page).evaluate((element) => element.setAttribute('data-kept', 'yes'));
   const second = await hold(page, isMove);
-  const step = page.getByRole('navigation', { name: 'Product steps' }).getByRole('link', { name: /Price/ });
+  const step = page.getByRole('link', { name: 'Offers and charges' });
   expect(await tapAndTime(page, step)).toBeLessThan(1000);
   await expect(announcer(page)).toHaveText('Loading');
   await expect(heading(page, product.name)).toHaveCount(0);
@@ -262,8 +265,8 @@ test('after five idle minutes a tap is marked at once, and the mark never sticks
   await expect(heading(page, 'Help')).toBeVisible();
   await page.waitForLoadState('networkidle');
   // What was fetched in advance is too old to use now, so nothing shows until the server answers.
-  await page.clock.fastForward('06:00');
   const held = await hold(page, (request) => Boolean(request.headers()['rsc']));
+  await page.clock.fastForward('06:00');
   const products = menu(page).getByRole('link', { name: 'Products', exact: true });
   const prices = menu(page).getByRole('link', { name: 'Prices', exact: true });
   const height = (await products.boundingBox())!.height;
@@ -323,11 +326,16 @@ test('after five idle minutes a product step is marked at once', async ({ page, 
   await page.clock.install();
   await signIn(page, owner);
   const ahead = fetchedAhead(page, `/admin/products/${product.id}/price`);
-  await page.goto(`/admin/products/${product.id}`);
+  await page.goto(`/admin/products/${product.id}`, { waitUntil: 'networkidle' });
+  await page.locator('summary').filter({ hasText: 'More details' }).click();
+  // It is the last thing there, and a link is fetched in advance once it is on screen.
+  await page.getByRole('link', { name: 'Offers and charges' }).scrollIntoViewIfNeeded();
   await ahead();
-  await page.clock.fastForward('06:00');
+  // Held before the clock moves: a link renews what it fetched ahead as soon as that is too old, and
+  // with a new copy the tap goes straight to the skeleton, with no mark.
   const held = await hold(page, (request) => Boolean(request.headers()['rsc']));
-  const step = page.getByRole('navigation', { name: 'Product steps' }).getByRole('link', { name: /Price/ });
+  await page.clock.fastForward('06:00');
+  const step = page.getByRole('link', { name: 'Offers and charges' });
   await step.click();
   await expect(pending(step)).toBeVisible();
   await expect(progress(page)).toBeVisible();
@@ -338,8 +346,9 @@ test('after five idle minutes a product step is marked at once', async ({ page, 
 });
 
 /** Taps the link with the reply held: the mark and "Loading" show, nothing moves, and both go. */
-async function markedUntilItComes(page: Page, link: Locator) {
+async function markedUntilItComes(page: Page, link: Locator, idle?: string) {
   const held = await hold(page, (request) => Boolean(request.headers()['rsc']));
+  if (idle) await page.clock.fastForward(idle);
   // Where it is in the page, not in the window: the tap may scroll to reach it.
   const place = () => link.evaluate((a: HTMLElement) => ({ x: a.offsetLeft, y: a.offsetTop, width: a.offsetWidth, height: a.offsetHeight }));
   const before = await place();
@@ -361,7 +370,7 @@ test('a link that changes only the query is marked at once', async ({ page, db }
   );
   await signIn(page, owner);
   for (const [path, name] of [
-    ['/admin/products', 'Draft'],
+    ['/admin/products', /^Drafts/],
     ['/admin/prices', 'Change many'],
     [`/admin/history?person=${owner.id}`, 'Older entries'],
   ] as const) {
@@ -377,12 +386,11 @@ test('after five idle minutes a product card and a back link are marked at once'
   await page.clock.install();
   await signIn(page, owner);
   for (const [path, name] of [
-    [`/admin/products?search=${tag}`, product.name],
+    [`/admin/products?q=${tag}`, product.name],
     [`/admin/products/${product.id}`, 'Back to products'],
   ] as const) {
     await page.goto(path, { waitUntil: 'networkidle' });
-    await page.clock.fastForward('06:00');
-    await markedUntilItComes(page, page.getByRole('main').getByRole('link', { name, exact: true }));
+    await markedUntilItComes(page, page.getByRole('main').getByRole('link', { name, exact: true }), '06:00');
   }
 });
 

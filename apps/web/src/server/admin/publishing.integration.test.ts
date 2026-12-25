@@ -6,7 +6,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { catalogFixtures, db, NOWHERE, ok, priceColumns } from '../../../test/catalog-fixtures';
 import { getProductBySlug, getProductsByCategory, getPublishedProductSlugs, getSearchProducts } from '../../lib/catalog';
 import type { ProductDraft } from './product-draft';
-import { addPieces } from './pieces';
+import { PRICES_CHANGED } from '../../lib/refusal-messages';
+import { priceMark } from '../../lib/price-mark';
+import { addPieces, movePiece } from './pieces';
+import { savePrice } from './prices';
 import { removePhoto } from './photos';
 import { getProduct, listProducts } from './product-reads';
 import { archiveProduct, copyProduct, restoreProduct, updateProduct } from './products';
@@ -257,14 +260,15 @@ describe('a published product', () => {
   it('is a draft once archived and restored', async () => {
     const live = await published();
     const gone = ok(await archiveProduct(f.manager, { id: live.product.id, expectedVersion: live.version }));
-    expect(await record(live.product.id)).toMatchObject({ state: 'archived', publishedAt: null, publishedBy: null });
+    // Who published it and when are kept for an Undo; the state says it is off the shop.
+    expect(await record(live.product.id)).toMatchObject({ state: 'archived', publishedAt: expect.any(Date) as Date, publishedBy: f.owner.id });
     ok(await restoreProduct(f.manager, { id: live.product.id, expectedVersion: gone.version }));
     expect(await record(live.product.id)).toMatchObject({ state: 'draft', publishedAt: null, publishedBy: null });
   });
 
   it('copies as an unpublished draft', async () => {
     const live = await published();
-    const copied = ok(await copyProduct(f.editor, live.product.id));
+    const copied = ok(await copyProduct(f.editor, live.product.id, crypto.randomUUID()));
     expect(await record(copied.id)).toMatchObject({ state: 'draft', publishedAt: null, publishedBy: null });
   });
 });
@@ -298,5 +302,49 @@ describe('the shop', () => {
       products: (await db.select({ n: count() }).from(products))[0]!.n,
       variants: (await db.select({ n: count() }).from(productVariants))[0]!.n,
     }).toEqual(before);
+  });
+});
+
+describe('publishing at the prices that were seen', () => {
+  const seenOf = async (id: string) => {
+    const got = await getProduct(f.owner, id);
+    if (!got.ok) throw new Error(got.reason);
+    return priceMark([...got.product.sizes, ...got.product.pieces].map((item) => ({ ...item, priced: item.price !== null })));
+  };
+
+  it('publishes when they are the same, also after a sale of a priced piece', async () => {
+    const { target } = await ready();
+    expect(await publishProduct(f.manager, { ...target, seenPrices: await seenOf(target.id) })).toMatchObject({ ok: true });
+    const one = await f.make(f.draft(full));
+    const size = await f.addSize(one.id);
+    const piece = await f.addPiece(one.id, size.id, priceColumns);
+    await f.addPiece(one.id, size.id, priceColumns);
+    await addPhotoRow(one.id);
+    const seenPrices = await seenOf(one.id);
+    ok(await movePiece(f.owner, { pieceId: piece.id, expectedVersion: piece.version, to: 'withdrawn' }));
+    const { version } = await f.product(one.id);
+    expect(await publishProduct(f.manager, { id: one.id, expectedVersion: version, seenPrices })).toMatchObject({ ok: true });
+  });
+
+  it('refuses when a price was changed meanwhile, and publishes nothing', async () => {
+    const { target, size } = await ready();
+    const seenPrices = await seenOf(target.id);
+    ok(await savePrice(f.owner, { target: { type: 'size', id: size.id }, expectedVersion: size.priceVersion, typedPricePaise: 20500 }));
+    // A new price does not change the product's version, so that alone would let it through.
+    expect((await f.product(target.id)).version).toBe(target.expectedVersion);
+    expect(await publishProduct(f.manager, { ...target, seenPrices })).toMatchObject({ reason: 'stale', message: PRICES_CHANGED });
+    expect((await record(target.id)).state).toBe('draft');
+    expect(await publishProduct(f.manager, { ...target, seenPrices: await seenOf(target.id) })).toMatchObject({ ok: true });
+  });
+
+  it('refuses when a priced piece was added that nobody saw', async () => {
+    const one = await f.make(f.draft(full));
+    const size = await f.addSize(one.id);
+    await f.addPiece(one.id, size.id, priceColumns);
+    await addPhotoRow(one.id);
+    const seenPrices = await seenOf(one.id);
+    await f.addPiece(one.id, size.id, priceColumns);
+    const { version } = await f.product(one.id);
+    expect(await publishProduct(f.manager, { id: one.id, expectedVersion: version, seenPrices })).toMatchObject({ reason: 'stale' });
   });
 });

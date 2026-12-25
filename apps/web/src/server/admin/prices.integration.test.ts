@@ -323,14 +323,14 @@ describe('deciding a price request', () => {
     expect(await f.piece(waiting.id)).toMatchObject({ state: 'withdrawn', priceFinalPaise: 130000 });
   });
 
-  it('refuses a piece request after the piece took its size price when put back', async () => {
+  it('keeps a piece put back waiting for its own request, not its size’s price', async () => {
     const { product, size } = await f.withSize(f.draft(), priceColumns);
     const piece = await f.addPiece(product.id, size.id, { state: 'sold', weightCentigrams: null });
     const requestId = await managerRequest(pieceTarget(piece.id), 1, 90000);
     ok(await movePiece(f.owner, { pieceId: piece.id, expectedVersion: 1, to: 'available' }));
-    expect(await f.piece(piece.id)).toMatchObject({ state: 'available', priceFinalPaise: 82400, priceVersion: 2 });
-    expect(await decideRequest(f.owner, requestId, 'approve')).toMatchObject({ ok: false, reason: 'stale' });
-    expect((await f.piece(piece.id)).priceFinalPaise).toBe(82400);
+    expect(await f.piece(piece.id)).toMatchObject({ state: 'waiting_price', priceInput: null, priceVersion: 1 });
+    ok(await decideRequest(f.owner, requestId, 'approve'));
+    expect(await f.piece(piece.id)).toMatchObject({ state: 'available', priceFinalPaise: 90000 });
   });
 });
 
@@ -379,14 +379,22 @@ describe('plan decisions 1 and 2: pieces and their size price', () => {
     const elsewhere = await f.addPiece(product.id, otherSize.id, { state: 'waiting_price', weightCentigrams: null });
     const own = await f.addPiece(product.id, size.id, { ...priceColumns, priceBeforeGstPaise: 70000, state: 'available' });
     const sold = await f.addPiece(product.id, size.id, { state: 'sold', weightCentigrams: null });
-    const pieceRequest = await managerRequest(pieceTarget(waiting.id), 1, 95000);
+    const asked = await f.addPiece(product.id, size.id, { state: 'waiting_price', weightCentigrams: null });
+    const pieceRequest = await managerRequest(pieceTarget(asked.id), 1, 95000);
     const sizeRequest = await managerRequest(sizeTarget(size.id), 1, 90000);
     ok(await decideRequest(f.owner, sizeRequest, 'approve'));
     expect(await f.piece(waiting.id)).toMatchObject({ state: 'available', priceBeforeGstPaise: 90000, priceVersion: 2, version: 2, pricedBy: f.owner.id });
     expect(await f.piece(elsewhere.id)).toMatchObject({ state: 'waiting_price', priceInput: null });
     expect(await f.piece(own.id)).toMatchObject({ priceBeforeGstPaise: 70000, priceVersion: 1 });
     expect(await f.piece(sold.id)).toMatchObject({ state: 'sold', priceInput: null });
-    expect(await decideRequest(f.owner, pieceRequest, 'approve')).toMatchObject({ ok: false, reason: 'stale' });
+    // One with its own request waits for the answer to that, and it can still be approved.
+    expect(await f.piece(asked.id)).toMatchObject({ state: 'waiting_price', priceInput: null, priceVersion: 1 });
+    // Not by the way round either: withdrawn and put back.
+    ok(await movePiece(f.owner, { pieceId: asked.id, expectedVersion: 1, to: 'withdrawn' }));
+    ok(await movePiece(f.owner, { pieceId: asked.id, expectedVersion: 2, to: 'available' }));
+    expect(await f.piece(asked.id)).toMatchObject({ state: 'waiting_price', priceInput: null, priceVersion: 1 });
+    ok(await decideRequest(f.owner, pieceRequest, 'approve'));
+    expect(await f.piece(asked.id)).toMatchObject({ state: 'available', priceBeforeGstPaise: 95000 });
     expect((await f.audit(waiting.id)).at(-1)).toMatchObject({ action: 'price.saved', details: { fromSize: size.id } });
   });
 });
@@ -494,6 +502,9 @@ describe('safeguards on price requests', () => {
     await f.addPiece(product.id, size.id, { state: 'waiting_price' });
     await f.addPiece(product.id, size.id, { state: 'waiting_price' });
     await f.addPiece(product.id, size.id, { state: 'withdrawn' });
+    // Has its own request, so the size's price leaves it alone.
+    const asked = await f.addPiece(product.id, size.id, { state: 'waiting_price' });
+    await managerRequest(pieceTarget(asked.id), 1, 95000);
     const requestId = await managerRequest(sizeTarget(size.id), 1, 80000);
     expect(await listed(requestId)).toMatchObject({ waitingPieces: 2 });
     const { size: counted } = await weighedSize();

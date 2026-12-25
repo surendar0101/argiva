@@ -20,6 +20,8 @@ const m = vi.hoisted(() => ({
   openAdminPage: vi.fn(),
   getProduct: vi.fn(),
   listProducts: vi.fn(),
+  listProductPage: vi.fn(),
+  countProducts: vi.fn(),
   listShopCategories: vi.fn(),
   listCategories: vi.fn(),
   listLists: vi.fn(),
@@ -38,6 +40,7 @@ vi.mock('../../../../server/admin/product-reads', () => ({
 vi.mock('../../../../server/admin/categories', () => ({ listCategories: m.listCategories }));
 vi.mock('../../../../server/admin/lists', () => ({ listLists: m.listLists }));
 vi.mock('../../../../server/admin/change-requests', () => ({ listPendingRequests: m.listPendingRequests }));
+vi.mock('../../../../server/admin/publishing', () => ({ getGoLiveBlockers: () => Promise.resolve([]) }));
 vi.mock('../../../../server/admin/prices', () => ({ suggestPrices: m.suggestPrices }));
 vi.mock('../../../../server/admin/offers', () => ({ listOffers: m.listOffers }));
 vi.mock('../../../../server/admin/stock', () => ({ getLowStockLimit: m.getLowStockLimit }));
@@ -50,12 +53,16 @@ vi.mock('./actions', () => ({
   addPiecesAction: vi.fn(),
   movePieceAction: vi.fn(),
   savePieceWeightAction: vi.fn(),
-  saveSizesAction: vi.fn(),
-  setQuantityAction: vi.fn(),
   saveChargesAction: vi.fn(),
   savePieceChargesAction: vi.fn(),
   savePriceAction: vi.fn(),
   saveOfferAction: vi.fn(),
+  undoArchiveAction: vi.fn(),
+}));
+vi.mock('./setup-actions', () => ({ saveSetupAction: vi.fn() }));
+vi.mock('./quick-add-actions', () => ({ quickAddAction: vi.fn(), careFromLastAction: vi.fn(), codeTakenAction: vi.fn(), nextCodeAction: vi.fn() }));
+vi.mock('../../../../server/admin/settings', () => ({
+  getPricingSettings: () => Promise.resolve({ rounding: { stepPaise: 100, mode: 'nearest' }, gst: { enabled: false, rateBasisPoints: 0 } }),
 }));
 vi.mock('../lists/actions', () => ({ saveSizeListAction: vi.fn(), saveTagAction: vi.fn(), saveLowStockLimitAction: vi.fn() }));
 vi.mock('../../actions', () => ({ signOutAction: vi.fn() }));
@@ -69,7 +76,14 @@ vi.mock('./photo-actions', () => ({
   savePhotoAltAction: vi.fn(),
 }));
 vi.mock('./publish-actions', () => ({ publishProductAction: vi.fn(), unpublishProductAction: vi.fn() }));
+vi.mock('../../../../server/admin/product-list', () => ({ listProductPage: m.listProductPage, countProducts: m.countProducts, findPiece: vi.fn() }));
+vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ get: () => undefined }) }));
+vi.mock('./list-actions', () => ({ loadMoreAction: vi.fn(), findPieceAction: vi.fn(), countProductsAction: vi.fn() }));
 vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+  redirect: (to: string) => {
+    throw new Error(`REDIRECT ${to}`);
+  },
   notFound: () => {
     throw new Error('NOT FOUND');
   },
@@ -98,11 +112,15 @@ const waiting = {
 };
 
 beforeEach(() => {
+  // Each test is a new visit, not Back to the one before.
+  window.history.pushState(null, '');
   vi.resetAllMocks();
   as('owner');
   found();
   m.photoStorage.mockReturnValue({});
   m.listProducts.mockResolvedValue({ ok: true, products: [] });
+  m.listProductPage.mockResolvedValue({ ok: true, rows: [], next: null, total: 0 });
+  m.countProducts.mockResolvedValue({ ok: true, counts: {} });
   m.listShopCategories.mockResolvedValue({ ok: true, categories: choices.categories });
   m.listCategories.mockResolvedValue({ ok: true, categories: [silver] });
   m.listLists.mockResolvedValue({ ok: true, sizeLists: choices.sizeLists, occasions: choices.occasions, styles: choices.styles });
@@ -135,10 +153,17 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+/** The product page, once its boxes are ready for typing. */
+async function productPage() {
+  const view = render(await DetailsPage(at));
+  await vi.waitFor(() => expect(screen.getByRole('heading', { name: 'Sizes and stock' })).toBeInTheDocument());
+  return view;
+}
+
 describe('product pages', () => {
   it.each([
     ['the list', () => ProductsPage({ searchParams: Promise.resolve({}) }), 'products.view'],
-    ['new product', () => NewProductPage(), 'products.edit'],
+    ['new product', () => NewProductPage({ searchParams: Promise.resolve({}) }), 'products.edit'],
     ['details', () => DetailsPage(at), 'products.view'],
     ['photos', () => PhotosPage(at), 'products.view'],
     ['sizes', () => SizesPage(at), 'products.view'],
@@ -150,7 +175,7 @@ describe('product pages', () => {
     render(await page());
     expect(m.openAdminPage).toHaveBeenCalledWith(action);
     expect(screen.getByRole('heading', { level: 1, name: 'You cannot open this page' })).toBeInTheDocument();
-    for (const read of [m.getProduct, m.listProducts, m.listLists, m.listCategories, m.getLowStockLimit]) {
+    for (const read of [m.getProduct, m.listProducts, m.listProductPage, m.countProducts, m.listLists, m.listCategories, m.getLowStockLimit]) {
       expect(read).not.toHaveBeenCalled();
     }
   });
@@ -175,19 +200,21 @@ describe('product pages', () => {
     await expect(DetailsPage(at)).rejects.toThrow('NOT FOUND');
   });
 
-  it('lists products with their code, state and warnings, and searches with a filter', async () => {
-    m.listProducts.mockResolvedValue({
-      ok: true,
-      products: [{ id: 'p1', code: 'K-1', name: 'Kada', categoryName: 'Rings', state: 'draft', tracking: 'piece', method: 'calculator', waitingPrice: true, lowStock: true, onOffer: true }],
-    });
+  it('reads the first page for the address, with the chips and counts for it', async () => {
     await list({ search: 'ka', filter: 'low_stock' });
-    expect(m.listProducts).toHaveBeenCalledWith(expect.anything(), { search: 'ka', filter: 'low_stock' });
-    const card = within(screen.getByRole('listitem', { name: /Kada/ }));
-    expect(card.getByRole('link', { name: 'Kada' })).toHaveAttribute('href', '/admin/products/p1');
-    for (const words of ['K-1', 'Rings', 'Draft', 'Waiting for a price', 'Low stock', 'On offer']) expect(card.getByText(words)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Low stock' })).toHaveAttribute('aria-current', 'true');
-    expect(screen.getByLabelText('Search by name or code')).toHaveValue('ka');
-    expect(screen.getByRole('link', { name: 'Add a product' })).toBeInTheDocument();
+    const asked = { q: 'ka', chip: 'low_stock', sort: 'changed', categoryIds: [], silver: [], noPhoto: false };
+    expect(m.listProductPage).toHaveBeenCalledWith(expect.anything(), asked);
+    expect(m.countProducts).toHaveBeenCalledWith(expect.anything(), asked);
+    expect(screen.getByRole('searchbox', { name: 'Search name or code' })).toHaveValue('ka');
+    expect(screen.getByRole('link', { name: /^Low stock/ })).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('keeps the screen when the products cannot be counted or read', async () => {
+    m.listProductPage.mockResolvedValue({ ok: false, reason: 'unavailable', message: 'Something went wrong.' });
+    m.countProducts.mockRejectedValue(new Error('down'));
+    await list();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load products.');
+    expect(screen.getByRole('searchbox', { name: 'Search name or code' })).toBeInTheDocument();
   });
 
   it('says on Lists which products the low-stock limit can show', async () => {
@@ -199,22 +226,22 @@ describe('product pages', () => {
 
   it('ignores a filter it does not know', async () => {
     await list({ filter: 'everything' });
-    expect(m.listProducts).toHaveBeenCalledWith(expect.anything(), {});
-    expect(screen.getByText(/No products/)).toBeInTheDocument();
+    expect(m.listProductPage).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ chip: 'all' }));
+    expect(screen.getByText('No products yet.')).toBeInTheDocument();
   });
 
-  it('shows the five steps, each openable, and the generated label', async () => {
+  it.each([
+    ['sizes', SizesPage],
+    ['photos', PhotosPage],
+  ])('sends the old %s address to its section of the one page', async (name, page) => {
+    await expect(page(at)).rejects.toThrow(`REDIRECT /admin/products/p1#section-${name}`);
+  });
+
+  it('shows the product on one page, linking to the step that is still its own', async () => {
     render(await DetailsPage(at));
-    const steps = within(screen.getByRole('navigation', { name: 'Product steps' })).getAllByRole('link');
-    expect(steps.map((link) => link.getAttribute('href'))).toEqual([
-      '/admin/products/p1',
-      '/admin/products/p1/photos',
-      '/admin/products/p1/sizes',
-      '/admin/products/p1/price',
-      '/admin/products/p1/check',
-    ]);
-    expect(steps[0]).toHaveAttribute('aria-current', 'step');
-    expect(screen.getByTestId('composition')).toHaveTextContent(generateCompositionLabel(silver));
+    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    for (const step of ['photos', 'sizes', 'check']) expect(hrefs).not.toContain(`/admin/products/p1/${step}`);
+    expect(screen.getByRole('option', { name: 'Hand-made: 80% oxidised' })).toBeInTheDocument();
   });
 
   it.each([
@@ -224,32 +251,26 @@ describe('product pages', () => {
     as(role);
     found({ state });
     render(await DetailsPage(at));
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    expect(screen.getByText(generateCompositionLabel(silver))).toBeInTheDocument();
-  });
-
-  it('offers only restore and copy on an archived product', async () => {
-    found({ state: 'archived' });
-    render(await SizesPage(at));
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button').map((button) => button.textContent).filter((name) => !name?.startsWith('More'))).toEqual(['Sign out', 'Copy this product', 'Restore']);
+    // Stock stays in reach on a live product; the details are read, not typed.
+    expect(screen.queryAllByRole('textbox').filter((box) => !box.closest('#section-sizes'))).toEqual([]);
+    expect(screen.getByText(`Hand-made (${generateCompositionLabel(silver)})`)).toBeInTheDocument();
   });
 
   it('lets a Catalog Editor restock a published product but not change its sizes', async () => {
     as('catalog_editor');
     found({ state: 'published' });
-    render(await SizesPage(at));
+    await productPage();
     expect(screen.getByRole('button', { name: 'Add pieces' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Withdraw K-1-1' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save sizes' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Save weight/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Make size 12' })).toBeDisabled();
+    expect(screen.queryByText(/Change the weight of/)).not.toBeInTheDocument();
   });
 
   it('asks for sizes before pieces', async () => {
     found({ sizes: [], pieces: [] });
-    render(await SizesPage(at));
+    await productPage();
     expect(screen.queryByRole('button', { name: 'Add pieces' })).not.toBeInTheDocument();
-    expect(screen.getByText(/Save at least one size first/)).toBeInTheDocument();
+    expect(screen.getByText('Save at least one size first.')).toBeInTheDocument();
   });
 
   it('shows the suggestion line by line, with a button to save for the Owner', async () => {
@@ -336,96 +357,8 @@ describe('product pages', () => {
     expect(screen.getByText(/cannot be read.*out of date/)).toBeInTheDocument();
   });
 
-  it('lists what is missing, offers no Publish yet and says shoppers see nothing', async () => {
-    render(await CheckPage(at));
-    expect(screen.getByRole('heading', { name: 'Still missing before publishing' })).toBeInTheDocument();
-    expect(screen.getByText('Add a description (step 1).')).toBeInTheDocument();
-    expect(screen.getByText(/Add at least one product photo \(step 2\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Once published, it appears in the shop/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Archive' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /publish/i })).not.toBeInTheDocument();
-    expect(screen.getByText('The Publish button appears here when nothing is missing.')).toBeInTheDocument();
-  });
-
-  const complete = {
-    description: 'A kada',
-    careInstructions: 'Wipe',
-    photos: [{ id: 'a', pieceId: null, alt: 'Kada', src: '/admin/photo-files/photos/p1/a/400.webp', width: 400, height: 300 }],
-    pieces: [{ ...product.pieces[0]!, price: priced, state: 'available' as const }],
-  };
-
-  it.each([
-    ['draft', 'Publish', 'Ready to publish'],
-    ['published', 'Unpublish', 'Published'],
-  ] as const)('offers the Owner and a Manager the right button on a %s product', async (state, button, title) => {
-    as('manager');
-    found({ ...complete, state });
-    render(await CheckPage(at));
-    expect(screen.getByRole('heading', { level: 2, name: title })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: button })).toBeInTheDocument();
-    expect(screen.getByText('Product photos: 1.')).toBeInTheDocument();
-    expect(screen.getByText(/Once published, it appears in the shop/)).toBeInTheDocument();
-  });
-
-  it('tells an archived product’s check step to restore it, listing nothing missing', async () => {
-    found({ state: 'archived' });
-    render(await CheckPage(at));
-    expect(screen.getByText('Restore this product before publishing it.')).toBeInTheDocument();
-    expect(screen.queryByText('Add a description (step 1).')).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: /Still missing|Ready to publish/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /publish/i })).not.toBeInTheDocument();
-  });
-
-  it('gives a Catalog Editor no way to publish', async () => {
-    as('catalog_editor');
-    found(complete);
-    render(await CheckPage(at));
-    expect(screen.queryByRole('button', { name: /publish/i })).not.toBeInTheDocument();
-    expect(screen.getByText('Only the Owner or a Manager can publish or unpublish.')).toBeInTheDocument();
-  });
-
-  it('shows an Editor the photos of a published product read-only', async () => {
-    as('catalog_editor');
-    found({ ...complete, state: 'published' });
-    render(await PhotosPage(at));
-    expect(screen.getByRole('img', { name: 'Kada' })).toHaveAttribute('src', complete.photos[0]!.src);
-    expect(screen.getByText(/Only the Owner and Managers can change its photos/)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Add photos|Replace|Description of/)).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button').map((button) => button.textContent).filter((name) => !name?.startsWith('More'))).toEqual(['Sign out']);
-  });
-
-  it('says why uploading is off', async () => {
-    m.photoStorage.mockReturnValue(null);
-    found(complete);
-    render(await PhotosPage(at));
-    expect(screen.getByText(/Photo uploads are switched off/)).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Kada' })).toBeInTheDocument();
-    expect(screen.queryByLabelText('Add photos')).not.toBeInTheDocument();
-  });
-
-  it('shows the main photo and the published state in the list, and filters by it', async () => {
-    m.listProducts.mockResolvedValue({
-      ok: true,
-      products: [{ id: 'p1', code: 'K-1', name: 'Kada', categoryName: 'Rings', state: 'published', tracking: 'piece', method: 'calculator', waitingPrice: false, lowStock: false, photo: complete.photos[0] }],
-    });
-    const { container } = await list({ filter: 'published' });
-    expect(m.listProducts).toHaveBeenCalledWith(expect.anything(), { filter: 'published' });
-    const card = within(screen.getByRole('listitem', { name: /Kada/ }));
-    expect(card.getByText('Published')).toBeInTheDocument();
-    const image = container.querySelector('img')!;
-    expect(image).toHaveAttribute('src', complete.photos[0]!.src);
-    expect(image).toHaveAttribute('width', '400');
-    expect(image).toHaveAttribute('height', '300');
-    // Beside the name, so it is not read out again.
-    expect(image).toHaveAttribute('alt', '');
-    expect(screen.getByRole('link', { name: 'Published' })).toHaveAttribute('aria-current', 'true');
-  });
-
-  it('offers a Catalog Editor copy but not archive', async () => {
-    as('catalog_editor');
-    render(await CheckPage(at));
-    expect(screen.getByRole('button', { name: 'Copy this product' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument();
+  it('sends an old check address to the bar at the foot of the product page', async () => {
+    await expect(CheckPage(at)).rejects.toThrow('REDIRECT /admin/products/p1#section-publish');
   });
 
   it('puts size lists, occasions, styles and the low-stock limit on the Lists page', async () => {
@@ -439,7 +372,7 @@ describe('product pages', () => {
 
   it('says to add a shop category when there is none to choose', async () => {
     m.listShopCategories.mockResolvedValue({ ok: true, categories: [] });
-    render(await NewProductPage());
+    render(await NewProductPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByText(/no shop categories/i)).toBeInTheDocument();
   });
 });
@@ -464,20 +397,20 @@ describe('what a Catalog Editor sees where a price is saved', () => {
 
   it('keeps a priced size ticked with its weight, with no way to change either', async () => {
     found(counted);
-    const { container } = render(await SizesPage(at));
-    expect(screen.queryByLabelText('Size 12')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Weight of Size 12 (grams)')).not.toBeInTheDocument();
-    expect(screen.getByText(/Size 12 has a saved price/)).toBeInTheDocument();
-    expect(container.querySelector('[name="size-v12"]')).toHaveAttribute('value', 'yes');
-    expect(container.querySelector('[name="weight-v12"]')).toHaveAttribute('value', '10');
-    expect(screen.getByLabelText('Size 14')).toBeInTheDocument();
+    await productPage();
+    const tick = screen.getByRole('checkbox', { name: 'Make size 12' });
+    expect(tick).toBeChecked();
+    expect(tick).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Weight of size 12 in grams' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Weight of size 12 in grams' })).toHaveValue('10');
+    expect(screen.getByRole('checkbox', { name: 'Make size 14' })).toBeEnabled();
   });
 
   it('offers no weight change for a priced piece-rate piece', async () => {
     found({ method: 'piece_rate', silverCategoryId: null, pieces: [{ ...product.pieces[0]!, price: priced, state: 'available' }] });
-    render(await SizesPage(at));
-    expect(screen.queryByRole('button', { name: 'Save weight of K-1-1' })).not.toBeInTheDocument();
-    expect(screen.getByText(/Only the Owner or a Manager can change the weight/)).toBeInTheDocument();
+    await productPage();
+    expect(screen.queryByText('Change the weight of K-1-1')).not.toBeInTheDocument();
+    expect(screen.getByText('This piece has a saved price. Only the Owner or a Manager can change the weight.')).toBeInTheDocument();
   });
 
   it.each([
@@ -486,18 +419,17 @@ describe('what a Catalog Editor sees where a price is saved', () => {
   ])('fixes the silver category while there are charge changes %s', async (_name, over) => {
     found(over);
     render(await DetailsPage(at));
-    expect(screen.queryByLabelText('Silver category')).not.toBeInTheDocument();
-    expect(screen.getByText(/Only the Owner or a Manager can change the silver category/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Silver', { selector: 'select' })).toBeDisabled();
+    expect(screen.getByText('Only the Owner or a Manager can change this, because the product has its own charges.', { selector: 'p:not([id])' })).toBeInTheDocument();
   });
 
   it('lets an Owner change all of it', async () => {
     as('owner');
     found({ ...counted, lineOverrides: [{ kind: 'remove', id: 'design' }] });
-    render(await SizesPage(at));
-    expect(screen.getByLabelText('Weight of Size 12 (grams)')).toBeInTheDocument();
-    cleanup();
-    render(await DetailsPage(at));
-    expect(screen.getByLabelText('Silver category')).toBeInTheDocument();
+    await productPage();
+    await vi.waitFor(() => expect(screen.getByRole('textbox', { name: 'Weight of size 12 in grams' })).toBeEnabled());
+    // The fields wait for the device's kept changes.
+    await vi.waitFor(() => expect(screen.getByLabelText('Silver', { selector: 'select' })).toBeEnabled());
   });
 });
 
@@ -510,22 +442,18 @@ describe.each(['manager', 'catalog_editor'] as const)('what a %s sees where a ca
 
   it('keeps a priced size ticked with its weight, saying to ask the Owner', async () => {
     found({ tracking: 'count', sizes: [{ ...product.sizes[0]!, weightCentigrams: 1000, price: calculatorPrice }], pieces: [] });
-    const { container } = render(await SizesPage(at));
-    expect(screen.queryByLabelText('Size 12')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Weight of Size 12 (grams)')).not.toBeInTheDocument();
-    expect(
-      screen.getByText('Size 12 has a saved price and weighs 10 g. Only the Owner can remove it or change its weight. Ask the Owner to make this change.'),
-    ).toBeInTheDocument();
-    expect(container.querySelector('[name="weight-v12"]')).toHaveAttribute('value', '10');
+    await productPage();
+    expect(screen.getByRole('checkbox', { name: 'Make size 12' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Weight of size 12 in grams' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Weight of size 12 in grams' })).toHaveValue('10');
+    expect(screen.getByText('Has a price')).toBeInTheDocument();
   });
 
   it('offers no weight change for a priced piece, saying to ask the Owner', async () => {
     found({ pieces: [pricedPiece] });
-    render(await SizesPage(at));
-    expect(screen.queryByRole('button', { name: 'Save weight of K-1-1' })).not.toBeInTheDocument();
-    expect(
-      screen.getByText('This piece has a saved price, so only the Owner can change its weight. Ask the Owner to make this change.'),
-    ).toBeInTheDocument();
+    await productPage();
+    expect(screen.queryByText('Change the weight of K-1-1')).not.toBeInTheDocument();
+    expect(screen.getByText('This piece has a saved price, so only the Owner can change its weight.')).toBeInTheDocument();
   });
 
   it('shows the charges of a priced piece read-only', async () => {
@@ -555,14 +483,14 @@ describe('a Manager where a calculator price is saved', () => {
 
   it('may change the weight of a priced piece-rate piece, which keeps its price', async () => {
     found({ method: 'piece_rate', silverCategoryId: null, pieces: [{ ...pricedPiece, price: priced }] });
-    render(await SizesPage(at));
-    expect(screen.getByRole('button', { name: 'Save weight of K-1-1' })).toBeInTheDocument();
+    await productPage();
+    expect(screen.getByText('Change the weight of K-1-1')).toBeInTheDocument();
   });
 
   it('may change an unpriced piece, with a price waiting for it', async () => {
     found({ pendingPriceRequests: [waiting] });
-    render(await SizesPage(at));
-    expect(screen.getByRole('button', { name: 'Save weight of K-1-1' })).toBeInTheDocument();
+    await productPage();
+    expect(screen.getByText('Change the weight of K-1-1')).toBeInTheDocument();
     cleanup();
     render(await PricePage(at));
     expect(screen.getByRole('button', { name: 'Save charges for K-1-1' })).toBeInTheDocument();
@@ -571,8 +499,8 @@ describe('a Manager where a calculator price is saved', () => {
   it('is read-only for nothing the Owner may do', async () => {
     as('owner');
     found({ pieces: [pricedPiece] });
-    render(await SizesPage(at));
-    expect(screen.getByRole('button', { name: 'Save weight of K-1-1' })).toBeInTheDocument();
+    await productPage();
+    expect(screen.getByText('Change the weight of K-1-1')).toBeInTheDocument();
     cleanup();
     render(await PricePage(at));
     expect(screen.getByRole('button', { name: 'Save charges for K-1-1' })).toBeInTheDocument();

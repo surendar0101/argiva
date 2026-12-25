@@ -4,6 +4,7 @@ import { getTableConfig, PgDialect, type PgTable } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
 import {
   accounts,
+  adminOnce,
   auditLogs,
   catalogPhotos,
   catalogPhotoUploads,
@@ -428,6 +429,9 @@ describe('Catalog and stock tables', () => {
       updatedAt,
       publishedAt: `published_at ${timestamptz}`,
       publishedBy: 'published_by uuid',
+      updatedBy: 'updated_by uuid',
+      archivedFrom: 'archived_from text',
+      archivedAt: 'archived_at timestamp with time zone',
     });
     expect(catalogProducts.state.enumValues).toEqual(['draft', 'published', 'archived']);
     expect(catalogProducts.tracking.enumValues).toEqual(['piece', 'count']);
@@ -444,6 +448,35 @@ describe('Catalog and stock tables', () => {
       `catalog_products_calculator_silver: "catalog_products"."method" <> 'calculator' or "catalog_products"."silver_category_id" is not null`,
       `catalog_products_piece_rate_silver: "catalog_products"."method" <> 'piece_rate' or ("catalog_products"."purity" is not null and "catalog_products"."finish" is not null)`,
     ]);
+  });
+
+  it('indexes products for the list: by the newest change, and by parts of the name or code', () => {
+    const dialect = new PgDialect();
+    const indexes = getTableConfig(catalogProducts).indexes.map(({ config }) => ({
+      name: config.name,
+      method: config.method,
+      on: config.columns.map((column) =>
+        is(column, SQL)
+          ? dialect.sqlToQuery(column).sql
+          : `${(column as { name: string }).name} ${(column as { indexConfig: { order: string } }).indexConfig.order}`,
+      ),
+    }));
+    expect(indexes).toEqual([
+      { name: 'catalog_products_name_trgm_idx', method: 'gin', on: ['lower("catalog_products"."name") gin_trgm_ops'] },
+      { name: 'catalog_products_code_trgm_idx', method: 'gin', on: ['lower("catalog_products"."code") gin_trgm_ops'] },
+      { name: 'catalog_products_updated_at_idx', method: 'btree', on: ['updated_at desc', 'id desc'] },
+    ]);
+  });
+
+  it('defines adminOnce, one row for each token a screen has used', () => {
+    expect(getTableConfig(adminOnce).name).toBe('admin_once');
+    expect(describeColumns(adminOnce)).toEqual({
+      token: 'token uuid pk',
+      userId: 'user_id uuid not null',
+      action: 'action text not null',
+      answer: 'answer jsonb',
+      createdAt: 'created_at timestamp with time zone not null default now()',
+    });
   });
 
   it('defines catalogProductSizes with a quantity that cannot go below zero', () => {
@@ -677,5 +710,26 @@ describe('Migrations', () => {
     const onExisting = sql.filter((statement) => /"audit_logs"/.test(statement));
     expect(onExisting).toHaveLength(1);
     expect(onExisting[0]).toMatch(/^CREATE INDEX "audit_logs_created_at_idx" ON "audit_logs" USING btree \("created_at" DESC NULLS LAST,"id" DESC NULLS LAST\);$/);
+  });
+
+  it('adds the one-time tokens, the product columns and the list indexes, changing nothing that exists', () => {
+    const list = files.find((file) => file.startsWith('0010_'));
+    expect(list).toBeDefined();
+    expect(notAdditive(list!)).toEqual([]);
+    const sql = statements(list!);
+    expect(sql.flatMap((statement) => /^CREATE TABLE "(\w+)"/.exec(statement)?.[1] ?? [])).toEqual(['admin_once']);
+    expect(sql.filter((statement) => statement.startsWith('ALTER TABLE')).sort()).toEqual([
+      'ALTER TABLE "catalog_products" ADD COLUMN "archived_at" timestamp with time zone;',
+      'ALTER TABLE "catalog_products" ADD COLUMN "archived_from" text;',
+      'ALTER TABLE "catalog_products" ADD COLUMN "updated_by" uuid;',
+    ]);
+  });
+
+  it('adds only the index for reading one product’s History by version', () => {
+    const history = files.find((file) => file.startsWith('0011_'));
+    expect(history).toBeDefined();
+    expect(statements(history!)).toEqual([
+      `CREATE INDEX "audit_logs_product_version_idx" ON "audit_logs" USING btree ("entity_id",(("details" ->> 'version')::int) desc nulls first) WHERE "audit_logs"."entity_type" = 'product';`,
+    ]);
   });
 });

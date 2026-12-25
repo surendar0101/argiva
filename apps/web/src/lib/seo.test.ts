@@ -342,7 +342,7 @@ describe('SEO route metadata', () => {
 
   test('disallows crawling outside production and advertises the configured sitemap URL', () => {
     expect(robots()).toEqual({
-      rules: { userAgent: '*', disallow: ['/', '/admin'] },
+      rules: { userAgent: '*', disallow: ['/', '/admin', '/api/admin'] },
       sitemap: 'https://argiva.test/sitemap.xml',
     });
   });
@@ -355,7 +355,7 @@ describe('SEO route metadata', () => {
     mockState.appEnv = 'production';
 
     expect(robots()).toEqual({
-      rules: { userAgent: '*', allow: '/', disallow: ['/admin', '/search-suggestions'] },
+      rules: { userAgent: '*', allow: '/', disallow: ['/admin', '/api/admin', '/search-suggestions'] },
       sitemap: 'https://argiva.test/sitemap.xml',
     });
   });

@@ -47,7 +47,7 @@ export default async function PricePage({ params }: { params: Promise<{ id: stri
   const stale = new Set(requests?.ok ? requests.requests.filter((request) => request.stale).map((request) => request.id) : []);
 
   return (
-    <ProductShell viewer={viewer} product={product} step="price">
+    <ProductShell viewer={viewer} product={product}>
       <PriceStep
         product={product}
         role={viewer.role}
@@ -56,10 +56,10 @@ export default async function PricePage({ params }: { params: Promise<{ id: stri
         stale={stale}
         actions={ACTIONS}
         offers={offers.ok ? offers : undefined}
-        sizesLink={<Link href={`/admin/products/${product.id}/sizes`}>step 3</Link>}
+        sizesLink={<Link href={`/admin/products/${product.id}#section-sizes`}>Sizes and stock<LinkPending /></Link>}
         decideLink={(label) => (
           <Link className={styles.cardLink} href="/admin">
-            {label} on Today
+            {label} on Today<LinkPending />
           </Link>
         )}
         problems={
@@ -68,11 +68,6 @@ export default async function PricePage({ params }: { params: Promise<{ id: stri
             {!offers.ok ? <Unavailable message="The offers could not be read." /> : null}
             {requests && !requests.ok ? <Unavailable message="Whether a waiting price is out of date could not be checked." /> : null}
           </>
-        }
-        next={
-          <p className={styles.links}>
-            <Link href={`/admin/products/${product.id}/check`}>Next: check<LinkPending /></Link>
-          </p>
         }
       />
       {choices.ok ? (

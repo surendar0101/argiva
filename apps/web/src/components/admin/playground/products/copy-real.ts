@@ -117,7 +117,7 @@ export function copyRealProduct(
         state: piece.state,
         lineOverrides: structuredClone(piece.lineOverrides),
         price: structuredClone(piece.price),
-        priceVersion: 0,
+        priceVersion: 1,
       };
     });
 
@@ -137,7 +137,7 @@ export function copyRealProduct(
         quantity: size.quantity,
         weightCentigrams: size.weightCentigrams,
         price: structuredClone(size.price),
-        priceVersion: 0,
+        priceVersion: 1,
       })),
       pieces,
       photos: [],

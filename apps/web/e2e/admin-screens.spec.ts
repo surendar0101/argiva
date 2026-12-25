@@ -49,6 +49,10 @@ const SCREENS = [
   'history',
   'lists',
   'playground',
+  'playground/preview/products/[id]',
+  'playground/preview/products/[id]/frame',
+  'preview/products/[id]',
+  'preview/products/[id]/frame',
   'prices',
   'products',
   'products/[id]',
@@ -158,23 +162,23 @@ test("the Owner's screens", async ({ page, db, openBrowser }) => {
   await visit(page, '/admin/playground', 'Practice');
   // Every view of practice products.
   await visit(page, '/admin/playground?tab=products', 'Practice');
-  const press = async (name: string | RegExp) => {
-    await page.getByRole('button', { name }).first().click();
+  await page.getByText(/can and cannot do$/).click();
+  const views = page.getByRole('navigation', { name: 'Practice products' });
+  const follow = async (name: string | RegExp, within = views) => {
+    await within.getByRole('link', { name }).first().click();
     await check(page, 'Practice');
   };
-  await page.getByText(/can and cannot do$/).click();
-  await press('Practice kada');
-  await press('2 Photos');
-  await press('3 Sizes and pieces');
-  await press('4 Price');
-  await press('5 Check and publish');
-  await press('Size lists and tags');
-  await press('Silver and settings');
+  await follow('Practice kada', page.getByRole('tabpanel', { name: 'Products' }));
+  const preview = `/admin/playground${new URL(page.url()).hash.replace('#', '/preview')}`;
+  await follow('Size lists and tags');
+  await follow('Silver and settings');
   await page.getByText('Add a practice silver category').click();
   await check(page, 'Practice');
-  await press(/^Approvals/);
-  await press('Products');
-  await press('New practice product');
+  await follow(/^Approvals/);
+  await follow('Products');
+  await page.getByRole('tabpanel', { name: 'Products' }).getByRole('link', { name: 'Add product' }).click();
+  await expect(page.getByRole('dialog', { name: 'Add a product' })).toBeVisible();
+  await visit(page, preview, 'Preview');
   await visit(page, '/admin/help', 'Help');
   await visit(page, '/admin/history', 'History');
   await openForm(page, '/admin/staff', 'Add person');
@@ -217,10 +221,25 @@ test('the product and list screens', async ({ page, db }) => {
   await check(page, 'Today');
   await visit(page, '/admin/lists', 'Size lists and tags');
   await visit(page, '/admin/products', 'Products');
-  await visit(page, '/admin/products/new', 'Add a product');
-  for (const step of ['', '/photos', '/sizes', '/price', '/check']) {
+  await visit(page, '/admin/products/new', 'Products');
+  await expect(page.getByRole('dialog', { name: 'Add a product' }).getByLabel('Silver', { exact: true })).toBeVisible();
+  for (const step of ['', '/photos', '/sizes', '/price']) {
     await visit(page, `/admin/products/${product!.id}${step}`, product!.name);
   }
+  // The preview: its band page, and the shop's page in the frame on it. The checks of the band page
+  // go into the frame too.
+  const band = `/admin/preview/products/${product!.id}`;
+  await visit(page, band, 'Preview');
+  const shop = page.frameLocator('iframe[title="The shop page in this preview"]');
+  await expect(shop.getByRole('heading', { level: 1, name: product!.name, exact: true })).toBeVisible();
+  await check(page, 'Preview');
+  // The frame's address cannot be a page of its own: the browser is sent to the band page (proxy.ts).
+  await page.goto(`${band}/frame`);
+  await expect(page).toHaveURL(new RegExp(`${band}$`));
+  // So "scrolls sideways" is asked of the frame's own document, which the band page's check does not reach.
+  await expect(shop.getByRole('heading', { level: 1, name: product!.name, exact: true })).toBeVisible();
+  const framed = page.frames().find((one) => one.url().includes(`${band}/frame`))!;
+  expect(await framed.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   // The parts that start folded away.
   await page.goto(`/admin/products/${product!.id}/price`);
   await page.getByText(`Charges for ${product!.code}-1 only`).click();
@@ -284,7 +303,7 @@ test('product screens with a price waiting, and as a Catalog Editor sees a live 
   const reading = await openBrowser();
   await reading.emulateMedia({ reducedMotion: 'reduce' });
   await signIn(reading, editor);
-  for (const step of ['', '/sizes', '/price', '/check']) await visit(reading, `${path}${step}`, product!.name);
+  for (const step of ['', '/sizes', '/price']) await visit(reading, `${path}${step}`, product!.name);
 });
 
 test('the price step with offer forms open, a saved offer, and as a Catalog Editor sees it', async ({ page, db, openBrowser }) => {
@@ -338,7 +357,7 @@ test('the price step with offer forms open, a saved offer, and as a Catalog Edit
   await check(page, product!.name);
 
   await visit(page, '/admin/products', 'Products');
-  await expect(page.getByRole('listitem').filter({ hasText: product!.name }).getByText('On offer')).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: product!.name }).getByText(/On offer|off till/).filter({ visible: true })).toHaveCount(1);
 
   const reading = await openBrowser();
   await reading.emulateMedia({ reducedMotion: 'reduce' });

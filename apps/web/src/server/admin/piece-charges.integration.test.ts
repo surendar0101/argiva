@@ -47,7 +47,7 @@ async function kada(
 }
 
 const orphans = (codes: string) =>
-  `Some pieces change a charge that this would take away: ${codes}. First open step 4, Price, set that charge back to “Keep as usual” for each of these pieces and save, then make this change. If a piece has a saved price, ask the Owner to do this.`;
+  `Some pieces change a charge that this would take away: ${codes}. First open Offers and charges, set that charge back to “Keep as usual” for each of these pieces and save, then make this change. If a piece has a saved price, ask the Owner to do this.`;
 
 describe('changes that would orphan a piece’s own charges', () => {
   it('are refused to every role that could make them, naming the pieces', async () => {
@@ -109,9 +109,9 @@ describe('changes that would orphan a piece’s own charges', () => {
 
 describe('a charge change naming a charge that is gone', () => {
   const productWords =
-    'This product changes a charge that is no longer in its silver category. Open step 4, Price, and under “Charges for this product” choose “Save charges”. Then work out the price again.';
+    'This product changes a charge that is no longer in its silver category. Open Offers and charges, and under “Charges for this product” choose “Save charges”. Then work out the price again.';
   const pieceWords = (code: string) =>
-    `Piece ${code} changes a charge that is no longer there. Open step 4, Price, open “Charges for ${code} only” and choose “Save charges for ${code}”. Then work out the price again. If the piece has a saved price, ask the Owner to do this.`;
+    `Piece ${code} changes a charge that is no longer there. Open Offers and charges, open “Charges for ${code} only” and choose “Save charges for ${code}”. Then work out the price again. If the piece has a saved price, ask the Owner to do this.`;
 
   it('says in plain words what to do for a product, and saving its charges works', async () => {
     const id = await silver();
@@ -155,7 +155,7 @@ describe('copying a product whose category is deactivated', () => {
     await db.update(silverCategories).set({ active: false }).where(eq(silverCategories.id, id));
     const count = () => db.$count(catalogProducts);
     const before = await count();
-    expect(await copyProduct(f.editor, calculator.id)).toEqual({
+    expect(await copyProduct(f.editor, calculator.id, crypto.randomUUID())).toEqual({
       ok: false,
       reason: 'invalid_silver_category',
       message:
@@ -163,7 +163,7 @@ describe('copying a product whose category is deactivated', () => {
     });
     const plain = await f.make();
     await db.update(categories).set({ isActive: false }).where(eq(categories.id, f.categoryId));
-    expect(await copyProduct(f.owner, plain.id)).toEqual({
+    expect(await copyProduct(f.owner, plain.id, crypto.randomUUID())).toEqual({
       ok: false,
       reason: 'invalid_category',
       message: 'This product’s shop category is deactivated, so it cannot be copied. Add a new product in an active category.',
