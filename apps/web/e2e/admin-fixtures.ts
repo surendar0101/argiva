@@ -117,6 +117,8 @@ export async function signOut(page: Page) {
  */
 export async function violationsOn(page: Page) {
   const unpinned = await page.addStyleTag({ content: '[data-frame="bar"], #section-publish { position: static !important; }' });
+  // Just after a save redraws the page, its title can be missing for a moment. One that never comes back fails here.
+  await expect(page).toHaveTitle(/\S/);
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   await unpinned.evaluate((style) => (style as Element).remove());
   return violations;
@@ -135,8 +137,6 @@ export const SENT_FOR_APPROVAL = /^Sent for approval\./;
 /** The screen now shown passes the accessibility checks and does not scroll sideways. */
 export async function accessible(page: Page) {
   await page.waitForLoadState('networkidle');
-  // Just after a save redraws the page, its title can be missing for a moment. One that never comes back fails here.
-  await expect(page).toHaveTitle(/\S/);
   const violations = await violationsOn(page);
   expect(violations.map((violation) => ({ rule: violation.id, elements: violation.nodes.map((node) => node.target.join(' ')) }))).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
