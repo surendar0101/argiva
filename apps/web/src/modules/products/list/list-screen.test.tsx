@@ -231,6 +231,19 @@ describe('more rows', () => {
     expect(rows()[2]).toHaveTextContent('last opened');
   });
 
+  it('reads the loaded pages again when a later product moves into the first page', async () => {
+    const [a, b, c, d] = ['A', 'B', 'C', 'D'].map((name) => row({ id: name, name }));
+    serve([a!, b!, c!, d!]);
+    const list = await show({ result: { rows: [a!, b!], next: '2', total: 4 } });
+    await act(() => Promise.resolve(void fireEvent.click(more())));
+    expect(names()).toEqual(['A', 'B', 'C', 'D']);
+    // C was changed, so it is now first and B has moved to the second page.
+    serve([c!, a!, b!, d!]);
+    list.rerender(<ListScreen {...props({ result: { rows: [c!, a!], next: '2', total: 4 } })} />);
+    await act(() => new Promise((done) => setTimeout(done, 0)));
+    expect(names()).toEqual(['C', 'A', 'B', 'D']);
+  });
+
   it('starts afresh for another search', async () => {
     loadMore.mockResolvedValue({ ok: true, rows: [row({ id: 'c' })], next: null, total: 3 });
     const list = await show({ result: { ...first, total: 3 } });

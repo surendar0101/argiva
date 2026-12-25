@@ -406,6 +406,8 @@ Another option: on the GitHub Actions tab, re-run the "Deploy production" run of
 
 **Rate-limit rows read differently after a rollback.** From stage 2b, the limiter stores the **end** of each window where the earlier app stored the time of the last request. Rolled back, the earlier app counts a window as starting at that later time, so **current windows are roughly doubled** (for example a 10-minute window lasts about 20 minutes). Nothing is lost; people who hit a limit just wait longer. They return to normal by themselves once the old windows pass.
 
+**Migrations `0010` and `0011` (admin redesign part 2) add a table (`admin_once`), three empty columns on `catalog_products` and some indexes.** Rolling back needs no database change: the earlier app ignores them. Adding the columns and building the indexes briefly holds back product and price changes while the deploy migrates.
+
 ### Rolling back after prices have been requested
 
 The problem below also happens when rolling back from the stage 3 app to the stage 2b app while a **Manager's offer** is waiting. Decide the waiting offers first, or send traffic back to the stage 3 revision by name to decide them.
