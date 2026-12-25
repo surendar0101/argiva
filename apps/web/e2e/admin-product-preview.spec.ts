@@ -3,6 +3,7 @@
  * like the shop's page, send nobody anywhere, and look the same whatever the admin's mode.
  */
 import type { Page } from '@playwright/test';
+import sharp from 'sharp';
 import { accessible, expect, forgetCodeTries, signIn, test } from './admin-fixtures';
 import { watchForFaults } from './page-health';
 import { addSeedSizes, seedProduct } from './product-seed';
@@ -47,6 +48,8 @@ const addWhatsappLink = (page: Page, address: string) =>
 test('the shop page works in its frame, shows its photos, and no link opens anything', async ({ page, db }) => {
   test.slow();
   const { band, frameAddress } = await preview(page, db);
+  // Leave the page sign-in ended on first: the files it was still fetching ahead are cancelled, which is no fault.
+  await page.goto('about:blank');
   const faults = watchForFaults(page);
   const opened: string[] = [];
   page.context().on('page', (other) => opened.push(other.url()));
@@ -158,9 +161,12 @@ test('the shop page in the frame looks in the admin’s dark mode as it does in 
     await page.waitForTimeout(500);
     return page.locator('iframe').screenshot({ animations: 'disabled', ...(SHOTS ? { path: `${SHOTS}/preview-${info.project.name}-${mode}.png` } : {}) });
   };
-  const light = await shot('light');
-  const dark = await shot('dark');
-  expect(dark.equals(light)).toBe(true);
+  const pixels = async (mode: 'light' | 'dark') => sharp(await shot(mode)).raw().toBuffer();
+  const light = await pixels('light');
+  const dark = await pixels('dark');
+  expect(dark.length).toBe(light.length);
+  // The same page drawn twice can smooth a curved edge one shade differently. A dark colour getting in is far more.
+  expect(light.reduce((most, value, at) => Math.max(most, Math.abs(value - dark[at]!)), 0)).toBeLessThanOrEqual(3);
 });
 
 test('Preview on the product page opens a draft in one tap, changes view, and closing comes back to the button', async ({ page, db }, info) => {

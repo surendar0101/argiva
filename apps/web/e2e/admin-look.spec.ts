@@ -35,9 +35,10 @@ test.describe('on a dark device', () => {
   test('the first paint is dark, before any of the app has run', async ({ page }) => {
     await page.route('**/_next/static/**/*.js', (route) => route.abort());
     await page.addInitScript(() => {
-      // The mode the wrapper has in the first frame that holds it.
+      // The mode the wrapper has in the first frame with anything in it. Before its script has run there is nothing: the
+      // script is its first child, and the browser reads no further until it has run.
       const look = () => {
-        const element = document.querySelector('[data-admin-mode]');
+        const element = document.querySelector('[data-admin-mode] > script ~ *')?.parentElement;
         if (element) (window as unknown as { firstMode: string | null }).firstMode = element.getAttribute('data-admin-mode');
         else requestAnimationFrame(look);
       };
