@@ -26,12 +26,23 @@ type Loaded = { rows: OfferListRow[]; newWaiting: number } | { error: string } |
 
 const keyOf = ({ target }: OfferListRow) => `${target.type}:${target.id}`;
 const nameOf = (row: OfferListRow) => (row.target.type === 'product' ? row.name : `${row.name}, ${row.label}`);
-const toEnd = (row: OfferListRow): EndItem => ({
-  target: row.target,
-  expectedVersion: row.version,
-  productId: row.productId,
-  name: nameOf(row),
-});
+/** The rows being ended, with what ending each does, judged against every offer on the list. */
+function toEnd(these: OfferListRow[], all: OfferListRow[]): EndItem[] {
+  const ending = new Set(these.map(keyOf));
+  return these.map((row) => {
+    const covered =
+      row.target.type !== 'product' ||
+      all.some((other) => other.productId === row.productId && other.state === 'running' && !ending.has(keyOf(other)));
+    return {
+      target: row.target,
+      expectedVersion: row.version,
+      productId: row.productId,
+      name: nameOf(row),
+      effect: row.state === 'upcoming' ? 'not_started' : covered ? 'covered' : 'full',
+      waiting: row.waiting,
+    };
+  });
+}
 
 function amount({ offer }: OfferListRow) {
   return offer.percentBasisPoints == null
@@ -85,7 +96,7 @@ export function Offers({ desk }: { desk: PriceDesk }) {
 
   function ask(these: OfferListRow[]) {
     setOutcome(null);
-    setEnding(these.map(toEnd));
+    setEnding(toEnd(these, rows ?? []));
   }
   function finished(ended: Ended | null) {
     setEnding(null);
@@ -192,7 +203,7 @@ export function Offers({ desk }: { desk: PriceDesk }) {
           ) : (
             <p>No {chip} offers.</p>
           )}
-          {chip === 'ended' ? <p>Ended offers leave this list after 30 days. They stay in History.</p> : null}
+          {chip === 'ended' ? <p>Offers that reach their end date stay here for 30 days.</p> : null}
           <div className={styles.chips}>
             {endable.length > 1 ? (
               <button type="button" className={styles.button} onClick={() => setTicks(new Set(endable.map(keyOf)))}>

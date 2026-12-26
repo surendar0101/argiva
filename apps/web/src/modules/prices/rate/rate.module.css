@@ -116,6 +116,14 @@ button.step {
   text-decoration: underline;
 }
 
+/* A link drawn as a button, its words centred. */
+a.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
 .button[aria-pressed='true'] {
   border-color: var(--admin-ink);
   background: var(--admin-ink);

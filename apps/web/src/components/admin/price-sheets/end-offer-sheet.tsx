@@ -19,6 +19,13 @@ export type EndItem = {
   productId: string;
   /** "Toe ring", or "Toe ring, Size 12" for a size's or piece's own offer. */
   name: string;
+  /**
+   * What ending it does for customers: the full price shows, another running offer on the product may
+   * still apply, or nothing, as it has not started.
+   */
+  effect: 'full' | 'covered' | 'not_started';
+  /** A change to it waits for the Owner. */
+  waiting: boolean;
 };
 
 export interface Ended {
@@ -41,6 +48,22 @@ function chunksOf(items: EndItem[]) {
   const chunks: { items: EndItem[]; token: string | null }[] = [];
   for (let at = 0; at < items.length; at += MAX_PER_CALL) chunks.push({ items: items.slice(at, at + MAX_PER_CALL), token: null });
   return chunks;
+}
+
+/** What customers will see, in as many sentences as the items need. */
+function outcome(items: EndItem[], request: boolean): string {
+  const when = request ? 'once the Owner approves' : 'at once';
+  const has = (effect: EndItem['effect']) => items.some((item) => item.effect === effect);
+  const notStarted = items.filter((item) => item.effect === 'not_started').length;
+  if (notStarted === items.length) {
+    return `${items.length === 1 ? 'It has' : 'They have'} not started, so prices do not change.`;
+  }
+  const running = has('covered')
+    ? 'Another offer on the product still applies where there is one.'
+    : notStarted
+      ? `Where an offer is running, customers see the full price ${when}.`
+      : `Customers see the full price ${when}.`;
+  return notStarted ? `${running} An offer that has not started changes no price.` : running;
 }
 
 export function EndOfferSheet({
@@ -110,7 +133,11 @@ export function EndOfferSheet({
   return (
     <ConfirmSheet
       title={asked.length === 1 ? 'End the offer?' : 'End the offers?'}
-      lines={[`${question(asked)} Customers see the full price at once.`, ...(request ? ['This goes to the Owner as a request.'] : [])]}
+      lines={[
+        `${question(asked)} ${outcome(asked, request)}`,
+        ...(asked.some((item) => item.waiting) ? ['Ending replaces the change that waits for approval.'] : []),
+        ...(request ? ['This goes to the Owner as a request.'] : []),
+      ]}
       action={request ? 'Send for approval' : 'End offer'}
       busyLabel={asked.length > MAX_PER_CALL ? `${one} ${progress} of ${asked.length}…` : `${one}…`}
       reason={reason}

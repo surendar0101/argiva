@@ -350,7 +350,7 @@ export interface OfferListRow {
  * Every offer on a product, size or piece, for the Owner and a Manager: by product name, the
  * product's own first, then sizes, then pieces. Left out: offers ended more than 30 days ago, and
  * those on archived products and on sold or withdrawn pieces, which the shop does not show.
- * `newWaiting` counts the requests for an offer whose target has no row here, so they are not missed.
+ * `newWaiting` counts the requests for an offer whose target has no running or upcoming row here.
  */
 export async function listAllOffers(viewer: Viewer, deps: PricingDeps = defaultDeps()): Promise<PricingResult<{ rows: OfferListRow[]; newWaiting: number }>> {
   if (!mayAttempt(viewer, 'products.price')) return refuse('forbidden');
@@ -415,7 +415,10 @@ export async function listAllOffers(viewer: Viewer, deps: PricingDeps = defaultD
         },
       ];
     });
-    const onList = new Set(rows.map(({ target }) => `${OFFER_REQUEST_TYPE[target.type]}:${target.id}`));
+    // An ended row is not the offer asked for: a request over it is a new one.
+    const onList = new Set(
+      rows.filter((row) => row.state !== 'ended').map(({ target }) => `${OFFER_REQUEST_TYPE[target.type]}:${target.id}`),
+    );
     // A request to end an offer adds none.
     const newWaiting = waitingRows.filter((row) => requestedOffer(row.after) && !onList.has(`${row.targetType}:${row.targetId}`)).length;
     return { ok: true, rows, newWaiting };

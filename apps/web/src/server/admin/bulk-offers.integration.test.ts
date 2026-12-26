@@ -422,6 +422,18 @@ describe('listAllOffers', () => {
     expect(read.rows).toMatchObject([{ productId: three.product.id, waiting: true }]);
   });
 
+  it('counts a new offer asked for over an ended one, and never a request to end', async () => {
+    const one = await priced();
+    const two = await priced();
+    await db.insert(catalogOffers).values(
+      [one, two].map(({ product }) => ({ productId: product.id, percentBasisPoints: 1000, endsOn: '2026-12-14' })),
+    );
+    ok(await save(f.manager, [{ productId: one.product.id, expectedVersion: 1 }], percent(2000)));
+    ok(await save(f.manager, [{ productId: two.product.id, expectedVersion: 1 }], null));
+    expect(await requests()).toHaveLength(2);
+    expect(ok(await listAllOffers(f.owner, deps)).newWaiting).toBe(1);
+  });
+
   it('ended offers leave the list after 30 days', async () => {
     const one = await priced();
     const two = await priced();

@@ -81,14 +81,14 @@ describe('the Offers part', () => {
     expect(screen.getByText('Ended 1 Dec')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /End offer/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-    expect(screen.getByText(/leave this list after 30 days/)).toBeInTheDocument();
+    expect(screen.getByText('Offers that reach their end date stay here for 30 days.')).toBeInTheDocument();
   });
 
   it("names a size's offer with its size, and its typed price", async () => {
     await open([row({ name: 'Toe ring', label: 'Size 12', target: { type: 'size', id: 's1' }, offer: { priceBeforeGstPaise: 50000, startsOn: null, endsOn: null } })]);
     expect(screen.getByText(/Size 12 · .*500 before GST/)).toBeInTheDocument();
     await click(button('End offer on Toe ring, Size 12'));
-    expect(sheet().getByText('End the offer on Toe ring, Size 12 now? Customers see the full price at once.')).toBeInTheDocument();
+    expect(sheet().getByText('End the offer on Toe ring, Size 12 now? Another offer on the product still applies where there is one.')).toBeInTheDocument();
   });
 
   it('asks before ending several, then ends them as they were', async () => {
@@ -169,6 +169,60 @@ describe('the Offers part', () => {
     expect(screen.queryByText('Anklet')).not.toBeInTheDocument();
     await click(button('Try again'));
     expect(screen.getByText('Kada')).toBeInTheDocument();
+  });
+
+  const upcoming = (over: Partial<OfferListRow> = {}) =>
+    row({ state: 'upcoming', offer: { percentBasisPoints: 500, startsOn: '2026-12-25', endsOn: null }, ...over });
+  const said = () => sheet().getByText(/^End .* now\? /).textContent;
+
+  it('promises the full price only for a running product offer with no other running on it', async () => {
+    await open([
+      row({ name: 'Anklet', productId: 'a' }),
+      // An upcoming offer on the same product covers nothing yet.
+      upcoming({ name: 'Anklet', productId: 'a', label: 'Size 14', target: { type: 'size', id: 's14' } }),
+    ]);
+    await click(button('End offer on Anklet'));
+    expect(said()).toBe('End the offer on Anklet now? Customers see the full price at once.');
+  });
+
+  it.each([
+    ['a product offer with a size that keeps its own', 'End offer on Anklet'],
+    ["a size's offer under a product offer", 'End offer on Anklet, Size 12'],
+  ])('says another offer still applies for %s', async (_case, name) => {
+    await open([row({ name: 'Anklet', productId: 'a' }), row({ name: 'Anklet', productId: 'a', label: 'Size 12', target: { type: 'size', id: 's12' } })]);
+    await click(button(name));
+    expect(said()).toMatch(/now\? Another offer on the product still applies where there is one\.$/);
+  });
+
+  it('says prices do not change for an offer that has not started', async () => {
+    await open([upcoming({ name: 'Kada' })]);
+    await click(button('Upcoming 1'));
+    await click(button('End offer on Kada'));
+    expect(said()).toBe('End the offer on Kada now? It has not started, so prices do not change.');
+  });
+
+  it('asks by the number of offers when several share a product', async () => {
+    await open([row({ productId: 'a' }), row({ productId: 'a', label: 'Size 12', target: { type: 'size', id: 's12' } })]);
+    await tickAll();
+    await click(button('End 2 offers'));
+    expect(said()).toMatch(/^End 2 offers now\? /);
+  });
+
+  it('tells a Manager the price changes once the Owner approves', async () => {
+    await open([row({ name: 'Anklet' })], { role: 'manager' });
+    await click(button('End offer on Anklet'));
+    expect(said()).toBe('End the offer on Anklet now? Customers see the full price once the Owner approves.');
+  });
+
+  it('says ending replaces a waiting request, only when one waits', async () => {
+    await open([row({ name: 'Anklet', waiting: true }), row({ name: 'Kada' })]);
+    const line = 'Ending replaces the change that waits for approval.';
+    await click(button('End offer on Kada'));
+    expect(sheet().queryByText(line)).not.toBeInTheDocument();
+    await click(sheet().getByRole('button', { name: 'Go back' }));
+    await tickAll();
+    await click(button('End 2 offers'));
+    expect(sheet().getByText(line)).toBeInTheDocument();
   });
 
   it('cannot end anything without a connection', async () => {
