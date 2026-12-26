@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { gstOn, pieceRateRow, priced, reviewRow, rounding, saved } from '../../../../components/admin/prices/fixtures';
+import { pieceRateRow, reviewRow, rounding } from '../../../../components/admin/prices/fixtures';
 import PricesPage, { metadata } from './page';
 
 const m = vi.hoisted(() => ({
@@ -9,13 +9,15 @@ const m = vi.hoisted(() => ({
   listPieceRatePrices: vi.fn(),
   listShopCategories: vi.fn(),
   listCategories: vi.fn(),
-  tables: vi.fn(),
+  reviewAction: vi.fn(),
+  silverRatesAction: vi.fn(),
 }));
 vi.mock('../../../../server/admin/open-admin', () => ({ openAdminPage: m.openAdminPage }));
 vi.mock('../../../../server/admin/price-review', () => ({ listPriceReview: m.listPriceReview, listPieceRatePrices: m.listPieceRatePrices }));
 vi.mock('../../../../server/admin/product-reads', () => ({ listShopCategories: m.listShopCategories }));
 vi.mock('../../../../server/admin/categories', () => ({ listCategories: m.listCategories }));
-vi.mock('./actions', () => ({ publishAction: vi.fn() }));
+vi.mock('./actions', () => ({ publishAction: vi.fn(), reviewAction: m.reviewAction, silverRatesAction: m.silverRatesAction }));
+vi.mock('@argiva/config', () => ({ getConfig: () => ({ shopLookId: 'chandni' }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({}) }));
 
 const person = { id: 'u1', name: 'Asha', email: 'asha@example.test' };
@@ -36,7 +38,18 @@ beforeEach(() => {
     gst: { enabled: false, rateBasisPoints: 300 },
   });
   m.listShopCategories.mockResolvedValue({ ok: true, categories: [{ id: 's1', name: 'Bangles', active: true }, { id: 's2', name: 'Unused', active: true }] });
-  m.listCategories.mockResolvedValue({ ok: true, categories: [{ id: 'v1', name: '92.5 silver' }, { id: 'v2', name: 'Unused silver' }] });
+  m.silverRatesAction.mockResolvedValue({
+    ok: true,
+    categories: [
+      { id: 'v1', name: '92.5 silver', ratePaisePerGram: 8600, version: 1, active: true },
+      { id: 'v2', name: 'Unused silver', ratePaisePerGram: 7000, version: 1, active: true },
+    ],
+  });
+  m.reviewAction.mockResolvedValue({
+    ok: true,
+    rows: [reviewRow({ productName: 'Kada', shopCategoryId: 's1', silverCategoryId: 'v1' })],
+    gst: { enabled: false, rateBasisPoints: 300 },
+  });
 });
 afterEach(cleanup);
 
@@ -73,15 +86,15 @@ describe('the prices page', () => {
     expect(tabs.getByRole('link', { name: 'Rate change' })).toHaveAttribute('href', '/admin/prices');
     expect(tabs.getByRole('link', { name: 'Offers' })).toHaveAttribute('href', '/admin/prices?tab=offers');
     expect(tabs.getByRole('link', { name: 'Change many' })).toHaveAttribute('href', '/admin/prices?tab=many');
-    expect(screen.getByRole('row', { name: /Kada/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Publish 1 ticked price' })).toBeInTheDocument();
-    expect(m.openAdminPage.mock.invocationCallOrder[0]).toBeLessThan(m.listPriceReview.mock.invocationCallOrder[0]!);
+    expect(await screen.findByRole('checkbox', { name: /Tick Kada/ })).toBeChecked();
+    expect(screen.getByRole('navigation', { name: 'Steps' })).toBeInTheDocument();
+    expect(m.openAdminPage.mock.invocationCallOrder[0]).toBeLessThan(m.listShopCategories.mock.invocationCallOrder[0]!);
   });
 
   it('offers only the categories the rows use', async () => {
     as('owner');
     await open();
-    expect(screen.getByRole('option', { name: 'Bangles' })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: 'Bangles' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Unused' })).not.toBeInTheDocument();
     expect(screen.getByRole('option', { name: '92.5 silver' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Unused silver' })).not.toBeInTheDocument();
@@ -97,17 +110,6 @@ describe('the prices page', () => {
     as('owner');
     await open();
     expect(screen.getByText(/apply at once/)).toBeInTheDocument();
-  });
-
-  it('shows what the customer pays only when GST is on', async () => {
-    as('owner');
-    m.listPriceReview.mockResolvedValue({
-      ok: true,
-      rows: [reviewRow({ now: saved(123600, { beforeGstPaise: 120000 }), calculated: priced(136000, 132039) })],
-      gst: gstOn,
-    });
-    await open();
-    expect(screen.getByTestId('now')).toHaveTextContent('Customer pays ₹1,236');
   });
 
   it('shows the second tab for changing many prices, from the same address with ?tab=many', async () => {
@@ -131,17 +133,14 @@ describe('the prices page', () => {
   it('treats any other tab as the rate change', async () => {
     as('owner');
     await open('nonsense');
-    expect(m.listPriceReview).toHaveBeenCalled();
+    expect(await screen.findByRole('navigation', { name: 'Steps' })).toBeInTheDocument();
     expect(m.listPieceRatePrices).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['review', undefined, () => m.listPriceReview],
-    ['change many', 'many', () => m.listPieceRatePrices],
-  ])('says plainly when the %s cannot be read', async (_name, tab, read) => {
+  it('says plainly when change many cannot be read', async () => {
     as('owner');
-    read().mockResolvedValue({ ok: false, reason: 'unavailable', message: 'Something went wrong.' });
-    await open(tab);
+    m.listPieceRatePrices.mockResolvedValue({ ok: false, reason: 'unavailable', message: 'Something went wrong.' });
+    await open('many');
     expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong.');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });

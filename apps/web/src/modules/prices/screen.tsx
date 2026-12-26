@@ -4,18 +4,19 @@
  * The Prices screen: the switch between its three parts and the part that is open. It asks only the
  * desk, so Practice can show the same screen.
  */
+import type { ThemeId } from '@argiva/design-tokens';
 import { changeMode } from '@argiva/domain';
 import Link from 'next/link';
 import { useRef, type ComponentProps } from 'react';
 import { LinkPending } from '../../components/admin/frame/waiting';
 import { BulkTable } from '../../components/admin/prices/bulk-table';
-import { ReviewTable } from '../../components/admin/prices/review-table';
-import type { PublishAction } from '../../components/admin/prices/types';
+import type { CategoryChoice, PublishAction } from '../../components/admin/prices/types';
 import { Unavailable } from '../../components/admin/pricing/unavailable';
 import { newToken } from '../../lib/new-token';
 import { OUT_OF_STEP, publishedAnswer } from '../../lib/pricing-answer';
 import type { PriceDesk } from './desk';
 import styles from './prices.module.css';
+import { RateChange } from './rate/rate-change';
 
 export type PricesPart = 'rate' | 'many' | 'offers';
 
@@ -23,7 +24,7 @@ type Listed<Table extends (props: never) => unknown> = Omit<Parameters<Table>[0]
 
 /** What the open part is drawn from; `problem` says why it could not be read. */
 export type PricesContent =
-  | { part: 'rate'; list: Listed<typeof ReviewTable> }
+  | { part: 'rate'; shopCategories: CategoryChoice[]; lookId: ThemeId }
   | { part: 'many'; list: Listed<typeof BulkTable> }
   | { part: 'rate' | 'many'; problem: string }
   | { part: 'offers' };
@@ -78,17 +79,7 @@ export function PricesScreen({
         <BulkTable {...content.list} action={publish} mode={mode} />
       </>
     );
-  } else {
-    body = (
-      <>
-        <p>
-          Saving a rate, charge, rounding or GST does not change any price. The prices that no longer match are listed here. Tick the
-          ones to publish.
-        </p>
-        <ReviewTable {...content.list} action={publish} mode={mode} />
-      </>
-    );
-  }
+  } else body = <RateChange desk={desk} lookId={content.lookId} shopCategories={content.shopCategories} />;
 
   return (
     <>

@@ -1,3 +1,4 @@
+import { getConfig } from '@argiva/config';
 import { changeMode } from '@argiva/domain';
 import Link from 'next/link';
 import { PageHeader } from '../../../../components/admin/frame/page-header';
@@ -5,9 +6,8 @@ import { LinkPending } from '../../../../components/admin/frame/waiting';
 import { Refused } from '../../../../components/admin/refused';
 import { RealPrices } from '../../../../modules/prices/real';
 import type { PricesContent, PricesPart } from '../../../../modules/prices/screen';
-import { listCategories } from '../../../../server/admin/categories';
 import { openAdminPage } from '../../../../server/admin/open-admin';
-import { listPieceRatePrices, listPriceReview } from '../../../../server/admin/price-review';
+import { listPieceRatePrices } from '../../../../server/admin/price-review';
 import { listShopCategories } from '../../../../server/admin/product-reads';
 import type { Viewer } from '../../../../server/auth/guard';
 
@@ -52,18 +52,8 @@ async function contentFor(part: PricesPart, viewer: Viewer): Promise<PricesConte
     const { rows, rounding, gst } = prices;
     return { part, list: { rows, rounding, gst, shopCategories: used(shop.categories, rows.map((row) => row.shopCategoryId)) } };
   }
-  const [list, shop, silver] = await Promise.all([listPriceReview(viewer), listShopCategories(viewer), listCategories(viewer)]);
-  if (!list.ok) return { part, problem: list.message };
+  const shop = await listShopCategories(viewer);
   if (!shop.ok) return { part, problem: shop.message };
-  if (!silver.ok) return { part, problem: silver.message };
-  const { rows, gst } = list;
-  return {
-    part,
-    list: {
-      rows,
-      gstOn: gst.enabled,
-      shopCategories: used(shop.categories, rows.map((row) => row.shopCategoryId)),
-      silverCategories: used(silver.categories, rows.map((row) => row.silverCategoryId)),
-    },
-  };
+  // The rate change reads the rates and the review itself, through its desk.
+  return { part, shopCategories: shop.categories.map(({ id, name }) => ({ id, name })), lookId: getConfig().shopLookId };
 }
