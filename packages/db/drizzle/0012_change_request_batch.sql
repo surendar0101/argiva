@@ -1,2 +1,2 @@
 ALTER TABLE "change_requests" ADD COLUMN "batch_id" uuid;--> statement-breakpoint
-CREATE INDEX "change_requests_batch_idx" ON "change_requests" USING btree ("batch_id") WHERE "change_requests"."status" = 'pending';
+CREATE INDEX "change_requests_batch_idx" ON "change_requests" USING btree ("batch_id") WHERE "change_requests"."batch_id" is not null;

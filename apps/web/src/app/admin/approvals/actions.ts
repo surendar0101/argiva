@@ -76,7 +76,11 @@ export async function decideRequestsAction(data: FormData): Promise<BatchDecisio
   return decidedTogetherAnswer(decision === 'approve' ? 'approve' : 'reject', result);
 }
 
-/** The Owner approves or rejects a whole batch, up to 200 requests a call; call again while any remain. */
+/**
+ * The Owner approves or rejects a whole batch, up to 200 requests a call; call again while any remain,
+ * with a new `token` each time. The same token is only for retrying a call: it returns that call's
+ * answer again and decides nothing more.
+ */
 export async function decideBatchAction(data: FormData): Promise<BatchStepState> {
   const gate = await openAdminAction('pricing.approve');
   if (!gate.allowed) return { status: 'error', message: gate.message };

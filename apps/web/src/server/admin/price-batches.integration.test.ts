@@ -1,6 +1,6 @@
 // Deciding a Manager's batch: the rate first, then its prices. Runs against the throwaway Postgres.
-import { auditLogs, catalogProductSizes, changeRequests, silverCategories, silverRateHistory } from '@argiva/db';
-import { and, eq } from 'drizzle-orm';
+import { auditLogs, catalogProducts, catalogProductSizes, changeRequests, silverCategories, silverRateHistory } from '@argiva/db';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { catalogFixtures, db, designLine, NOWHERE, ok } from '../../../test/catalog-fixtures';
 import { STALE_PRICE_MESSAGE } from '../../lib/refusal-messages';
@@ -12,9 +12,19 @@ import { listPriceReview, publishPrices, type PublishRow } from './price-review'
 import { savePrice, type PriceTarget } from './prices';
 
 const f = catalogFixtures('price-batches');
-beforeAll(() => f.setUp());
+let otherSilverId = '';
+beforeAll(async () => {
+  await f.setUp();
+  const [other] = await db
+    .insert(silverCategories)
+    .values({ name: f.next(), ratePaisePerGram: 7000, purity: '80', purityVerified: true, finish: 'oxidised', lines: [designLine] })
+    .returning();
+  otherSilverId = other!.id;
+});
 afterAll(async () => {
   await f.emptyCatalog();
+  await db.delete(silverRateHistory).where(eq(silverRateHistory.categoryId, otherSilverId));
+  await db.delete(silverCategories).where(eq(silverCategories.id, otherSilverId));
   await db.delete(silverRateHistory).where(eq(silverRateHistory.categoryId, f.silverId));
   await f.tearDown();
 });
@@ -24,6 +34,9 @@ afterEach(async () => {
   await db.delete(changeRequests).where(eq(changeRequests.targetId, f.silverId));
   await db.delete(silverRateHistory).where(eq(silverRateHistory.categoryId, f.silverId));
   await db.update(silverCategories).set({ ratePaisePerGram: 10000, lines: [designLine], version: 1 }).where(eq(silverCategories.id, f.silverId));
+  await db.delete(changeRequests).where(eq(changeRequests.targetId, otherSilverId));
+  await db.delete(silverRateHistory).where(eq(silverRateHistory.categoryId, otherSilverId));
+  await db.update(silverCategories).set({ ratePaisePerGram: 7000, version: 1 }).where(eq(silverCategories.id, otherSilverId));
 });
 
 const sizeTarget = (id: string): PriceTarget => ({ type: 'size', id });
@@ -96,6 +109,56 @@ describe('deciding a batch', () => {
     const batchId = await send([a.id]);
     const { requests } = ok(await listPendingRequests(f.owner));
     expect(requests.filter((request) => request.batchId === batchId)).toHaveLength(2);
+  });
+
+  it('lists a fresh batch’s prices as approvable, and as out of date once another rate is saved', async () => {
+    const a = await calculatorSize();
+    const batchId = await send([a.id]);
+    const listed = async () => ok(await listPendingRequests(f.owner)).requests.filter((request) => request.batchId === batchId);
+    expect((await listed()).map((request) => request.stale)).toEqual([false, false]);
+    await changeRate(9000);
+    expect((await listed()).map((request) => request.stale)).toEqual([true, true]);
+  });
+
+  it('says the category was changed, not the rate, when only its charges were', async () => {
+    const a = await calculatorSize();
+    const batchId = await send([a.id]);
+    const row = await silver();
+    ok(
+      await saveCategory(f.owner, {
+        id: row.id,
+        expectedVersion: row.version,
+        name: row.name,
+        ratePaisePerGram: row.ratePaisePerGram,
+        purity: row.purity,
+        purityVerified: row.purityVerified,
+        finish: row.finish,
+        lines: [{ ...designLine, value: 40000 }],
+        active: true,
+      }),
+    );
+    const result = await decide(batchId);
+    expect(result).toMatchObject({
+      ok: false,
+      reason: 'stale',
+      message: `Nothing was approved. These prices use ₹110 a gram for ${row.name}, but the category was changed since. Reject them and ask again.`,
+    });
+  });
+
+  it('records the approver on the product of a batch for one product with no new rate', async () => {
+    const a = await calculatorSize();
+    const batchId = crypto.randomUUID();
+    ok(await savePrice(f.manager, { target: sizeTarget(a.id), expectedVersion: 2, typedPricePaise: 200000 }));
+    await db.update(changeRequests).set({ batchId }).where(eq(changeRequests.targetId, a.id));
+    await db.update(catalogProducts).set({ updatedBy: f.manager.id }).where(eq(catalogProducts.id, a.productId));
+    expect(ok(await decide(batchId))).toMatchObject({ done: 1, skipped: [] });
+    const [product] = await db.select().from(catalogProducts).where(eq(catalogProducts.id, a.productId));
+    expect(product!.updatedBy).toBe(f.owner.id);
+  });
+
+  it('finds a batch of any status by its index', async () => {
+    const [index] = await db.execute(sql`select indexdef from pg_indexes where indexname = 'change_requests_batch_idx'`);
+    expect(index!.indexdef).toContain('WHERE (batch_id IS NOT NULL)');
   });
 
   it('a rate that moved on approves nothing', async () => {
@@ -175,6 +238,54 @@ describe('deciding a batch', () => {
     expect(ok(await decide(batchId))).toEqual({ ok: true, done: 2, remaining: 0, skipped: [] });
     for (const id of [sizes[0]!, sizes[200]!]) expect(await priceOf(id)).toBe(140000);
   }, 240_000);
+
+  it('saves none of the prices left when the rate changes between two calls', async () => {
+    const sizes: string[] = [];
+    for (let index = 0; index < 201; index += 1) sizes.push((await calculatorSize()).id);
+    const batchId = await send(sizes);
+    expect(ok(await decide(batchId))).toMatchObject({ done: 200, remaining: 2 });
+    const waiting = (await requestsOf(batchId)).filter((request) => request.status === 'pending');
+    await changeRate(9000);
+    const second = ok(await decide(batchId));
+    expect(second).toMatchObject({ done: 0, remaining: 0 });
+    expect(second.skipped.map((one) => one.id).sort()).toEqual(waiting.map((request) => request.id).sort());
+    for (const request of waiting) expect(await priceOf(request.targetId!)).toBe(130000);
+  }, 240_000);
+
+  it('decides once when two calls arrive together', async () => {
+    const a = await calculatorSize();
+    const batchId = await send([a.id]);
+    const results = await Promise.all([decide(batchId), decide(batchId)]);
+    expect(results.filter((result) => result.ok)).toEqual([{ ok: true, done: 2, remaining: 0, skipped: [] }]);
+    expect(results.filter((result) => !result.ok)).toMatchObject([{ reason: 'already_decided' }]);
+    const approved = and(eq(auditLogs.action, 'change_request.approved'), eq(auditLogs.entityId, (await priceRequestOf(batchId)).id));
+    expect(await db.select().from(auditLogs).where(approved)).toHaveLength(1);
+  });
+
+  it('applies no rate when a second one is refused', async () => {
+    const a = await calculatorSize();
+    const { size: b } = await f.withSize(f.calculator({ tracking: 'count', silverCategoryId: otherSilverId }), { weightCentigrams: 1000 });
+    ok(await savePrice(f.owner, { target: sizeTarget(b.id), expectedVersion: 1 }));
+    const proposed = [
+      { silverCategoryId: f.silverId, expectedVersion: 1, ratePaisePerGram: 11000 },
+      { silverCategoryId: otherSilverId, expectedVersion: 1, ratePaisePerGram: 8000 },
+    ];
+    const batchId = crypto.randomUUID();
+    const rows = ok(await listPriceReview(f.manager, { proposed })).rows.map((row) => ({
+      target: row.target,
+      expectedVersion: row.expectedVersion,
+      expectedFinalPaise: row.calculated.ok ? row.calculated.finalPaise : 0,
+    }));
+    ok(await publishPrices(f.manager, { token: crypto.randomUUID(), rows, proposed, batchId }));
+    // The one to be refused is taken last.
+    await db.update(changeRequests).set({ createdAt: new Date(Date.now() + 60_000) }).where(eq(changeRequests.targetId, otherSilverId));
+    await db.update(silverCategories).set({ ratePaisePerGram: 7500, version: 2 }).where(eq(silverCategories.id, otherSilverId));
+    expect(await decide(batchId)).toMatchObject({ ok: false, reason: 'stale' });
+    expect(await silver()).toMatchObject({ ratePaisePerGram: 10000, version: 1 });
+    expect(await db.select().from(silverRateHistory).where(eq(silverRateHistory.categoryId, f.silverId))).toEqual([]);
+    expect(await statusesOf(batchId)).toEqual(['pending', 'pending', 'pending', 'pending']);
+    expect([await priceOf(a.id), await priceOf(b.id)]).toEqual([130000, 100000]);
+  });
 
   it('rejecting rejects all', async () => {
     const a = await calculatorSize();

@@ -153,9 +153,30 @@ export async function listPendingRequests(
   });
 }
 
+/**
+ * The new rates still waiting with a batch that can still be applied. Its prices are listed as they
+ * would be judged once `decideBatch` has applied them; judged at the saved rate, every one would look
+ * out of date.
+ */
+async function waitingRates(tx: AuditTransaction, batchId: string | null): Promise<Map<string, number>> {
+  const rates = new Map<string, number>();
+  if (!batchId) return rates;
+  const requests = await tx
+    .select({ id: changeRequests.targetId, baseVersion: changeRequests.baseVersion, after: changeRequests.after, version: silverCategories.version })
+    .from(changeRequests)
+    .innerJoin(silverCategories, eq(silverCategories.id, changeRequests.targetId))
+    .where(
+      and(eq(changeRequests.batchId, batchId), eq(changeRequests.status, 'pending'), eq(changeRequests.targetType, 'silver_category')),
+    );
+  for (const { id, baseVersion, after, version } of requests) {
+    if (version === baseVersion) rates.set(id!, Number(after.ratePaisePerGram));
+  }
+  return rates;
+}
+
 /** A price request as listed, or null if its size or piece no longer exists. */
 async function priceListing(tx: AuditTransaction, request: typeof changeRequests.$inferSelect, type: PriceTargetType) {
-  const state = await priceRequestState(tx, request, type);
+  const state = await priceRequestState(tx, request, type, await waitingRates(tx, request.batchId));
   if (!state) return null;
   const { loaded, stale } = state;
   const after = requestedPrice(request.after);
@@ -267,7 +288,7 @@ export async function requestName(tx: AuditTransaction, request: typeof changeRe
 }
 
 /** Whether every one of these requests is a price or an offer of one and the same product. */
-async function forOneProduct(tx: AuditTransaction, ids: string[]): Promise<boolean> {
+export async function forOneProduct(tx: AuditTransaction, ids: string[]): Promise<boolean> {
   const sizeProduct = sql`(select ${catalogProductSizes.productId} from ${catalogProductSizes} where ${catalogProductSizes.id} = ${changeRequests.targetId})`;
   const pieceProduct = sql`(select ${catalogPieces.productId} from ${catalogPieces} where ${catalogPieces.id} = ${changeRequests.targetId})`;
   const found = await tx

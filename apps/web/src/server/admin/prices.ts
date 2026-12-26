@@ -442,14 +442,18 @@ export async function judgePriceRequest(
   return { stale: requestDiffers(stored, worked), price: worked.price };
 }
 
-/** How a waiting price request stands now. Null when its size or piece no longer exists. */
+/**
+ * How a waiting price request stands now. Null when its size or piece no longer exists. `rates` are
+ * for listing a batch's price beside the new rate that waits with it; approving never passes them.
+ */
 export async function priceRequestState(
   tx: AuditTransaction,
   request: { targetType: string; targetId: string | null; baseVersion: number; after: unknown },
   type: PriceTargetType,
+  rates?: ProposedRates,
 ): Promise<PriceRequestState | null> {
   if (!request.targetId) return null;
   const loaded = await findTarget(tx, { type, id: request.targetId });
   if (!loaded) return null;
-  return { loaded, ...(await judgePriceRequest(loaded, request, () => priceContext(tx, loaded.product))) };
+  return { loaded, ...(await judgePriceRequest(loaded, request, () => priceContext(tx, loaded.product, rates))) };
 }

@@ -1,5 +1,5 @@
 {
-  "id": "71db6e26-03dc-4cc6-b058-e55f64c2a185",
+  "id": "f9c4d681-b44f-4670-baab-732ed326ce63",
   "prevId": "3804fbe4-e462-4a49-bb2f-529ad3e18575",
   "version": "7",
   "dialect": "postgresql",
@@ -1887,7 +1887,7 @@
             }
           ],
           "isUnique": false,
-          "where": "\"change_requests\".\"status\" = 'pending'",
+          "where": "\"change_requests\".\"batch_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}

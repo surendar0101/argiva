@@ -4,7 +4,7 @@ import { formatRupees } from '../../lib/rupees';
 import type { Viewer } from '../auth/guard';
 import type { AuditTransaction } from './audit';
 import { categoryKind } from './categories';
-import { checkNote, decideOne, requestName, type Decision } from './change-requests';
+import { checkNote, decideOne, forOneProduct, requestName, type Decision } from './change-requests';
 import { once } from './once';
 import {
   auditSuperseded,
@@ -38,6 +38,9 @@ type Decided = { ok: true; done: number; remaining: number; skipped: Skipped[] }
  * longer be approved is named in `skipped` and stays waiting; it does not count towards the 200, so
  * calling again while `remaining` is above 0 always moves on. `done` is what this call decided, and
  * `remaining` what it did not reach.
+ *
+ * Each step needs a new token. The same token is only for retrying that step (say the answer was
+ * lost): it returns the first answer and decides nothing more.
  */
 export async function decideBatch(
   viewer: Viewer,
@@ -68,8 +71,10 @@ export async function decideBatch(
       const prices = batch.filter((request) => request.targetType !== 'silver_category' && request.status === 'pending');
       if (!prices.length && !rates.some((request) => request.status === 'pending')) stop('already_decided');
       const at = (deps.now ?? (() => new Date()))();
+      // As `decideRequests`: a batch with a new rate, or for several products, is not marked on them.
+      const touches = !rates.length && (await forOneProduct(tx, batch.map((request) => request.id)));
       const decideIt = (within: AuditTransaction, id: string) =>
-        decideOne(within, actor.id, id, decision, checked.note, at, false, false);
+        decideOne(within, actor.id, id, decision, checked.note, at, touches, false);
 
       // Rates first, and outside any savepoint: one that is refused undoes the whole call.
       let done = 0;
@@ -119,6 +124,10 @@ async function applyRate(
   const { ratePaisePerGram: asked } = request.after as { ratePaisePerGram: number };
   const { name, ratePaisePerGram: saved } = category.values;
   const refusal = `Nothing was approved. These prices use ${formatRupees(asked)} a gram for ${name}`;
+  // The same rate as before, at a later version: something else of the category was changed.
+  const changedOtherwise =
+    saved === (request.before as { ratePaisePerGram: number }).ratePaisePerGram && category.version !== request.baseVersion;
+  const since = changedOtherwise ? 'but the category was changed since' : null;
   if (saved === asked) {
     // Somebody has saved this very rate since, so there is nothing left to ask for.
     if (request.status === 'pending') {
@@ -128,13 +137,13 @@ async function applyRate(
     return false;
   }
   if (request.status !== 'pending') {
-    stop('stale', `${refusal}, but that rate is no longer waiting and the rate is now ${formatRupees(saved)}. Reject them and ask again.`);
+    stop('stale', `${refusal}, ${since ?? `but that rate is no longer waiting and the rate is now ${formatRupees(saved)}`}. Reject them and ask again.`);
   }
   try {
     await decideIt(tx, request.id);
   } catch (error) {
     if (!(error instanceof Refused)) throw error;
-    stop(error.refusal.reason, `${refusal}, which cannot be applied: the rate is now ${formatRupees(saved)}. Reject them and ask again.`);
+    stop(error.refusal.reason, `${refusal}${since ? `, ${since}` : `, which cannot be applied: the rate is now ${formatRupees(saved)}`}. Reject them and ask again.`);
   }
   return true;
 }

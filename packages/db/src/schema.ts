@@ -435,7 +435,7 @@ export const changeRequests = pgTable(
     index('change_requests_target_idx').on(table.targetType, table.targetId),
     index('change_requests_batch_idx')
       .on(table.batchId)
-      .where(sql`${table.status} = 'pending'`),
+      .where(sql`${table.batchId} is not null`),
     // One undecided request per item: supersede the older one before inserting a newer one.
     uniqueIndex('change_requests_pending_target_unique')
       .on(table.targetType, table.targetId)
