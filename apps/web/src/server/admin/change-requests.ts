@@ -21,7 +21,15 @@ import {
   type PricingDeps,
   type PricingResult,
 } from './pricing-shared';
-import { applyOffer, offerRequestState, offerTargetName, previousOffer, requestedOffer } from './offers';
+import {
+  applyOffer,
+  offerRequestState,
+  offerRequestStates,
+  offerTargetName,
+  previousOffer,
+  requestedOffer,
+  type OfferRequestState,
+} from './offers';
 import { findTarget, type PriceTargetType } from './price-target';
 import { applyPrice, priceRequestClosed, priceRequestState, takesSizePrice } from './prices';
 import { touchProduct } from './product-writes';
@@ -52,6 +60,8 @@ type Requested =
       product: { id: string; code: string };
       /** "Size 12", "One size" or "Piece KADA-3". */
       target: string;
+      /** A new silver rate waits in its batch, so it can only be approved with the batch. */
+      batchRate?: boolean;
     }
   | {
       targetType: 'product_offer' | 'size_offer' | 'piece_offer';
@@ -117,6 +127,17 @@ export async function listPendingRequests(
       .where(eq(changeRequests.status, 'pending'))
       .orderBy(asc(changeRequests.createdAt), asc(changeRequests.id));
     const requests: PendingRequest[] = [];
+    // Read once each, not once a request: a batch can hold hundreds, and every change waits on this lock.
+    const batchRates = new Set(rows.flatMap(({ request }) => (request.targetType === 'silver_category' ? (request.batchId ?? []) : [])));
+    const ratesByBatch = new Map<string | null, Map<string, number>>();
+    const offers = await offerRequestStates(
+      tx,
+      rows.flatMap(({ request }) => {
+        const handler = KINDS[request.targetType];
+        return 'offer' in handler ? [{ request, type: handler.offer }] : [];
+      }),
+      nowOf(deps),
+    );
     for (const { request, requesterName, currentVersion } of rows) {
       const common = {
         id: request.id,
@@ -128,12 +149,15 @@ export async function listPendingRequests(
       };
       const handler = KINDS[request.targetType];
       if ('price' in handler) {
-        const listed = await priceListing(tx, request, handler.price);
-        if (listed) requests.push({ ...common, ...listed } as PendingRequest);
+        let rates = ratesByBatch.get(request.batchId);
+        if (!rates) ratesByBatch.set(request.batchId, (rates = await waitingRates(tx, request.batchId)));
+        const listed = await priceListing(tx, request, handler.price, rates);
+        const batchRate = request.batchId !== null && batchRates.has(request.batchId);
+        if (listed) requests.push({ ...common, ...listed, batchRate } as PendingRequest);
         continue;
       }
       if ('offer' in handler) {
-        const listed = await offerListing(tx, request, handler.offer, nowOf(deps));
+        const listed = offerListing(request, offers.get(request.id));
         if (listed) requests.push({ ...common, ...listed } as PendingRequest);
         continue;
       }
@@ -175,8 +199,13 @@ async function waitingRates(tx: AuditTransaction, batchId: string | null): Promi
 }
 
 /** A price request as listed, or null if its size or piece no longer exists. */
-async function priceListing(tx: AuditTransaction, request: typeof changeRequests.$inferSelect, type: PriceTargetType) {
-  const state = await priceRequestState(tx, request, type, await waitingRates(tx, request.batchId));
+async function priceListing(
+  tx: AuditTransaction,
+  request: typeof changeRequests.$inferSelect,
+  type: PriceTargetType,
+  rates: Map<string, number>,
+) {
+  const state = await priceRequestState(tx, request, type, rates);
   if (!state) return null;
   const { loaded, stale } = state;
   const after = requestedPrice(request.after);
@@ -199,8 +228,7 @@ async function priceListing(tx: AuditTransaction, request: typeof changeRequests
 }
 
 /** An offer request as listed, or null if its product, size or piece no longer exists. */
-async function offerListing(tx: AuditTransaction, request: typeof changeRequests.$inferSelect, type: OfferTargetType, at: Date) {
-  const state = await offerRequestState(tx, request, type, at);
+function offerListing(request: typeof changeRequests.$inferSelect, state: OfferRequestState | undefined) {
   if (!state) return null;
   const { loaded, stale, readable } = state;
   if (!readable) console.error('pricing admin: an offer request cannot be read', request.id);

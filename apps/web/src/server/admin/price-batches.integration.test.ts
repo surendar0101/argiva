@@ -10,6 +10,7 @@ import { decideRequest, decideRequests, listPendingRequests, type Decision } fro
 import { decideBatch } from './price-batches';
 import { listPriceReview, publishPrices, type PublishRow } from './price-review';
 import { savePrice, type PriceTarget } from './prices';
+import { countWaiting } from './waiting-count';
 
 const f = catalogFixtures('price-batches');
 let otherSilverId = '';
@@ -403,5 +404,26 @@ describe('two batches on one category', () => {
     expect(await decide(batchId)).toMatchObject({ ok: false, reason: 'stale' });
     expect(await priceOf(a.id)).toBe(130000);
     expect((await priceRequestOf(batchId)).status).toBe('pending');
+  });
+});
+
+describe('what waits for the Owner', () => {
+  it('marks the prices of a batch with a waiting rate, and counts the batch once', async () => {
+    const first = await calculatorSize();
+    const second = await calculatorSize();
+    const before = ok(await countWaiting(f.owner)).count;
+    const batchId = await send([first.id, second.id]);
+    expect(ok(await countWaiting(f.owner)).count).toBe(before + 1);
+    const listed = async () => ok(await listPendingRequests(f.owner)).requests.filter((request) => request.batchId === batchId);
+    const prices = async () => (await listed()).filter((request) => request.targetType === 'size_price');
+    expect((await prices()).map((request) => 'batchRate' in request && request.batchRate)).toEqual([true, true]);
+    // Without the rate they are ordinary prices again, and still one batch.
+    await db.update(changeRequests).set({ status: 'superseded' }).where(eq(changeRequests.id, (await rateRequestOf(batchId)).id));
+    expect((await prices()).map((request) => 'batchRate' in request && request.batchRate)).toEqual([false, false]);
+    expect(ok(await countWaiting(f.owner)).count).toBe(before + 1);
+  });
+
+  it('is counted only for someone who can approve', async () => {
+    expect(await countWaiting(f.manager)).toMatchObject({ ok: false, reason: 'forbidden' });
   });
 });

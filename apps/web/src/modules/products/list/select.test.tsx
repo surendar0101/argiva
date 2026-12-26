@@ -299,6 +299,30 @@ describe('the bulk bar', () => {
     expect(box(3).checked).toBe(true);
   });
 
+  const manager = { viewer: { id: 'u1', role: 'manager' as const, canEdit: true, canPrice: true } };
+
+  it('tells a Manager scheduled offers are cancelled only once the Owner approves', async () => {
+    offers({ p2: 'upcoming' });
+    await show(manager);
+    await press('Select');
+    fireEvent.click(box(2));
+    await endOffers();
+    expect(screen.getByRole('dialog').textContent).toContain('1 scheduled offer will be cancelled once the Owner approves.');
+  });
+
+  it('counts what was taken back in a partly sent end', async () => {
+    window.sessionStorage.setItem('argiva.admin.picked.ticks.u1', JSON.stringify(ids(238)));
+    desk.save
+      .mockResolvedValueOnce({ ok: true, mode: 'requested', done: 199, withdrawn: 1, skipped: [] })
+      .mockResolvedValueOnce({ ok: false, reason: 'forbidden', message: 'No.' });
+    await show(manager);
+    await press('Select');
+    await endOffers();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Send for approval' }));
+    await settle();
+    expect(screen.getByRole('alert').textContent).toContain('Sent 199 for approval. Took back 1 waiting. No.');
+  });
+
   it('says when none of the ticked products has an offer to end', async () => {
     offers({ p1: 'ended' });
     await show();

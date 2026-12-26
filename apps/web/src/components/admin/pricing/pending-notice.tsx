@@ -47,7 +47,14 @@ function PendingNotice({ request, own, canDecide }: { request: PendingRequest; o
             Nothing in the form below is in use until you save it. If you save a change here first, the waiting one can no
             longer be approved.
           </p>
-          <p>{today('Approve or reject it on Today')}.</p>
+          {'batchRate' in request && request.batchRate ? (
+            <p>
+              It was sent with a new silver rate, so it is approved with its batch.{' '}
+              {today('Approve or send back the batch on Today')}.
+            </p>
+          ) : (
+            <p>{today('Approve or reject it on Today')}.</p>
+          )}
         </>
       ) : (
         <>

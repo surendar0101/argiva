@@ -198,7 +198,15 @@ export function BulkBar({
         <EndOfferSheet
           items={open.items}
           request={request}
-          extra={scheduled ? [`${scheduled} scheduled ${scheduled === 1 ? 'offer is' : 'offers are'} cancelled.`] : []}
+          extra={
+            scheduled
+              ? [
+                  `${scheduled} scheduled ${scheduled === 1 ? 'offer' : 'offers'} ${
+                    request ? 'will be cancelled once the Owner approves' : scheduled === 1 ? 'is cancelled' : 'are cancelled'
+                  }.`,
+                ]
+              : []
+          }
           reason={reason}
           save={desk.save}
           onDone={ended}

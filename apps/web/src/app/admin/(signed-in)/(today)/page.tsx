@@ -15,7 +15,7 @@ import { readGuide } from '../../../../server/admin/guide';
 import { openAdminPage } from '../../../../server/admin/open-admin';
 import { countPriceReview } from '../../../../server/admin/price-review';
 import { listProducts } from '../../../../server/admin/product-reads';
-import { decideRequestAction, decideRequestsAction } from '../../approvals/actions';
+import { decideBatchAction, decideRequestAction, decideRequestsAction } from '../../approvals/actions';
 import { showGuideAction, skipGuideAction } from '../../guide/actions';
 
 export const metadata = { title: { absolute: 'Today | ARGIVA Admin' } };
@@ -73,6 +73,7 @@ export default async function HomePage() {
               canDecide={can(viewer.role, 'pricing.approve')}
               action={decideRequestAction}
               batchAction={decideRequestsAction}
+              wholeBatchAction={decideBatchAction}
             />
           ) : (
             <Unavailable message={pending.message} />

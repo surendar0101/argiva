@@ -14,10 +14,16 @@ export function approvalView(request: PendingRequest): ApprovalView {
     when: formatWhen(request.createdAt),
     stale: request.stale,
     nameTaken: request.nameTaken,
+    batchId: request.batchId,
   };
   switch (request.targetType) {
     case 'silver_category':
-      return { ...common, isNew: request.targetId === null, rows: categoryChanges(request.before, request.after) };
+      return {
+        ...common,
+        isNew: request.targetId === null,
+        rows: categoryChanges(request.before, request.after),
+        ...(request.before ? { rate: { before: request.before.ratePaisePerGram, after: request.after.ratePaisePerGram } } : {}),
+      };
     case 'charge_template':
       return { ...common, isNew: request.targetId === null, rows: templateChanges(request.before, request.after) };
     case 'product_offer':
@@ -41,6 +47,7 @@ export function approvalView(request: PendingRequest): ApprovalView {
         waitingPieces: request.waitingPieces,
         isNew: request.before === null,
         unreadable: request.after === null,
+        ...(request.before && request.after ? { amounts: { before: request.before.finalPaise, after: request.after.finalPaise } } : {}),
         rows: request.after ? priceChanges(request.before, request.after) : [],
       };
   }

@@ -95,7 +95,10 @@ export function EndOfferSheet({
 
   async function confirm(sheetToken: string): Promise<string | void> {
     const job = jobRef.current;
-    const doneWords = () => (request ? `Sent ${job.done} for approval.` : `Ended ${offers(job.done)}.`);
+    const doneWords = () =>
+      [request ? `Sent ${job.done} for approval.` : `Ended ${offers(job.done)}.`, job.withdrawn ? `Took back ${job.withdrawn} waiting.` : '']
+        .filter(Boolean)
+        .join(' ');
     while (job.chunks.length) {
       const chunk = job.chunks[0]!;
       chunk.token ??= job.sent ? newToken() : sheetToken;
@@ -130,7 +133,6 @@ export function EndOfferSheet({
     const out = job.skipped.length;
     const words = [
       doneWords(),
-      job.withdrawn ? `Took back ${job.withdrawn} waiting.` : '',
       out ? `${out} ${out === 1 ? 'was' : 'were'} left out.` : '',
     ];
     onDone({ text: words.filter(Boolean).join(' '), skipped: job.skipped, saved: job.saved });

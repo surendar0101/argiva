@@ -4,6 +4,7 @@ import {
   catalogProducts,
   catalogProductSizes,
   changeRequests,
+  sizeValues,
   users,
   type ChangeTargetType,
   type ChangeValues,
@@ -28,6 +29,7 @@ import { formatRupees } from '../../lib/rupees';
 import type { Viewer } from '../auth/guard';
 import { recordAudit, type AuditTransaction } from './audit';
 import { findTarget, type PieceRow, type SizeRow } from './price-target';
+import { savedPriceOf } from './product-reads';
 import {
   auditSuperseded,
   defaultDeps,
@@ -457,6 +459,73 @@ export async function offerRequestState(
   const current = await currentOffer(tx, type, loaded.id);
   const judged = await judgeOfferRequest(loaded, current?.version ?? 0, request, indiaDate(at), () => hasPrice(tx, loaded.product.id));
   return { loaded, current, ...judged, stale: judged.refusal !== null };
+}
+
+/**
+ * `offerRequestState` for many requests at once, by request id, with a handful of reads in all. A
+ * request whose product, size or piece no longer exists is left out.
+ */
+export async function offerRequestStates(
+  tx: AuditTransaction,
+  wanted: { request: { id: string; targetId: string | null; baseVersion: number; after: unknown }; type: OfferTargetType }[],
+  at: Date,
+): Promise<Map<string, OfferRequestState>> {
+  const states = new Map<string, OfferRequestState>();
+  if (!wanted.length) return states;
+  const idsOf = (type: OfferTargetType) => wanted.flatMap((one) => (one.type === type ? (one.request.targetId ?? []) : []));
+  const pieceRows = await tx
+    .select({ piece: catalogPieces, productId: catalogProductSizes.productId })
+    .from(catalogPieces)
+    .innerJoin(catalogProductSizes, eq(catalogProductSizes.id, catalogPieces.sizeId))
+    .where(inArray(catalogPieces.id, idsOf('piece')));
+  const sizeIds = [...idsOf('size'), ...pieceRows.map(({ piece }) => piece.sizeId)];
+  const ownSizes = await tx
+    .select({ size: catalogProductSizes, value: sizeValues.label })
+    .from(catalogProductSizes)
+    .leftJoin(sizeValues, eq(sizeValues.id, catalogProductSizes.sizeValueId))
+    .where(inArray(catalogProductSizes.id, sizeIds));
+  const productIds = [...new Set([...idsOf('product'), ...ownSizes.map(({ size }) => size.productId)])];
+  const products = await tx.select().from(catalogProducts).where(inArray(catalogProducts.id, productIds));
+  // Only a whole-product offer asks whether the product has any price.
+  const priceSizes = await tx.select().from(catalogProductSizes).where(inArray(catalogProductSizes.productId, idsOf('product')));
+  const pricePieces = await tx.select().from(catalogPieces).where(inArray(catalogPieces.productId, idsOf('product')));
+  const offerRows = await tx
+    .select()
+    .from(catalogOffers)
+    .where(or(inArray(COLUMN.product, idsOf('product')), inArray(COLUMN.size, idsOf('size')), inArray(COLUMN.piece, idsOf('piece'))));
+
+  const productById = new Map(products.map((row) => [row.id, row]));
+  const sizeById = new Map(ownSizes.map((row) => [row.size.id, row]));
+  const pieceById = new Map(pieceRows.map((row) => [row.piece.id, row.piece]));
+  const loadedOf = (type: OfferTargetType, id: string): LoadedOffer | null => {
+    if (type === 'product') {
+      const product = productById.get(id);
+      return product ? { type, id, product, size: null, piece: null, price: null, label: 'Whole product' } : null;
+    }
+    const piece = type === 'piece' ? pieceById.get(id) : undefined;
+    const found = sizeById.get(type === 'piece' ? (piece?.sizeId ?? '') : id);
+    const product = found && productById.get(found.size.productId);
+    if (!found || !product) return null;
+    const { size, value } = found;
+    const label = piece ? `Piece ${piece.code}` : size.sizeValueId ? `Size ${value ?? '?'}` : 'One size';
+    return { type, id, product, size, piece: piece ?? null, price: savedPriceOf(piece ?? size), label };
+  };
+
+  const today = indiaDate(at);
+  for (const { request, type } of wanted) {
+    const loaded = request.targetId ? loadedOf(type, request.targetId) : null;
+    if (!loaded) continue;
+    const row = offerRows.find((one) => (type === 'product' ? one.productId : type === 'size' ? one.sizeId : one.pieceId) === loaded.id);
+    const current = row ? { id: row.id, version: row.version, offer: offerOf(row) } : null;
+    const priced = () =>
+      anyPriced(
+        priceSizes.filter((size) => size.productId === loaded.product.id),
+        pricePieces.filter((piece) => piece.productId === loaded.product.id),
+      );
+    const judged = await judgeOfferRequest(loaded, current?.version ?? 0, request, today, priced);
+    states.set(request.id, { loaded, current, ...judged, stale: judged.refusal !== null });
+  }
+  return states;
 }
 
 /**
