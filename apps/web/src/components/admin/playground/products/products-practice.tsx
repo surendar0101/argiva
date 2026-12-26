@@ -29,6 +29,7 @@ import { Gone } from './gone';
 import { PhotoUrls } from './photo-urls';
 import { PracticePrice } from './practice-price';
 import { practiceAnswers } from './practice-answers';
+import { practiceBulkDesk } from './practice-bulk-desk';
 import { practiceDesk, practiceQuickAddDesk } from './practice-desk';
 import { practiceFind, practiceList } from './practice-list';
 import { addressOfHash, hrefOf, routeOf, shownUrls } from './practice-nav';
@@ -171,7 +172,17 @@ function Board({ userId, role, start, lookId }: { userId: string; role: AdminRol
         {/* Screens start afresh for another role or after a reset. */}
         <div key={`${resets} ${tryAs}`} ref={content} tabIndex={-1} className={styles.form}>
           {route.at === 'list' || route.at === 'add' ? (
-            <ListAndAdd state={state} userId={userId} role={tryAs} route={route} apply={apply} read={read} urls={urls} nav={nav} />
+            <ListAndAdd
+              state={state}
+              userId={userId}
+              role={tryAs}
+              route={route}
+              apply={apply}
+              read={read}
+              urls={urls}
+              nav={nav}
+              lookId={lookId}
+            />
           ) : null}
           {route.at === 'product' ? (
             <OneProduct state={state} userId={userId} role={tryAs} route={route} apply={apply} read={read} urls={urls} nav={nav} />
@@ -221,7 +232,9 @@ function Board({ userId, role, start, lookId }: { userId: string; role: AdminRol
                   canDecide={can(tryAs, 'pricing.approve')}
                   action={answers.decide}
                   batchAction={answers.decideMany}
+                  wholeBatchAction={answers.decideBatch}
                   withoutNotes
+                  practice
                 />
               ) : (
                 <p>Waiting prices are decided by the Owner, and seen by Managers. This role does not see them.</p>
@@ -244,7 +257,17 @@ interface ScreenProps {
   nav: ProductNav;
 }
 
-function ListAndAdd({ state, userId, role, route, apply, read, urls, nav }: ScreenProps & { route: { at: 'list' | 'add'; params: Record<string, string[]> } }) {
+function ListAndAdd({
+  state,
+  userId,
+  role,
+  route,
+  apply,
+  read,
+  urls,
+  nav,
+  lookId,
+}: ScreenProps & { route: { at: 'list' | 'add'; params: Record<string, string[]> }; lookId: ThemeId }) {
   const canPrice = can(role, 'products.price');
   // The list's address stays as it was under Quick add.
   const query = route.at === 'add' ? '' : JSON.stringify(route.params);
@@ -255,6 +278,10 @@ function ListAndAdd({ state, userId, role, route, apply, read, urls, nav }: Scre
   }, [state, view, role, urls]);
   const desk = useMemo(() => practiceQuickAddDesk({ userId, role, apply, read, urls }), [userId, role, apply, read, urls]);
   const choices = useMemo(() => practiceChoices(state), [state]);
+  const bulk = useMemo(
+    () => practiceBulkDesk({ userId, role, apply, read, urls, lookId, open: nav.go }),
+    [userId, role, apply, read, urls, lookId, nav],
+  );
 
   return (
     <>
@@ -267,6 +294,7 @@ function ListAndAdd({ state, userId, role, route, apply, read, urls, nav }: Scre
         </p>
       ) : null}
       <ListScreen
+        bulk={bulk}
         view={view}
         result={listed.result}
         counts={listed.counts}

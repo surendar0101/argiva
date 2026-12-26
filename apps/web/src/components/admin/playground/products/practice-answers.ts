@@ -17,8 +17,10 @@ import {
 } from '../../../../lib/product-form';
 import { PIECE_STATE_LABELS } from '../../../../lib/product-labels';
 import { MESSAGES } from '../../../../lib/refusal-messages';
+import { decideBatch, type BatchInput, type BatchStep } from './batch-actions';
 import { saveList, saveProduct } from './catalog-actions';
-import type { BatchDecisionState, DecisionState, PricingFormState, } from '../../form-state';
+import { once } from './practice-host';
+import type { BatchDecisionState, BatchStepState, DecisionState, PricingFormState } from '../../form-state';
 import { removePhoto, reorderPhotos, setPhotoAlt } from './photo-actions';
 import { saveOffer } from './offer-actions';
 import { decideRequest, decideRequests, savePrice, saveSettings, saveSilver } from './price-actions';
@@ -145,12 +147,42 @@ export function practiceAnswers({ tryAs, apply, added }: PracticeWork) {
         return outcome.ok ? answerFor(outcome, input.target.id) : refused(outcome.message);
       })),
 
+    /** One step of approving or sending back a Manager's batch. A token acts once, as on the server. */
+    decideBatch: later((data: FormData): BatchStepState => {
+      const token = text(data, 'token');
+      const input: BatchInput = {
+        batchId: text(data, 'batchId'),
+        ids: data.getAll('id').filter((id): id is string => typeof id === 'string'),
+        decision: text(data, 'decision') as BatchInput['decision'],
+      };
+      const other = (): BatchStepState => ({ status: 'error', message: MESSAGES.invalid_details });
+      if (!token) return other();
+      return once<BatchStepState>(
+        { apply },
+        token,
+        `batch.${input.decision}.${input.batchId}.${[...input.ids].sort().join()}`,
+        () => {
+          let step: BatchStep | undefined;
+          const outcome = apply((state) => {
+            const done = decideBatch(state, tryAs, input);
+            step = done.step;
+            return done;
+          });
+          return outcome.ok ? { status: 'done', ...step! } : { status: 'error', message: outcome.message };
+        },
+        (answer) => answer.status === 'done',
+        other,
+      );
+    }),
+
     /** Several requests, prices and offers, decided at once by the Owner. */
     decideMany: later((data: FormData): BatchDecisionState => {
       const decision = text(data, 'decision') === 'approve' ? 'approve' : 'reject';
       const requestIds = data.getAll('requestId').filter((id): id is string => typeof id === 'string');
       const outcome = apply((state) => decideRequests(state, tryAs, { requestIds, decision }));
-      return outcome.ok ? decidedTogetherAnswer(decision, outcome.batch!) : { status: 'error', message: outcome.message };
+      if (!outcome.ok) return { status: 'error', message: outcome.message };
+      const answer = decidedTogetherAnswer(decision, outcome.batch!);
+      return answer.status === 'done' ? { ...answer, message: `Practice: ${answer.message}` } : answer;
     }),
 
     saveSizeList: later((data: FormData) => 
@@ -200,7 +232,7 @@ export function practiceAnswers({ tryAs, apply, added }: PracticeWork) {
       return {
         status: 'success',
         requestId,
-        message: decision === 'approve' ? 'Approved. The change applies now.' : 'Rejected. Nothing changed.',
+        message: decision === 'approve' ? 'Practice: Approved. The change applies now.' : 'Practice: Rejected. Nothing changed.',
       };
     }),
   };

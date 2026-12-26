@@ -13,6 +13,8 @@ import type { TileFacts } from '../../../server/admin/why-price';
 export const PER_CALL = 200;
 
 export interface BulkDesk {
+  /** Practice keeps its ticks apart from the real ones. */
+  space: 'real' | 'practice';
   /** Whose ticks these are. */
   person: string;
   /** The shop's look, for the offer's tile. */

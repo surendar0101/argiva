@@ -38,6 +38,7 @@ type PreviewInput = Parameters<BulkDesk['preview']>[0];
 type SaveInput = Parameters<BulkDesk['save']>[0];
 
 const desk = {
+  space: 'real' as const,
   person: 'u1',
   lookId: 'chandni' as const,
   matching: vi.fn<BulkDesk['matching']>(),

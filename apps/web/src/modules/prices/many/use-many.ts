@@ -4,6 +4,7 @@
  */
 import type { GstSetting, RoundingRule } from '@argiva/pricing';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { pickedKey } from '../../../lib/clear-price-work';
 import { keyOf } from '../../../components/admin/prices/types';
 import type { PieceRateRow } from '../../../server/admin/price-review';
 import type { PriceDesk } from '../desk';
@@ -38,19 +39,19 @@ interface Kept {
 const NO_READ = 'Could not load the prices.';
 
 /** The products ticked on the Products list, if it handed any over. */
-function readPicked(person: string): string[] | null {
+function readPicked(key: string): string[] | null {
   if (typeof window === 'undefined') return null;
   try {
-    const found: unknown = JSON.parse(window.sessionStorage.getItem(`argiva.admin.picked.${person}`) ?? 'null');
+    const found: unknown = JSON.parse(window.sessionStorage.getItem(key) ?? 'null');
     return Array.isArray(found) && found.length ? found.filter((id): id is string => typeof id === 'string') : null;
   } catch {
     return null;
   }
 }
 
-function forgetPicked(person: string): void {
+function forgetPicked(key: string): void {
   try {
-    window.sessionStorage.removeItem(`argiva.admin.picked.${person}`);
+    window.sessionStorage.removeItem(key);
   } catch {
     // Storage refused: nothing to forget.
   }
@@ -69,8 +70,8 @@ export function useMany(desk: PriceDesk) {
   const [notice, setNotice] = useState<string | null>(null);
   const reads = useRef(0);
   const picked = useRef<string[] | null>(null);
-  // Practice has made-up products: the real choice is not for it.
-  const [handed] = useState(() => (desk.space === 'real' ? readPicked(desk.person) : null));
+  // Practice has made-up products, so it has its own key: neither reads the other's choice.
+  const [handed] = useState(() => readPicked(pickedKey(desk.space, desk.person)));
   /** The price version of each ticked row last on the screen. */
   const seen = useRef<Record<string, number>>(start?.seen ?? {});
 
@@ -109,7 +110,7 @@ export function useMany(desk: PriceDesk) {
       setTyped({});
       setTicks(Object.fromEntries(theirs.map((row) => [keyOf(row.target), true])));
       setFrom({ products: products.size, prices: theirs.length, workedOut: weighed, unpriced: wanted.size - products.size - weighed });
-      forgetPicked(desk.person);
+      forgetPicked(pickedKey(desk.space, desk.person));
     } else {
       // Ticks of prices that are no longer listed are nothing to keep.
       setTicks((all) => Object.fromEntries(Object.entries(all).filter(([key]) => listed.has(key) && !gone.has(key))));

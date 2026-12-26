@@ -107,6 +107,7 @@ export function ApprovalList({
   batchAction,
   wholeBatchAction,
   withoutNotes = false,
+  practice = false,
 }: {
   requests: ApprovalView[];
   canDecide: boolean;
@@ -117,6 +118,8 @@ export function ApprovalList({
   wholeBatchAction?: (data: FormData) => Promise<BatchStepState>;
   /** Practice keeps no notes, so it offers none. */
   withoutNotes?: boolean;
+  /** What was decided starts "Practice:". */
+  practice?: boolean;
 }) {
   const { state, pending, run } = useAdminAction(action);
   const together = useAdminAction<BatchDecisionState>(batchAction ?? (() => Promise.resolve(IDLE)));
@@ -332,7 +335,7 @@ export function ApprovalList({
       {decided ? (
         <div ref={outcome} tabIndex={-1}>
           <p className={styles.success} role="status">
-            {decided.text}
+            {practice ? `Practice: ${decided.text}` : decided.text}
           </p>
           {decided.skipped.length ? (
             <ul>

@@ -1,36 +1,34 @@
 /**
  * The ticked products. Kept in this tab under the person's name, over filters and screens, until
- * "Clear ticks" or sign-out (lib/clear-price-work.ts wipes every `argiva.admin.picked.` key).
+ * "Clear ticks" or sign-out (lib/clear-price-work.ts names the keys and wipes them).
  */
 import { useEffect, useRef, useState } from 'react';
 
-const keyOf = (person: string) => `argiva.admin.picked.ticks.${person}`;
-
-function read(person: string | undefined): string[] {
-  if (!person || typeof window === 'undefined') return [];
+function read(key: string | undefined): string[] {
+  if (!key || typeof window === 'undefined') return [];
   try {
-    const found: unknown = JSON.parse(window.sessionStorage.getItem(keyOf(person)) ?? '[]');
+    const found: unknown = JSON.parse(window.sessionStorage.getItem(key) ?? '[]');
     return Array.isArray(found) ? found.filter((id): id is string => typeof id === 'string') : [];
   } catch {
     return [];
   }
 }
 
-export function useTicks(person: string | undefined) {
+export function useTicks(key: string | undefined) {
   // Nothing drawn outside select mode depends on these, so the server's page still matches.
-  const [ticks, setTicks] = useState<ReadonlySet<string>>(() => new Set(read(person)));
+  const [ticks, setTicks] = useState<ReadonlySet<string>>(() => new Set(read(key)));
   /** The row last ticked, where a Shift-click starts from. */
   const anchor = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!person) return;
+    if (!key) return;
     try {
-      if (ticks.size) window.sessionStorage.setItem(keyOf(person), JSON.stringify([...ticks]));
-      else window.sessionStorage.removeItem(keyOf(person));
+      if (ticks.size) window.sessionStorage.setItem(key, JSON.stringify([...ticks]));
+      else window.sessionStorage.removeItem(key);
     } catch {
       // Storage refused: they last as long as the screen.
     }
-  }, [person, ticks]);
+  }, [key, ticks]);
 
   const set = (ids: string[], on: boolean) =>
     setTicks((before) => {

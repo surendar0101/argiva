@@ -25,7 +25,7 @@ import { attempt, change, dropRequests, isNameTaken, look, newId, refused, stop,
 import { decideOfferRequest, findOfferTarget } from './offer-actions';
 import { findTarget, inputFor, missingFor, requestState, targetLabel, type Target } from './pricing';
 import { gstSchema, roundingSchema, silverSchema } from './stored';
-import type { Outcome, PracticeProducts, PracticeSilver, TryAs } from './types';
+import type { Outcome, PracticeProducts, PracticeSilver, TryAs, PracticeRateRequest } from './types';
 
 /** Stops unless a price may be set on this size or piece. */
 function priceable(state: PracticeProducts, wanted: SavePriceInput['target']): Target {
@@ -268,8 +268,36 @@ function requestRates(next: PracticeProducts, { batchId, rates }: PublishBatch):
   }
 }
 
-/** Decides one waiting request, a price or an offer, on the copy being changed. */
-function decideOne(next: PracticeProducts, requestId: string, decision: 'approve' | 'reject'): void {
+const DECIDE_TOGETHER = 'Approve these together: they use a new silver rate.';
+const RATE_HAS_PRICES = 'Decide this rate together with its prices: they are waiting with it.';
+
+/** Saves the rate a batch asked for. False, changing nothing, if it cannot be applied as asked. */
+export function applyRateRequest(next: PracticeProducts, request: PracticeRateRequest): boolean {
+  const at = next.silver.findIndex((one) => one.id === request.silverCategoryId);
+  const current = next.silver[at];
+  if (!current) return false;
+  if (current.ratePaisePerGram !== request.ratePaisePerGram) {
+    if ((current.version ?? 1) !== request.baseVersion || checkCalculable(current.lines, request.ratePaisePerGram)) return false;
+    // Saving the category sets the waiting request aside.
+    putSilver(next, at, { ...current, ratePaisePerGram: request.ratePaisePerGram });
+  }
+  next.rateRequests = next.rateRequests.filter((one) => one.id !== request.id);
+  return true;
+}
+
+/**
+ * Decides one waiting request, a price, an offer or a batch's rate, on the copy being changed.
+ * `alone`: not with the rest of its batch, so a batch's rate and the prices waiting on it are refused
+ * as the server refuses them.
+ */
+export function decideOne(next: PracticeProducts, requestId: string, decision: 'approve' | 'reject', alone = true): void {
+  const rate = next.rateRequests.find((one) => one.id === requestId);
+  if (rate) {
+    if (alone && next.requests.some((one) => one.batchId === rate.batchId)) stop('invalid_decision', RATE_HAS_PRICES);
+    if (decision === 'reject') next.rateRequests = next.rateRequests.filter((one) => one !== rate);
+    else if (!applyRateRequest(next, rate)) stop('stale');
+    return;
+  }
   const offerRequest = next.offerRequests.find((one) => one.id === requestId);
   if (offerRequest) return decideOfferRequest(next, offerRequest, decision);
   const request = next.requests.find((one) => one.id === requestId) ?? stop('not_found');
@@ -277,6 +305,7 @@ function decideOne(next: PracticeProducts, requestId: string, decision: 'approve
     next.requests = next.requests.filter((one) => one !== request);
     return;
   }
+  if (alone && request.batchId && next.rateRequests.some((one) => one.batchId === request.batchId)) stop('invalid_decision', DECIDE_TOGETHER);
   const now = requestState(next, request) ?? stop('not_found');
   if (now.target.product.state === 'archived') stop('archived');
   if (now.stale || !now.price) stop('stale', STALE_PRICE_MESSAGE);
@@ -295,7 +324,9 @@ export function decideRequest(
 }
 
 /** What a request is called when it is skipped: the product and size or piece, with "(offer)" for an offer. */
-function requestName(state: PracticeProducts, requestId: string): string {
+export function requestName(state: PracticeProducts, requestId: string): string {
+  const rate = state.rateRequests.find((one) => one.id === requestId);
+  if (rate) return state.silver.find((one) => one.id === rate.silverCategoryId)?.name ?? 'A request that no longer exists';
   const price = state.requests.find((one) => one.id === requestId);
   const priced = price ? findTarget(state, { type: price.type, id: price.targetId }) : null;
   if (priced) return `${priced.product.name}, ${targetLabel(state, priced)}`;

@@ -1,4 +1,4 @@
-/** Changing a rate, reviewing the prices it leaves out of date, publishing them, and deciding many requests together. */
+/** Changing a rate, reviewing the prices it leaves out of date, publishing them, and deciding a Manager's batch. */
 import { catalogProducts, catalogProductSizes, silverCategories } from '@argiva/db';
 import type { Page } from '@playwright/test';
 import { eq } from 'drizzle-orm';
@@ -15,7 +15,8 @@ const DESKTOP = { width: 1280, height: 800 };
 
 /** Only the rows of this test: other tests leave prices of their own, and they must not be published here. */
 async function showOnly(page: Page, tag: string) {
-  await page.getByRole('button', { name: 'Untick all shown' }).click();
+  const ticked = page.getByRole('main').getByRole('checkbox', { name: /^Tick /, checked: true });
+  while (await ticked.count()) await ticked.first().uncheck();
   await page.getByLabel('Search by name or code').fill(tag);
 }
 
@@ -71,32 +72,33 @@ test('change a rate, review, publish, and the product shows the new price', asyn
   await page.waitForLoadState('networkidle');
   await showOnly(page, tag);
 
-  const row = page.getByRole('row', { name: new RegExp(`Review kada ${tag}`) });
-  await expect(row.getByTestId('now')).toContainText('₹1,200');
-  await expect(row.getByTestId('new')).toContainText('₹1,400');
-  await expect(row.getByTestId('difference')).toContainText('₹200 more');
-  await expect(row.getByRole('checkbox')).not.toBeChecked();
-  await row.getByRole('checkbox').check();
-  await expect(page.getByRole('button', { name: 'Publish 1 ticked price' })).toBeEnabled();
+  const row = page.getByRole('listitem').filter({ hasText: `Review kada ${tag}` });
+  await expect(row).toContainText('₹1,200');
+  await expect(row).toContainText('₹1,400');
+  await expect(row).toContainText('₹200 more');
+  const tick = row.getByRole('checkbox');
+  await tick.check();
+  await expect(page.getByRole('button', { name: 'Next: publish' })).toBeEnabled();
   await accessible(page);
 
-  // The same table on a phone: cards, no sideways scrolling, touch-sized tick.
+  // The same list on a phone: no sideways scrolling, touch-sized tick.
   await page.setViewportSize(PHONE);
   await expect(row).toBeVisible();
-  const box = await row.getByRole('checkbox').locator('xpath=..').boundingBox();
+  const box = await tick.locator('xpath=..').boundingBox();
   expect(box!.width).toBeGreaterThanOrEqual(44);
   expect(box!.height).toBeGreaterThanOrEqual(44);
   await accessible(page);
   await page.setViewportSize(DESKTOP);
 
-  await page.getByRole('button', { name: 'Publish 1 ticked price' }).click();
-  await expect(page.getByRole('region', { name: 'Check before publishing' })).toContainText('1 price will be saved and apply now.');
+  await page.getByRole('button', { name: 'Next: publish' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Publish 1 price?' });
+  await expect(sheet).toContainText('Customers see it at once.');
   await accessible(page);
-  await page.getByRole('button', { name: 'Publish 1 price' }).click();
-  const result = page.getByRole('status').filter({ hasText: 'Saved 1 price. They apply now.' });
+  await sheet.getByRole('button', { name: 'Publish 1 price' }).click();
+  const result = page.getByRole('status').filter({ hasText: 'Published 1 price' });
   await expect(result).toBeVisible();
   // The rows are read again: this price is up to date now, and the answer stays.
-  await expect(page.getByRole('row', { name: new RegExp(`Review kada ${tag}`) })).toHaveCount(0);
+  await expect(row).toHaveCount(0);
   await expect(result).toBeVisible();
   await accessible(page);
 
@@ -106,7 +108,7 @@ test('change a rate, review, publish, and the product shows the new price', asyn
   expect(size).toMatchObject({ priceFinalPaise: 140000, priceVersion: 2 });
 });
 
-test('a Manager changes many prices, and the Owner decides the requests together', async ({ page, db, openBrowser }) => {
+test('a Manager changes many prices, and the Owner approves them as one batch', async ({ page, db, openBrowser }) => {
   test.slow();
   const manager = await addOwnPerson(db, 'manager');
   const owner = await addOwnPerson(db, 'owner');
@@ -147,16 +149,17 @@ test('a Manager changes many prices, and the Owner decides the requests together
   await showOnly(page, tag);
   await page.getByRole('button', { name: 'Tick all shown', exact: true }).click();
   await page.getByLabel('Amount').fill('10');
-  await page.getByLabel('In', { exact: true }).selectOption('percent');
-  await expect(page.getByTestId('new').filter({ hasText: '₹880' })).toHaveCount(2);
+  await page.getByRole('button', { name: '%' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: tag }).filter({ hasText: '₹880' })).toHaveCount(2);
   await accessible(page);
   await page.setViewportSize(PHONE);
   await accessible(page);
   await page.setViewportSize(DESKTOP);
-  await page.getByRole('button', { name: 'Publish 2 ticked prices' }).click();
-  await expect(page.getByRole('region', { name: 'Check before publishing' })).toContainText('sent to the Owner for approval');
-  await page.getByRole('button', { name: 'Send 2 prices for approval' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Sent 2 prices for approval.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Send 2 for approval' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Send 2 prices for approval?' });
+  await expect(sheet).toContainText('Nothing changes until the Owner approves them.');
+  await sheet.getByRole('button', { name: 'Send 2 for approval' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Sent 2 for approval' })).toBeVisible();
   // Nothing changed yet.
   const [waiting] = await db.select().from(catalogProductSizes).where(eq(catalogProductSizes.id, sizes[0]!.id));
   expect(waiting).toMatchObject({ priceFinalPaise: 80000 });
@@ -164,10 +167,11 @@ test('a Manager changes many prices, and the Owner decides the requests together
   const theirs = await openBrowser();
   await signIn(theirs, owner);
   await theirs.waitForLoadState('networkidle');
-  for (const name of ['One', 'Two']) await theirs.getByRole('checkbox', { name: new RegExp(`Tick Bulk ring ${name} ${tag}`) }).check();
-  await expect(theirs.getByRole('button', { name: /^Approve ticked prices \(2\)$/ })).toBeEnabled();
-  await theirs.getByRole('button', { name: /^Approve ticked prices \(2\)$/ }).click();
-  await expect(theirs.getByRole('status').filter({ hasText: 'Approved 2 requests.' })).toBeVisible();
+  // What a Manager sends together is one card, approved as one.
+  const card = theirs.getByRole('listitem', { name: new RegExp(`^${manager.name}: 2 prices`) });
+  await card.getByRole('button', { name: 'Approve all 2' }).click();
+  await theirs.getByRole('dialog').getByRole('button', { name: 'Approve 2' }).click();
+  await expect(theirs.getByRole('status').filter({ hasText: 'Approved 2 prices.' })).toBeVisible();
   for (const size of sizes) {
     const [after] = await db.select().from(catalogProductSizes).where(eq(catalogProductSizes.id, size.id));
     expect(after).toMatchObject({ priceFinalPaise: 88000 });

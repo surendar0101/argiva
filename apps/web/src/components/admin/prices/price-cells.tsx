@@ -1,4 +1,3 @@
-import type { PriceResult } from '@argiva/pricing';
 import { formatRupees } from '../../../lib/rupees';
 import styles from './prices.module.css';
 
@@ -21,12 +20,6 @@ export function Amount({ finalPaise, beforeGstPaise, gstOn }: { finalPaise: numb
       <span className={`${styles.amount} ${styles.small}`}>Price before GST {formatRupees(beforeGstPaise)}</span>
     </>
   );
-}
-
-/** A price that was worked out, or the reason it could not be. */
-export function Worked({ result, gstOn }: { result: PriceResult; gstOn: boolean }) {
-  if (!result.ok) return <span className={styles.why}>{result.detail}</span>;
-  return <Amount finalPaise={result.finalPaise} beforeGstPaise={result.chosenPaise} gstOn={gstOn} />;
 }
 
 export const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;

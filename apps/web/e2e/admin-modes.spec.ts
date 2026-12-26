@@ -61,15 +61,21 @@ const withProducts =
 const step = (path: string) => (seeded: SeededProducts) => `/admin/products/${seeded.id}${path}`;
 /** Opens the first closed part with these words. */
 const open = (page: Page, words: RegExp) => page.locator('summary').filter({ hasText: words }).first().click();
-/** Only this test's rows, one ticked, and the check before publishing open. */
-const tickAndCheck = async (page: Page, { tag }: SeededProducts) => {
-  // Rows other tests left may be ticked already, and they count even while hidden.
-  const untick = page.getByRole('button', { name: 'Untick all shown' });
-  if (await untick.isVisible()) await untick.click();
+/** One of this test's prices ticked and the sheet that asks before publishing open. */
+const tickAndPublish = async (page: Page, { tag }: SeededProducts) => {
+  // Rows other tests left may be ticked, and they count even while hidden.
+  const others = page.getByRole('main').getByRole('checkbox', { name: /^Tick /, checked: true });
+  while (await others.count()) await others.first().uncheck();
   await page.getByLabel('Search by name or code').fill(tag);
   await page.getByRole('checkbox', { name: /^Tick Modes/ }).first().check();
-  await page.getByRole('button', { name: 'Publish 1 ticked price' }).click();
-  await expect(page.getByRole('heading', { name: 'Check before publishing' })).toBeVisible();
+  await page.getByRole('button', { name: /^(Next: publish|Publish 1 price)$/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Publish 1 price?' })).toBeVisible();
+};
+/** The same from a rate change, which opens on the check when saved prices are out of date. */
+const checkAndPublish = async (page: Page, seeded: SeededProducts) => {
+  const check = page.getByRole('button', { name: '2 Check' });
+  if (await check.isVisible()) await check.click();
+  await tickAndPublish(page, seeded);
 };
 
 /** Opens every closed part of the page. */
@@ -142,7 +148,7 @@ interface Screen {
 }
 
 const stamp = (page: Page, tone: string, words: string | RegExp) => page.locator(`main li[data-tone="${tone}"]`).filter({ hasText: words }).first();
-const ticked = (page: Page) => page.locator('main tr[data-ticked]').first();
+const asked = (page: Page) => page.getByRole('dialog');
 const words = (text: string | RegExp) => (page: Page) => page.getByRole('main').getByText(text).first();
 
 const SCREENS: Screen[] = [
@@ -195,15 +201,15 @@ const SCREENS: Screen[] = [
       await open(page, /^Add an offer/);
     }),
   },
-  { name: 'prices-review', shows: ticked, heading: 'Prices', signedIn: true, arrive: withProducts(() => '/admin/prices', tickAndCheck) },
+  { name: 'prices-review', shows: asked, heading: 'Prices', signedIn: true, arrive: withProducts(() => '/admin/prices', checkAndPublish) },
   {
-    name: 'prices-many', shows: ticked,
+    name: 'prices-many', shows: asked,
     heading: 'Prices',
     signedIn: true,
     arrive: withProducts(() => '/admin/prices?tab=many', async (page, seeded) => {
       await page.getByLabel('Amount').fill('10');
-      await page.getByLabel('In', { exact: true }).selectOption('percent');
-      await tickAndCheck(page, seeded);
+      await page.getByRole('button', { name: '%' }).click();
+      await tickAndPublish(page, seeded);
     }),
   },
   { name: 'categories', shows: (page) => stamp(page, 'off', 'Deactivated'), heading: 'Categories', signedIn: true, arrive: withPricing(() => '/admin/categories') },

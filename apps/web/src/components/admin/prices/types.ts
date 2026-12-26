@@ -1,10 +1,9 @@
 /**
- * What the price tables are given. They match what the server sends, but the tables import nothing
- * from the server, so the practice area can give them rows and an action of its own.
+ * What the price screens are given. They match what the server sends, but the screens import nothing
+ * from the server, so Practice can give them rows of its own.
  */
 import type { SavedPrice } from '@argiva/domain';
 import type { PriceResult } from '@argiva/pricing';
-import type { PublishState } from '../form-state';
 
 export interface PriceTargetView {
   type: 'size' | 'piece';
@@ -50,15 +49,10 @@ export interface PublishRowInput {
   typedPricePaise?: number;
 }
 
-export type PublishAction = (rows: PublishRowInput[]) => Promise<PublishState>;
-
 export interface CategoryChoice {
   id: string;
   name: string;
 }
-
-/** Whether this person's prices apply at once or are sent to the Owner. */
-export type PublishMode = 'apply' | 'request';
 
 /** The most prices published together. */
 export const MAX_PUBLISH = 200;

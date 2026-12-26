@@ -91,7 +91,7 @@ describe('what practice says', () => {
     expect(screen.getByText('Waiting for the Owner.')).toBeInTheDocument();
     await tryAs('Owner');
     await press(/^Approve the change/);
-    await said('Approved. The change applies now.');
+    await said('Practice: Approved. The change applies now.');
     expect(product('Practice kada').pieces[1]!.state).toBe('available');
     await tryAs('Catalog Editor');
     expect(waiting()).toHaveAccessibleName('Approvals');
@@ -450,13 +450,60 @@ describe('practising prices', () => {
     expect(screen.getByRole('heading', { name: 'Practice products' })).toBeInTheDocument();
   });
 
+  it('lets the Owner approve a Manager’s batch as one, saying it was practice', async () => {
+    open();
+    await tryAs('Manager');
+    await section('Prices');
+    await screen.findByLabelText(/New rate for/);
+    await newRate('120');
+    await userEvent.click(await screen.findByRole('button', { name: 'Next: send for approval' }));
+    await userEvent.click(sheet().getByRole('button', { name: 'Send 1 for approval' }));
+    await said('Practice: Sent 1 for approval');
+    await tryAs('Owner');
+    await section('Approvals');
+    await press('Approve it');
+    await userEvent.click(sheet().getByRole('button', { name: 'Approve 1' }));
+    await said('Practice: Approved 1 price.');
+    expect(stored().silver[0]!.ratePaisePerGram).toBe(12000);
+    expect(stored().requests).toEqual([]);
+  });
+
+  it('ticks products in the practice list and hands them to Change many under practice’s own key', async () => {
+    window.sessionStorage.setItem('argiva.admin.picked.me owner', JSON.stringify(['a real one']));
+    open();
+    await press('Select');
+    await userEvent.click(screen.getByRole('checkbox', { name: /Practice toe ring/ }));
+    await press('Change prices');
+    expect(await screen.findByRole('heading', { name: 'Practice prices' })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/prices?tab=many');
+    // The arrival is read and forgotten; what a real page left is untouched.
+    expect(await screen.findByText(/^From Products: 1 product,/)).toBeInTheDocument();
+    await waitFor(() => expect(window.sessionStorage.getItem('argiva.practice.picked.me owner')).toBeNull());
+    expect(window.sessionStorage.getItem('argiva.admin.picked.me owner')).toBe('["a real one"]');
+  });
+
+  it('puts ticked practice products on offer', async () => {
+    open();
+    await press('Select');
+    await userEvent.click(screen.getByRole('checkbox', { name: /Practice toe ring/ }));
+    await press('Put on offer');
+    // The preview is read first.
+    await sheet().findByRole('list', { name: 'Preview' });
+    await userEvent.click(sheet().getByRole('button', { name: 'Start offer on 1 product' }));
+    await said(/^Practice: Offer saved on 1 product\./);
+    expect(stored().offers).toHaveLength(1);
+  });
+
   it('forgets ticked and typed prices with a Reset', async () => {
+    window.sessionStorage.setItem('argiva.practice.picked.me owner', '["x"]');
+    window.sessionStorage.setItem('argiva.practice.picked.ticks.me owner', '["x"]');
     window.sessionStorage.setItem('argiva.rate-change.practice', '{"person":"me owner"}');
     window.sessionStorage.setItem('argiva.change-many.practice', '{"person":"me owner"}');
     open();
     await press('Reset practice products');
     expect(window.sessionStorage.getItem('argiva.rate-change.practice')).toBeNull();
     expect(window.sessionStorage.getItem('argiva.change-many.practice')).toBeNull();
+    expect(Object.keys(window.sessionStorage).filter((key) => key.startsWith('argiva.practice.picked.'))).toEqual([]);
   });
 
   it('names what could not be approved, and decides the rest', async () => {
@@ -469,7 +516,7 @@ describe('practising prices', () => {
     await section('Approvals');
     await press('Tick all price requests');
     await press('Approve ticked prices (3)');
-    await said(/^Approved 2 requests\. 1 could not be approved and was left as it was\./);
+    await said(/^Practice: Approved 2 requests\. 1 could not be approved and was left as it was\./);
     expect(screen.getByText('Practice kada, Piece PK-1-1:')).toBeInTheDocument();
     expect(screen.getByText(/has changed since the request, so nothing was approved/)).toBeInTheDocument();
   });
@@ -540,7 +587,7 @@ describe('offers and charges of a practice product', () => {
     await tryAs('Owner');
     await follow(/^Approvals/);
     await press(/^Approve the change/);
-    await said('Approved. The change applies now.');
+    await said('Practice: Approved. The change applies now.');
     expect(stored().offers).toHaveLength(1);
   });
 

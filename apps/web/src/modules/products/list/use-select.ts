@@ -1,5 +1,6 @@
 /** Select mode: whether it is on, what is ticked, and "all that match". */
 import { useEffect, useRef, useState } from 'react';
+import { ticksKey } from '../../../lib/clear-price-work';
 import type { ListQuery } from '../../../server/admin/product-list';
 import type { BulkDesk } from './bulk';
 import type { Picking } from './rows';
@@ -17,7 +18,7 @@ export function useSelect(
   unread: boolean,
 ) {
   const [on, setOn] = useState(false);
-  const { ticks, set, toggle, keep } = useTicks(desk?.person);
+  const { ticks, set, toggle, keep } = useTicks(desk && ticksKey(desk.space, desk.person));
   const [pending, setPending] = useState(false);
   /** Raised after a save: what matched may no longer. */
   const [version, setVersion] = useState(0);

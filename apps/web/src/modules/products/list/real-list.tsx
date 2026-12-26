@@ -5,6 +5,7 @@ import type { ThemeId } from '@argiva/design-tokens';
 import { useRouter } from 'next/navigation';
 import { previewOffersAction, saveOffersAction } from '../../../app/admin/(signed-in)/prices/actions';
 import { matchingIdsAction } from '../../../app/admin/(signed-in)/products/list-actions';
+import { pickedKey } from '../../../lib/clear-price-work';
 import { ListScreen, type ListScreenProps } from './list-screen';
 
 export function RealList({ lookId, ...props }: Omit<ListScreenProps, 'bulk'> & { lookId: ThemeId }) {
@@ -14,6 +15,7 @@ export function RealList({ lookId, ...props }: Omit<ListScreenProps, 'bulk'> & {
     <ListScreen
       {...props}
       bulk={{
+        space: 'real',
         person,
         lookId,
         matching: matchingIdsAction,
@@ -22,7 +24,7 @@ export function RealList({ lookId, ...props }: Omit<ListScreenProps, 'bulk'> & {
         changePrices: (productIds) => {
           try {
             // Change many reads this once and forgets it (modules/prices/many/use-many.ts).
-            window.sessionStorage.setItem(`argiva.admin.picked.${person}`, JSON.stringify(productIds));
+            window.sessionStorage.setItem(pickedKey('real', person), JSON.stringify(productIds));
           } catch {
             return false;
           }

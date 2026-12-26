@@ -63,7 +63,7 @@ interface Memory {
 // By the page's `apply`, so that a desk made again (another role) remembers what was sent.
 const memories = new WeakMap<Apply, Memory>();
 
-export function memoryOf(host: PracticeHost): Memory {
+export function memoryOf(host: Pick<PracticeHost, 'apply'>): Memory {
   let memory = memories.get(host.apply);
   if (!memory) memories.set(host.apply, (memory = { sent: new Map(), uploads: new Map() }));
   return memory;
@@ -73,7 +73,7 @@ export function memoryOf(host: PracticeHost): Memory {
  * A token acts once, as on the server (once.ts): sent again it gets the first answer, and with
  * anything else it is refused. Only an answer that `saved` something is kept.
  */
-export function once<T>(host: PracticeHost, token: string, action: string, work: () => T, saved: (answer: T) => boolean, other: () => T): T {
+export function once<T>(host: Pick<PracticeHost, 'apply'>, token: string, action: string, work: () => T, saved: (answer: T) => boolean, other: () => T): T {
   const { sent } = memoryOf(host);
   const first = sent.get(token);
   if (first) return first.action === action ? (first.answer as T) : other();
