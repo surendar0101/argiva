@@ -86,6 +86,8 @@ export interface OfferPreviewRow {
   /** The price the shop would show with this offer on its first day; null with no price or a refusal. */
   offerFromPaise: number | null;
   replaces: boolean;
+  /** Where the product's stored offer stands today; null with none. */
+  current: OfferState | null;
   /** Sizes with their own offer, or a piece with one, running that day: they keep their own price. */
   ownOffers: number;
   /** Why `saveOffers` would skip it, or null. */
@@ -138,6 +140,7 @@ async function previewRow(read: Read, productId: string, offer: Offer, today: st
       fromPaise: null,
       offerFromPaise: null,
       replaces: false,
+      current: null,
       ownOffers: 0,
       refusal: refuse('not_found').message,
     };
@@ -188,6 +191,7 @@ async function previewRow(read: Read, productId: string, offer: Offer, today: st
     fromPaise: shown ? (shown.wasPaise ?? shown.paise) : null,
     offerFromPaise: shown && !refused ? shown.paise : null,
     replaces: inUse !== null,
+    current: inUse ? offerState(inUse, today) : null,
     ownOffers,
     refusal: refused ? refuse(refused.reason, refused.message).message : null,
   };

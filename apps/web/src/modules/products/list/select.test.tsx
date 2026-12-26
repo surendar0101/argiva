@@ -80,7 +80,7 @@ const previewRows = (input: PreviewInput): ReturnType<BulkDesk['preview']> =>
   Promise.resolve({
     ok: true,
     tile: null,
-    rows: input.productIds.map((id) => ({ productId: id, name: `Name ${id}`, code: id, expectedVersion: 2, fromPaise: 1000, offerFromPaise: 900, replaces: true, ownOffers: 0, refusal: null })),
+    rows: input.productIds.map((id) => ({ productId: id, name: `Name ${id}`, code: id, expectedVersion: 2, fromPaise: 1000, offerFromPaise: 900, replaces: true, current: 'running' as const, ownOffers: 0, refusal: null })),
   });
 
 beforeEach(() => {
@@ -182,10 +182,14 @@ describe('select mode', () => {
     await press('Select');
     fireEvent.click(box(1));
     online(false);
-    for (const name of ['Change prices', 'Put on offer', 'More for ticked products']) {
+    for (const name of ['Change prices', 'Put on offer']) {
       expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(true);
     }
     expect(bar().textContent).toContain('Needs a connection');
+    await press('More for ticked products');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'End offers' }).disabled).toBe(true);
+    await press('Clear ticks');
+    expect(box(1).checked).toBe(false);
     await press('Done');
     expect(screen.getByRole('button', { name: 'Select' }).getAttribute('aria-disabled')).toBe('true');
     await press('Select');
@@ -230,12 +234,14 @@ describe('the bulk bar', () => {
       .mockResolvedValueOnce({ ok: true, mode: 'applied', done: 200, withdrawn: 0, skipped: [] })
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce({ ok: true, mode: 'applied', done: 200, withdrawn: 0, skipped: [] })
-      .mockResolvedValueOnce({ ok: true, mode: 'applied', done: 37, withdrawn: 0, skipped: [{ target: { type: 'product', id: 'p9' }, name: 'Ring 9', message: 'Changed meanwhile.' }] });
+      .mockResolvedValueOnce({ ok: true, mode: 'applied', done: 37, withdrawn: 0, skipped: [{ target: { type: 'product', id: 'p209' }, name: 'Ring 209', message: 'Changed meanwhile.' }] });
     await press('Put on offer');
     await act(() => vi.advanceTimersByTimeAsync(300));
     expect(desk.preview.mock.calls.map(([input]) => input.productIds.length)).toEqual([200, 38]);
     await press('Start offer on 238 products');
-    expect(screen.getByText('200 of 238 were saved. The rest were not. Try again.')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('Offer saved on 200 products. No answer came for the rest');
+    // What was saved is unticked; the rest stay ticked behind the sheet.
+    expect(bar().textContent).toContain('38 ticked');
     await press('Start offer on 238 products');
     const tokens = desk.save.mock.calls.map(([input]) => input.token);
     expect(desk.save.mock.calls.map(([input]) => input.items.length)).toEqual([200, 38, 200, 38]);
@@ -243,7 +249,7 @@ describe('the bulk bar', () => {
     expect(tokens[3]).toBe(tokens[1]);
     expect(tokens[1]).not.toBe(tokens[0]);
     expect(screen.getByText('Offer saved on 237 products.')).toBeTruthy();
-    expect(screen.getByText('Ring 9: Changed meanwhile.')).toBeTruthy();
+    expect(screen.getByText('Ring 209: Changed meanwhile.')).toBeTruthy();
     expect(router.refresh).toHaveBeenCalled();
     // The one skipped stays ticked.
     expect(bar().textContent).toContain('1 ticked');
@@ -261,32 +267,154 @@ describe('the bulk bar', () => {
     expect(screen.getByText('Offer for 1 product sent for approval.')).toBeTruthy();
   });
 
-  it('ends the offers of the ticked products after a confirm', async () => {
-    await show();
-    await press('Select');
-    fireEvent.click(box(1));
-    fireEvent.click(box(2));
-    await press('More for ticked products');
-    await press('End offers');
-    const sheet = screen.getByRole('dialog', { name: 'End the offer on 2 products?' });
-    expect(desk.save).not.toHaveBeenCalled();
-    fireEvent.click(within(sheet).getByRole('button', { name: 'End offers' }));
-    await settle();
-    expect(desk.save).toHaveBeenCalledWith({ token: expect.any(String) as string, items: [{ productId: 'p1', expectedVersion: 2 }, { productId: 'p2', expectedVersion: 2 }], offer: null });
-    expect(screen.getByText('Offer ended on 2 products.')).toBeTruthy();
-  });
-
-  it('says when none of the ticked products has an offer', async () => {
+  const offers = (states: Record<string, 'running' | 'upcoming' | 'ended' | null>) =>
     desk.preview.mockImplementation(async (input) => {
       const answer = await previewRows(input);
-      return answer.ok ? { ...answer, rows: answer.rows.map((one) => ({ ...one, replaces: false })) } : answer;
+      if (!answer.ok) return answer;
+      return { ...answer, rows: answer.rows.map((one) => ({ ...one, current: one.productId in states ? states[one.productId]! : ('running' as const) })) };
     });
+  const endOffers = async () => {
+    await press('More for ticked products');
+    await press('End offers');
+  };
+
+  it('ends only running and scheduled offers, and leaves the rest ticked', async () => {
+    offers({ p2: 'upcoming', p3: 'ended' });
+    await show();
+    await press('Select');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tick all shown' }));
+    await endOffers();
+    const sheet = screen.getByRole('dialog', { name: 'End the offers?' });
+    expect(sheet.textContent).toContain('End the offer on 2 products now?');
+    expect(sheet.textContent).toContain('1 scheduled offer is cancelled.');
+    expect(desk.save).not.toHaveBeenCalled();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'End offer' }));
+    await settle();
+    expect(desk.save.mock.calls[0]![0].items).toEqual([
+      { target: { type: 'product', id: 'p1' }, expectedVersion: 2 },
+      { target: { type: 'product', id: 'p2' }, expectedVersion: 2 },
+    ]);
+    expect(screen.getByText('Ended 2 offers.')).toBeTruthy();
+    expect(bar().textContent).toContain('1 ticked');
+    expect(box(3).checked).toBe(true);
+  });
+
+  it('says when none of the ticked products has an offer to end', async () => {
+    offers({ p1: 'ended' });
     await show();
     await press('Select');
     fireEvent.click(box(1));
-    await press('More for ticked products');
-    await press('End offers');
-    expect(screen.getByText('None of the ticked products has an offer on the whole product.')).toBeTruthy();
+    await endOffers();
+    expect(screen.getByText('None of the ticked products has a running or scheduled offer on the whole product.')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: /End the offer/ })).toBeNull();
+    expect(box(1).checked).toBe(true);
+  });
+
+  it('ends more than 200 in batches', async () => {
+    window.sessionStorage.setItem('argiva.admin.picked.ticks.u1', JSON.stringify(ids(238)));
+    await show();
+    await press('Select');
+    await endOffers();
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'End the offers?' })).getByRole('button', { name: 'End offer' }));
+    await settle();
+    expect(desk.save.mock.calls.map(([input]) => input.items.length)).toEqual([200, 38]);
+    expect(desk.save.mock.calls[0]![0].token).not.toBe(desk.save.mock.calls[1]![0].token);
+    expect(screen.getByText('Ended 238 offers.')).toBeTruthy();
+    expect(bar().textContent).toContain('0 ticked');
+  });
+
+  it('keeps the skipped names of a partly sent offer, and counts what was taken back', async () => {
+    vi.useFakeTimers();
+    window.sessionStorage.setItem('argiva.admin.picked.ticks.u1', JSON.stringify(ids(201)));
+    desk.save
+      .mockResolvedValueOnce({ ok: true, mode: 'requested', done: 198, withdrawn: 1, skipped: [{ target: { type: 'product', id: 'p9' }, name: 'Ring 9', message: 'Changed meanwhile.' }] })
+      .mockResolvedValueOnce({ ok: false, reason: 'forbidden', message: 'No.' });
+    await show({ viewer: { id: 'u1', role: 'manager', canEdit: true, canPrice: true } });
+    await press('Select');
+    await press('Put on offer');
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    await press('Send offer for approval');
+    const said = 'Offer for 198 products sent for approval. 1 waiting request taken back.';
+    expect(screen.getByRole('alert').textContent).toContain(`${said} The rest were not sent. No. Left out: Ring 9: Changed meanwhile.`);
+    await press('Cancel');
+    expect(screen.getByText(said)).toBeTruthy();
+    expect(screen.getByText('Ring 9: Changed meanwhile.')).toBeTruthy();
+    // The skipped one and the one never sent.
+    expect(bar().textContent).toContain('2 ticked');
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it('says when a saved offer is only scheduled', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-24T06:00:00Z'));
+    await show();
+    await press('Select');
+    fireEvent.click(box(1));
+    await press('Put on offer');
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2026-12-25' } });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    await press('Schedule offer for 25 Dec');
+    expect(screen.getByText('Offer scheduled for 25 Dec on 1 product.')).toBeTruthy();
+  });
+
+  it('reads every loaded page again after a save', async () => {
+    vi.useFakeTimers();
+    const fresh = vi.fn<ListScreenProps['loadMore']>((query) =>
+      Promise.resolve(query.after ? { ok: true, rows: [{ ...row(51), name: 'Renamed' }], next: null, total: 51 } : { ok: true, rows: some(50), next: 'n', total: 51 }),
+    );
+    fresh.mockResolvedValueOnce({ ok: true, rows: some(1, 51), next: null, total: 51 });
+    await show({ result: { rows: some(50), next: 'n', total: 51 }, loadMore: fresh });
+    await press('Show 50 more');
+    await press('Select');
+    fireEvent.click(box(51));
+    await press('Put on offer');
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    await press('Start offer on 1 product');
+    await settle();
+    expect(screen.getByRole('link', { name: 'Renamed' })).toBeTruthy();
+  });
+
+  describe('Tick all that match', () => {
+    const pending = async () => {
+      let answer!: (value: Awaited<ReturnType<BulkDesk['matching']>>) => void;
+      desk.matching.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      const drawn = await show({ result: { rows: some(50), next: 'n', total: 60 } });
+      await press('Select');
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Tick all shown' }));
+      await press('Tick all 60 that match');
+      return { drawn, answer: () => act(() => Promise.resolve(answer({ ok: true, ids: ids(60), total: 60 }))) };
+    };
+
+    it('holds the bar while it is pending', async () => {
+      const { answer } = await pending();
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Change prices' }).disabled).toBe(true);
+      await answer();
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Change prices' }).disabled).toBe(false);
+      expect(bar().textContent).toContain('60 ticked');
+    });
+
+    it('drops an answer after the ticks changed', async () => {
+      const { answer } = await pending();
+      fireEvent.click(box(1));
+      await answer();
+      expect(bar().textContent).toContain('49 ticked');
+    });
+
+    it('drops an answer after the filter changed', async () => {
+      const { drawn, answer } = await pending();
+      drawn.rerender(<ListScreen {...props({ view: view({ q: 'one' }), result: { rows: some(1), next: null, total: 1 } })} />);
+      await answer();
+      expect(bar().textContent).toContain('50 ticked');
+    });
+  });
+
+  it('counts the ticks off screen in the bar while it cannot tell why', async () => {
+    window.sessionStorage.setItem('argiva.admin.picked.ticks.u1', JSON.stringify(ids(2, 90)));
+    desk.matching.mockResolvedValue({ ok: false, reason: 'forbidden', message: 'No.' });
+    await show({ result: { rows: some(50), next: 'n', total: 60 } });
+    await press('Select');
+    expect(bar().textContent).toContain('2 ticked are not in the rows shown');
+    online(false);
+    expect(bar().textContent).toContain('2 ticked are not in the rows shown');
   });
 });

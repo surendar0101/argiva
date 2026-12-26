@@ -78,7 +78,8 @@ vi.mock('./photo-actions', () => ({
 vi.mock('./publish-actions', () => ({ publishProductAction: vi.fn(), unpublishProductAction: vi.fn() }));
 vi.mock('../../../../server/admin/product-list', () => ({ listProductPage: m.listProductPage, countProducts: m.countProducts, findPiece: vi.fn() }));
 vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ get: () => undefined }) }));
-vi.mock('./list-actions', () => ({ loadMoreAction: vi.fn(), findPieceAction: vi.fn(), countProductsAction: vi.fn() }));
+vi.mock('./list-actions', () => ({ loadMoreAction: vi.fn(), findPieceAction: vi.fn(), countProductsAction: vi.fn(), matchingIdsAction: vi.fn() }));
+vi.mock('../prices/actions', () => ({ previewOffersAction: vi.fn(), saveOffersAction: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
   redirect: (to: string) => {

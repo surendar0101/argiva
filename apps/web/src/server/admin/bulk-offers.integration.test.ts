@@ -47,6 +47,7 @@ describe('previewOffers', () => {
         fromPaise: 82400,
         offerFromPaise: 74200,
         replaces: false,
+        current: null,
         ownOffers: 0,
         refusal: null,
       },
@@ -71,7 +72,7 @@ describe('previewOffers', () => {
   it('says an existing offer is replaced, with its version', async () => {
     const { product } = await priced();
     ok(await saveOffer(f.owner, { target: { type: 'product', id: product.id }, expectedVersion: 0, offer: percent(2000) }, deps));
-    expect(await preview([product.id])).toMatchObject([{ expectedVersion: 1, replaces: true, fromPaise: 82400, offerFromPaise: 74200 }]);
+    expect(await preview([product.id])).toMatchObject([{ expectedVersion: 1, replaces: true, current: 'running', fromPaise: 82400, offerFromPaise: 74200 }]);
   });
 
   it('ownOffers counts sizes that keep their own price', async () => {

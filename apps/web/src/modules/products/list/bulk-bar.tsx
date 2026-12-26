@@ -4,13 +4,13 @@
 import { indiaDate } from '@argiva/domain';
 import { useRef, useState } from 'react';
 import { ModalSheet } from '../../../components/admin/frame/more-sheet';
-import { ConfirmSheet } from '../../../components/admin/price-sheets/confirm-sheet';
+import { EndOfferSheet, type EndItem, type Ended } from '../../../components/admin/price-sheets/end-offer-sheet';
 import { OfferSheet, type OfferSaved } from '../../../components/admin/price-sheets/offer-sheet';
-import { previewAll, saveAll, type BulkDesk } from './bulk';
+import { shortDay } from '../../../components/admin/price-sheets/words';
+import { previewAll, saveAll, type BulkDesk, type Sent } from './bulk';
 import styles from './list.module.css';
 
-type Items = Parameters<BulkDesk['save']>[0]['items'];
-type Open = null | { sheet: 'more' } | { sheet: 'offer'; ids: string[] } | { sheet: 'end'; items: Items; kept: boolean };
+type Open = null | { sheet: 'more' } | { sheet: 'offer'; ids: string[] } | { sheet: 'end'; items: EndItem[] };
 
 const products = (count: number) => `${count} ${count === 1 ? 'product' : 'products'}`;
 
@@ -19,16 +19,21 @@ export interface Outcome {
   skipped: string[];
 }
 
-function saidOf(saved: OfferSaved, ending: boolean): Outcome {
-  const { mode, done, withdrawn, skipped } = saved;
+/** `startsOn` is the first day of an offer just saved. */
+function saidOf({ mode, done, withdrawn, skipped }: OfferSaved, startsOn: string): Outcome {
+  const later = startsOn > indiaDate(new Date());
   const lines = [
     mode === 'requested'
-      ? `${ending ? 'End of offer' : 'Offer'} for ${products(done)} sent for approval.`
-      : `Offer ${ending ? 'ended' : 'saved'} on ${products(done)}.`,
+      ? `Offer for ${products(done)} sent for approval.`
+      : later
+        ? `Offer scheduled for ${shortDay(startsOn)} on ${products(done)}.`
+        : `Offer saved on ${products(done)}.`,
   ];
   if (withdrawn) lines.push(`${withdrawn} waiting ${withdrawn === 1 ? 'request' : 'requests'} taken back.`);
-  return { line: lines.join(' '), skipped: skipped.map(({ name, message }) => `${name}: ${message}`) };
+  return { line: lines.join(' '), skipped: skippedLines(skipped) };
 }
+
+const skippedLines = (skipped: OfferSaved['skipped']) => skipped.map(({ name, message }) => `${name}: ${message}`);
 
 export function BulkBar({
   desk,
@@ -36,6 +41,8 @@ export function BulkBar({
   request,
   offline,
   unread,
+  pending,
+  hidden,
   clear,
   onSaved,
 }: {
@@ -46,30 +53,41 @@ export function BulkBar({
   offline: boolean;
   /** The list could not be read: nothing is done to rows nobody can see. */
   unread: boolean;
+  /** "Tick all that match" is being read. */
+  pending: boolean;
+  /** How many ticked ones are not on screen, in words. */
+  hidden: string;
   clear: () => void;
-  /** The ids that were skipped stay ticked. */
-  onSaved: (outcome: Outcome, skipped: string[]) => void;
+  /** `saved` are unticked; the rest stay ticked. */
+  onSaved: (outcome: Outcome, saved: string[]) => void;
 }) {
   const [open, setOpen] = useState<Open>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState<string | undefined>();
   const [reading, setReading] = useState(false);
   const tokens = useRef(new Map<string, string>());
-  const disabled = !ids.length || offline || unread || reading;
+  const idle = !ids.length || reading || pending;
+  const disabled = idle || offline || unread;
   const reason = offline ? 'Needs a connection.' : null;
   const close = () => setOpen(null);
 
-  const save = (input: Parameters<BulkDesk['save']>[0]) =>
-    saveAll(desk, input, tokens.current, (sent, of) => setSending(`${request ? 'Sending' : 'Publishing'} ${sent} of ${of}…`));
-  const done = (saved: OfferSaved, ending: boolean) => {
-    close();
-    onSaved(
-      saidOf(saved, ending),
-      saved.skipped.map(({ target }) => target.id),
+  const offer = async (input: Parameters<typeof saveAll>[1]) => {
+    const result = await saveAll(desk, input, tokens.current, (sent, of) =>
+      setSending(`${request ? 'Sending' : 'Publishing'} ${sent} of ${of}…`),
     );
+    if (result.ok || !result.partial) return result;
+    // Part of it went through: said here and on the list, and unticked, while the sheet stays for a retry.
+    const said = saidOf(result.partial.saved, input.offer.startsOn ?? '');
+    onSaved(said, result.partial.ids);
+    const left = said.skipped.length ? ` Left out: ${said.skipped.join(' ')}` : '';
+    return { ...result, message: `${said.line} ${result.message}${left}` };
+  };
+  const ended = ({ text, skipped, saved }: Ended) => {
+    close();
+    onSaved({ line: text, skipped: skippedLines(skipped) }, saved);
   };
 
-  /** Ending needs each offer's version; the preview is what reads them. */
+  /** Ending needs each offer's version and state; the preview is what reads them. */
   async function readOffers() {
     setProblem(null);
     setReading(true);
@@ -77,15 +95,23 @@ export function BulkBar({
     const answer = await previewAll(desk, ids, { percentBasisPoints: 1000, startsOn: null, endsOn: null }).catch(() => null);
     setReading(false);
     if (!answer?.ok) return setProblem(answer ? answer.message : 'Could not read the offers. Try again.');
-    const offered = answer.rows.filter((row) => row.replaces);
-    if (!offered.length) return setProblem('None of the ticked products has an offer on the whole product.');
-    setSending(undefined);
-    setOpen({
-      sheet: 'end',
-      items: offered.map(({ productId, expectedVersion }) => ({ productId, expectedVersion })),
-      kept: answer.rows.some((row) => row.ownOffers > 0),
-    });
+    const items = answer.rows
+      .filter((row) => row.current === 'running' || row.current === 'upcoming')
+      .map(
+        (row): EndItem => ({
+          target: { type: 'product', id: row.productId },
+          productId: row.productId,
+          name: row.name,
+          expectedVersion: row.expectedVersion,
+          effect: row.current === 'upcoming' ? 'not_started' : row.ownOffers ? 'covered' : 'full',
+          waiting: false,
+        }),
+      );
+    if (!items.length) return setProblem('None of the ticked products has a running or scheduled offer on the whole product.');
+    setOpen({ sheet: 'end', items });
   }
+
+  const scheduled = open?.sheet === 'end' ? open.items.filter((item) => item.effect === 'not_started').length : 0;
 
   return (
     <>
@@ -93,6 +119,7 @@ export function BulkBar({
         <span className={styles.bulkCount} role="status">
           <strong>{ids.length} ticked</strong>
           {offline ? <span className={styles.note}>Needs a connection</span> : null}
+          {hidden ? <span className={styles.note}>{hidden}</span> : null}
           {reading ? <span className={styles.note}>Reading the offers…</span> : null}
         </span>
         <button
@@ -118,7 +145,8 @@ export function BulkBar({
         <button
           type="button"
           className={styles.button}
-          disabled={disabled}
+          // "Clear ticks" needs no connection.
+          disabled={idle}
           aria-label="More for ticked products"
           onClick={() => setOpen({ sheet: 'more' })}
         >
@@ -158,27 +186,23 @@ export function BulkBar({
           reason={reason}
           busyLabel={sending}
           preview={(offer) => previewAll(desk, open.ids, offer)}
-          save={save}
-          onDone={(saved) => done(saved, false)}
+          save={offer}
+          onDone={(saved, startsOn) => {
+            close();
+            onSaved(saidOf(saved, startsOn), (saved as Sent).partial?.ids ?? []);
+          }}
           onClose={close}
         />
       ) : null}
       {open?.sheet === 'end' ? (
-        <ConfirmSheet
-          title={`End the offer on ${products(open.items.length)}?`}
-          lines={[
-            request ? 'Customers see the full price once the Owner approves.' : 'Customers see the full price at once.',
-            ...(open.kept ? ['Offers on single sizes or pieces stay. End those in Prices, Offers.'] : []),
-          ]}
-          action={request ? 'Send for approval' : 'End offers'}
-          busyLabel={sending ?? (request ? 'Sending…' : 'Publishing…')}
+        <EndOfferSheet
+          items={open.items}
+          request={request}
+          extra={scheduled ? [`${scheduled} scheduled ${scheduled === 1 ? 'offer is' : 'offers are'} cancelled.`] : []}
           reason={reason}
-          onConfirm={async (token) => {
-            const result = await save({ token, items: open.items, offer: null });
-            if (!result.ok) return result.message;
-            done(result, true);
-          }}
-          onClose={close}
+          save={desk.save}
+          onDone={ended}
+          onClose={(left) => (left ? ended(left) : close())}
         />
       ) : null}
     </>

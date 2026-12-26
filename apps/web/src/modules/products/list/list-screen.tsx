@@ -87,7 +87,7 @@ export function ListScreen(props: ListScreenProps) {
     void count(toQuery(view))
       .then((value) => value && setCounted({ of: counts, value }))
       .catch(() => {});
-  const { list, more, showMore, open, focusRow, focused } = useRows(
+  const { list, more, showMore, open, focusRow, focused, reread } = useRows(
     owner,
     addressOf(view, remembered),
     result,
@@ -131,7 +131,7 @@ export function ListScreen(props: ListScreenProps) {
   const filters = filterCount(current);
   const reason = useId();
   const desk = viewer.canPrice ? props.bulk : undefined;
-  const select = useSelect(desk, toQuery(view), list, offline);
+  const select = useSelect(desk, toQuery(view), list, offline, !result);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const router = useRouter();
   const countFor = async (next: ListView) => {
@@ -266,11 +266,10 @@ export function ListScreen(props: ListScreenProps) {
           <button type="button" className={`${styles.button} ${styles.phoneButton}`} onClick={() => select.all(true)}>
             Tick all shown
           </button>
-          {select.hidden ? <p className={styles.note}>{select.hidden}</p> : null}
           {select.offer ? (
             <p className={styles.note}>
               All {list.rows.length} shown are ticked.{' '}
-              <button type="button" className={styles.link} disabled={offline} onClick={() => void select.matching()}>
+              <button type="button" className={styles.link} disabled={offline || select.pending} onClick={() => void select.matching()}>
                 Tick all {list.total} that match
               </button>
             </p>
@@ -341,10 +340,13 @@ export function ListScreen(props: ListScreenProps) {
           request={viewer.role !== 'owner'}
           offline={offline}
           unread={!result}
+          pending={select.pending}
+          hidden={select.hidden}
           clear={() => select.keep([])}
-          onSaved={(saved, skipped) => {
-            setOutcome(saved);
-            select.keep(skipped);
+          onSaved={(said, saved) => {
+            setOutcome(said);
+            select.saved(saved);
+            reread();
             router.refresh();
             recount();
           }}

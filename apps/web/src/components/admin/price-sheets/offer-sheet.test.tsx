@@ -14,6 +14,7 @@ const line = (n: number, over: Partial<OfferPreviewRow> = {}): OfferPreviewRow =
   fromPaise: 62000,
   offerFromPaise: 55800,
   replaces: false,
+  current: null,
   ownOffers: 0,
   refusal: null,
   ...over,

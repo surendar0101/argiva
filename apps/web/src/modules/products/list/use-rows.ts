@@ -160,7 +160,15 @@ export function useRows(
   const open = (id: string) =>
     keepList({ owner, address, view: addressOf(view), rows: list.rows, next: list.next, opened: id, scrollY: window.scrollY });
 
+  /** Reads again every page added after the first, which new first rows would otherwise leave as they were. */
+  const reread = () => {
+    if (list.rows.length <= (list.source?.rows.length ?? 0)) return;
+    setStale({ loaded: list.rows.length });
+    setReading(key);
+  };
+
   return {
+    reread,
     list,
     more: reading === key ? ('loading' as const) : more,
     showMore,

@@ -32,6 +32,8 @@ export interface Ended {
   /** What happened, in words. */
   text: string;
   skipped: SkippedOffer[];
+  /** The products whose offers went through. */
+  saved: string[];
 }
 
 type Save = (input: SaveOffersInput) => Promise<PricingResult<{ mode: 'applied' | 'requested'; done: number; withdrawn: number; skipped: SkippedOffer[] }>>;
@@ -69,6 +71,7 @@ function outcome(items: EndItem[], request: boolean): string {
 export function EndOfferSheet({
   items,
   request,
+  extra,
   reason,
   save,
   onDone,
@@ -77,6 +80,8 @@ export function EndOfferSheet({
   items: EndItem[];
   /** A Manager's end is a request. */
   request: boolean;
+  /** More lines for the caller to say. */
+  extra?: string[] | undefined;
   reason?: string | null | undefined;
   save: Save;
   onDone: (ended: Ended) => void;
@@ -84,7 +89,7 @@ export function EndOfferSheet({
   onClose: (left: Ended | null) => void;
 }) {
   const [asked] = useState(() => items);
-  const jobRef = useRef({ chunks: chunksOf(asked), sent: 0, done: 0, withdrawn: 0, skipped: [] as SkippedOffer[] });
+  const jobRef = useRef({ chunks: chunksOf(asked), sent: 0, done: 0, withdrawn: 0, skipped: [] as SkippedOffer[], saved: [] as string[] });
   const [progress, setProgress] = useState(0);
   const left = useRef<Ended | null>(null);
 
@@ -104,13 +109,13 @@ export function EndOfferSheet({
         });
       } catch {
         // No answer is not a refusal: the call may have done its work.
-        left.current = { text: `${partial}No answer came for the last send.`, skipped: job.skipped };
+        left.current = { text: `${partial}No answer came for the last send.`, skipped: job.skipped, saved: job.saved };
         const unsure = job.sent ? 'No answer came for the rest, so some may have gone through.' : 'No answer came, so it may or may not have gone through.';
         return `${partial}${unsure} Try again; nothing is ${request ? 'sent' : 'ended'} twice.`;
       }
       if (!answer.ok) {
         const problem = answer.reason === 'signed_out' ? `Sign in in another tab to ${request ? 'send' : 'end'}.` : answer.message;
-        left.current = { text: `${partial}${problem}`, skipped: job.skipped };
+        left.current = { text: `${partial}${problem}`, skipped: job.skipped, saved: job.saved };
         return `${partial}${problem}`;
       }
       job.chunks.shift();
@@ -118,6 +123,8 @@ export function EndOfferSheet({
       job.done += answer.done;
       job.withdrawn += answer.withdrawn;
       job.skipped.push(...answer.skipped);
+      const out = new Set(answer.skipped.map(({ target }) => target.id));
+      job.saved.push(...chunk.items.filter(({ target }) => !out.has(target.id)).map((item) => item.productId));
       setProgress(job.sent);
     }
     const out = job.skipped.length;
@@ -126,7 +133,7 @@ export function EndOfferSheet({
       job.withdrawn ? `Took back ${job.withdrawn} waiting.` : '',
       out ? `${out} ${out === 1 ? 'was' : 'were'} left out.` : '',
     ];
-    onDone({ text: words.filter(Boolean).join(' '), skipped: job.skipped });
+    onDone({ text: words.filter(Boolean).join(' '), skipped: job.skipped, saved: job.saved });
   }
 
   const one = request ? 'Sending' : 'Ending';
@@ -135,6 +142,7 @@ export function EndOfferSheet({
       title={asked.length === 1 ? 'End the offer?' : 'End the offers?'}
       lines={[
         `${question(asked)} ${outcome(asked, request)}`,
+        ...(extra ?? []),
         ...(asked.some((item) => item.waiting) ? ['Ending replaces the change that waits for approval.'] : []),
         ...(request ? ['This goes to the Owner as a request.'] : []),
       ]}
