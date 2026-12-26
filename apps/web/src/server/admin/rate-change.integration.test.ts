@@ -229,6 +229,51 @@ describe('a proposed rate', () => {
     expect(await pending()).toHaveLength(2);
   });
 
+  describe('joining a batch with some or more of its rates', () => {
+    const other = (ratePaisePerGram = 7500) => proposed(ratePaisePerGram, otherSilverId);
+    /** A batch asking both rates, and a row to send into it. */
+    async function both() {
+      await calculatorSize();
+      await calculatorSize();
+      const rows = (await review()).map(publishRow);
+      const batchId = crypto.randomUUID();
+      ok(await send([rows[0]!], batchId, { proposed: [proposed(), other()] }));
+      return { rows, batchId };
+    }
+    const asked = async () => (await pending()).filter((request) => request.targetType === 'silver_category');
+
+    it('takes a chunk with only some of them, and asks for nothing again', async () => {
+      const { rows, batchId } = await both();
+      expect(await send([rows[1]!], batchId)).toMatchObject({ ok: true, done: 1 });
+      expect(await asked()).toHaveLength(2);
+      expect((await pending()).every((request) => request.batchId === batchId)).toBe(true);
+    });
+
+    it('takes a chunk with more of them, and asks for the new one', async () => {
+      await calculatorSize();
+      await calculatorSize();
+      const rows = (await review()).map(publishRow);
+      const batchId = crypto.randomUUID();
+      ok(await send([rows[0]!], batchId));
+      expect(await send([rows[1]!], batchId, { proposed: [proposed(), other()] })).toMatchObject({ ok: true, done: 1 });
+      expect(await asked()).toHaveLength(2);
+    });
+
+    it('refuses another rate for a shared type', async () => {
+      const { rows, batchId } = await both();
+      expect(await send([rows[1]!], batchId, { proposed: [proposed(), other(7600)] })).toMatchObject({ ok: false, reason: 'invalid_details' });
+    });
+
+    it('refuses once a rate left out was decided, or its category changed', async () => {
+      const { rows, batchId } = await both();
+      await db.update(silverCategories).set({ version: 2 }).where(eq(silverCategories.id, otherSilverId));
+      expect(await send([rows[1]!], batchId)).toMatchObject({ ok: false, reason: 'stale' });
+      await db.update(silverCategories).set({ version: 1 }).where(eq(silverCategories.id, otherSilverId));
+      await db.update(changeRequests).set({ status: 'rejected' }).where(eq(changeRequests.targetId, otherSilverId));
+      expect(await send([rows[1]!], batchId)).toMatchObject({ ok: false, reason: 'stale' });
+    });
+  });
+
   it('publishes once for the same token sent twice', async () => {
     await calculatorSize();
     const rows = (await review()).map(publishRow);

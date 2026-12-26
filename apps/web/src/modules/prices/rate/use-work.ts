@@ -4,7 +4,8 @@ import { newToken } from '../../../lib/new-token';
 import type { PriceDesk, SilverRate } from '../desk';
 import { readKept } from '../kept';
 import type { Kept } from './kept';
-import { sharesCategory, stillOpen, stillSent } from './sent';
+import { joins, ratesIn, ratesKey, sharesCategory, stillOpen, stillSent } from './sent';
+import type { ProposedRate } from '../../../server/admin/rate-change';
 
 const same = (a: Record<string, unknown>, b: Record<string, unknown>) =>
   Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([key, value]) => b[key] === value);
@@ -19,7 +20,7 @@ export function useWork(desk: PriceDesk) {
   const [choices, setChoices] = useState(start?.choices ?? {});
   const [sent, setSent] = useState(start?.sent ?? []);
   const basis = useRef(start?.basis ?? null);
-  /** The batches that sent something, one for each set of rates still waiting. */
+  /** The batches that sent something and may still be joined, each with every rate it asked for. */
   const batches = useRef(start?.batches ?? []);
   /** Draws again, so that a change to a ref alone is kept too. */
   const [, redraw] = useState(0);
@@ -28,32 +29,47 @@ export function useWork(desk: PriceDesk) {
   /** The price version of each ticked row last on the screen, kept while the prices are read again. */
   const seen = useRef<Record<string, number>>(start?.seen ?? {});
 
-  /** The one batch for these rates, for every chunk, retry and later send: a second would replace the first's rate. */
-  const batchFor = (rates: string) => {
-    const known = batches.current.find((one) => one.rates === rates);
+  /**
+   * The batch for these rates, for every chunk, retry and later send: a second would replace the
+   * first's rate. A batch that asked for more or fewer silver types is joined too.
+   */
+  const batchFor = (proposed: ProposedRate[]) => {
+    const known = [...batches.current].reverse().find((one) => joins(one.rates, proposed));
     if (known) return known.id;
+    const rates = ratesKey(proposed);
     const id = drafts.current.get(rates) ?? newToken();
     drafts.current.set(rates, id);
     return id;
   };
   /** The batch sent something: it replaces those whose rates it asked for anew. */
-  const remember = (rates: string, id: string) => {
-    const categories = (key: string) =>
-      (JSON.parse(key) as [string, number][]).map(([silverCategoryId, ratePaisePerGram]) => ({ silverCategoryId, ratePaisePerGram, expectedVersion: 0 }));
-    batches.current = [...batches.current.filter((one) => !sharesCategory(categories(one.rates), categories(rates))), { rates, id }];
+  const remember = (proposed: ProposedRate[], id: string) => {
+    const known = batches.current.find((one) => one.id === id);
+    const kept = ratesIn(known?.rates ?? '[]').filter((old) => !sharesCategory([old], proposed));
+    batches.current = [
+      ...batches.current.filter((one) => one.id !== id && !sharesCategory(ratesIn(one.rates), proposed)),
+      { rates: ratesKey([...kept, ...proposed]), id },
+    ];
     drafts.current = new Map();
   };
-  /** No answer came, so it may have sent something: never at the cost of one known to have. */
-  const mayHaveSent = (rates: string, id: string) => {
-    if (!batches.current.some((one) => one.rates === rates)) batches.current = [...batches.current, { rates, id }];
+  /** No answer came, so it may have sent something: never at the cost of what is known to have. */
+  const mayHaveSent = (proposed: ProposedRate[], id: string) => {
+    if (!batches.current.some((one) => one.id === id)) batches.current = [...batches.current, { rates: ratesKey(proposed), id }];
     redraw((times) => times + 1);
   };
-  const forgetBatch = (rates: string) => {
-    batches.current = batches.current.filter((one) => one.rates !== rates);
-    drafts.current.delete(rates);
+  /** A batch that can take no more: not used again, sent or not. */
+  const dropDrafts = (ids: string[]) => {
+    drafts.current = new Map([...drafts.current].filter(([, id]) => !ids.includes(id)));
+  };
+  /** Forgets it, and gives the rates it had asked for, when it is known to have sent something. */
+  const forgetBatch = (id: string) => {
+    const known = batches.current.find((one) => one.id === id);
+    batches.current = batches.current.filter((one) => one.id !== id);
+    dropDrafts([id]);
+    return known ? ratesIn(known.rates) : null;
   };
   /** The rates as just read: what the Owner has decided since is no longer joined or called stranded. */
   const prune = (categories: SilverRate[]) => {
+    dropDrafts(batches.current.filter((one) => !stillOpen(one.rates, categories)).map((one) => one.id));
     batches.current = batches.current.filter((one) => stillOpen(one.rates, categories));
     const still = stillSent(sent, categories);
     const held = new Set(still.flatMap((one) => one.keys));

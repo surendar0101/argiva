@@ -39,7 +39,7 @@ function abilities(role: AdminRole): { can: boolean; what: string; why: string }
       can: mayClearPrice(role),
       what: 'Make a change that clears or removes a saved price',
       why: mayClearPrice(role)
-        ? 'A calculator weight or a piece’s charges, or removing a priced size.'
+        ? 'The weight or charges behind a worked out price, or removing a priced size.'
         : 'Only the Owner. Ask the Owner to make the change.',
     },
     {

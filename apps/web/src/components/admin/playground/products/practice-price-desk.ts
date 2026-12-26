@@ -215,13 +215,16 @@ export function practicePriceDesk(options: PracticeHost & { urls: PhotoUrls }): 
           const state = read()!;
           const rates = checkRates(state, proposed);
           const batch = mode === 'request' && batchId ? { batchId, rates } : undefined;
-          // One batch has one rate for a category, sent with every chunk.
-          for (const asked of batch ? state.rateRequests.filter((one) => one.batchId === batchId) : []) {
-            if (rates.get(asked.silverCategoryId) !== asked.ratePaisePerGram) stop('invalid_details');
-            // As on the server: asked of an older version of the category, so nothing may join it.
+          // As on the server: more or fewer silver types may join, sharing one, each at the same rate.
+          const askedFor = batch ? state.rateRequests.filter((one) => one.batchId === batchId) : [];
+          for (const asked of askedFor) {
+            const sent = rates.get(asked.silverCategoryId);
+            if (sent !== undefined && sent !== asked.ratePaisePerGram) stop('invalid_details');
+            // Asked of an older version of the category, so nothing may join it.
             const version = state.silver.find((one) => one.id === asked.silverCategoryId)?.version ?? 1;
             if (version !== asked.baseVersion) stop('stale', BATCH_DECIDED);
           }
+          if (askedFor.length && !askedFor.some((asked) => rates.has(asked.silverCategoryId))) stop('invalid_details');
           const outcome = apply((current) => publishPrices(current, role, rows, batch));
           return outcome.ok ? { ok: true as const, ...outcome.publish! } : refusalOf(outcome.message);
         });

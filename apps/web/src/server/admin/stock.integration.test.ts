@@ -136,7 +136,7 @@ describe('ticking sizes', () => {
     const product = await f.make(draft());
     const result = await reweigh(product.id, 900);
     expect(result).toMatchObject({ ok: false, reason: 'invalid_item_weight' });
-    expect((result as { message: string }).message).toContain('calculator');
+    expect((result as { message: string }).message).toContain('worked out price');
     expect(await f.sizes(product.id)).toEqual([]);
     ok(await reweigh(product.id, undefined));
   });

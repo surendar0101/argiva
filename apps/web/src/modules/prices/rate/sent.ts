@@ -21,14 +21,36 @@ export const ratesKey = (rates: ProposedRate[]) =>
 export const sharesCategory = (a: ProposedRate[], b: ProposedRate[]) =>
   a.some((one) => b.some((other) => other.silverCategoryId === one.silverCategoryId));
 
-/** With these sent: what was sent for the same categories is taken into the new entry. */
+/**
+ * With these sent. Each price stays with the rates it was sent with: it joins the entry for the same
+ * rates, and one sent again leaves the entry it was in.
+ */
 export function addSent(all: Sent[], proposed: ProposedRate[], keys: string[]): Sent[] {
-  const before = all.filter((one) => sharesCategory(one.proposed, proposed));
+  if (!keys.length) return all;
+  const again = new Set(keys);
+  const rates = ratesKey(proposed);
+  const same = all.find((one) => ratesKey(one.proposed) === rates);
   return [
-    ...all.filter((one) => !before.includes(one)),
-    { proposed, keys: [...new Set([...before.flatMap((one) => one.keys), ...keys])] },
+    ...all
+      .filter((one) => one !== same)
+      .map((one) => ({ ...one, keys: one.keys.filter((key) => !again.has(key)) }))
+      .filter((one) => one.keys.length),
+    { proposed, keys: [...new Set([...(same?.keys ?? []), ...keys])] },
   ];
 }
+
+/** The rates of a `ratesKey`. */
+export const ratesIn = (rates: string): ProposedRate[] =>
+  (JSON.parse(rates) as [string, number][]).map(([silverCategoryId, ratePaisePerGram]) => ({ silverCategoryId, ratePaisePerGram, expectedVersion: 0 }));
+
+/**
+ * Whether prices sent at these rates may join the batch that asked for `open` (a `ratesKey`): they
+ * share a silver type, and every type they share has the same rate.
+ */
+export const joins = (open: string, rates: ProposedRate[]) => {
+  const asked = ratesIn(open);
+  return sharesCategory(asked, rates) && !asked.some((old) => otherRate(old, rates));
+};
 
 const otherRate = (old: ProposedRate, rates: ProposedRate[]) =>
   rates.some((rate) => rate.silverCategoryId === old.silverCategoryId && rate.ratePaisePerGram !== old.ratePaisePerGram);
@@ -66,7 +88,4 @@ export const stillSent = (all: Sent[], categories: SilverRate[]): Sent[] =>
   );
 
 /** A batch can be joined only while every rate it asked for waits as it asked. `rates` is a `ratesKey`. */
-export const stillOpen = (rates: string, categories: SilverRate[]) =>
-  !(JSON.parse(rates) as [string, number][]).some(([silverCategoryId, ratePaisePerGram]) =>
-    notWaiting({ silverCategoryId, ratePaisePerGram, expectedVersion: 0 }, categories),
-  );
+export const stillOpen = (rates: string, categories: SilverRate[]) => !ratesIn(rates).some((rate) => notWaiting(rate, categories));

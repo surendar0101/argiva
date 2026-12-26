@@ -140,9 +140,10 @@ export async function checkRates(tx: AuditTransaction, proposed: ProposedRate[])
 }
 
 /**
- * Checks a chunk against what its batch already asked for, and gives the rates still to ask for.
- * Refused if the batch is somebody else's, if a rate it asked for is no longer waiting, or if the
- * chunk leaves that rate out or changes it.
+ * Checks a chunk against what its batch already asked for, and gives the rates still to ask for. The
+ * chunk may carry more or fewer silver types than the batch, but must share one, with the same rate
+ * for every type they share. Refused if the batch is somebody else's, or a rate it asked for is no
+ * longer waiting or can no longer be approved.
  */
 export async function checkBatch(tx: AuditTransaction, checked: CheckedRate[], batchId: string, actorId: string): Promise<CheckedRate[]> {
   const batch = await tx
@@ -160,13 +161,17 @@ export async function checkBatch(tx: AuditTransaction, checked: CheckedRate[], b
   if (batch.some((request) => request.requestedBy !== actorId)) stop('invalid_details');
   const asked = batch.filter((request) => request.targetType === 'silver_category');
   if (asked.some((request) => request.status !== 'pending')) stop('stale', BATCH_DECIDED);
-  // One batch has one rate for a category, sent with every chunk.
+  let shared = false;
   for (const request of asked) {
     const sent = checked.find(({ current }) => current.id === request.targetId);
-    if (sent?.ratePaisePerGram !== request.ratePaisePerGram) stop('invalid_details');
+    // One batch has one rate for a category.
+    if (sent && sent.ratePaisePerGram !== request.ratePaisePerGram) stop('invalid_details');
+    shared ||= sent !== undefined;
     // Asked of an older version of the category, so it can no longer be approved: nothing may join it.
-    if (sent.current.version !== request.baseVersion) stop('stale', BATCH_DECIDED);
+    const current = sent?.current ?? (await categoryKind.find(tx, request.targetId!));
+    if (current?.version !== request.baseVersion) stop('stale', BATCH_DECIDED);
   }
+  if (asked.length && !shared) stop('invalid_details');
   return checked.filter(
     ({ current, ratePaisePerGram }) =>
       ratePaisePerGram !== current.values.ratePaisePerGram && !asked.some((request) => request.targetId === current.id),

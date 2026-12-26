@@ -143,7 +143,7 @@ export function LowStockForm({ action, limit }: { action: FormAction; limit: num
       <Field
         name="limit"
         label="Overall low-stock limit"
-        hint="Low means this many or fewer are left: in any one size for a product kept by count, or in available pieces for one kept by piece. It starts at 1. A product’s own limit comes first. A product kept by piece shows only once it has had a piece. An archived product never shows."
+        hint="Low means this many or fewer are left: in any one size when all are the same, or in available pieces when each one is different. It starts at 1. A product’s own limit comes first. A product where each one is different shows only once it has had a piece. An archived product never shows."
         defaultValue={limit}
         inputMode="numeric"
         autoComplete="off"

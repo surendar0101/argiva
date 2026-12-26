@@ -229,7 +229,7 @@ export default async function HelpPage() {
           <li>
             <strong>Rate.</strong> Type only the rates that changed. The Owner’s rate is saved when they press <em>Next: check prices</em>. A
             Manager’s rate is not saved yet: it goes to the Owner together with the prices. If one is already waiting, this step says so.
-            Sending more prices at the same rate adds them to the same card.
+            Sending more prices at the same rate in the same browser tab adds them to the same card.
           </li>
           <li>
             <strong>Check.</strong> Each price that would change is listed with the price now and the new one. A worked-out price is ticked.

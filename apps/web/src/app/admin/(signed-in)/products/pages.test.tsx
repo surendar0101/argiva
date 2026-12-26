@@ -221,7 +221,7 @@ describe('product pages', () => {
   it('says on Lists which products the low-stock limit can show', async () => {
     render(await ListsPage());
     expect(screen.getByLabelText('Overall low-stock limit')).toHaveAccessibleDescription(
-      /A product kept by piece shows only once it has had a piece\. An archived product never shows\./,
+      /A product where each one is different shows only once it has had a piece\. An archived product never shows\./,
     );
   });
 

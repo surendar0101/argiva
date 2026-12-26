@@ -71,7 +71,7 @@ export function ValuesView({ state, tryAs, answers, said }: { state: PracticePro
   return (
     <>
       <p>
-        Change a rate here to see a waiting price go out of date, and saved prices stay as they are. These are separate from the Price calculator tab.
+        Change a rate here to see a waiting price go out of date, and saved prices stay as they are. These are separate from the rates on the first tab.
       </p>
       <h3>Silver categories</h3>
       <p className={said ? styles.success : styles.quiet} role="status">

@@ -49,6 +49,15 @@ const fold = (summary: string) => within(screen.getByText(summary).closest('deta
 const product = (name: string) => stored().products.find((one) => one.name === name)!;
 
 describe('trying a role', () => {
+  it('uses the words of the screens in what a role can do and on Silver and settings', async () => {
+    open();
+    const can = screen.getByRole('region', { name: /can do$/ });
+    expect(can).toHaveTextContent('The weight or charges behind a worked out price, or removing a priced size.');
+    await section('Silver and settings');
+    expect(screen.getByText(/These are separate from the rates on the first tab\./)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/calculator|by piece|by count/i);
+  });
+
   it('starts as your own role and says what each can and cannot do, with the reason', async () => {
     open();
     const can = () => screen.getByRole('region', { name: /can do$/ });

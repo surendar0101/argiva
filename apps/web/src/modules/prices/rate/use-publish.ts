@@ -47,7 +47,7 @@ export function usePublish({ desk, work, review, says }: { desk: PriceDesk; work
   function batchId(): string | undefined {
     if (!manager) return undefined;
     if (!work.proposed.length) return (plain.current ??= newToken());
-    return work.batchFor(ratesKey(work.proposed));
+    return work.batchFor(work.proposed);
   }
 
   function open(views: RowView[]) {
@@ -78,8 +78,9 @@ export function usePublish({ desk, work, review, says }: { desk: PriceDesk; work
     const recorded = manager && job.proposed.length ? [...gone].filter((key) => !skipped.has(key)) : [];
     // A recorded row may have to be sent again at another rate, with the price chosen for it.
     work.setChoices((all) => without(all, new Set([...gone].filter((key) => !recorded.includes(key)))));
-    if (manager && job.proposed.length) {
-      work.remember(ratesKey(job.proposed), job.batchId!);
+    // With every row left out, no rate was asked for.
+    if (recorded.length) {
+      work.remember(job.proposed, job.batchId!);
       work.setSent((now) => addSent(now, job.proposed, recorded));
       recordedNow.current.push(...recorded);
     }
@@ -118,7 +119,7 @@ export function usePublish({ desk, work, review, says }: { desk: PriceDesk; work
     // A reopened sheet starts from nothing sent, though an earlier one sent a part at these rates.
     const earlier = work.sent.some((one) => one.keys.length && ratesKey(one.proposed) === ratesKey(job.proposed));
     const restFirst = job.proposed.length && (job.sent || earlier) ? REST_FIRST : '';
-    if (answer === 'lost' && manager && job.proposed.length) work.mayHaveSent(ratesKey(job.proposed), job.batchId!);
+    if (answer === 'lost' && manager && job.proposed.length) work.mayHaveSent(job.proposed, job.batchId!);
     const notSent = `${rest} ${rest === 1 ? 'was' : 'were'} not sent.`;
     const leftOut = () => says.result(job.skipped.length ? { text: '', skipped: job.skipped } : null);
 
@@ -146,10 +147,10 @@ export function usePublish({ desk, work, review, says }: { desk: PriceDesk; work
     if (answer !== 'lost' && answer.reason === 'stale') {
       setAsking(null);
       leftOut();
-      const refused = ratesKey(job.proposed);
-      work.forgetBatch(refused);
+      const asked = work.forgetBatch(job.batchId!) ?? job.proposed;
       plain.current = null;
-      work.setSent((now) => now.filter((one) => ratesKey(one.proposed) !== refused));
+      // What was sent at any of its rates, and no other, went with it.
+      work.setSent((now) => now.filter((one) => !one.proposed.every((rate) => asked.some((other) => ratesKey([other]) === ratesKey([rate])))));
       says.notice(`${partial}${answer.message}`);
       await review.load(job.proposed);
       return;

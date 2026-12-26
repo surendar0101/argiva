@@ -769,3 +769,79 @@ describe('a Manager sending more than once', () => {
     expect(screen.queryByText(/already waiting/)).not.toBeInTheDocument();
   });
 });
+
+describe('a Manager with two silver types', () => {
+  type User = ReturnType<typeof userEvent.setup>;
+  const second: SilverRate = { ...silver, id: 'silver-800', name: '80% oxidised', ratePaisePerGram: 7000 };
+  const calls = (desk: ReturnType<typeof fakeDesk>) => desk.publish.mock.calls.map(([input]) => input as Sent);
+
+  /** Says which rates wait: after a send, those sent. */
+  function twoRates(publish?: ReturnType<typeof vi.fn>) {
+    const waiting = new Map<string, number>();
+    const desk = fakeDesk(
+      {
+        silverRates: vi.fn(() =>
+          Promise.resolve({ ok: true, categories: [silver, second].map((one) => ({ ...one, waitingPaise: waiting.get(one.id) ?? null })) }),
+        ),
+        publish:
+          publish ??
+          vi.fn((input: { rows: unknown[]; proposed?: { silverCategoryId: string; ratePaisePerGram: number }[] }) => {
+            for (const rate of input.proposed ?? []) waiting.set(rate.silverCategoryId, rate.ratePaisePerGram);
+            return Promise.resolve(published(input.rows.length));
+          }),
+      },
+      'manager',
+    );
+    return { desk, waiting };
+  }
+  /** Types these rates on step 1 and sends the one price listed. */
+  async function sendAt(user: User, desk: ReturnType<typeof fakeDesk>, at: number, rates: { a?: string; b?: string }) {
+    cleanup();
+    desk.review.mockResolvedValue(listed([]));
+    show(desk);
+    const boxes = [await screen.findByLabelText(/New rate for 92.5%/), screen.getByLabelText(/New rate for 80%/)];
+    if (rates.a) await user.type(boxes[0]!, rates.a);
+    if (rates.b) await user.type(boxes[1]!, rates.b);
+    desk.review.mockResolvedValue(listed([reviewRow({ productName: `Kada ${at}`, target: { type: 'size', id: `s${at}` } })]));
+    await user.click(button('Next: check prices'));
+    await user.click(await findButton('Next: send for approval'));
+    desk.review.mockResolvedValue(listed([]));
+    await user.click(button('Send 1 for approval'));
+    await screen.findByText('Sent 1 for approval');
+    await screen.findByLabelText(/New rate for 92.5%/);
+  }
+
+  it('joins the open batch with some or more of its rates, and keeps all of them', async () => {
+    const user = userEvent.setup();
+    const { desk } = twoRates();
+    await sendAt(user, desk, 0, { a: '92' });
+    await sendAt(user, desk, 1, { a: '92', b: '80' });
+    await sendAt(user, desk, 2, { a: '92' });
+    await sendAt(user, desk, 3, { b: '80' });
+    expect(new Set(calls(desk).map((call) => call.batchId)).size).toBe(1);
+    await sendAt(user, desk, 4, { b: '85' });
+    expect(calls(desk)[4]!.batchId).not.toBe(calls(desk)[0]!.batchId);
+  }, 60000);
+
+  it('starts again after a send with no answer that the Owner rejected', async () => {
+    const user = userEvent.setup();
+    const publish = vi.fn().mockRejectedValueOnce(new Error('lost')).mockResolvedValue(published(1));
+    const { desk } = twoRates(publish);
+    show(desk);
+    await user.type(await screen.findByLabelText(/New rate for 92.5%/), '92');
+    desk.review.mockResolvedValue(listed(rowsOf(1)));
+    await user.click(button('Next: check prices'));
+    await user.click(await findButton('Next: send for approval'));
+    await user.click(button('Send 1 for approval'));
+    await screen.findByRole('alert');
+    // Closed: the prices are read again, and no rate waits.
+    const reads = desk.silverRates.mock.calls.length;
+    await user.click(button('Go back'));
+    await waitFor(() => expect(desk.silverRates.mock.calls.length).toBeGreaterThan(reads));
+    await user.click(await findButton('Next: send for approval'));
+    await user.click(button('Send 1 for approval'));
+    await screen.findByText('Sent 1 for approval');
+    expect(calls(desk)[1]!.batchId).not.toBe(calls(desk)[0]!.batchId);
+    expect(calls(desk)[1]!.token).not.toBe(calls(desk)[0]!.token);
+  }, 30000);
+});

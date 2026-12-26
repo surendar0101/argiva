@@ -23,7 +23,7 @@ A silver rate change moves many prices. Before this, a Manager asked for the rat
 - The rate cannot be decided alone while prices wait with it, and a price cannot be approved alone while its rate waits. A price can still be sent back alone.
 - The Owner's decision names the request ids that were on screen. Requests that joined the batch or replaced them since are not decided.
 - One call decides at most 200; each step has its own one-time token, used again only to retry that step. One decision lists at most 5,000 requests.
-- A later send by the same Manager at the same rate joins the waiting batch (the screen keeps its id). The Owner decides only the ids shown, so this is safe. The server refuses the join if the batch is another person's, its rate request is no longer waiting, or the category changed since the rate was asked.
+- A later send by the same Manager joins the waiting batch (the screen keeps its id) when the two share at least one silver type and every type they share has the same rate. It may carry more or fewer types; new ones are asked for in the batch. The Owner decides only the ids shown, so this is safe. The server refuses the join if the batch is another person's, any rate it asked for is no longer waiting, or a category changed since its rate was asked.
 - The Owner does not use batches for rates: the Owner's rate is saved at once and the prices are published separately.
 
 ## Consequences

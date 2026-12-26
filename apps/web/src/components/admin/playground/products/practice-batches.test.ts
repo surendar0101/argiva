@@ -191,6 +191,28 @@ describe('a later send in practice', () => {
     expect(held.read().rateRequests).toHaveLength(1);
   });
 
+  it('joins with more or fewer silver types when the shared rates are the same', async () => {
+    const held = await sent();
+    const first = held.read().silver[0]!;
+    const added = { ...structuredClone(first), id: newToken(), name: 'Practice 80', ratePaisePerGram: 7000 };
+    held.apply((now) => ({ ok: true, state: { ...now, silver: [...now.silver, added] } }));
+    const manager = held.desk('manager');
+    const at = (id: string, ratePaisePerGram: number) => ({ silverCategoryId: id, expectedVersion: 1, ratePaisePerGram });
+    const into = (price: number, proposed: ReturnType<typeof at>[]) => {
+      const size = ring(held.read()).sizes[0]!;
+      const row = { target: { type: 'size' as const, id: size.id }, expectedVersion: size.priceVersion, expectedFinalPaise: price, typedPricePaise: price };
+      return manager.publish({ token: newToken(), rows: [row], proposed, batchId: held.batchId });
+    };
+    const a = { ...at(first.id, 12000), expectedVersion: first.version ?? 1 };
+    expect(await into(61000, [a, at(added.id, 8000)])).toMatchObject({ ok: true, done: 1 });
+    expect(await into(62000, [a])).toMatchObject({ ok: true, done: 1 });
+    expect(held.read().rateRequests).toHaveLength(2);
+    expect(await into(63000, [a, at(added.id, 8100)])).toMatchObject({ ok: false, reason: 'invalid_details' });
+    expect(await into(63000, [at(newToken(), 8100)])).toMatchObject({ ok: false });
+    held.apply((now) => ({ ok: true, state: { ...now, silver: now.silver.map((one) => (one.id === added.id ? { ...one, version: 2 } : one)) } }));
+    expect(await into(64000, [a])).toMatchObject({ ok: false, reason: 'stale' });
+  });
+
   it('refuses to join once the category changed, as the server does', async () => {
     const held = await sent();
     held.apply((now) => ({ ok: true, state: { ...now, silver: now.silver.map((one) => ({ ...one, version: (one.version ?? 1) + 1 })) } }));
