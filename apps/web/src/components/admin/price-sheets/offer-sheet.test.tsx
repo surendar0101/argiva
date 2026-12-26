@@ -140,13 +140,13 @@ describe('OfferSheet', () => {
     expect(tokens[2]).not.toBe(tokens[0]);
   });
 
-  it('shows the shop tile of the first product, not published yet', async () => {
+  it('shows the shop tile of the first product, its offer not published yet', async () => {
     show();
     expect(await screen.findByRole('heading', { name: 'How customers will see it' })).toBeInTheDocument();
     const article = screen.getByRole('article');
     expect(article.closest('[data-theme]')).toHaveAttribute('data-theme', 'chandni');
     expect(article.querySelector('a, button')).toBeNull();
-    expect(screen.getByText('Not published yet.')).toBeInTheDocument();
+    expect(screen.getByText('This offer is not published yet.')).toBeInTheDocument();
   });
 
   it('says from when the tile holds for a later offer', async () => {

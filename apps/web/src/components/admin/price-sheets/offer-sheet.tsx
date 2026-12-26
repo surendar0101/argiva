@@ -255,7 +255,7 @@ export function OfferSheet({ count, today, lookId, request, reason, busyLabel, p
           ) : null}
         </>
       ) : null}
-      {tile ? <ShopTile tile={tile} lookId={lookId} from={startsOn > today ? startsOn : null} /> : null}
+      {tile ? <ShopTile tile={tile} lookId={lookId} from={startsOn > today ? startsOn : null} unpublished="This offer is not published yet." /> : null}
       {reason ? <p className={styles.quiet}>{reason}</p> : null}
       {error ? (
         <p role="alert" className={styles.error}>

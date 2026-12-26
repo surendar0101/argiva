@@ -92,8 +92,8 @@
 
 .amount {
   flex: none;
+  /* No tabular figures: this font gives the comma of ₹1,200 a digit's width with them. */
   text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 .name,
@@ -110,7 +110,12 @@
   font-size: 0.875rem;
 }
 
+.how {
+  margin-block: 16px;
+}
+
 .how h3 {
+  margin: 0 0 8px;
   font-size: 1rem;
 }
 

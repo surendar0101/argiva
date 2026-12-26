@@ -1,7 +1,7 @@
 /** Step 2: the review list, with a tick for each price. Filtering never changes a tick. */
 import { useState } from 'react';
 import { Filters, matches, NO_FILTER } from '../../../components/admin/prices/filters';
-import { Amount, differenceInWords, plural } from '../../../components/admin/prices/price-cells';
+import { Amount, Difference, plural } from '../../../components/admin/prices/price-cells';
 import type { CategoryChoice } from '../../../components/admin/prices/types';
 import { formatRupees } from '../../../lib/rupees';
 import { inChip, isBig, toPublish, changeOf, type Chip, type Choice, type RowView } from './rows';
@@ -104,8 +104,8 @@ export function CheckStep({
                 {result.ok ? (
                   <p>
                     <Amount finalPaise={row.now.finalPaise} beforeGstPaise={row.now.beforeGstPaise} gstOn={gstOn} /> →{' '}
-                    <Amount finalPaise={result.finalPaise} beforeGstPaise={result.chosenPaise} gstOn={gstOn} />{' '}
-                    <span>{differenceInWords(row.now.finalPaise, result.finalPaise)}</span>
+                    <Amount finalPaise={result.finalPaise} beforeGstPaise={result.chosenPaise} gstOn={gstOn} />
+                    <Difference fromPaise={row.now.finalPaise} toPaise={result.finalPaise} />
                   </p>
                 ) : (
                   <p>

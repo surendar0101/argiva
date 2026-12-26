@@ -73,7 +73,6 @@ export function WhySheet({
   onClose,
   name,
   typedPaise,
-  published,
 }: {
   load: () => Promise<PricingResult<{ why: WhyPrice }>>;
   /** The shop's look, for the tile. */
@@ -83,8 +82,6 @@ export function WhySheet({
   name?: string | undefined;
   /** A price before GST typed on screen and not saved yet. */
   typedPaise?: number | undefined;
-  /** The price asked about is the one in use, so nothing is left to publish. */
-  published?: boolean | undefined;
 }) {
   // What the sheet opened with: a function made anew on each drawing does not load again.
   const [ask] = useState(() => load);
@@ -107,6 +104,8 @@ export function WhySheet({
 
   const why = loaded && 'why' in loaded ? loaded.why : null;
   const price = why && !why.problem ? (why.finalPaise ?? why.roundedPaise) : null;
+  // Nothing is left to publish when the price shown is the one already in use.
+  const inUse = why?.was != null && why.was.finalPaise === price;
   const later = why?.offer && !why.offer.running ? why.offer.startsOn : null;
 
   return (
@@ -131,7 +130,7 @@ export function WhySheet({
         </>
       ) : null}
       {why?.problem ? <p>{why.problem}</p> : why ? <Sums why={why} typedPaise={typedPaise} /> : null}
-      {why?.tile && !why.problem ? <ShopTile tile={why.tile} lookId={lookId} from={later} published={published} /> : null}
+      {why?.tile && !why.problem ? <ShopTile tile={why.tile} lookId={lookId} from={later} unpublished={inUse ? null : 'This price is not published yet.'} /> : null}
     </ModalSheet>
   );
 }

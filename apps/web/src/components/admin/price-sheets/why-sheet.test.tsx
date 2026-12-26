@@ -73,16 +73,26 @@ describe('WhySheet', () => {
     expect(screen.getByText('Was ₹1,000 when silver was ₹85 a gram.')).toBeInTheDocument();
   });
 
-  it('says "Not published yet."', async () => {
+  it('says a price that differs from the one in use is not published yet', async () => {
+    await show({ was: { finalPaise: 100000, ratePaisePerGram: null } });
+    expect(screen.getByText('This price is not published yet.')).toBeInTheDocument();
+  });
+
+  it('says so of a first price too', async () => {
     await show();
-    expect(screen.getByText('Not published yet.')).toBeInTheDocument();
+    expect(screen.getByText('This price is not published yet.')).toBeInTheDocument();
+  });
+
+  it('says nothing of the price already in use', async () => {
+    await show({ was: { finalPaise: 111000, ratePaisePerGram: null } });
+    expect(screen.queryByText(/not published/i)).not.toBeInTheDocument();
   });
 
   it('says "Offer from 25 Dec." for an offer still to come', async () => {
     await show({ offer: { finalPaise: 99900, percentBasisPoints: 1000, startsOn: '2026-12-25', running: false } });
     expect(screen.getByText('Offer from 25 Dec.')).toBeInTheDocument();
     expect(screen.getByText('With the offer (10% off), customers pay ₹999.')).toBeInTheDocument();
-    expect(screen.queryByText('Not published yet.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/not published/i)).not.toBeInTheDocument();
   });
 
   it('the tile has no link or button, and wears the shop look', async () => {

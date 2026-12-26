@@ -11,7 +11,18 @@
   flex: 1 1 12rem;
 }
 
+/* Inline, so that "old → new · difference" reads on one line and wraps only between its parts. */
 .amount {
+  white-space: nowrap;
+}
+
+/* With GST on, what the customer pays and the price before GST stay together, one above the other. */
+.pair {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.pair > .amount {
   display: block;
 }
 

@@ -8,6 +8,16 @@ export function differenceInWords(fromPaise: number, toPaise: number): string {
   return `${formatRupees(Math.abs(change))} ${change > 0 ? 'more' : 'less'}`;
 }
 
+/** The difference after the two prices, never broken between the sum and its word. */
+export function Difference({ fromPaise, toPaise }: { fromPaise: number; toPaise: number }) {
+  return (
+    <>
+      {' · '}
+      <span className={styles.amount}>{differenceInWords(fromPaise, toPaise)}</span>
+    </>
+  );
+}
+
 /**
  * A price. With GST off it is just the price. With GST on, what the customer pays comes first and
  * the price before GST is named, so the two are never mixed up.
@@ -15,10 +25,10 @@ export function differenceInWords(fromPaise: number, toPaise: number): string {
 export function Amount({ finalPaise, beforeGstPaise, gstOn }: { finalPaise: number; beforeGstPaise: number; gstOn: boolean }) {
   if (!gstOn) return <span className={styles.amount}>{formatRupees(finalPaise)}</span>;
   return (
-    <>
+    <span className={styles.pair}>
       <span className={styles.amount}>Customer pays {formatRupees(finalPaise)}</span>{' '}
       <span className={`${styles.amount} ${styles.small}`}>Price before GST {formatRupees(beforeGstPaise)}</span>
-    </>
+    </span>
   );
 }
 

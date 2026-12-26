@@ -11,7 +11,7 @@ import { LeaveGuard } from '../../../components/admin/price-sheets/leave-guard';
 import { ConfirmSheet } from '../../../components/admin/price-sheets/confirm-sheet';
 import { WhySheet } from '../../../components/admin/price-sheets/why-sheet';
 import { Filters, matches, NO_FILTER } from '../../../components/admin/prices/filters';
-import { Amount, differenceInWords, plural } from '../../../components/admin/prices/price-cells';
+import { Amount, Difference, plural } from '../../../components/admin/prices/price-cells';
 import { formatRupees } from '../../../lib/rupees';
 import { keyOf, MAX_PUBLISH, type CategoryChoice } from '../../../components/admin/prices/types';
 import admin from '../../../components/admin/admin.module.css';
@@ -235,8 +235,8 @@ export function ChangeMany({
                       {outcome?.kind === 'ready' ? (
                         <>
                           {' '}
-                          → <Amount finalPaise={outcome.result.finalPaise} beforeGstPaise={outcome.beforeGstPaise} gstOn={gstOn} />{' '}
-                          <span>{differenceInWords(row.now.finalPaise, outcome.result.finalPaise)}</span>
+                          → <Amount finalPaise={outcome.result.finalPaise} beforeGstPaise={outcome.beforeGstPaise} gstOn={gstOn} />
+                          <Difference fromPaise={row.now.finalPaise} toPaise={outcome.result.finalPaise} />
                         </>
                       ) : null}
                     </p>
@@ -302,7 +302,7 @@ export function ChangeMany({
           load={() =>
             desk.why({ target: why.row.target, ...(why.outcome?.kind === 'ready' ? { typedPricePaise: why.outcome.beforeGstPaise } : {}) })
           }
-          {...(why.outcome?.kind === 'ready' ? { typedPaise: why.outcome.beforeGstPaise } : { published: true })}
+          {...(why.outcome?.kind === 'ready' ? { typedPaise: why.outcome.beforeGstPaise } : {})}
           onClose={() => setWhy(null)}
         />
       ) : null}

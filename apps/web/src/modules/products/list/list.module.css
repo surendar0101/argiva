@@ -529,9 +529,14 @@ s.note {
   margin: 0;
 }
 
+/* On a phone the count has its own line: beside three buttons "3 ticked" has no room. */
 .bulkCount {
-  flex: 1;
+  flex: 1 0 100%;
   min-width: 0;
+}
+
+.bulkCount strong {
+  white-space: nowrap;
 }
 
 .button:disabled,
@@ -618,6 +623,10 @@ s.note {
   /* No bottom bar here. */
   .bulk {
     bottom: 0;
+  }
+
+  .bulkCount {
+    flex: 1;
   }
 
   .button.phoneButton {

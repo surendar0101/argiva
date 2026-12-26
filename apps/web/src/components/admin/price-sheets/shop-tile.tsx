@@ -9,16 +9,16 @@ export function ShopTile({
   tile,
   lookId,
   from,
-  published,
+  unpublished,
 }: {
   tile: TileFacts;
   lookId: ThemeId;
   /** The day an offer still to come starts, 'YYYY-MM-DD'. */
   from: string | null;
-  /** What the tile shows is what the shop shows now. */
-  published?: boolean | undefined;
+  /** Said when the tile shows something the shop does not show yet. */
+  unpublished?: string | null | undefined;
 }) {
-  const status = from ? `Offer from ${shortDay(from)}.` : published ? null : 'Not published yet.';
+  const status = from ? `Offer from ${shortDay(from)}.` : unpublished;
   return (
     <section className={styles.how}>
       <h3>How customers will see it</h3>
