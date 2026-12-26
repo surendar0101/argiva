@@ -1,6 +1,6 @@
 import { changeRequests, silverCategories, silverRateHistory, users } from '@argiva/db';
 import { changeMode } from '@argiva/domain';
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import { MAX_AMOUNT_PAISE } from '../../lib/pricing-limits';
 import { formatRupees } from '../../lib/rupees';
 import type { Viewer } from '../auth/guard';
@@ -38,19 +38,27 @@ export interface ProposedRate {
   ratePaisePerGram: number;
 }
 
-/** A silver category that changed since the person looked: how it stands now, and who changed its rate. */
+/**
+ * A silver category that changed since the person looked, as it stands now. With `rateChanged`, the
+ * last save changed its rate, and `by` and `at` say who and when; else something else was changed, at
+ * `at`, and `by` is not known.
+ */
 export interface RateClash {
   silverCategoryId: string;
   name: string;
   ratePaisePerGram: number;
   by: string;
   at: Date;
+  rateChanged: boolean;
 }
 
 export type StaleRates = PricingRefusal & { reason: 'stale'; clashes: RateClash[] };
 
 const MAX_RATES = 50;
 const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+/** "at 10:41", with the day first when that was not today. */
+const whenWas = (at: Date) => `${DAY.format(at) === DAY.format(new Date()) ? '' : `on ${DAY.format(at)} `}at ${TIME.format(at)}`;
 const BATCH_DECIDED = 'These prices were already decided or replaced. Start again.';
 
 /** The rates as sent, or why the whole call is refused. Left out, there are none. */
@@ -90,12 +98,15 @@ async function clashOf(tx: AuditTransaction, id: string): Promise<RateClash> {
     .where(eq(silverRateHistory.categoryId, id))
     .orderBy(desc(silverRateHistory.changedAt))
     .limit(1);
+  // A rate save writes both times with `now()` in one transaction; any other save moves only the category's.
+  const rateChanged = last?.at.getTime() === category!.updatedAt.getTime();
   return {
     silverCategoryId: id,
     name: category!.name,
     ratePaisePerGram: category!.ratePaisePerGram,
-    by: last?.by ?? 'someone',
-    at: last?.at ?? category!.updatedAt,
+    by: (rateChanged && last?.by) || 'someone',
+    at: category!.updatedAt,
+    rateChanged,
   };
 }
 
@@ -119,7 +130,9 @@ export async function checkRates(tx: AuditTransaction, proposed: ProposedRate[])
   }
   const [first] = clashes;
   if (first) {
-    const message = `The rate for ${first.name} changed to ${formatRupees(first.ratePaisePerGram)} at ${TIME.format(first.at)} (${first.by}). Look again.`;
+    const message = first.rateChanged
+      ? `The rate for ${first.name} changed to ${formatRupees(first.ratePaisePerGram)} ${whenWas(first.at)} (${first.by}). Look again.`
+      : `${first.name} was changed. Look again.`;
     const refusal: StaleRates = { ...refuse('stale', message), reason: 'stale', clashes };
     throw new Refused(refusal);
   }
@@ -127,21 +140,40 @@ export async function checkRates(tx: AuditTransaction, proposed: ProposedRate[])
 }
 
 /**
- * Asks for the rates of a Manager's batch, once: a later chunk of the same batch finds them already
- * asked for. Refused if the batch is somebody else's, or its rate is no longer waiting.
+ * Checks a chunk against what its batch already asked for, and gives the rates still to ask for.
+ * Refused if the batch is somebody else's, if a rate it asked for is no longer waiting, or if the
+ * chunk leaves that rate out or changes it.
  */
-export async function addRateRequests(tx: AuditTransaction, checked: CheckedRate[], batchId: string, actorId: string): Promise<void> {
-  const batch = await tx.select().from(changeRequests).where(eq(changeRequests.batchId, batchId));
+export async function checkBatch(tx: AuditTransaction, checked: CheckedRate[], batchId: string, actorId: string): Promise<CheckedRate[]> {
+  const batch = await tx
+    .select({
+      requestedBy: changeRequests.requestedBy,
+      targetType: changeRequests.targetType,
+      targetId: changeRequests.targetId,
+      status: changeRequests.status,
+      /** Only a rate request has one. */
+      ratePaisePerGram: sql<number | null>`(${changeRequests.after} ->> 'ratePaisePerGram')::int`,
+    })
+    .from(changeRequests)
+    .where(eq(changeRequests.batchId, batchId));
   if (batch.some((request) => request.requestedBy !== actorId)) stop('invalid_details');
-  for (const { current, ratePaisePerGram } of checked) {
-    const asked = batch.find((request) => request.targetType === 'silver_category' && request.targetId === current.id);
-    if (asked) {
-      if (asked.status !== 'pending') stop('stale', BATCH_DECIDED);
-      // One batch has one rate for a category.
-      if (asked.after.ratePaisePerGram !== ratePaisePerGram) stop('invalid_details');
-    } else if (ratePaisePerGram !== current.values.ratePaisePerGram) {
-      await requestChange(tx, categoryKind, current, { ...current.values, ratePaisePerGram }, actorId, batchId);
-    }
+  const asked = batch.filter((request) => request.targetType === 'silver_category');
+  if (asked.some((request) => request.status !== 'pending')) stop('stale', BATCH_DECIDED);
+  // One batch has one rate for a category, sent with every chunk.
+  for (const request of asked) {
+    const sent = checked.find(({ current }) => current.id === request.targetId);
+    if (sent?.ratePaisePerGram !== request.ratePaisePerGram) stop('invalid_details');
+  }
+  return checked.filter(
+    ({ current, ratePaisePerGram }) =>
+      ratePaisePerGram !== current.values.ratePaisePerGram && !asked.some((request) => request.targetId === current.id),
+  );
+}
+
+/** Asks for the rates of a Manager's batch, as part of it. */
+export async function requestRates(tx: AuditTransaction, rates: CheckedRate[], batchId: string, actorId: string): Promise<void> {
+  for (const { current, ratePaisePerGram } of rates) {
+    await requestChange(tx, categoryKind, current, { ...current.values, ratePaisePerGram }, actorId, batchId);
   }
 }
 

@@ -156,6 +156,79 @@ describe('a proposed rate', () => {
     expect(await listPriceReview(f.manager, { proposed: [proposed()] })).toMatchObject({ ok: false, reason: 'stale' });
   });
 
+  it('does not say the rate changed when only the charges did', async () => {
+    await calculatorSize();
+    const rows = (await review()).map(publishRow);
+    const row = await rate();
+    ok(
+      await saveCategory(f.owner, {
+        id: row.id,
+        expectedVersion: row.version,
+        name: row.name,
+        ratePaisePerGram: row.ratePaisePerGram,
+        purity: row.purity,
+        purityVerified: row.purityVerified,
+        finish: row.finish,
+        lines: [{ ...designLine, value: 40000 }],
+        active: true,
+      }),
+    );
+    expect(await send(rows, crypto.randomUUID())).toMatchObject({
+      reason: 'stale',
+      message: `${row.name} was changed. Look again.`,
+      clashes: [{ silverCategoryId: f.silverId, rateChanged: false }],
+    });
+  });
+
+  it('gives the date of a rate change that was not today', async () => {
+    await calculatorSize();
+    const rows = (await review()).map(publishRow);
+    await changeRate(9000);
+    const at = new Date('2020-03-04T05:11:00Z');
+    await db.update(silverRateHistory).set({ changedAt: at }).where(eq(silverRateHistory.categoryId, f.silverId));
+    await db.update(silverCategories).set({ updatedAt: at }).where(eq(silverCategories.id, f.silverId));
+    const { name } = await rate();
+    expect(await send(rows, crypto.randomUUID())).toMatchObject({
+      message: `The rate for ${name} changed to ₹90 on 4 Mar 2020 at 10:41 (${f.owner.name}). Look again.`,
+      clashes: [{ rateChanged: true }],
+    });
+  });
+
+  it("files no rate request, and leaves a colleague's alone, when no price is asked for", async () => {
+    await calculatorSize();
+    const rows = (await review()).map(publishRow);
+    const other = await f.addPerson('manager');
+    const theirs = crypto.randomUUID();
+    ok(await publishPrices(other, { token: crypto.randomUUID(), rows, proposed: [proposed(12000)], batchId: theirs }));
+    // Their price is replaced by nothing: every row here is refused as seen at another price.
+    const before = await pending();
+    const unseen = rows.map((row) => ({ ...row, expectedFinalPaise: 1 }));
+    expect(ok(await send(unseen, crypto.randomUUID()))).toMatchObject({ done: 0 });
+    expect(await pending()).toEqual(before);
+  });
+
+  it('files no rate request when a row only takes back an own request', async () => {
+    // A typed price does not depend on the rate, so sending the saved one only withdraws the request.
+    const { size } = await f.withSize(f.draft());
+    ok(await savePrice(f.owner, { target: sizeTarget(size.id), expectedVersion: 1, typedPricePaise: 80000 }));
+    ok(await savePrice(f.manager, { target: sizeTarget(size.id), expectedVersion: 2, typedPricePaise: 90000 }));
+    const row = { target: sizeTarget(size.id), expectedVersion: 2, expectedFinalPaise: 80000 };
+    expect(ok(await send([row], crypto.randomUUID()))).toMatchObject({ done: 1, skipped: [] });
+    expect(await pending()).toEqual([]);
+  });
+
+  it('refuses a later chunk that leaves out a rate the batch already asked for', async () => {
+    await calculatorSize();
+    await calculatorSize();
+    const rows = (await review()).map(publishRow);
+    const batchId = crypto.randomUUID();
+    ok(await send([rows[0]!], batchId));
+    for (const proposed of [undefined, [], [{ silverCategoryId: otherSilverId, expectedVersion: 1, ratePaisePerGram: 7500 }]]) {
+      expect(await send([rows[1]!], batchId, { proposed })).toMatchObject({ ok: false, reason: 'invalid_details' });
+    }
+    expect(await pending()).toHaveLength(2);
+  });
+
   it('publishes once for the same token sent twice', async () => {
     await calculatorSize();
     const rows = (await review()).map(publishRow);

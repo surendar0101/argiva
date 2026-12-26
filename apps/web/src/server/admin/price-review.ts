@@ -23,7 +23,7 @@ import {
   type PricingResult,
 } from './pricing-shared';
 import { savedPriceOf } from './product-reads';
-import { addRateRequests, checkRates, ratesOf, readProposed, type CheckedRate, type ProposedRate, type StaleRates } from './rate-change';
+import { checkBatch, checkRates, ratesOf, requestRates, readProposed, type CheckedRate, type ProposedRate, type StaleRates } from './rate-change';
 import { settingsIn } from './settings';
 
 /**
@@ -311,10 +311,11 @@ export async function publishPrices(
     return once<Published>(tx, { token: input.token, userId: actor.id, action: 'prices.publish' }, async () => {
       const checked: CheckedRate[] = await checkRates(tx, proposed);
       const batch = mode === 'request' ? batchId : undefined;
-      if (batch) await addRateRequests(tx, checked, batch, actor.id);
+      const toAsk = batch ? await checkBatch(tx, checked, batch, actor.id) : [];
       const saver = { id: actor.id, mode, rates: ratesOf(checked), batchId: batch };
       const skipped: Skipped[] = [];
       let done = 0;
+      let asked = false;
       for (const row of read) {
         const loaded = await findTarget(tx, row.target);
         if (!loaded) {
@@ -323,20 +324,23 @@ export async function publishPrices(
         }
         try {
           // A refusal undoes only this row; anything else undoes the whole call.
-          await tx.transaction(async (savepoint) => {
+          const saved = await tx.transaction(async (savepoint) => {
             const typed = typedPriceSchema.safeParse(row.typedPricePaise);
             if (!typed.success) stop('invalid_price');
             if (loaded.piece && !(FOR_SALE as readonly string[]).includes(loaded.piece.state)) stop('stale', NO_LONGER_FOR_SALE);
             // Piece rate has no suggestion: leaving the price out keeps the saved one, as GST or rounding now work it out.
             const price = typed.data ?? (loaded.product.method === 'piece_rate' ? loaded.price?.beforeGstPaise : undefined);
-            await savePriceIn(savepoint, saver, loaded, row.expectedVersion, price, { finalPaise: row.expectedFinalPaise });
+            return savePriceIn(savepoint, saver, loaded, row.expectedVersion, price, { finalPaise: row.expectedFinalPaise });
           });
           done += 1;
+          asked ||= saved.status === 'requested';
         } catch (error) {
           if (!(error instanceof Refused)) throw error;
           skipped.push({ target: row.target, name: `${loaded.product.name}, ${loaded.label}`, message: error.refusal.message });
         }
       }
+      // Only with a price to go with them: a rate asked for alone would replace a colleague's for nothing.
+      if (batch && asked) await requestRates(tx, toAsk, batch, actor.id);
       return { ok: true, mode: mode === 'apply' ? 'applied' : 'requested', done, skipped };
     });
   });
