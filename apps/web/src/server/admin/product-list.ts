@@ -106,7 +106,7 @@ const CHIPS = ['all', 'draft', 'needs_price', 'waiting', 'low_stock', 'on_offer'
 /** Sorts after every real price, so a product without one comes last and pages like any other. */
 const NO_PRICE = '9223372036854775807';
 
-const querySchema = z.object({
+export const querySchema = z.object({
   q: z.string().trim().max(MAX_NAME_LENGTH).regex(PLAIN_TEXT).optional(),
   chip: z.enum(CHIPS),
   sort: z.enum(['changed', 'name', 'price', 'stock']),
@@ -116,7 +116,7 @@ const querySchema = z.object({
   method: z.enum(['calculator', 'piece_rate']).optional(),
   noPhoto: z.boolean(),
 });
-type Query = z.infer<typeof querySchema>;
+export type Query = z.infer<typeof querySchema>;
 
 /*
  * The parts of the SQL. Each refers to the product row of the query it is used in.
@@ -163,7 +163,7 @@ const waiting = sql`${catalogProducts.id} in (
 
 const notArchived = ne(catalogProducts.state, 'archived');
 
-function chipCondition(chip: ListChip, onOffer: string[]): SQL {
+export function chipCondition(chip: ListChip, onOffer: string[]): SQL {
   switch (chip) {
     case 'all':
       return notArchived;
@@ -207,7 +207,7 @@ function searchRank(q: string): SQL {
 }
 
 /** The search and the filters; the chip is apart, because the counts need the rest without it. */
-function filters(query: Query): SQL | undefined {
+export function filters(query: Query): SQL | undefined {
   const purity = sql`coalesce(${silverCategories.purity}, ${catalogProducts.purity})`;
   const finish = sql`coalesce(${silverCategories.finish}, ${catalogProducts.finish})`;
   return and(
@@ -272,7 +272,7 @@ const offerOf = (columns: OfferColumns) => (columns ? offerFromColumns(columns) 
  * The database keeps only the items with an offer that is not removed and runs today, and sends only
  * what `activeOffer` needs to decide whether it lowers the price.
  */
-async function productsOnOffer(db: Reader, today: string, query: Query): Promise<string[]> {
+export async function productsOnOffer(db: Reader, today: string, query: Query): Promise<string[]> {
   const productOffer = alias(catalogOffers, 'product_offer');
   const sizeOffer = alias(catalogOffers, 'size_offer');
   const pieceOffer = alias(catalogOffers, 'piece_offer');
@@ -338,6 +338,21 @@ async function productsOnOffer(db: Reader, today: string, query: Query): Promise
   return [...found];
 }
 
+/** The order of the list for this query, and the sort values its cursor is made of. */
+export function listOrder(query: Query) {
+  const [key, type] = {
+    changed: [sql`${catalogProducts.updatedAt}`, sql`timestamptz`],
+    name: [sql`lower(${catalogProducts.name})`, sql`text`],
+    price: [lowestPrice, sql`bigint`],
+    stock: [stockCount, sql`bigint`],
+  }[query.sort] as [SQL, SQL];
+  const newestFirst = query.sort === 'changed';
+  const direction = newestFirst ? desc : asc;
+  const rank = query.q ? searchRank(query.q) : null;
+  const orderBy = [...(rank ? [asc(rank)] : []), direction(key), direction(catalogProducts.id)];
+  return { key, type, newestFirst, rank, orderBy };
+}
+
 /** The sizes, pieces, offers and price requests of the products of one page. */
 async function partsOf(db: PricingDeps['db'], ids: string[], role: Promise<AdminRole>) {
   const sizesRead = db
@@ -400,15 +415,7 @@ export async function listProductPage(
     const known = chip === 'on_offer' ? onOffer.length : null;
     const matching = and(chipCondition(chip, onOffer), filters(search));
 
-    const [key, type] = {
-      changed: [sql`${catalogProducts.updatedAt}`, sql`timestamptz`],
-      name: [sql`lower(${catalogProducts.name})`, sql`text`],
-      price: [lowestPrice, sql`bigint`],
-      stock: [stockCount, sql`bigint`],
-    }[search.sort] as [SQL, SQL];
-    const newestFirst = search.sort === 'changed';
-    const direction = newestFirst ? desc : asc;
-    const rank = search.q ? searchRank(search.q) : null;
+    const { key, type, newestFirst, rank, orderBy } = listOrder(search);
 
     let afterLast: SQL | undefined;
     if (after) {
@@ -448,7 +455,7 @@ export async function listProductPage(
       .leftJoin(users, eq(users.id, catalogProducts.updatedBy))
       .leftJoin(catalogOffers, eq(catalogOffers.productId, catalogProducts.id))
       .where(and(matching, afterLast))
-      .orderBy(...(rank ? [asc(rank)] : []), direction(key), direction(catalogProducts.id))
+      .orderBy(...orderBy)
       .limit(PAGE_SIZE + 1);
 
     const shown = found.slice(0, PAGE_SIZE);

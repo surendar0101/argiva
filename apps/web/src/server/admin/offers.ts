@@ -356,45 +356,61 @@ export async function saveOffer(viewer: Viewer, input: SaveOfferInput, deps: Pri
     const mode = changeMode(actor.role);
     if (mode === 'none') stop('forbidden');
     await takePricingLock(tx);
-    const loaded = await findOfferTarget(tx, target);
-    if (!loaded) stop('not_found');
-    const current = await currentOffer(tx, target.type, target.id);
-    if ((current?.version ?? 0) !== expectedVersion) stop('stale');
-    const inUse = current?.offer ?? null;
-    if (wanted === null ? inUse === null : inUse !== null && isSameOffer(inUse, wanted)) {
-      if (mode !== 'request') stop('nothing_changed');
-      return withdrawOwnRequest(tx, OFFER_REQUEST_TYPE[target.type], loaded.id, actor.id);
-    }
-    // Taking an offer away is always allowed; putting one on has to meet every rule.
-    if (wanted) {
-      const refusal = await offerRefusal(tx, loaded, wanted, indiaDate(now(deps)));
-      if (refusal) refusalStop(refusal);
-    }
-    if (mode === 'apply') {
-      const version = await applyOffer(tx, loaded, current, wanted, actor.id);
-      await touchProduct(tx, loaded.product.id, actor.id);
-      return { ok: true, status: 'applied', id: loaded.id, version };
-    }
-    // Asking again for what the person already asked for changes nothing: their first request stays.
-    const own = await tx
-      .select({ after: changeRequests.after })
-      .from(changeRequests)
-      .where(
-        and(
-          eq(changeRequests.targetType, OFFER_REQUEST_TYPE[target.type]),
-          eq(changeRequests.targetId, loaded.id),
-          eq(changeRequests.status, 'pending'),
-          eq(changeRequests.requestedBy, actor.id),
-        ),
-      );
-    for (const { after } of own) {
-      const asked = requestedOffer(after);
-      if (asked !== undefined && (wanted === null ? asked === null : asked !== null && isSameOffer(asked, wanted))) {
-        stop('nothing_changed', OWN_REQUEST_WAITING);
-      }
-    }
-    return { ok: true, status: 'requested', requestId: await requestOffer(tx, loaded, current, wanted, actor.id) };
+    return saveOfferIn(tx, { id: actor.id, mode }, target, expectedVersion, wanted, indiaDate(now(deps)));
   });
+}
+
+/**
+ * `saveOffer` for one item, inside the caller's transaction, which holds the pricing lock and has
+ * checked who `saver` is now. Refuses by throwing.
+ */
+export async function saveOfferIn(
+  tx: AuditTransaction,
+  saver: { id: string; mode: 'apply' | 'request' },
+  target: OfferTarget,
+  expectedVersion: number,
+  wanted: Offer | null,
+  today: string,
+): Promise<Extract<SaveResult, { ok: true }>> {
+  const { id: actorId, mode } = saver;
+  const loaded = await findOfferTarget(tx, target);
+  if (!loaded) stop('not_found');
+  const current = await currentOffer(tx, target.type, target.id);
+  if ((current?.version ?? 0) !== expectedVersion) stop('stale');
+  const inUse = current?.offer ?? null;
+  if (wanted === null ? inUse === null : inUse !== null && isSameOffer(inUse, wanted)) {
+    if (mode !== 'request') stop('nothing_changed');
+    return withdrawOwnRequest(tx, OFFER_REQUEST_TYPE[target.type], loaded.id, actorId);
+  }
+  // Taking an offer away is always allowed; putting one on has to meet every rule.
+  if (wanted) {
+    const refusal = await offerRefusal(tx, loaded, wanted, today);
+    if (refusal) refusalStop(refusal);
+  }
+  if (mode === 'apply') {
+    const version = await applyOffer(tx, loaded, current, wanted, actorId);
+    await touchProduct(tx, loaded.product.id, actorId);
+    return { ok: true, status: 'applied', id: loaded.id, version };
+  }
+  // Asking again for what the person already asked for changes nothing: their first request stays.
+  const own = await tx
+    .select({ after: changeRequests.after })
+    .from(changeRequests)
+    .where(
+      and(
+        eq(changeRequests.targetType, OFFER_REQUEST_TYPE[target.type]),
+        eq(changeRequests.targetId, loaded.id),
+        eq(changeRequests.status, 'pending'),
+        eq(changeRequests.requestedBy, actorId),
+      ),
+    );
+  for (const { after } of own) {
+    const asked = requestedOffer(after);
+    if (asked !== undefined && (wanted === null ? asked === null : asked !== null && isSameOffer(asked, wanted))) {
+      stop('nothing_changed', OWN_REQUEST_WAITING);
+    }
+  }
+  return { ok: true, status: 'requested', requestId: await requestOffer(tx, loaded, current, wanted, actorId) };
 }
 
 export interface OfferRequestState {
