@@ -1,26 +1,38 @@
 import { getConfig } from '@argiva/config';
-import { catalogPieces, users } from '@argiva/db';
+import { auditLogs, catalogPieces, changeRequests, users } from '@argiva/db';
 import {
   activeOffer,
   givesSizePriceToPieces,
   hasOffer,
   indiaDate,
+  isSamePrice,
   offerFromColumns,
   offerState,
+  reviewPrice,
   stateAfterPricing,
   workOutPrice,
   type Offer,
   type SavedPrice,
 } from '@argiva/domain';
 import type { PriceInput, PriceResult } from '@argiva/pricing';
-import { eq } from 'drizzle-orm';
+import { and, desc, eq, lt } from 'drizzle-orm';
 import { assembleProduct, type CatalogProduct } from '../../lib/catalog';
 import { typedPriceSchema } from '../../lib/product-schema';
 import { formatRupees } from '../../lib/rupees';
 import type { Viewer } from '../auth/guard';
 import type { AuditTransaction } from './audit';
 import { priceColumnsOf, readRows, staffPhoto } from './preview';
-import { inputFrom, loadTarget, priceContext, suggestionFrom, unpriceable, type LoadedTarget, type PriceTarget } from './price-target';
+import {
+  inputFrom,
+  loadTarget,
+  priceContext,
+  suggestionFrom,
+  unpriceable,
+  type LoadedTarget,
+  type PieceRow,
+  type PriceTarget,
+  type SizeRow,
+} from './price-target';
 import { isRefusal, readTarget, takesSizePrice } from './prices';
 import {
   defaultDeps,
@@ -33,6 +45,7 @@ import {
   type PricingDeps,
   type PricingResult,
 } from './pricing-shared';
+import { savedPriceOf } from './product-reads';
 import { checkRates, ratesOf, readProposed, type ProposedRate } from './rate-change';
 
 /**
@@ -58,9 +71,12 @@ export interface WhyPrice {
   problem: string | null;
   /** The price saved now, with the silver rate it was worked out at. */
   was: { finalPaise: number; ratePaisePerGram: number | null } | null;
-  /** The saved price, before GST, when a person typed it; `at` and `by` are of its last save. */
-  typed: { paise: number; at: Date; by: string } | null;
-  /** The offer on the new price: the one running today, else the next to start. */
+  /**
+   * The saved price, before GST, when a person typed it: who first saved that value and when (for a
+   * Manager's, who asked and when). Both null when the audit log cannot say.
+   */
+  typed: { paise: number; at: Date | null; by: string | null } | null;
+  /** The offer on the new price: the one running today, else the next to start that lowers it. */
   offer: { finalPaise: number; percentBasisPoints: number | null; startsOn: string | null; running: boolean } | null;
   tile: TileFacts | null;
 }
@@ -97,12 +113,56 @@ function sums(input: PriceInput, result: PriceResult) {
   };
 }
 
+/**
+ * The audit entry that first saved the value the target holds now: the oldest of the newest run of
+ * `price.saved` entries with that price before GST, typed or worked out alike. A piece priced from
+ * its size is followed to the size's entries. Null when the log cannot say.
+ */
+async function firstSaved(
+  tx: AuditTransaction,
+  entityId: string,
+  price: SavedPrice,
+  upTo?: Date,
+): Promise<{ userId: string | null; at: Date; requestId: string | null; requestedBy: string | null } | null> {
+  const entries = await tx
+    .select({ userId: auditLogs.userId, at: auditLogs.createdAt, details: auditLogs.details })
+    .from(auditLogs)
+    .where(
+      and(
+        eq(auditLogs.entityId, entityId),
+        eq(auditLogs.action, 'price.saved'),
+        // A Date holds milliseconds and the column finer: the entry written at `upTo` is included.
+        upTo && lt(auditLogs.createdAt, new Date(upTo.getTime() + 1)),
+      ),
+    )
+    .orderBy(desc(auditLogs.createdAt));
+  let first: Awaited<ReturnType<typeof firstSaved>> = null;
+  for (const { userId, at, details } of entries) {
+    const saved = (details ?? {}) as Partial<Record<'fromSize' | 'requestId' | 'requestedBy', string>> & {
+      beforeGstPaise?: number;
+      handSet?: boolean;
+      fromFinalPaise?: number | null;
+    };
+    if (saved.fromSize) return (await firstSaved(tx, saved.fromSize, price, at)) ?? first;
+    if (saved.beforeGstPaise !== price.beforeGstPaise || saved.handSet !== price.handSet) break;
+    first = { userId, at, requestId: saved.requestId ?? null, requestedBy: saved.requestedBy ?? null };
+    // There was no price before this one, so anything older belongs to a price since cleared.
+    if (saved.fromFinalPaise === null) break;
+  }
+  return first;
+}
+
 async function typedBy(tx: AuditTransaction, loaded: LoadedTarget): Promise<WhyPrice['typed']> {
   const { price } = loaded;
-  const own = loaded.piece ?? loaded.size;
-  if (!price || !own.pricedAt || (!price.handSet && price.input.method !== 'piece_rate')) return null;
-  const [person] = own.pricedBy ? await tx.select({ name: users.name }).from(users).where(eq(users.id, own.pricedBy)) : [];
-  return { paise: price.beforeGstPaise, at: own.pricedAt, by: person?.name ?? 'someone' };
+  if (!price || (!price.handSet && price.input.method !== 'piece_rate')) return null;
+  const first = await firstSaved(tx, loaded.id, price);
+  if (!first) return { paise: price.beforeGstPaise, at: null, by: null };
+  const by = first.requestedBy ?? first.userId;
+  const [person] = by ? await tx.select({ name: users.name }).from(users).where(eq(users.id, by)) : [];
+  const [request] = first.requestId
+    ? await tx.select({ at: changeRequests.createdAt }).from(changeRequests).where(eq(changeRequests.id, first.requestId))
+    : [];
+  return { paise: price.beforeGstPaise, at: request?.at ?? first.at, by: person?.name ?? null };
 }
 
 function offersOn(loaded: LoadedTarget, rows: Rows) {
@@ -117,39 +177,75 @@ function offersOn(loaded: LoadedTarget, rows: Rows) {
   };
 }
 
-/** What the shop's offer rule gives for this price today, or else on the day the next offer starts. */
+/**
+ * What the shop's offer rule gives for this price today, or else on the first later day an offer
+ * starts that does lower it.
+ */
 function offerFor(price: SavedPrice, offers: ReturnType<typeof offersOn>, today: string): WhyPrice['offer'] {
-  const next = Object.values(offers)
+  const starts = Object.values(offers)
     .filter((offer) => hasOffer(offer) && offerState(offer, today) === 'upcoming')
     .map((offer) => offer!.startsOn!)
-    .sort()[0];
-  const running = activeOffer(price, offers, today);
-  const active = running ?? (next ? activeOffer(price, offers, next) : null);
-  if (!active || !('finalPaise' in active)) return null;
-  return {
-    finalPaise: active.finalPaise,
-    percentBasisPoints: active.offer.percentBasisPoints ?? null,
-    startsOn: active.offer.startsOn,
-    running: active === running,
-  };
+    .sort();
+  for (const day of [today, ...starts]) {
+    const active = activeOffer(price, offers, day);
+    if (!active || !('finalPaise' in active)) continue;
+    return {
+      finalPaise: active.finalPaise,
+      percentBasisPoints: active.offer.percentBasisPoints ?? null,
+      startsOn: active.offer.startsOn,
+      running: day === today,
+    };
+  }
+  return null;
 }
 
-/** The product's tile as it would be once this price is saved; its other prices stay as they are. */
+type Columns = ReturnType<typeof priceColumnsOf>;
+
+/**
+ * The product's other sizes and pieces at the proposed rate, by id, as publishing the review's rows
+ * would leave them. A price typed by hand stays, as the review leaves it unticked.
+ */
+function repriced(context: Awaited<ReturnType<typeof priceContext>>, loaded: LoadedTarget, rows: Rows): Map<string, Columns> {
+  const { product } = loaded;
+  const changed = new Map<string, Columns>();
+  const consider = (id: string, row: SizeRow, piece: PieceRow | null) => {
+    const price = savedPriceOf(piece ?? row);
+    if (id === loaded.id || !price || price.handSet) return;
+    const input = inputFrom(context, { product, size: row, piece });
+    if (!reviewPrice(price, input).listed) return;
+    const worked = workOutPrice(input);
+    if (worked.ok) changed.set(id, priceColumnsOf(worked.price));
+  };
+  // A calculator product tracked by piece is priced piece by piece, never by size.
+  if (product.tracking !== 'piece') for (const { size } of rows.sizes) consider(size.id, size, null);
+  for (const piece of rows.pieces) {
+    if (piece.state !== 'waiting_price' && piece.state !== 'available') continue;
+    consider(piece.id, rows.sizes.find(({ size }) => size.id === piece.sizeId)!.size, piece);
+  }
+  return changed;
+}
+
+/**
+ * The product's tile as it would be once this price is saved, with the others at a proposed rate
+ * (`others`) and the rest as they are.
+ */
 async function tileWith(
   tx: AuditTransaction,
   loaded: LoadedTarget,
   rows: Rows,
-  price: SavedPrice,
+  { price, basisKey }: { price: SavedPrice; basisKey: string },
+  others: Map<string, Columns>,
   today: string,
   production: boolean,
 ): Promise<TileFacts> {
   const columns = priceColumnsOf(price);
   const { piece, size, product } = loaded;
-  // A size price also goes to that size's pieces waiting for one (see `applyPrice`).
+  // A size price that changes also goes to that size's pieces waiting for one (see `savePriceIn`).
+  const changes = !loaded.price || !isSamePrice(loaded.price, price, basisKey);
   const taking = new Set(
     piece
       ? [piece.id]
-      : givesSizePriceToPieces('size', product)
+      : changes && givesSizePriceToPieces('size', product)
         ? (await tx.select({ id: catalogPieces.id }).from(catalogPieces).where(takesSizePrice(tx, size.id))).map((one) => one.id)
         : [],
   );
@@ -157,9 +253,15 @@ async function tileWith(
   const tile = assembleProduct(
     rows.listed,
     {
-      sizes: piece ? rows.sizes : rows.sizes.map((one) => (one.size.id === size.id ? { ...one, size: { ...one.size, ...columns } } : one)),
+      sizes: rows.sizes.map((one) => {
+        const own = !piece && one.size.id === size.id ? columns : others.get(one.size.id);
+        return own ? { ...one, size: { ...one.size, ...own } } : one;
+      }),
       pieces: rows.pieces
-        .map((one) => (taking.has(one.id) ? { ...one, ...columns, state: stateAfterPricing(one.state) } : one))
+        .map((one) => {
+          const own = taking.has(one.id) ? columns : others.get(one.id);
+          return own ? { ...one, ...own, state: stateAfterPricing(one.state) } : one;
+        })
         .filter((one) => one.state === 'available'),
       offers: rows.offers,
       photos: production ? own.filter((photo) => !photo.sample) : own,
@@ -216,7 +318,15 @@ export async function whyPrice(
         typed: await typedBy(tx, loaded),
         offer: worked.ok ? offerFor(worked.price, offersOn(loaded, rows!), today) : null,
         tile: worked.ok
-          ? await tileWith(tx, loaded, rows!, worked.price, today, deps.production ?? getConfig().appEnv === 'production')
+          ? await tileWith(
+              tx,
+              loaded,
+              rows!,
+              worked,
+              rates.has(loaded.product.silverCategoryId ?? '') ? repriced(context, loaded, rows!) : new Map<string, Columns>(),
+              today,
+              deps.production ?? getConfig().appEnv === 'production',
+            )
           : null,
       },
     };

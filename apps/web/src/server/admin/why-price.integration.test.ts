@@ -1,9 +1,12 @@
 // The sums and the shop tile behind one price. Runs against the throwaway Postgres.
-import { catalogOffers, pricingSettings } from '@argiva/db';
+import { auditLogs, catalogOffers, changeRequests, pricingSettings, silverCategories, silverRateHistory, users } from '@argiva/db';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { catalogFixtures, db, ok, priceColumns } from '../../../test/catalog-fixtures';
-import { listPriceReview } from './price-review';
+import { catalogFixtures, db, designLine, ok, priceColumns } from '../../../test/catalog-fixtures';
+import { decideRequest } from './change-requests';
+import { listPriceReview, publishPrices } from './price-review';
 import { savePrice, type PriceTarget } from './prices';
+import { saveRates } from './rate-change';
 import { whyPrice } from './why-price';
 
 const f = catalogFixtures('why-price');
@@ -11,6 +14,8 @@ beforeAll(() => f.setUp());
 afterEach(async () => {
   await f.emptyCatalog();
   await db.delete(pricingSettings);
+  await db.delete(silverRateHistory).where(eq(silverRateHistory.categoryId, f.silverId));
+  await db.update(silverCategories).set({ ratePaisePerGram: 10000, lines: [designLine], version: 1 }).where(eq(silverCategories.id, f.silverId));
 });
 afterAll(() => f.tearDown());
 
@@ -135,5 +140,122 @@ describe('why this price', () => {
   it('a Catalog Editor is refused', async () => {
     const { size } = await calculatorSize();
     expect(await whyPrice(f.editor, { target: sizeTarget(size.id) })).toMatchObject({ ok: false, reason: 'forbidden' });
+  });
+
+  const why = async (target: PriceTarget, more: Partial<Parameters<typeof whyPrice>[1]> = {}) =>
+    ok(await whyPrice(f.owner, { target, ...more })).why;
+  /** The Owner saves a price again, at the version the size is at now. */
+  const saveAgain = async (id: string, typedPricePaise: number | undefined, owner = f.owner) =>
+    ok(await savePrice(owner, { target: sizeTarget(id), expectedVersion: (await f.size(id)).priceVersion, typedPricePaise }));
+
+  it('typed by a Manager and approved by the Owner: the Manager is named', async () => {
+    const { size } = await calculatorSize();
+    const asked = ok(await savePrice(f.manager, { target: sizeTarget(size.id), expectedVersion: 1, typedPricePaise: 150000 }));
+    if (asked.status !== 'requested') throw new Error(asked.status);
+    ok(await decideRequest(f.owner, asked.requestId, 'approve'));
+    const [request] = await db.select().from(changeRequests).where(eq(changeRequests.id, asked.requestId));
+
+    expect((await why(sizeTarget(size.id))).typed).toEqual({ paise: 150000, at: request!.createdAt, by: 'why-price manager' });
+  });
+
+  it('a republish after GST is switched on keeps the person who typed the price', async () => {
+    const { size } = await calculatorSize();
+    await save(sizeTarget(size.id), 150000);
+    const first = (await why(sizeTarget(size.id))).typed!;
+    await settings(true);
+    const other = await f.addPerson('owner');
+    await saveAgain(size.id, 150000, other);
+
+    expect((await why(sizeTarget(size.id))).typed).toEqual(first);
+  });
+
+  it('a price typed again after another one names who typed it last', async () => {
+    const { size } = await calculatorSize();
+    await save(sizeTarget(size.id), 150000);
+    await saveAgain(size.id, 160000);
+    const other = await f.addPerson('owner');
+    await db.update(users).set({ name: 'why-price second' }).where(eq(users.id, other.id));
+    await saveAgain(size.id, 150000, other);
+
+    expect((await why(sizeTarget(size.id))).typed).toMatchObject({ paise: 150000, by: 'why-price second' });
+  });
+
+  it('a piece priced from its size names who typed the size price', async () => {
+    const { product, size } = await f.withSize(f.draft(), {});
+    const piece = await f.addPiece(product.id, size.id, { state: 'waiting_price' });
+    await save(sizeTarget(size.id), 48000);
+    const [entry] = await db.select().from(auditLogs).where(and(eq(auditLogs.entityId, size.id), eq(auditLogs.action, 'price.saved')));
+
+    expect((await why({ type: 'piece', id: piece.id })).typed).toEqual({ paise: 48000, at: entry!.createdAt, by: 'why-price owner' });
+  });
+
+  it('a typed price with no record names nobody', async () => {
+    const { size } = await f.withSize(f.draft({ tracking: 'count' }), { quantity: 1, ...priceColumns, pricedBy: f.owner.id, pricedAt: new Date() });
+    expect((await why(sizeTarget(size.id))).typed).toEqual({ paise: 80000, at: null, by: null });
+  });
+
+  /** Two calculator sizes, GST on, saved at today's rate: the lighter one carries the "From" price. */
+  async function twoSizes(lightTyped?: number) {
+    await settings(true);
+    const { product, size: heavy } = await calculatorSize(2000);
+    const light = await f.addSize(product.id, { sizeValueId: f.size12, weightCentigrams: 500, quantity: 1 });
+    await save(sizeTarget(heavy.id));
+    await save(sizeTarget(light.id), lightTyped);
+    return { heavy, light };
+  }
+  /** The Owner saves the rate and publishes what the review ticks. */
+  async function publishAt(proposed: ReturnType<typeof atRate>) {
+    ok(await saveRates(f.owner, { token: crypto.randomUUID(), rates: proposed }));
+    const rows = ok(await listPriceReview(f.owner))
+      .rows.filter((row) => row.selected)
+      .map((row) => ({ target: row.target, expectedVersion: row.expectedVersion, expectedFinalPaise: final(row.calculated)! }));
+    ok(await publishPrices(f.owner, { token: crypto.randomUUID(), rows }));
+  }
+
+  it('with a proposed rate the tile is what the shop shows once both sizes are published', async () => {
+    const { heavy } = await twoSizes();
+    const proposed = atRate(12000);
+    const before = (await why(sizeTarget(heavy.id), { proposed })).tile!;
+    await publishAt(proposed);
+    const after = (await why(sizeTarget(heavy.id))).tile!;
+
+    expect({ price: before.price, options: before.options }).toEqual({ price: after.price, options: after.options });
+  });
+
+  it('with a proposed rate a price typed by hand stays as it is in the tile', async () => {
+    const { heavy, light } = await twoSizes(70000);
+    const tile = (await why(sizeTarget(heavy.id), { proposed: atRate(12000) })).tile!;
+    expect(tile.price!.paise).toBe((await f.size(light.id)).priceFinalPaise);
+  });
+
+  it('with a proposed rate the other pieces are priced at it too', async () => {
+    const { product, size } = await f.withSize(f.calculator(), {});
+    const [heavy, light] = [
+      await f.addPiece(product.id, size.id, { weightCentigrams: 2000 }),
+      await f.addPiece(product.id, size.id, { weightCentigrams: 500 }),
+    ];
+    for (const piece of [heavy, light]) await save({ type: 'piece', id: piece.id });
+    const target: PriceTarget = { type: 'piece', id: heavy.id };
+    const proposed = atRate(12000);
+    const before = (await why(target, { proposed })).tile!;
+    await publishAt(proposed);
+
+    expect(before.price).toEqual((await why(target)).tile!.price);
+  });
+
+  it('an unchanged size price gives nothing to its waiting pieces', async () => {
+    const { product, size } = await f.withSize(f.draft(), {});
+    await save(sizeTarget(size.id), 48000);
+    await f.addPiece(product.id, size.id, { state: 'waiting_price' });
+    const { tile } = await why(sizeTarget(size.id));
+    expect(tile!.options).toEqual([expect.objectContaining({ maxQuantity: 0 })]);
+  });
+
+  it('an ignored running offer still tells of a later lower one', async () => {
+    const { product, size } = await f.withSize(f.draft({ tracking: 'count' }), { quantity: 1, ...priceColumns });
+    await db.insert(catalogOffers).values({ sizeId: size.id, priceBeforeGstPaise: 999999, endsOn: '2099-12-01', updatedBy: f.owner.id });
+    await db.insert(catalogOffers).values({ productId: product.id, percentBasisPoints: 1000, startsOn: '2099-12-25', updatedBy: f.owner.id });
+
+    expect((await why(sizeTarget(size.id))).offer).toMatchObject({ percentBasisPoints: 1000, startsOn: '2099-12-25', running: false });
   });
 });
