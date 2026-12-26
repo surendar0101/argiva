@@ -32,7 +32,7 @@ import { judgePriceRequest, priceRequestClosed } from './prices';
 import { defaultDeps, isId, mayAttempt, refuse, type PricingDeps, type PricingResult } from './pricing-shared';
 import { detailsOf, findRow, savedPriceOf, type Row } from './product-reads';
 import { goLiveBlockers, type GoLiveBlocker } from './publishing';
-import { readFor } from './read';
+import { readFor, type Reader } from './read';
 
 /**
  * One product as a customer would see it, whatever its state: the preview's own read. It only reads.
@@ -69,7 +69,7 @@ type Parts = ShopRead[1];
 type OfferRow = Parts['offers'][number];
 
 /** The rows of one product. Every state of a piece, so that a waiting one can be priced below. */
-async function readRows(db: Database, row: Row) {
+export async function readRows(db: Reader, row: Row) {
   const sizeIds = db.select({ id: catalogProductSizes.id }).from(catalogProductSizes).where(eq(catalogProductSizes.productId, row.id));
   const pieceIds = db.select({ id: catalogPieces.id }).from(catalogPieces).where(eq(catalogPieces.productId, row.id));
   const [[category], [silver], sizes, pieces, offers, photos, tagged, details] = await Promise.all([
@@ -114,7 +114,7 @@ async function readRows(db: Database, row: Row) {
 
 type Rows = Awaited<ReturnType<typeof readRows>>;
 
-const priceColumnsOf = (price: SavedPrice) => ({
+export const priceColumnsOf = (price: SavedPrice) => ({
   priceBeforeGstPaise: price.beforeGstPaise,
   priceFinalPaise: price.finalPaise,
   priceHandSet: price.handSet,
@@ -238,7 +238,7 @@ async function relatedTo(db: Database, row: Row): Promise<CatalogProduct[]> {
 }
 
 /** A draft's photos are refused by the public address, so a preview uses the staff one. */
-function staffPhoto(photo: ShopPhoto): ShopPhoto {
+export function staffPhoto(photo: ShopPhoto): ShopPhoto {
   const staff = (address: string) => `/admin/photo-files${address}`;
   return { ...photo, src: staff(photo.src), srcSet: photo.srcSet.split(', ').map(staff).join(', ') };
 }

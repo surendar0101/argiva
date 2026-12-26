@@ -104,9 +104,12 @@ type Parts = Parameters<typeof inputFrom>[1];
 const missingFor = (context: Awaited<ReturnType<typeof priceContext>>, { product, piece }: Parts) =>
   context.silver ? missingCharge(context.silver.lines, product.lineOverrides, piece) : null;
 
-/** What the calculator gives for a size or piece now, refused in plain words. */
-export function suggestionFrom(context: Awaited<ReturnType<typeof priceContext>>, parts: Parts): PriceResult {
-  return explainPrice(calculatePrice(inputFrom(context, parts)), missingFor(context, parts));
+/**
+ * What the calculator gives for a size or piece now, refused in plain words. With a typed price, the
+ * same working out ends at that price.
+ */
+export function suggestionFrom(context: Awaited<ReturnType<typeof priceContext>>, parts: Parts, typedPricePaise?: number): PriceResult {
+  return explainPrice(calculatePrice(inputFrom(context, parts, typedPricePaise)), missingFor(context, parts));
 }
 
 /** The price and its basis key worked out now, or why there is none. */
