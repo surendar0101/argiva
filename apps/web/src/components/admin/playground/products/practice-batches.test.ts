@@ -168,3 +168,47 @@ describe('deciding a practice batch', () => {
     expect(outcome.ok && outcome.state.silver[0]!.ratePaisePerGram).toBe(12000);
   });
 });
+
+describe('a later send in practice', () => {
+  /** The typed toe ring price again, into the batch already sent. */
+  const later = async (held: Awaited<ReturnType<typeof sent>>) => {
+    const manager = held.desk('manager');
+    const silver = held.read().silver[0]!;
+    const proposed = [{ silverCategoryId: silver.id, expectedVersion: silver.version ?? 1, ratePaisePerGram: 12000 }];
+    const size = ring(held.read()).sizes[0]!;
+    const row = { target: { type: 'size' as const, id: size.id }, expectedVersion: size.priceVersion, expectedFinalPaise: 65000, typedPricePaise: 65000 };
+    return manager.publish({ token: newToken(), rows: [row], proposed, batchId: held.batchId });
+  };
+  const waitingRate = async (held: Awaited<ReturnType<typeof sent>>) => {
+    const read = await held.desk('manager').silverRates();
+    return read.ok ? read.categories[0]!.waitingPaise : undefined;
+  };
+
+  it('says the rate is waiting, and joins the batch at the same rate', async () => {
+    const held = await sent();
+    expect(await waitingRate(held)).toBe(12000);
+    expect(await later(held)).toMatchObject({ ok: true, done: 1 });
+    expect(held.read().rateRequests).toHaveLength(1);
+  });
+
+  it('refuses to join once the category changed, as the server does', async () => {
+    const held = await sent();
+    held.apply((now) => ({ ok: true, state: { ...now, silver: now.silver.map((one) => ({ ...one, version: (one.version ?? 1) + 1 })) } }));
+    expect(await waitingRate(held)).toBeNull();
+    expect(await later(held)).toMatchObject({ ok: false, reason: 'stale' });
+  });
+
+  it('marks a batch overtaken by a newer one at the same rate', async () => {
+    const held = await sent();
+    const manager = held.desk('manager');
+    const silver = held.read().silver[0]!;
+    const proposed = [{ silverCategoryId: silver.id, expectedVersion: silver.version ?? 1, ratePaisePerGram: 12000 }];
+    const size = ring(held.read()).sizes[0]!;
+    const row = { target: { type: 'size' as const, id: size.id }, expectedVersion: size.priceVersion, expectedFinalPaise: 66000, typedPricePaise: 66000 };
+    // Another batch files its own rate request, which takes the first's place.
+    expect(await manager.publish({ token: newToken(), rows: [row], proposed, batchId: newToken() })).toMatchObject({ ok: true, done: 1 });
+    const older = practiceRequests(held.read()).filter((one) => one.batchId === held.batchId);
+    expect(older.length).toBeGreaterThan(0);
+    expect(older.every((one) => one.stale && 'overtaken' in one && one.overtaken)).toBe(true);
+  });
+});

@@ -180,6 +180,8 @@ const named = (label: string | null | undefined) => (label ? `Size ${label}` : '
 export const sizeInUseMessage = (label: string | null | undefined) =>
   `${named(label)} has pieces or stock, so it cannot be removed.`;
 
+/** A Manager's batch that can take no more. */
+export const BATCH_DECIDED = 'These prices were already decided or replaced. Start again.';
 export const SIZE_WEIGHTS_NOT_TAKEN = 'Only a calculator product counted by size takes a weight per size.';
 export const WEIGHT_EACH_PIECE = 'Enter the weight of each piece: the price of a calculator piece is worked out from it.';
 /** A piece-rate piece keeps its price when reweighed, so this one is open to a Manager. */

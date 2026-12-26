@@ -128,7 +128,7 @@ describe('priceChanges', () => {
       { label: 'Price before GST', before: '₹800', after: '₹1,300', change: 'Changed' },
       { label: 'GST', before: 'Off', after: '3%', change: 'Changed' },
       { label: 'Final amount', before: '₹800', after: '₹1,339', change: 'Changed' },
-      { label: 'How it was set', before: 'Typed', after: 'Worked out by the calculator', change: 'Changed' },
+      { label: 'How it was set', before: 'Typed', after: 'Worked out price', change: 'Changed' },
       { label: 'Weight', before: null, after: '10 g', change: 'Added' },
       { label: 'Silver rate per gram', before: null, after: '₹100', change: 'Added' },
     ]);
@@ -138,7 +138,7 @@ describe('priceChanges', () => {
     const over = { ...calculated, beforeGstPaise: 125000, handSet: true, input: { ...calculated.input, typedPricePaise: 125000 } };
     const rows = priceChanges(null, over);
     expect(rows.every((row) => row.before === null && row.change === null)).toBe(true);
-    expect(rows.find((row) => row.label === 'How it was set')?.after).toBe('Typed over the calculated price');
+    expect(rows.find((row) => row.label === 'How it was set')?.after).toBe('Typed by hand');
   });
 
   it('says when a calculator price has no weight', () => {

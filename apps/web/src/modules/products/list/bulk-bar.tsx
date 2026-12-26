@@ -45,6 +45,7 @@ export function BulkBar({
   hidden,
   clear,
   onSaved,
+  onUnsure,
 }: {
   desk: BulkDesk;
   ids: string[];
@@ -60,6 +61,8 @@ export function BulkBar({
   clear: () => void;
   /** `saved` are unticked; the rest stay ticked. */
   onSaved: (outcome: Outcome, saved: string[]) => void;
+  /** A sheet closed after a send with no full answer. */
+  onUnsure: () => void;
 }) {
   const [open, setOpen] = useState<Open>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -191,7 +194,10 @@ export function BulkBar({
             close();
             onSaved(saidOf(saved, startsOn), (saved as Sent).partial?.ids ?? []);
           }}
-          onClose={close}
+          onClose={(unsure) => {
+            close();
+            if (unsure) onUnsure();
+          }}
         />
       ) : null}
       {open?.sheet === 'end' ? (

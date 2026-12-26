@@ -228,7 +228,8 @@ export default async function HelpPage() {
         <ol className={styles.charges}>
           <li>
             <strong>Rate.</strong> Type only the rates that changed. The Owner’s rate is saved when they press <em>Next: check prices</em>. A
-            Manager’s rate is not saved yet: it goes to the Owner together with the prices.
+            Manager’s rate is not saved yet: it goes to the Owner together with the prices. If one is already waiting, this step says so.
+            Sending more prices at the same rate adds them to the same card.
           </li>
           <li>
             <strong>Check.</strong> Each price that would change is listed with the price now and the new one. A worked-out price is ticked.
@@ -254,7 +255,8 @@ export default async function HelpPage() {
         <p>
           Prices a Manager sends together wait on Today as one card, with the new rate if there is one. The Owner can approve them all, look at
           each, or send them back. A new rate is applied first: if it can no longer be applied, none of the prices with it are approved. A price
-          that no longer matches is left out and stays waiting.
+          that no longer matches is left out and stays waiting. If a card says a newer request asks for the same silver rate, approve the newer
+          one first.
         </p>
 
         <h2>Changing many prices at once</h2>

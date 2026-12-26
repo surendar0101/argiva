@@ -32,6 +32,8 @@ The confirm, "why?", offer and leave-guard parts are in `components/admin/price-
 - At most 200 prices or offers go in a call; more are sent in groups by themselves. A retry reuses a group's token, so nothing is published twice.
 - A typed-by-hand price starts unticked in Rate change. A change over 15% says "Big change. Check it." and never blocks.
 - Kept work is wiped at sign-out and survives a session that only ends.
+- A Manager's later send at the same rate joins the same batch, so the Owner approves all of it together. The batch is kept in the tab until the rate is no longer waiting (decided, replaced, or the category changed); the server refuses a join that could never be approved. Step 1 says when a rate is already waiting, and that sent prices would be left behind by a different rate.
+- A send or save with no answer says it may or may not have gone through, never that it was not sent. A refusal the server answered keeps its own message.
 - Words on screen: not "By piece", "By count", "Calculator", "Piece rate" or "Composition".
 
 ## Known limits
@@ -41,7 +43,8 @@ The confirm, "why?", offer and leave-guard parts are in `components/admin/price-
 - An offer is saved by percentage; the previewed price is not checked again on saving, so a rate change in between applies it to the newer price.
 - Offer rows have no "why?". An offer ended by hand leaves the list at once; one that reaches its end date stays 30 days.
 - A raise or lower leaves a row out if rounding would move it the other way.
-- When a request gets no answer, the message may say prices were not sent although they were saved. Trying again is safe.
+- A batch is remembered only in the tab that sent it. A send at the same rate from another device or tab starts a new batch, and the first card then says to approve the newer one first.
+- A batch overtaken by a different rate only says its prices are out of date; send it back.
 - Change many, still open while signing out, may write its kept work back after the wipe. It is only ever shown to the same person.
 - The confirm and offer sheets need `crypto.randomUUID`, which browsers leave out on a plain `http` network address. Test on a phone over `https` (staging).
 - Practice forgets a rate request that a newer one replaced, so a batch sheet left open in another tab can still approve the prices the rate does not affect.

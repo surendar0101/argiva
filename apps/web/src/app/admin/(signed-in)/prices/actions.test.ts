@@ -14,9 +14,10 @@ const m = vi.hoisted(() => ({
   saveOffers: vi.fn(),
   listAllOffers: vi.fn(),
   listCategories: vi.fn(),
+  listWaitingRates: vi.fn(),
 }));
 vi.mock('../../../../server/admin/open-admin', () => ({ openAdminSaveAs: m.openAdminSaveAs }));
-vi.mock('../../../../server/admin/rate-change', () => ({ saveRates: m.saveRates }));
+vi.mock('../../../../server/admin/rate-change', () => ({ saveRates: m.saveRates, listWaitingRates: m.listWaitingRates }));
 vi.mock('../../../../server/admin/price-review', () => ({
   listPriceReview: m.listPriceReview,
   publishPrices: m.publishPrices,
@@ -85,6 +86,7 @@ describe('the price actions', () => {
   });
 
   it('gives the silver rates with only what a rate change needs', async () => {
+    m.listWaitingRates.mockResolvedValue({ ok: true, waiting: { v1: 9700 } });
     const updatedAt = new Date('2026-12-03T00:00:00Z');
     m.listCategories.mockResolvedValue({
       ok: true,
@@ -92,7 +94,7 @@ describe('the price actions', () => {
     });
     expect(await actions.silverRatesAction('u1')).toEqual({
       ok: true,
-      categories: [{ id: 'v1', name: '92.5 silver', ratePaisePerGram: 9500, version: 3, active: true, updatedAt }],
+      categories: [{ id: 'v1', name: '92.5 silver', ratePaisePerGram: 9500, version: 3, active: true, updatedAt, waitingPaise: 9700 }],
     });
     expect(m.openAdminSaveAs).toHaveBeenCalledWith('products.price', 'u1');
     m.listCategories.mockResolvedValue({ ok: false, reason: 'unavailable', message: 'x' });

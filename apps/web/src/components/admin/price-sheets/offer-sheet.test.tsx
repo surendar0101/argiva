@@ -191,11 +191,23 @@ describe('OfferSheet', () => {
     expect(screen.queryByText('Old')).not.toBeInTheDocument();
   });
 
-  it('says it could not send, and can try again', async () => {
-    show([line(1)], { save: () => Promise.reject(new Error('x')) });
+  it('says no answer came, can try again, and tells the caller on closing that something may be saved', async () => {
+    const onClose = vi.fn();
+    show([line(1)], { save: () => Promise.reject(new Error('x')), onClose });
     await tap(await ready('Start offer on 1 product'));
-    expect(screen.getByRole('alert')).toHaveTextContent('Could not send. Try again.');
+    expect(screen.getByRole('alert')).toHaveTextContent('No answer came, so it may or may not have gone through. Try again; nothing is sent twice.');
     expect(screen.getByRole('button', { name: 'Start offer on 1 product' })).toBeEnabled();
+    await tap(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalledWith(true);
+  });
+
+  it('keeps the message of a refusal the server answered', async () => {
+    const onClose = vi.fn();
+    show([line(1)], { save: () => Promise.resolve({ ok: false, reason: 'forbidden', message: 'No.' }), onClose });
+    await tap(await ready('Start offer on 1 product'));
+    expect(screen.getByRole('alert').textContent).toBe('No.');
+    await tap(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalledWith(false);
   });
 
   it('announces that it is sending, locks the close button and stays open', async () => {

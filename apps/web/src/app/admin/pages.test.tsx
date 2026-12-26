@@ -714,6 +714,8 @@ describe('products on home', () => {
     expect(m.listProducts).toHaveBeenCalledTimes(1);
     expect(m.listProducts).toHaveBeenCalledWith(expect.objectContaining({ role }));
     expect(links('Drafts')).toEqual([['Draft ring', '/admin/products/d']]);
+    expect(screen.getByRole('main')).not.toHaveTextContent(/By count|By piece/);
+    expect(section('Low stock').getAllByText('All the same').length).toBeGreaterThan(0);
     expect(links('Waiting for a price')).toEqual([['Draft ring', '/admin/products/d/price']]);
     expect(links('Low stock')).toEqual([
       ['Counted ring', '/admin/products/c#section-sizes'],

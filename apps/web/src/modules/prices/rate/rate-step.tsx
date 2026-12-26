@@ -91,6 +91,7 @@ export function RateStep({
               <p>
                 <strong>{category.name}</strong> <span>Rate now {formatRupees(category.ratePaisePerGram)}</span>
               </p>
+              {manager && category.waitingPaise != null ? <p className={styles.flag}>{formatRupees(category.waitingPaise)} already waiting</p> : null}
               <label htmlFor={id}>New rate for {category.name}, ₹ per gram</label>
               <input
                 id={id}

@@ -42,7 +42,7 @@ export function publishLines({
     named.length ? `Your new rate goes with them: ${named.map(({ name, rate }) => `${name} to ${rate}`).join(', ')}.` : null,
     stranded,
     // The server replaces a waiting rate without a word, so it is said here.
-    named.length ? `A rate change already waiting for ${named.map(({ name }) => name).join(', ')} is replaced by this one.` : null,
+    named.length ? `Any rate change already waiting for ${named.map(({ name }) => name).join(', ')} is replaced by this one.` : null,
     hand ? `${plural(hand, 'typed by hand is', 'typed by hand are')} left as ${hand === 1 ? 'it is' : 'they are'}.` : null,
     waiting ? `${plural(waiting, 'waiting request', 'waiting requests')} will be replaced.` : null,
     big ? (

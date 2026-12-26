@@ -126,6 +126,17 @@ function setPrice(
   return { status: 'requested' } as const;
 }
 
+/** The new rates waiting that can still be applied, by silver category id. */
+export function waitingRates(state: PracticeProducts): Map<string, number> {
+  return new Map(
+    state.rateRequests.flatMap((request) => {
+      const current = state.silver.find((one) => one.id === request.silverCategoryId);
+      const usable = current && (current.version ?? 1) === request.baseVersion && current.ratePaisePerGram !== request.ratePaisePerGram;
+      return usable ? [[request.silverCategoryId, request.ratePaisePerGram] as const] : [];
+    }),
+  );
+}
+
 /** The practice as it would be with these silver rates saved. */
 export function withRates(state: PracticeProducts, rates: ReadonlyMap<string, number>): PracticeProducts {
   if (!rates.size) return state;

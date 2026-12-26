@@ -21,7 +21,7 @@ import { calculatePrice } from '@argiva/pricing';
 import { checkCalculable, explainPrice } from '../../../../lib/product-charges';
 import { typedPriceSchema } from '../../../../lib/product-schema';
 import { MAX_AMOUNT_PAISE } from '../../../../lib/pricing-limits';
-import { MESSAGES, refuse, type PricingRefusal } from '../../../../lib/refusal-messages';
+import { BATCH_DECIDED, MESSAGES, refuse, type PricingRefusal } from '../../../../lib/refusal-messages';
 import { formatRupees } from '../../../../lib/rupees';
 import { offerFor, sums } from '../../../../lib/why-price-sums';
 import type { PriceDesk } from '../../../../modules/prices/desk';
@@ -32,7 +32,7 @@ import { findOfferTarget, offerOf, offerRefusal, requestFor, saveOffer } from '.
 import type { PhotoUrls } from './photo-urls';
 import { answered, ended, once, refusalOf, transact, type PracticeHost } from './practice-host';
 import { practiceShop } from './practice-shop';
-import { applyPrice, publishPrices, saveRates, withRates } from './price-actions';
+import { applyPrice, publishPrices, saveRates, withRates, waitingRates } from './price-actions';
 import { findTarget, inputFor, missingFor, targetLabel, type Target } from './pricing';
 import { pieceRateRows, reviewRows } from './review';
 import type { PracticeProducts } from './types';
@@ -161,9 +161,11 @@ export function practicePriceDesk(options: PracticeHost & { urls: PhotoUrls }): 
     silverRates: () =>
       call((state) => {
         if (!can(role, 'pricing.view')) stop('forbidden');
+        const waiting = waitingRates(state);
         return {
           ok: true,
           categories: state.silver.map((one) => ({
+            waitingPaise: waiting.get(one.id) ?? null,
             id: one.id,
             name: one.name,
             ratePaisePerGram: one.ratePaisePerGram,
@@ -216,6 +218,9 @@ export function practicePriceDesk(options: PracticeHost & { urls: PhotoUrls }): 
           // One batch has one rate for a category, sent with every chunk.
           for (const asked of batch ? state.rateRequests.filter((one) => one.batchId === batchId) : []) {
             if (rates.get(asked.silverCategoryId) !== asked.ratePaisePerGram) stop('invalid_details');
+            // As on the server: asked of an older version of the category, so nothing may join it.
+            const version = state.silver.find((one) => one.id === asked.silverCategoryId)?.version ?? 1;
+            if (version !== asked.baseVersion) stop('stale', BATCH_DECIDED);
           }
           const outcome = apply((current) => publishPrices(current, role, rows, batch));
           return outcome.ok ? { ok: true as const, ...outcome.publish! } : refusalOf(outcome.message);

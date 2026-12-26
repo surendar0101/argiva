@@ -10,6 +10,7 @@ import { decideRequest, decideRequests, listPendingRequests, type Decision } fro
 import { decideBatch } from './price-batches';
 import { listPriceReview, publishPrices, type PublishRow } from './price-review';
 import { savePrice, type PriceTarget } from './prices';
+import { listWaitingRates } from './rate-change';
 import { countWaiting } from './waiting-count';
 
 const f = catalogFixtures('price-batches');
@@ -491,5 +492,88 @@ describe('only what the Owner saw is decided', () => {
       .returning();
     expect(ok(await countWaiting(f.owner)).count).toBe(before);
     await db.delete(changeRequests).where(eq(changeRequests.id, row!.id));
+  });
+});
+
+describe('a later send into the same batch', () => {
+  /** What the second send asks for: the prices at the rate, into the batch already sent. */
+  const again = async (sizeId: string, batchId: string) => {
+    const proposed = [{ silverCategoryId: f.silverId, expectedVersion: (await silver()).version, ratePaisePerGram: 11000 }];
+    const { rows } = ok(await listPriceReview(f.manager, { proposed }));
+    const row = rows.find((one) => one.target.id === sizeId)!;
+    const publish = [{ target: row.target, expectedVersion: row.expectedVersion, expectedFinalPaise: row.calculated.ok ? row.calculated.finalPaise : 0 }];
+    return publishPrices(f.manager, { token: crypto.randomUUID(), rows: publish, proposed, batchId });
+  };
+
+  it('is approved as one with the first, at one rate', async () => {
+    const a = await calculatorSize();
+    const b = await calculatorSize();
+    const batchId = await send([a.id]);
+    expect(await again(b.id, batchId)).toMatchObject({ ok: true, done: 1 });
+    expect((await requestsOf(batchId)).filter((request) => request.targetType === 'silver_category')).toHaveLength(1);
+    expect(await decide(batchId)).toMatchObject({ ok: true, done: 2, skipped: [] });
+    for (const size of [a, b]) expect(await priceOf(size.id)).toBe(140000);
+  });
+
+  it('is refused once the Owner has sent the batch back', async () => {
+    const a = await calculatorSize();
+    const b = await calculatorSize();
+    const batchId = await send([a.id]);
+    ok(await decide(batchId, 'reject'));
+    expect(await again(b.id, batchId)).toMatchObject({ ok: false, reason: 'stale' });
+  });
+
+  it('is refused when the category changed since the rate was asked, which could never be approved', async () => {
+    const a = await calculatorSize();
+    const b = await calculatorSize();
+    const batchId = await send([a.id]);
+    await changeRate(9000);
+    await changeRate(10000);
+    expect(await again(b.id, batchId)).toMatchObject({ ok: false, reason: 'stale' });
+    expect(await statusesOf(batchId)).toEqual(['pending', 'pending']);
+  });
+});
+
+describe('the rates waiting', () => {
+  const waiting = async (viewer: Viewer = f.manager) => ok(await listWaitingRates(viewer)).waiting;
+
+  it('names the rate asked for, until it is decided or can no longer be applied', async () => {
+    const a = await calculatorSize();
+    expect((await waiting())[f.silverId]).toBeUndefined();
+    const batchId = await send([a.id]);
+    expect((await waiting())[f.silverId]).toBe(11000);
+    ok(await decide(batchId));
+    expect((await waiting())[f.silverId]).toBeUndefined();
+    await send([a.id], 12000);
+    await changeRate(9000);
+    expect((await waiting())[f.silverId]).toBeUndefined();
+  });
+
+  it('is not for an Editor', async () => {
+    expect(await listWaitingRates(f.editor)).toMatchObject({ ok: false, reason: 'forbidden' });
+  });
+});
+
+describe('a batch overtaken by a newer request', () => {
+  const listed = async (batchId: string) =>
+    ok(await listPendingRequests(f.owner)).requests.filter((request) => request.batchId === batchId);
+
+  it('is marked when the newer one asks for the same rate, and is approvable after it', async () => {
+    const a = await calculatorSize();
+    const b = await calculatorSize();
+    const older = await send([a.id]);
+    const newer = await send([b.id], 11000, await f.addPerson('manager'));
+    expect(await listed(older)).toMatchObject([{ stale: true, overtaken: true }]);
+    ok(await decide(newer));
+    expect(await listed(older)).toMatchObject([{ stale: false }]);
+  });
+
+  it('is not marked when the newer one asks for another rate', async () => {
+    const a = await calculatorSize();
+    const b = await calculatorSize();
+    const older = await send([a.id]);
+    await send([b.id], 12000);
+    expect((await listed(older))[0]).toMatchObject({ stale: true });
+    expect((await listed(older))[0]).not.toHaveProperty('overtaken', true);
   });
 });

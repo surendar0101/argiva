@@ -13,8 +13,9 @@ export interface Kept {
   settled: Record<string, boolean>;
   /** The proposal the ticks were made for. */
   basis: string | null;
-  sent: Sent | null;
-  batch: { rates: string; id: string } | null;
+  sent: Sent[];
+  /** The batches still to be joined by a later send at the same rates. */
+  batches: { rates: string; id: string }[];
   /** The price version of each ticked row, to name those that changed meanwhile. */
   seen: Record<string, number>;
 }

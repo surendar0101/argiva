@@ -7,12 +7,14 @@ import type { RateClash } from '../../../server/admin/rate-change';
 import type { PriceDesk } from '../desk';
 import { publishRow, toPublish, type Chip, type PublishRow, type RowView } from './rows';
 import { newJob, send, type Job, type Skipped } from '../send';
-import { ratesKey, strandedLine } from './sent';
+import { addSent, ratesKey, strandedLine } from './sent';
 import { approved, type Review } from './use-review';
 import type { Work } from './use-work';
 
 export const RATE_SAVED = 'The new rate is now saved. Review the rest and send them again.';
 const REST_FIRST = ' Send the rest before changing the rate.';
+const NO_ANSWER = 'No answer came, so it may or may not have gone through.';
+const TRY_AGAIN = ' Try again; nothing is sent twice.';
 
 export interface Result {
   text: string;
@@ -37,6 +39,8 @@ export function usePublish({ desk, work, review, says }: { desk: PriceDesk; work
   const tokens = useRef(new Map<string, string>());
   /** A Manager's batch without rates, only to group its prices. */
   const plain = useRef<string | null>(null);
+  /** The rows this sheet's calls have recorded as sent with a rate. */
+  const recordedNow = useRef<string[]>([]);
   /** Rows are on their way: the sheet may not be closed or replaced meanwhile. */
   const inFlight = useRef(false);
 
@@ -50,6 +54,7 @@ export function usePublish({ desk, work, review, says }: { desk: PriceDesk; work
     const sending = toPublish(views);
     if (!sending.length || inFlight.current) return;
     setProgress(0);
+    recordedNow.current = [];
     says.result(null);
     says.notice(null);
     setAsking({
@@ -75,7 +80,8 @@ export function usePublish({ desk, work, review, says }: { desk: PriceDesk; work
     work.setChoices((all) => without(all, new Set([...gone].filter((key) => !recorded.includes(key)))));
     if (manager && job.proposed.length) {
       work.remember(ratesKey(job.proposed), job.batchId!);
-      work.setSent((now) => ({ proposed: job.proposed, keys: [...new Set([...(now?.keys ?? []), ...recorded])] }));
+      work.setSent((now) => addSent(now, job.proposed, recorded));
+      recordedNow.current.push(...recorded);
     }
     setProgress(job.sent);
   }
@@ -91,11 +97,9 @@ export function usePublish({ desk, work, review, says }: { desk: PriceDesk; work
         : `Published ${plural(job.done, 'price', 'prices')}`;
     setAsking(null);
     says.result({ text, skipped: job.skipped });
-    work.settle();
+    work.settle(manager ? [...work.sentKeys, ...recordedNow.current] : []);
     work.setTyped({});
     work.setProposed([]);
-    work.setSent(null);
-    work.forgetBatch();
     work.setBasis(null);
     plain.current = null;
     says.auto(0);
@@ -112,7 +116,7 @@ export function usePublish({ desk, work, review, says }: { desk: PriceDesk; work
     const rest = job.total - job.sent;
     const partial = job.sent ? `${manager ? 'Sent' : 'Published'} ${job.done}. ` : '';
     // A reopened sheet starts from nothing sent, though an earlier one sent a part at these rates.
-    const earlier = Boolean(work.sent?.keys.length) && ratesKey(work.sent!.proposed) === ratesKey(job.proposed);
+    const earlier = work.sent.some((one) => one.keys.length && ratesKey(one.proposed) === ratesKey(job.proposed));
     const restFirst = job.proposed.length && (job.sent || earlier) ? REST_FIRST : '';
     if (answer === 'lost' && manager && job.proposed.length) work.mayHaveSent(ratesKey(job.proposed), job.batchId!);
     const notSent = `${rest} ${rest === 1 ? 'was' : 'were'} not sent.`;
@@ -127,7 +131,7 @@ export function usePublish({ desk, work, review, says }: { desk: PriceDesk; work
         // Saved now: what was chosen for the sent rows is done with.
         const done = new Set(Object.keys(work.choicesOf(work.choices, true)));
         work.setChoices((all) => without(all, done));
-        work.setSent(null);
+        work.setSent([]);
         says.notice(`${partial}${RATE_SAVED}`);
       } else {
         says.notice(partial ? `${partial}${notSent}${restFirst}` : null);
@@ -142,9 +146,10 @@ export function usePublish({ desk, work, review, says }: { desk: PriceDesk; work
     if (answer !== 'lost' && answer.reason === 'stale') {
       setAsking(null);
       leftOut();
-      work.forgetBatch();
+      const refused = ratesKey(job.proposed);
+      work.forgetBatch(refused);
       plain.current = null;
-      work.setSent(null);
+      work.setSent((now) => now.filter((one) => ratesKey(one.proposed) !== refused));
       says.notice(`${partial}${answer.message}`);
       await review.load(job.proposed);
       return;
@@ -152,8 +157,11 @@ export function usePublish({ desk, work, review, says }: { desk: PriceDesk; work
     if (answer !== 'lost' && answer.reason === 'signed_out') {
       return `${partial}Sign in in another tab to ${manager ? 'send' : 'publish'}. Your ${plural(rest, 'price is', 'prices are')} kept.${restFirst}`;
     }
-    if (partial) return `${partial}${notSent}${answer === 'lost' ? '' : ` ${answer.message}`}${restFirst}`;
-    return `${answer === 'lost' ? 'Could not send. Try again.' : answer.message}${restFirst}`;
+    if (answer === 'lost') {
+      const unsure = partial ? `${partial}No answer came for the rest, so some of the ${rest} may have gone through.` : NO_ANSWER;
+      return `${unsure}${TRY_AGAIN}${restFirst}`;
+    }
+    return `${partial ? `${partial}${notSent} ` : ''}${answer.message}${restFirst}`;
   }
 
   function close() {

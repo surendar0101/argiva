@@ -34,6 +34,8 @@ export interface ApprovalView {
   when: string;
   stale: boolean;
   nameTaken: boolean;
+  /** Out of date only until a newer request for the same silver rate is approved. */
+  overtaken?: boolean | undefined;
   rows: ChangeRow[];
   /** The batch a Manager sent it in; it is then shown in that batch's card. */
   batchId?: string | null | undefined;
@@ -79,6 +81,7 @@ const piecesGoingOnSale = (count: number) =>
 function blocked(request: ApprovalView, canDecide: boolean): string | null {
   // Someone who cannot decide can only send the change again.
   const again = request.nameTaken ? 'Send the change again with a different name.' : 'Send the change again.';
+  if (request.overtaken) return 'A newer request asks for the same silver rate. Approve that one first; then this can be approved.';
   if (request.stale) {
     const next = canDecide ? 'Reject it and ask for the change again.' : again;
     const what = isOffer(request)

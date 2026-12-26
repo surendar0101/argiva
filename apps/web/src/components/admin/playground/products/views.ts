@@ -16,7 +16,7 @@ import type { ProductView } from '../../../../server/admin/product-reads';
 import type { ProductChoices } from '../../products/choices';
 import type { PhotoUrls } from './photo-urls';
 import { offerOf, offerRequestState } from './offer-actions';
-import { withRates } from './price-actions';
+import { withRates, waitingRates } from './price-actions';
 import { requestState, targetLabel } from './pricing';
 import type { PracticeProduct, PracticeProducts } from './types';
 
@@ -197,13 +197,17 @@ function pricesWaiting(state: PracticeProducts): PendingRequest[] {
     if (!now) return [];
     const { product, size, piece, type } = now.target;
     const label = sizesOf(state, product).find((one) => one.id === size.id)!.label;
+    const batchRate = state.rateRequests.some((one) => one.batchId === request.batchId);
+    // Out of date only until a newer request for the same rate is approved.
+    const later = now.stale && request.batchId && !batchRate ? requestState(withRates(state, waitingRates(state)), request) : null;
     return [
       {
+        ...(later && !later.stale && later.price ? { overtaken: true } : {}),
         id: request.id,
         targetType: type === 'size' ? 'size_price' : 'piece_price',
         targetId: request.targetId,
         batchId: request.batchId ?? null,
-        batchRate: state.rateRequests.some((one) => one.batchId === request.batchId),
+        batchRate,
         name: product.name,
         product: { id: product.id, code: product.code },
         target: piece ? `Piece ${piece.code}` : sizeName(label),

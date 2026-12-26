@@ -188,7 +188,9 @@ describe('step 3, publish', () => {
     });
     await opened(desk, user);
     await user.click(button('Publish 238 prices'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Published 200. 38 were not sent.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Published 200. No answer came for the rest, so some of the 38 may have gone through. Try again; nothing is sent twice.',
+    );
     expect(tickOf('Kada 237')).toBeChecked();
     expect(screen.queryByRole('checkbox', { name: 'Tick Kada 0, Size 12' })).not.toBeInTheDocument();
     await user.click(button('Publish 38 prices'));
@@ -244,7 +246,7 @@ describe('a Manager', () => {
     await proposing(desk, user, 201);
     expect(desk.saveRates).not.toHaveBeenCalled();
     expect(desk.review).toHaveBeenLastCalledWith({ proposed: [rate] });
-    expect(screen.getByText('A rate change already waiting for 92.5% plain is replaced by this one.')).toBeInTheDocument();
+    expect(screen.getByText('Any rate change already waiting for 92.5% plain is replaced by this one.')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Publish/);
     await user.click(button('Send 201 for approval'));
     expect(await screen.findByText('Sent 201 for approval')).toBeInTheDocument();
@@ -556,7 +558,9 @@ describe('review findings', () => {
     await user.click(await findButton('Next: send for approval'));
     desk.publish.mockRejectedValueOnce(new Error('lost'));
     await user.click(button('Send 1 for approval'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not send. Try again. Send the rest before changing the rate.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No answer came, so it may or may not have gone through. Try again; nothing is sent twice. Send the rest before changing the rate.',
+    );
   }, 60000);
 
   it('keeps the later typing and the withdrawn proposal when the read fails, and forgets it on leaving', async () => {
@@ -592,7 +596,7 @@ describe('review findings', () => {
     desk.review.mockRejectedValue(new Error('gone'));
     await user.click(button('Send 2 for approval'));
     await screen.findByRole('alert');
-    expect(stored()).toBeNull();
+    expect(stored()).toMatchObject({ typed: {}, proposed: [], ticks: {}, choices: {} });
   });
 
   it('clears the read failure when a new rate’s prices are shown', async () => {
@@ -620,9 +624,148 @@ describe('review findings', () => {
     desk.review.mockResolvedValue(listed(rowsOf(1)));
     await user.click(button('Next: check prices'));
     await user.click(await findButton('Next: send for approval'));
-    expect(stored()?.batch).toBeNull();
+    expect(stored()?.batches).toEqual([]);
     await user.click(button('Send 1 for approval'));
     await screen.findByRole('alert');
-    await waitFor(() => expect(stored()?.batch).toMatchObject({ id: calls(desk)[0]!.batchId }));
+    await waitFor(() => expect(stored()?.batches).toMatchObject([{ id: calls(desk)[0]!.batchId }]));
+  });
+});
+
+describe('a Manager sending more than once', () => {
+  const calls = (desk: ReturnType<typeof fakeDesk>) => desk.publish.mock.calls.map(([input]) => input as Sent);
+  const box = () => screen.getByLabelText(/New rate for/);
+  const STRANDED = '2 prices already sent use ₹92 and can’t be approved after a new rate. They are ticked to send again.';
+  type User = ReturnType<typeof userEvent.setup>;
+
+  /** A desk whose silver type says which rate is waiting for it: after a send, the one sent. */
+  function waitingDesk(start: number | null = null) {
+    const state = { waiting: start };
+    const desk = fakeDesk(
+      {
+        silverRates: vi.fn(() => Promise.resolve({ ok: true, categories: [{ ...silver, waitingPaise: state.waiting }] })),
+        publish: vi.fn((input: { rows: unknown[]; proposed?: { ratePaisePerGram: number }[] }) => {
+          state.waiting = input.proposed?.[0]?.ratePaisePerGram ?? state.waiting;
+          return Promise.resolve(published(input.rows.length));
+        }),
+      },
+      'manager',
+    );
+    return { desk, state };
+  }
+  /** Sends the first two of three prices at ₹92. */
+  async function sendTwo(user: User, desk: ReturnType<typeof fakeDesk>) {
+    show(desk);
+    await user.type(await screen.findByLabelText(/New rate for/), '92');
+    desk.review.mockResolvedValue(listed(rowsOf(3)));
+    await user.click(button('Next: check prices'));
+    await findButton('Next: send for approval');
+    await user.click(tickOf('Kada 2'));
+    await user.click(button('Next: send for approval'));
+    desk.review.mockResolvedValue(listed([]));
+    await user.click(button('Send 2 for approval'));
+    await screen.findByText('Sent 2 for approval');
+    await screen.findByText('₹92 already waiting');
+    desk.review.mockResolvedValue(listed(rowsOf(3).map((row, at) => ({ ...row, waitingRequest: at < 2 }))));
+  }
+  const sendRest = async (user: User) => {
+    await user.click(await findButton('Next: check prices'));
+    await findButton('Next: send for approval');
+    // The waiting ones start unticked; the third is ticked here.
+    if (!tickOf('Kada 2').checked) await user.click(tickOf('Kada 2'));
+    await user.click(button('Next: send for approval'));
+    await user.click(button('Send 1 for approval'));
+    await screen.findByText('Sent 1 for approval');
+  };
+
+  it('joins the same batch at the same rate, so the first prices can still be approved', async () => {
+    const user = userEvent.setup();
+    const { desk } = waitingDesk();
+    await sendTwo(user, desk);
+    await user.type(box(), '92');
+    await sendRest(user);
+    expect(calls(desk)[1]!.batchId).toBe(calls(desk)[0]!.batchId);
+    expect(calls(desk)[1]!.token).not.toBe(calls(desk)[0]!.token);
+  }, 30000);
+
+  it('joins the same batch after the screen is left and opened again', async () => {
+    const user = userEvent.setup();
+    const { desk } = waitingDesk();
+    await sendTwo(user, desk);
+    cleanup();
+    desk.review.mockResolvedValue(listed([]));
+    show(desk);
+    await user.type(await screen.findByLabelText(/New rate for/), '92');
+    desk.review.mockResolvedValue(listed(rowsOf(3).map((row, at) => ({ ...row, waitingRequest: at < 2 }))));
+    await sendRest(user);
+    expect(calls(desk)[1]!.batchId).toBe(calls(desk)[0]!.batchId);
+  }, 30000);
+
+  it('says on a different rate that the sent prices will be stranded, and ticks them again', async () => {
+    const user = userEvent.setup();
+    const { desk } = waitingDesk();
+    await sendTwo(user, desk);
+    await user.type(box(), '95');
+    expect(screen.getByText(STRANDED)).toBeInTheDocument();
+    await user.click(await findButton('Next: check prices'));
+    await findButton('Next: send for approval');
+    for (const name of ['Kada 0', 'Kada 1']) expect(tickOf(name)).toBeChecked();
+    await user.click(tickOf('Kada 2'));
+    await user.click(button('Next: send for approval'));
+    await user.click(button('Send 3 for approval'));
+    await screen.findByText('Sent 3 for approval');
+    expect(calls(desk)[1]!.batchId).not.toBe(calls(desk)[0]!.batchId);
+  }, 30000);
+
+  it('forgets the sent batch once the Owner has decided it', async () => {
+    const user = userEvent.setup();
+    const { desk, state } = waitingDesk();
+    await sendTwo(user, desk);
+    state.waiting = null;
+    cleanup();
+    desk.review.mockResolvedValue(listed([]));
+    show(desk);
+    await user.type(await screen.findByLabelText(/New rate for/), '95');
+    expect(screen.queryByText(/already sent/)).not.toBeInTheDocument();
+    await user.clear(box());
+    await user.type(box(), '92');
+    desk.review.mockResolvedValue(listed(rowsOf(3)));
+    await user.click(button('Next: check prices'));
+    await user.click(await findButton('Next: send for approval'));
+    await user.click(button('Send 3 for approval'));
+    await screen.findByText('Sent 3 for approval');
+    expect(calls(desk)[1]!.batchId).not.toBe(calls(desk)[0]!.batchId);
+  }, 30000);
+
+  it('forgets the choices made for sent prices once the Owner has decided them', async () => {
+    const user = userEvent.setup();
+    const { desk, state } = waitingDesk();
+    const rows = [reviewRow({ productName: 'Kada 0', handSet: true, now: saved(50000), kept: priced(51500, 50000), calculated: priced(70000) })];
+    show(desk);
+    await user.type(await screen.findByLabelText(/New rate for/), '92');
+    desk.review.mockResolvedValue(listed(rows));
+    await user.click(button('Next: check prices'));
+    await findButton('Next: send for approval');
+    await user.click(tickOf('Kada 0'));
+    await user.click(button('Use worked-out price'));
+    await user.click(button('Next: send for approval'));
+    desk.review.mockResolvedValue(listed([]));
+    await user.click(button('Send 1 for approval'));
+    await screen.findByText('Sent 1 for approval');
+    const choices = () => (JSON.parse(sessionStorage.getItem('argiva.rate-change.real') ?? '{}') as { choices?: object }).choices ?? {};
+    await screen.findByText('₹92 already waiting');
+    expect(Object.keys(choices())).toHaveLength(1);
+    state.waiting = null;
+    cleanup();
+    show(desk);
+    await screen.findByLabelText(/New rate for/);
+    await waitFor(() => expect(choices()).toEqual({}));
+  }, 30000);
+
+  it('shows the Owner no waiting line', async () => {
+    const { desk } = waitingDesk(9200);
+    (desk as { role: string }).role = 'owner';
+    show(desk);
+    await screen.findByLabelText(/New rate for/);
+    expect(screen.queryByText(/already waiting/)).not.toBeInTheDocument();
   });
 });

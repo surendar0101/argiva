@@ -27,7 +27,10 @@ type Served<F extends (...args: never[]) => unknown> = (input: Parameters<F>[1])
 type Read<F extends (...args: never[]) => unknown> = () => ReturnType<F>;
 
 type Categories = Extract<Awaited<ReturnType<typeof listCategories>>, { ok: true }>['categories'];
-export type SilverRate = Pick<Categories[number], 'id' | 'name' | 'ratePaisePerGram' | 'version' | 'active' | 'updatedAt'>;
+export type SilverRate = Pick<Categories[number], 'id' | 'name' | 'ratePaisePerGram' | 'version' | 'active' | 'updatedAt'> & {
+  /** A new rate waiting for the Owner, or null when none is. */
+  waitingPaise?: number | null;
+};
 
 export interface PriceDesk {
   space: 'real' | 'practice';

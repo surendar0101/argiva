@@ -44,7 +44,8 @@ export interface OfferSheetProps {
     offer: Offer;
   }) => Promise<PricingResult<OfferSaved>>;
   onDone: (saved: OfferSaved, startsOn: string) => void;
-  onClose: () => void;
+  /** `unsure`: a send got no full answer, so something may have been saved: read the list again. */
+  onClose: (unsure: boolean) => void;
 }
 
 /** Rows shown before "and 4 more"; one with something to say is always shown. */
@@ -110,6 +111,7 @@ export function OfferSheet({ count, today, lookId, request, reason, busyLabel, p
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sending = useRef(false);
+  const unsure = useRef(false);
   const ask = useRef(preview);
   useEffect(() => {
     ask.current = preview;
@@ -179,13 +181,15 @@ export function OfferSheet({ count, today, lookId, request, reason, busyLabel, p
     }
     // Outside the try: what the caller does with it is not a failed send.
     if (result?.ok) return onDone(result, startsOn);
-    const problem = result ? result.message : 'Could not send. Try again.';
+    // No answer, or only a part answered: what is saved may differ from the list behind.
+    unsure.current ||= !result || 'partial' in result;
+    const problem = result ? result.message : 'No answer came, so it may or may not have gone through. Try again; nothing is sent twice.';
     sending.current = false;
     setBusy(false);
     setError(problem);
   }
   const close = () => {
-    if (!sending.current) onClose();
+    if (!sending.current) onClose(unsure.current);
   };
 
   return (

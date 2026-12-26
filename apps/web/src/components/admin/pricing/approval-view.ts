@@ -45,6 +45,7 @@ export function approvalView(request: PendingRequest): ApprovalView {
         target: request.target,
         productCode: request.product.code,
         waitingPieces: request.waitingPieces,
+        ...(request.overtaken ? { overtaken: true } : {}),
         isNew: request.before === null,
         unreadable: request.after === null,
         ...(request.before && request.after ? { amounts: { before: request.before.finalPaise, after: request.after.finalPaise } } : {}),

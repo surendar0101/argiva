@@ -1297,7 +1297,12 @@ Steps 4 to 13 assume GST is off.
 **A Manager's prices**
 
 12. In a private window, sign in as a test **Manager** (add one in **People** if needed). Under **Prices → Rate change**, type 120 for Test silver (press **1 Rate** first if needed), press **Next: check prices**, tick only Test weighed ring, press **Next: send for approval**, then **Send 1 for approval**. The shop does not change.
+    Step 1 now says **₹120 already waiting** under Test silver. A further send of 120 joins the same batch.
 13. As the Owner, open **Today**. One card shows the Manager, the rate and the price. Press **Approve it**, then **Approve 1**. The shop shows the new price.
+
+If a card says **A newer request asks for the same silver rate**, another Manager sent that rate later. Approve the newer card first; the older one can then be approved.
+
+If the connection drops while publishing, sending or deciding, the screen says no answer came: it may or may not have gone through. Try again on the same sheet (nothing is sent twice), or close it and look at the list, which is read again.
 
 **Phone and Practice**
 

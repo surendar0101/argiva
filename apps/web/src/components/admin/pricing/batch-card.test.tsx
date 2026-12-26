@@ -303,3 +303,19 @@ describe('a batch waiting for approval', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('a batch overtaken by a newer request for the same rate', () => {
+  const WAIT = 'A newer request asks for the same silver rate. Approve that one first; then these can be approved.';
+
+  it('says to approve the newer one first, and offers no approval here', async () => {
+    const waiting = prices(2).map((one) => ({ ...one, stale: true, overtaken: true }));
+    show(waiting);
+    expect(screen.getByRole('heading', { level: 3, name: 'Ravi: 2 prices' })).toBeInTheDocument();
+    expect(screen.getByText(WAIT)).toBeInTheDocument();
+    expect(screen.queryByText(/out of date/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Approve/ })).not.toBeInTheDocument();
+    await click('Look at each');
+    expect(screen.getAllByText('A newer request asks for the same silver rate. Approve that one first; then this can be approved.')).toHaveLength(2);
+    expect(screen.queryByText(/ask for the change again/)).not.toBeInTheDocument();
+  });
+});

@@ -350,6 +350,11 @@ export function ListScreen(props: ListScreenProps) {
             router.refresh();
             recount();
           }}
+          onUnsure={() => {
+            reread();
+            router.refresh();
+            recount();
+          }}
         />
       ) : null}
     </div>

@@ -1,7 +1,8 @@
 import { changeRequests, silverCategories, silverRateHistory, users } from '@argiva/db';
 import { changeMode } from '@argiva/domain';
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { MAX_AMOUNT_PAISE } from '../../lib/pricing-limits';
+import { BATCH_DECIDED } from '../../lib/refusal-messages';
 import { formatRupees } from '../../lib/rupees';
 import type { Viewer } from '../auth/guard';
 import type { AuditTransaction } from './audit';
@@ -59,7 +60,6 @@ const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digi
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 /** "at 10:41", with the day first when that was not today. */
 const whenWas = (at: Date) => `${DAY.format(at) === DAY.format(new Date()) ? '' : `on ${DAY.format(at)} `}at ${TIME.format(at)}`;
-const BATCH_DECIDED = 'These prices were already decided or replaced. Start again.';
 
 /** The rates as sent, or why the whole call is refused. Left out, there are none. */
 export function readProposed(input: unknown): ProposedRate[] | PricingRefusal {
@@ -151,6 +151,7 @@ export async function checkBatch(tx: AuditTransaction, checked: CheckedRate[], b
       targetType: changeRequests.targetType,
       targetId: changeRequests.targetId,
       status: changeRequests.status,
+      baseVersion: changeRequests.baseVersion,
       /** Only a rate request has one. */
       ratePaisePerGram: sql<number | null>`(${changeRequests.after} ->> 'ratePaisePerGram')::int`,
     })
@@ -163,11 +164,39 @@ export async function checkBatch(tx: AuditTransaction, checked: CheckedRate[], b
   for (const request of asked) {
     const sent = checked.find(({ current }) => current.id === request.targetId);
     if (sent?.ratePaisePerGram !== request.ratePaisePerGram) stop('invalid_details');
+    // Asked of an older version of the category, so it can no longer be approved: nothing may join it.
+    if (sent.current.version !== request.baseVersion) stop('stale', BATCH_DECIDED);
   }
   return checked.filter(
     ({ current, ratePaisePerGram }) =>
       ratePaisePerGram !== current.values.ratePaisePerGram && !asked.some((request) => request.targetId === current.id),
   );
+}
+
+/**
+ * The new rates waiting for the Owner that can still be applied, in paise a gram by silver category id,
+ * for the first step of a rate change.
+ */
+export async function listWaitingRates(
+  viewer: Viewer,
+  deps: PricingDeps = defaultDeps(),
+): Promise<PricingResult<{ waiting: Record<string, number> }>> {
+  if (!mayAttempt(viewer, 'products.price')) return refuse('forbidden');
+  return inTransaction<PricingResult<{ waiting: Record<string, number> }>>(deps, async (tx) => {
+    await requireActor(tx, viewer, 'products.price');
+    const rows = await tx
+      .select({ id: silverCategories.id, rate: silverCategories.ratePaisePerGram, asked: sql<number>`(${changeRequests.after} ->> 'ratePaisePerGram')::int` })
+      .from(changeRequests)
+      .innerJoin(silverCategories, eq(silverCategories.id, changeRequests.targetId))
+      .where(
+        and(
+          eq(changeRequests.targetType, 'silver_category'),
+          eq(changeRequests.status, 'pending'),
+          eq(changeRequests.baseVersion, silverCategories.version),
+        ),
+      );
+    return { ok: true, waiting: Object.fromEntries(rows.filter((row) => row.asked !== row.rate).map((row) => [row.id, row.asked])) };
+  });
 }
 
 /** Asks for the rates of a Manager's batch, as part of it. */

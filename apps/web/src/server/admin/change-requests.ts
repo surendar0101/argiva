@@ -62,6 +62,8 @@ type Requested =
       target: string;
       /** A new silver rate waits in its batch, so it can only be approved with the batch. */
       batchRate?: boolean;
+      /** Its batch's rate was replaced by a waiting request for the same rate: it can be approved after that one. */
+      overtaken?: boolean;
     }
   | {
       targetType: 'product_offer' | 'size_offer' | 'piece_offer';
@@ -138,6 +140,14 @@ export async function listPendingRequests(
       }),
       nowOf(deps),
     );
+    // The rates waiting that can still be applied, whoever asked: at most one for each category.
+    const waiting = new Map(
+      rows.flatMap(({ request, currentVersion }) =>
+        request.targetType === 'silver_category' && request.targetId && currentVersion === request.baseVersion
+          ? [[request.targetId, Number(request.after.ratePaisePerGram)] as const]
+          : [],
+      ),
+    );
     for (const { request, requesterName, currentVersion } of rows) {
       const common = {
         id: request.id,
@@ -153,7 +163,13 @@ export async function listPendingRequests(
         if (!rates) ratesByBatch.set(request.batchId, (rates = await waitingRates(tx, request.batchId)));
         const listed = await priceListing(tx, request, handler.price, rates);
         const batchRate = request.batchId !== null && batchRates.has(request.batchId);
-        if (listed) requests.push({ ...common, ...listed, batchRate } as PendingRequest);
+        if (!listed) continue;
+        // Out of date only until the newer request for the same rate is approved.
+        const later =
+          listed.stale && request.batchId && !batchRate && waiting.size
+            ? await priceRequestState(tx, request, handler.price, waiting)
+            : null;
+        requests.push({ ...common, ...listed, batchRate, ...(later && !later.stale ? { overtaken: true } : {}) } as PendingRequest);
         continue;
       }
       if ('offer' in handler) {

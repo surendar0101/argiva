@@ -63,15 +63,18 @@ export function RateChange({
   const [saving, setSaving] = useState(false);
   const [why, setWhy] = useState<RowView | null>(null);
   const rateToken = useRef<{ rates: string; token: string } | null>(null);
-  /** What was ticked when the work was kept, checked against the first read. */
-  const seen = useRef(start?.seen ?? null);
+  /** What was ticked when the work was kept, checked against the first read. Kept only to remember what was sent, there is none. */
+  const unfinished =
+    start && (start.step === 2 || start.proposed.length || [start.ticks, start.choices, start.typed].some((one) => Object.keys(one).length));
+  const seen = useRef(unfinished ? start.seen : null);
 
   const review = useReview(desk, {
+    read: work.prune,
     withdrawn: (found, wasApproved) => {
       setProposed([]);
       if (wasApproved) {
         setChoices((all) => work.choicesOf(all, false));
-        work.setSent(null);
+        work.setSent([]);
         setNotice(RATE_SAVED);
       } else {
         setClashes(found);
@@ -116,7 +119,7 @@ export function RateChange({
   useEffect(() => {
     // With no prices on the screen, those last seen still stand.
     const seenNow = work.see(rows ? Object.fromEntries(sending.map(({ key, row }) => [key, row.expectedVersion])) : null);
-    const kept = unsent || sent || Object.keys(ticks).length || Object.keys(choices).length;
+    const kept = unsent || sent.length || work.marks().batches.length || Object.keys(ticks).length || Object.keys(choices).length;
     writeKept(
       'rate-change',
       desk.space,
@@ -166,7 +169,7 @@ export function RateChange({
     const rebase = () => {
       work.setBasis(ratesKey(rates));
       if (!sameRates) {
-        const again = replacedBy(sent, rates).length ? sent!.keys : [];
+        const again = replacedBy(sent, rates).flatMap((one) => one.keys);
         setTicks((all) => ({
           ...Object.fromEntries(Object.entries(all).filter(([, on]) => !on)),
           ...Object.fromEntries(again.map((key) => [key, true])),
@@ -203,7 +206,8 @@ export function RateChange({
       setStep(2);
     } catch {
       review.drop();
-      setNotice('Could not send. Try again.');
+      // An Owner's rate may have been saved; a Manager's was only being read.
+      setNotice(manager ? 'Could not load the review.' : 'No answer came, so it may or may not have gone through. Try again; nothing is saved twice.');
     } finally {
       setSaving(false);
     }

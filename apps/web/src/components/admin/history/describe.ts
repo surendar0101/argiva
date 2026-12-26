@@ -408,14 +408,14 @@ const DESCRIBERS: Record<AuditAction, Describer> = {
         changed('Final amount', null, rupees(c.d.toFinalPaise)),
       );
     }
-    // A piece-rate price is always typed; only a calculator price can be typed over.
+    // A piece-rate price is always typed; only a worked out price can be typed over.
     const how =
       parseObject(c.d.input)?.method === 'piece_rate'
         ? 'Typed'
         : typeof c.d.handSet === 'boolean'
           ? c.d.handSet
-            ? 'Typed over the calculated price'
-            : 'Worked out by the calculator'
+            ? 'Typed by hand'
+            : 'Worked out price'
           : null;
     const rows = [
       ...changed('Final amount', rupees(c.d.fromFinalPaise), rupees(c.d.toFinalPaise)),

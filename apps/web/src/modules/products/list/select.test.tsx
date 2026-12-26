@@ -257,6 +257,21 @@ describe('the bulk bar', () => {
     expect(bar().textContent).toContain('1 ticked');
   });
 
+  it('reads the list again when the offer sheet closes after a lost answer', async () => {
+    vi.useFakeTimers();
+    await show();
+    await press('Select');
+    fireEvent.click(box(1));
+    desk.save.mockRejectedValue(new Error('lost'));
+    await press('Put on offer');
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    await press('Start offer on 1 product');
+    expect(screen.getByRole('alert').textContent).toContain('No answer came, so it may or may not have gone through.');
+    expect(router.refresh).not.toHaveBeenCalled();
+    await press('Cancel');
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
   it('asks nothing of the server after a save in Practice', async () => {
     vi.useFakeTimers();
     render(

@@ -35,6 +35,7 @@ export interface BatchOutcome {
   skipped: Skipped[];
 }
 
+const OVERTAKEN = 'A newer request asks for the same silver rate. Approve that one first; then these can be approved.';
 const RATE_CHANGED = 'The silver category was changed after this was sent, so it may no longer be approvable.';
 
 const isPrice = (request: ApprovalView) => request.kind === 'size_price' || request.kind === 'piece_price';
@@ -116,14 +117,16 @@ export function BatchCard({
   const [looking, setLooking] = useState(false);
   const ok = current(batch.prices);
   const count = ok.length;
-  const out = batch.prices.length - count;
+  /** Waiting for a newer request for their rate: not lost, so counted and said apart. */
+  const later = batch.prices.filter((price) => price.overtaken).length;
+  const out = batch.prices.length - count - later;
   const now = taken(batch, ok).length;
   const first = batch.prices[0]!;
   const id = `batch-${batch.batchId}`;
   return (
     <li className={styles.card} aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`}>
-        {first.requestedBy}: {counted(count)}
+        {first.requestedBy}: {counted(count + later)}
         {change(ok)}
       </h3>
       {batch.rates.map((rate) =>
@@ -140,6 +143,7 @@ export function BatchCard({
       {batch.rates.some((rate) => rate.stale) ? (
         <p className={styles.warning}>{RATE_CHANGED}</p>
       ) : null}
+      {later ? <p className={styles.warning}>{OVERTAKEN}</p> : null}
       {out ? <p className={styles.warning}>{leftOut(out)}</p> : null}
       {canDecide && now < count ? <p className={styles.warning}>{tooLarge(now)}</p> : null}
       {waiting ? <p>Waiting for the Owner.</p> : null}

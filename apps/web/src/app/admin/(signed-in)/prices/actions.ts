@@ -13,7 +13,7 @@ import { listAllOffers, previewOffers, saveOffers } from '../../../../server/adm
 import { listCategories } from '../../../../server/admin/categories';
 import { openAdminSaveAs } from '../../../../server/admin/open-admin';
 import { listPieceRatePrices, listPriceReview, publishPrices } from '../../../../server/admin/price-review';
-import { saveRates } from '../../../../server/admin/rate-change';
+import { listWaitingRates, saveRates } from '../../../../server/admin/rate-change';
 import { whyPrice } from '../../../../server/admin/why-price';
 
 async function gated<T>(action: AdminAction, person: string, call: (viewer: Viewer) => Promise<T>) {
@@ -65,9 +65,12 @@ export async function silverRatesAction(person: string) {
   return gated('products.price', person, async (viewer) => {
     const listed = await listCategories(viewer);
     if (!listed.ok) return listed;
+    const rates = await listWaitingRates(viewer);
+    if (!rates.ok) return rates;
     return {
       ok: true as const,
       categories: listed.categories.map(({ id, name, ratePaisePerGram, version, active, updatedAt }) => ({
+        waitingPaise: rates.waiting[id] ?? null,
         id,
         name,
         ratePaisePerGram,

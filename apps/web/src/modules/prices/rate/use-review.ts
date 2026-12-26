@@ -23,6 +23,8 @@ export const approved = (clashes: RateClash[], proposed: ProposedRate[]) =>
   );
 
 export interface ReviewEvents {
+  /** Every read that succeeded. */
+  read: (categories: SilverRate[]) => void;
   /** The rates proposed are no longer on top of what is saved. */
   withdrawn: (clashes: RateClash[], wasApproved: boolean) => void;
   /** The first read, which decides what opens. */
@@ -63,6 +65,7 @@ export function useReview(desk: PriceDesk, events: ReviewEvents) {
             continue;
           }
           setFailed(null);
+          on.current.read(silver.categories);
           setData({ categories: silver.categories.filter((category) => category.active), rows: review.rows, gstOn: review.gst.enabled });
           if (first) on.current.opened(review.rows, rates, clashed);
           return;
