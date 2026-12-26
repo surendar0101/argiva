@@ -148,7 +148,8 @@ a.button {
 
 .foot {
   position: sticky;
-  bottom: 0;
+  /* Above the phone menu, which gives its height (bottom-bar.tsx). */
+  bottom: var(--admin-bottom-bar, calc(64px + env(safe-area-inset-bottom)));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -157,6 +158,12 @@ a.button {
   padding-block: 8px;
   border-top: 1px solid var(--admin-field);
   background: var(--admin-bg);
+}
+
+@media (min-width: 48rem) {
+  .foot {
+    bottom: 0;
+  }
 }
 
 .note {

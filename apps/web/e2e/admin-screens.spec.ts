@@ -79,7 +79,8 @@ test('the list of screens checked here is every admin page', () => {
 async function check(page: Page, title: string) {
   await expect(heading(page, title)).toBeVisible();
   await page.waitForLoadState('networkidle');
-  await expect(page.locator('button:disabled:not([aria-disabled])').filter({ hasNotText: 'Publish' })).toHaveCount(0);
+  // A rate change also keeps "Next: check prices" off until a new rate is typed.
+  await expect(page.locator('button:disabled:not([aria-disabled])').filter({ hasNotText: /Publish|Next: check prices/i })).toHaveCount(0);
   await page.evaluate(async () => {
     await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
   });
