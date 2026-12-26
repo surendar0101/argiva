@@ -21,7 +21,7 @@ import { calculatePrice } from '@argiva/pricing';
 import { checkCalculable, explainPrice } from '../../../../lib/product-charges';
 import { typedPriceSchema } from '../../../../lib/product-schema';
 import { MAX_AMOUNT_PAISE } from '../../../../lib/pricing-limits';
-import { BATCH_DECIDED, MESSAGES, refuse, type PricingRefusal } from '../../../../lib/refusal-messages';
+import { BATCH_DECIDED, MESSAGES, OTHER_RATE_WAITING, refuse, type PricingRefusal } from '../../../../lib/refusal-messages';
 import { formatRupees } from '../../../../lib/rupees';
 import { offerFor, sums } from '../../../../lib/why-price-sums';
 import type { PriceDesk } from '../../../../modules/prices/desk';
@@ -219,7 +219,7 @@ export function practicePriceDesk(options: PracticeHost & { urls: PhotoUrls }): 
           const askedFor = batch ? state.rateRequests.filter((one) => one.batchId === batchId) : [];
           for (const asked of askedFor) {
             const sent = rates.get(asked.silverCategoryId);
-            if (sent !== undefined && sent !== asked.ratePaisePerGram) stop('invalid_details');
+            if (sent !== undefined && sent !== asked.ratePaisePerGram) stop('stale', OTHER_RATE_WAITING);
             // Asked of an older version of the category, so nothing may join it.
             const version = state.silver.find((one) => one.id === asked.silverCategoryId)?.version ?? 1;
             if (version !== asked.baseVersion) stop('stale', BATCH_DECIDED);

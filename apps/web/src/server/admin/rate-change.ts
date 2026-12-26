@@ -2,7 +2,7 @@ import { changeRequests, silverCategories, silverRateHistory, users } from '@arg
 import { changeMode } from '@argiva/domain';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { MAX_AMOUNT_PAISE } from '../../lib/pricing-limits';
-import { BATCH_DECIDED } from '../../lib/refusal-messages';
+import { BATCH_DECIDED, OTHER_RATE_WAITING } from '../../lib/refusal-messages';
 import { formatRupees } from '../../lib/rupees';
 import type { Viewer } from '../auth/guard';
 import type { AuditTransaction } from './audit';
@@ -164,8 +164,8 @@ export async function checkBatch(tx: AuditTransaction, checked: CheckedRate[], b
   let shared = false;
   for (const request of asked) {
     const sent = checked.find(({ current }) => current.id === request.targetId);
-    // One batch has one rate for a category.
-    if (sent && sent.ratePaisePerGram !== request.ratePaisePerGram) stop('invalid_details');
+    // One batch has one rate for a category. `stale`, so that the screen starts a new batch.
+    if (sent && sent.ratePaisePerGram !== request.ratePaisePerGram) stop('stale', OTHER_RATE_WAITING);
     shared ||= sent !== undefined;
     // Asked of an older version of the category, so it can no longer be approved: nothing may join it.
     const current = sent?.current ?? (await categoryKind.find(tx, request.targetId!));

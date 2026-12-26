@@ -3,7 +3,9 @@ import { changeRequests, silverCategories, silverRateHistory } from '@argiva/db'
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { catalogFixtures, db, designLine, ok } from '../../../test/catalog-fixtures';
+import { OTHER_RATE_WAITING } from '../../lib/refusal-messages';
 import { saveCategory } from './categories';
+import { listPendingRequests } from './change-requests';
 import { listPriceReview, publishPrices, type PublishRow, type ReviewRow } from './price-review';
 import { savePrice, type PriceTarget } from './prices';
 import { saveRates, type ProposedRate } from './rate-change';
@@ -261,7 +263,30 @@ describe('a proposed rate', () => {
 
     it('refuses another rate for a shared type', async () => {
       const { rows, batchId } = await both();
-      expect(await send([rows[1]!], batchId, { proposed: [proposed(), other(7600)] })).toMatchObject({ ok: false, reason: 'invalid_details' });
+      expect(await send([rows[1]!], batchId, { proposed: [proposed(), other(7600)] })).toEqual({ ok: false, reason: 'stale', message: OTHER_RATE_WAITING });
+    });
+
+    it('takes the corrected rate after a lost answer, in a new batch', async () => {
+      await calculatorSize();
+      await calculatorSize();
+      const rows = (await review()).map(publishRow);
+      const first = crypto.randomUUID();
+      ok(await send([rows[0]!], first));
+      // Saved, but the answer is lost: the tab still thinks the batch asks only the first rate.
+      ok(await send([rows[1]!], first, { proposed: [proposed(), other(8000)] }));
+      const corrected = [proposed(), other(8100)];
+      expect(await send([rows[1]!], first, { proposed: corrected })).toEqual({ ok: false, reason: 'stale', message: OTHER_RATE_WAITING });
+      const second = crypto.randomUUID();
+      expect(await send([rows[1]!], second, { proposed: corrected })).toMatchObject({ ok: true, done: 1 });
+      const ofBatch = async (batchId: string) => (await pending()).filter((request) => request.batchId === batchId);
+      // The new rates replace the old ones; the price not sent again stays on the older card, without a rate.
+      expect((await ofBatch(first)).map((request) => request.targetId)).toEqual([rows[0]!.target.id]);
+      expect((await ofBatch(second)).filter((request) => request.targetType === 'silver_category')).toHaveLength(2);
+      const card = ok(await listPendingRequests(f.owner)).requests.filter((request) => request.batchId === first);
+      expect(card).toMatchObject([{ stale: true, overtaken: true, batchRate: false }]);
+      // Sent again, as the screen offers it, the older card goes.
+      expect(await send([rows[0]!], second, { proposed: corrected })).toMatchObject({ ok: true, done: 1 });
+      expect(await ofBatch(first)).toEqual([]);
     });
 
     it('refuses once a rate left out was decided, or its category changed', async () => {

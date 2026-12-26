@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { OTHER_RATE_WAITING } from '../../../../lib/refusal-messages';
 import { newToken } from '../../../../lib/new-token';
 import { decideBatch, type BatchInput } from './batch-actions';
 import { practiceAnswers } from './practice-answers';
@@ -207,7 +208,7 @@ describe('a later send in practice', () => {
     expect(await into(61000, [a, at(added.id, 8000)])).toMatchObject({ ok: true, done: 1 });
     expect(await into(62000, [a])).toMatchObject({ ok: true, done: 1 });
     expect(held.read().rateRequests).toHaveLength(2);
-    expect(await into(63000, [a, at(added.id, 8100)])).toMatchObject({ ok: false, reason: 'invalid_details' });
+    expect(await into(63000, [a, at(added.id, 8100)])).toEqual({ ok: false, reason: 'stale', message: OTHER_RATE_WAITING });
     expect(await into(63000, [at(newToken(), 8100)])).toMatchObject({ ok: false });
     held.apply((now) => ({ ok: true, state: { ...now, silver: now.silver.map((one) => (one.id === added.id ? { ...one, version: 2 } : one)) } }));
     expect(await into(64000, [a])).toMatchObject({ ok: false, reason: 'stale' });

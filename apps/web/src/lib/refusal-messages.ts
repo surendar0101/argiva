@@ -182,6 +182,8 @@ export const sizeInUseMessage = (label: string | null | undefined) =>
 
 /** A Manager's batch that can take no more. */
 export const BATCH_DECIDED = 'These prices were already decided or replaced. Start again.';
+/** A later send into a batch named another rate, say because the answer to an earlier send was lost. */
+export const OTHER_RATE_WAITING = 'A different rate is already waiting from an earlier send. Check the prices and send again.';
 export const SIZE_WEIGHTS_NOT_TAKEN = 'A weight per size is only for a worked out price where all are the same.';
 export const WEIGHT_EACH_PIECE = 'Enter the weight of each piece: its worked out price comes from it.';
 /** A piece-rate piece keeps its price when reweighed, so this one is open to a Manager. */
