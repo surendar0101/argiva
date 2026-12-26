@@ -409,6 +409,19 @@ describe('listAllOffers', () => {
     expect(await listAllOffers(f.editor, deps)).toMatchObject({ ok: false, reason: 'forbidden' });
   });
 
+  it('counts the offers asked for where there is none yet', async () => {
+    const one = await priced();
+    const two = await priced();
+    const three = await priced();
+    await db.insert(catalogOffers).values({ productId: three.product.id, percentBasisPoints: 1000 });
+    ok(await save(f.manager, items(one.product.id, two.product.id), percent(1000)));
+    // A change to an offer already listed is shown on its row, not counted.
+    ok(await save(f.manager, [{ productId: three.product.id, expectedVersion: 1 }], percent(2000)));
+    const read = ok(await listAllOffers(f.owner, deps));
+    expect(read.newWaiting).toBe(2);
+    expect(read.rows).toMatchObject([{ productId: three.product.id, waiting: true }]);
+  });
+
   it('ended offers leave the list after 30 days', async () => {
     const one = await priced();
     const two = await priced();

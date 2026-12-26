@@ -30,6 +30,7 @@ import {
   OFFER_REQUEST_TYPE,
   offerTargetName,
   readTarget,
+  requestedOffer,
   saveOfferIn,
   type OfferTarget,
 } from './offers';
@@ -349,10 +350,11 @@ export interface OfferListRow {
  * Every offer on a product, size or piece, for the Owner and a Manager: by product name, the
  * product's own first, then sizes, then pieces. Left out: offers ended more than 30 days ago, and
  * those on archived products and on sold or withdrawn pieces, which the shop does not show.
+ * `newWaiting` counts the requests for an offer whose target has no row here, so they are not missed.
  */
-export async function listAllOffers(viewer: Viewer, deps: PricingDeps = defaultDeps()): Promise<PricingResult<{ rows: OfferListRow[] }>> {
+export async function listAllOffers(viewer: Viewer, deps: PricingDeps = defaultDeps()): Promise<PricingResult<{ rows: OfferListRow[]; newWaiting: number }>> {
   if (!mayAttempt(viewer, 'products.price')) return refuse('forbidden');
-  return readFor<PricingResult<{ rows: OfferListRow[] }>>(deps, viewer, 'products.price', async (db) => {
+  return readFor<PricingResult<{ rows: OfferListRow[]; newWaiting: number }>>(deps, viewer, 'products.price', async (db) => {
     const today = indiaDate(now(deps));
     const oldest = new Date(Date.parse(today) - ENDED_DAYS_SHOWN * 86_400_000).toISOString().slice(0, 10);
     const productId = sql<string>`coalesce(${catalogOffers.productId}, ${catalogProductSizes.productId}, ${catalogPieces.productId})`;
@@ -385,7 +387,7 @@ export async function listAllOffers(viewer: Viewer, deps: PricingDeps = defaultD
           asc(catalogPieces.code),
         ),
       db
-        .select({ targetType: changeRequests.targetType, targetId: changeRequests.targetId })
+        .select({ targetType: changeRequests.targetType, targetId: changeRequests.targetId, after: changeRequests.after })
         .from(changeRequests)
         .where(and(eq(changeRequests.status, 'pending'), inArray(changeRequests.targetType, Object.values(OFFER_REQUEST_TYPE)))),
     ]);
@@ -413,7 +415,10 @@ export async function listAllOffers(viewer: Viewer, deps: PricingDeps = defaultD
         },
       ];
     });
-    return { ok: true, rows };
+    const onList = new Set(rows.map(({ target }) => `${OFFER_REQUEST_TYPE[target.type]}:${target.id}`));
+    // A request to end an offer adds none.
+    const newWaiting = waitingRows.filter((row) => requestedOffer(row.after) && !onList.has(`${row.targetType}:${row.targetId}`)).length;
+    return { ok: true, rows, newWaiting };
   });
 }
 

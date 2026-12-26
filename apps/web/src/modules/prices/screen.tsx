@@ -13,6 +13,7 @@ import { Unavailable } from '../../components/admin/pricing/unavailable';
 import type { PriceDesk } from './desk';
 import { ChangeMany } from './many/change-many';
 import styles from './prices.module.css';
+import { Offers } from './offers/offers';
 import { RateChange } from './rate/rate-change';
 
 export type PricesPart = 'rate' | 'many' | 'offers';
@@ -45,7 +46,7 @@ export function PricesScreen({
   hrefOf?: ((part: PricesPart) => ComponentProps<typeof Link>['href']) | undefined;
 }) {
   let body;
-  if (content.part === 'offers') body = <p>Offers are coming in this update.</p>;
+  if (content.part === 'offers') body = <Offers desk={desk} />;
   else if ('problem' in content) body = <Unavailable message={content.problem} />;
   else if (content.part === 'many') body = <ChangeMany desk={desk} lookId={content.lookId} shopCategories={content.shopCategories} />;
   else body = <RateChange desk={desk} lookId={content.lookId} shopCategories={content.shopCategories} />;

@@ -7,7 +7,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({}) }));
 vi.mock('../../app/admin/(signed-in)/prices/actions', () => ({}));
 afterEach(cleanup);
 
-const desk = () => ({ space: 'real', role: 'owner', person: 'u1' }) as unknown as PriceDesk;
+const offers = () => new Promise(() => {});
+const desk = () => ({ space: 'real', role: 'owner', person: 'u1', offers }) as unknown as PriceDesk;
 describe('the prices screen', () => {
   it.each([
     ['rate', 'Rate change'],
@@ -25,9 +26,9 @@ describe('the prices screen', () => {
     expect(parts.getByRole('link', { current: 'page' })).toHaveTextContent(label);
   });
 
-  it('says Offers are coming', () => {
+  it('shows the offers in the third part', () => {
     render(<PricesScreen desk={desk()} content={{ part: 'offers' }} />);
-    expect(screen.getByText('Offers are coming in this update.')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading offers…');
   });
 
   it('keeps the switch when a part cannot be read', () => {

@@ -12,12 +12,13 @@ const m = vi.hoisted(() => ({
   reviewAction: vi.fn(),
   silverRatesAction: vi.fn(),
   pieceRateAction: vi.fn(),
+  offersAction: vi.fn(),
 }));
 vi.mock('../../../../server/admin/open-admin', () => ({ openAdminPage: m.openAdminPage }));
 vi.mock('../../../../server/admin/price-review', () => ({ listPriceReview: m.listPriceReview, listPieceRatePrices: m.listPieceRatePrices }));
 vi.mock('../../../../server/admin/product-reads', () => ({ listShopCategories: m.listShopCategories }));
 vi.mock('../../../../server/admin/categories', () => ({ listCategories: m.listCategories }));
-vi.mock('./actions', () => ({ publishAction: vi.fn(), reviewAction: m.reviewAction, silverRatesAction: m.silverRatesAction, pieceRateAction: m.pieceRateAction }));
+vi.mock('./actions', () => ({ publishAction: vi.fn(), reviewAction: m.reviewAction, silverRatesAction: m.silverRatesAction, pieceRateAction: m.pieceRateAction, offersAction: m.offersAction }));
 vi.mock('@argiva/config', () => ({ getConfig: () => ({ shopLookId: 'chandni' }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({}) }));
 
@@ -130,11 +131,12 @@ describe('the prices page', () => {
     expect(m.listPriceReview).not.toHaveBeenCalled();
   });
 
-  it('shows Offers as coming, and reads nothing for it', async () => {
+  it('shows the offers, and reads no prices for them', async () => {
+    m.offersAction.mockResolvedValue({ ok: true, rows: [], newWaiting: 0 });
     as('owner');
     await open('offers');
     expect(screen.getByRole('link', { name: 'Offers' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByText('Offers are coming in this update.')).toBeInTheDocument();
+    expect(await screen.findByText('No running offers.')).toBeInTheDocument();
     for (const read of [m.listPriceReview, m.listPieceRatePrices, m.listShopCategories, m.listCategories]) expect(read).not.toHaveBeenCalled();
   });
 
