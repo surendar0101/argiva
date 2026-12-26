@@ -105,6 +105,14 @@ const TOGETHER = 'Approve these together: they use a new silver rate.';
 const WITH_PRICES = 'Decide this rate together with its prices: they are waiting with it.';
 
 describe('deciding a batch', () => {
+  it('takes a list of 5,000 requests, which a server action can carry, and no more', async () => {
+    const a = await calculatorSize();
+    const batchId = await send([a.id]);
+    const others = (count: number) => Array.from({ length: count }, () => crypto.randomUUID());
+    expect(await decide(batchId, 'approve', crypto.randomUUID(), f.owner, others(5001))).toMatchObject({ ok: false, reason: 'invalid_details' });
+    expect(await decide(batchId, 'approve', crypto.randomUUID(), f.owner, others(5000))).toMatchObject({ ok: false, reason: 'not_found' });
+  });
+
   it('approving applies the rate, then the prices', async () => {
     const a = await calculatorSize();
     const b = await calculatorSize();

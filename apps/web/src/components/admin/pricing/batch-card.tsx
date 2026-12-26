@@ -7,6 +7,7 @@
  */
 import { Button } from '@argiva/ui';
 import { useRef, useState, type ReactNode } from 'react';
+import { MAX_BATCH_LIST } from '../../../lib/batch-limit';
 import { newToken } from '../../../lib/new-token';
 import { formatRupees } from '../../../lib/rupees';
 import styles from '../admin.module.css';
@@ -75,6 +76,11 @@ const current = (prices: ApprovalView[]) => prices.filter((price) => !price.stal
 
 const leftOut = (count: number) => `${count} ${count === 1 ? 'is' : 'are'} out of date and will be left out.`;
 
+/** What one decision takes of these prices: the rates go in the same list. */
+const taken = (batch: Batch, prices: ApprovalView[]) => prices.slice(0, MAX_BATCH_LIST - batch.rates.length);
+
+const tooLarge = (first: number) => `Too large to decide in one go: only the first ${first} are taken, and the rest still wait.`;
+
 /** ", 6% more" for the prices together; nothing where there is no old price to compare. */
 function change(prices: ApprovalView[]): string {
   let before = 0;
@@ -111,6 +117,7 @@ export function BatchCard({
   const ok = current(batch.prices);
   const count = ok.length;
   const out = batch.prices.length - count;
+  const now = taken(batch, ok).length;
   const first = batch.prices[0]!;
   const id = `batch-${batch.batchId}`;
   return (
@@ -134,11 +141,12 @@ export function BatchCard({
         <p className={styles.warning}>{RATE_CHANGED}</p>
       ) : null}
       {out ? <p className={styles.warning}>{leftOut(out)}</p> : null}
+      {canDecide && now < count ? <p className={styles.warning}>{tooLarge(now)}</p> : null}
       {waiting ? <p>Waiting for the Owner.</p> : null}
       <div className={styles.actions}>
         {canDecide && count ? (
           <Button disabled={!ready} onClick={() => onDecide('approve')}>
-            {count === 1 ? 'Approve it' : `Approve all ${count}`}
+            {now < count ? `Approve first ${now}` : count === 1 ? 'Approve it' : `Approve all ${count}`}
           </Button>
         ) : null}
         <Button variant="outline" disabled={!ready} aria-expanded={looking} onClick={() => setLooking((open) => !open)}>
@@ -185,10 +193,15 @@ export function BatchSheet({
 
   const approve = decision === 'approve';
   const ok = current(asked.prices);
-  const out = asked.prices.length - ok.length;
-  /** What the person is deciding: to approve, not the ones out of date. */
-  const count = approve ? ok.length : asked.prices.length;
-  const pieces = ok.reduce((sum, price) => sum + (price.waitingPieces ?? 0), 0);
+  const eligible = approve ? ok : asked.prices;
+  /** What is sent and what the person is deciding: to approve, not the ones out of date. */
+  const sending = taken(asked, eligible);
+  const count = sending.length;
+  const over = eligible.length - count;
+  /** Not sent because they are out of date. */
+  const unsent = approve ? asked.prices.filter((price) => !ok.includes(price)) : [];
+  const out = unsent.length;
+  const pieces = sending.reduce((sum, price) => sum + (price.waitingPieces ?? 0), 0);
   const name = asked.prices[0]!.requestedBy;
   const noteId = `batch-${asked.batchId}-note`;
 
@@ -204,7 +217,7 @@ export function BatchSheet({
       data.set('note', note);
       data.set('token', now.token);
       // What was on screen, the same for every step.
-      for (const request of [...asked.rates, ...asked.prices]) data.append('id', request.id);
+      for (const request of [...asked.rates, ...sending]) data.append('id', request.id);
       const some = now.decided.size;
       const sofar = some ? `${approve ? 'Approved' : 'Sent back'} ${counted(some)}. ` : '';
       const skipped = () => [...now.skipped.values()];
@@ -237,18 +250,25 @@ export function BatchSheet({
 
   function finish() {
     const { decided, skipped, newer } = job.current;
-    // On screen and neither decided here nor named by the server: somebody else had decided it.
-    const elsewhere = asked.prices
+    const row = (price: ApprovalView) => ({ id: price.id, name: `${price.name}, ${price.target}` });
+    // Sent and neither decided here nor named by the server: somebody else had decided it.
+    const elsewhere = sending
       .filter((price) => !decided.has(price.id) && !skipped.has(price.id))
-      .map((price) => ({ id: price.id, name: `${price.name}, ${price.target}`, message: 'It was no longer waiting.', gone: true }));
-    const all = [...skipped.values(), ...elsewhere];
+      .map((price) => ({ ...row(price), message: 'It was no longer waiting.', gone: true }));
+    const left = unsent.map((price) => ({ ...row(price), message: 'It was out of date, so it was left out.' }));
+    const all: Skipped[] = [...left, ...skipped.values(), ...elsewhere];
+    // The server counts as newer whatever waits outside the list, which includes what was not sent.
+    const arrived = Math.max(0, newer - out - over);
     const gone = all.filter((one) => one.gone).length;
     const still = all.length - gone;
+    const approved =
+      asked.rates.length && !decided.size ? 'The new rate was saved. No price was approved.' : `Approved ${counted(decided.size)}.`;
     const words = [
-      approve ? `Approved ${counted(decided.size)}.` : 'Sent back. Nothing changed for customers.',
+      approve ? approved : 'Sent back. Nothing changed for customers.',
       still ? `${still} ${still === 1 ? 'was left out and still waits' : 'were left out and still wait'}.` : '',
       gone ? `${gone} ${gone === 1 ? 'was' : 'were'} no longer waiting.` : '',
-      newer ? `${newer} newer ${newer === 1 ? 'change' : 'changes'} arrived after this list and still ${newer === 1 ? 'waits' : 'wait'}.` : '',
+      over ? `${over} more still ${over === 1 ? 'waits' : 'wait'}: the batch was too large to decide in one go.` : '',
+      arrived ? `${arrived} newer ${arrived === 1 ? 'change' : 'changes'} arrived after this list and still ${arrived === 1 ? 'waits' : 'wait'}.` : '',
     ];
     onDone({ text: words.filter(Boolean).join(' '), skipped: all });
   }
@@ -259,12 +279,14 @@ export function BatchSheet({
         `Customers see ${count === 1 ? 'it' : 'them'} at once.`,
         ...(asked.rates.some((rate) => rate.stale) ? [RATE_CHANGED] : []),
         ...(out ? [leftOut(out)] : []),
+        ...(over ? [tooLarge(count)] : []),
         ...(pieces ? [`Approving also puts ${pieces} waiting ${pieces === 1 ? 'piece' : 'pieces'} on sale at these prices.`] : []),
         ...(count > PER_STEP ? [`${counted(count)} go in ${Math.ceil(count / PER_STEP)} batches of ${PER_STEP} at most.`] : []),
         'Any price that changed meanwhile is left out and stays waiting.',
       ]
     : [
         `Nothing changes for customers.${rates.length ? ' The new rate is not used.' : ''} ${name} has to send it again.`,
+        ...(over ? [tooLarge(count)] : []),
         <>
           <label htmlFor={noteId}>Note (optional)</label>
           <textarea id={noteId} className={styles.input} rows={2} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />

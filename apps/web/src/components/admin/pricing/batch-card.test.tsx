@@ -256,4 +256,50 @@ describe('a batch waiting for approval', () => {
     await click('Look at each');
     expect(screen.queryByRole('button', { name: /Approve|Reject/ })).not.toBeInTheDocument();
   });
+
+  it('sends to approve only the prices it counted, and every one to send back', async () => {
+    const requests = [rate, price(1), { ...price(2), stale: true }, price(3)];
+    // The server counts what still waits outside the list as newer.
+    const whole = step().mockResolvedValue(done(0, [], ['p1'], 1));
+    show(requests, whole);
+    await click('Approve all 2');
+    await userEvent.click(sheet().getByRole('button', { name: 'Approve 2' }));
+    expect(
+      await screen.findByText('Approved 1 price. 1 was left out and still waits. 1 was no longer waiting.'),
+    ).toBeInTheDocument();
+    expect(idsSent(whole)).toEqual([['rate', 'p1', 'p3']]);
+    expect(screen.getByText('Ring 2, One size:')).toBeInTheDocument();
+    cleanup();
+    const back = step();
+    show(requests, back);
+    await click('Send back');
+    await userEvent.click(sheet().getByRole('button', { name: 'Send back' }));
+    await screen.findByText('Sent back. Nothing changed for customers.');
+    expect(idsSent(back)).toEqual([['rate', 'p1', 'p2', 'p3']]);
+  });
+
+  it('says a batch is too large for one go, approves the first of it and says the rest wait', async () => {
+    const whole = step().mockImplementation((data) =>
+      Promise.resolve(done(0, [], (data.getAll('id') as string[]).filter((id) => id !== 'rate'), 2)),
+    );
+    show(batch(5001), whole);
+    expect(screen.getByText('Too large to decide in one go: only the first 4999 are taken, and the rest still wait.')).toBeInTheDocument();
+    await click('Approve first 4999');
+    expect(sheet().getByText('Too large to decide in one go: only the first 4999 are taken, and the rest still wait.')).toBeInTheDocument();
+    await userEvent.click(sheet().getByRole('button', { name: 'Approve 4999' }));
+    expect(
+      await screen.findByText('Approved 4999 prices. 2 more still wait: the batch was too large to decide in one go.'),
+    ).toBeInTheDocument();
+    expect(idsSent(whole)[0]).toEqual(['rate', ...span(1, 4999)]);
+  }, 30_000);
+
+  it('says the new rate was saved when no price could be approved', async () => {
+    const out = { id: 'p1', name: 'Ring 1, One size', message: 'Changed.' };
+    show(batch(1), step().mockResolvedValue(done(0, [out])));
+    await click('Approve it');
+    await userEvent.click(sheet().getByRole('button', { name: 'Approve 1' }));
+    expect(
+      await screen.findByText('The new rate was saved. No price was approved. 1 was left out and still waits.'),
+    ).toBeInTheDocument();
+  });
 });

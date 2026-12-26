@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { changeRequests } from '@argiva/db';
 import { asc, eq, sql } from 'drizzle-orm';
+import { MAX_BATCH_LIST } from '../../lib/batch-limit';
 import { formatRupees } from '../../lib/rupees';
 import type { Viewer } from '../auth/guard';
 import type { AuditTransaction } from './audit';
@@ -29,8 +30,6 @@ import {
  */
 
 const MAX_PER_CALL = 200;
-/** The most requests one batch's list may hold. */
-const MAX_LIST = 10_000;
 
 /** `gone`: no longer waiting. Otherwise it was left out and still waits. */
 type Skipped = { id: string; name: string; message: string; gone?: true };
@@ -71,7 +70,7 @@ export async function decideBatch(
   const checked = checkNote(input.note);
   if (!checked) return refuse('invalid_note');
   const { ids } = input;
-  if (!Array.isArray(ids) || !ids.length || ids.length > MAX_LIST || !ids.every(isId)) return refuse('invalid_details');
+  if (!Array.isArray(ids) || !ids.length || ids.length > MAX_BATCH_LIST || !ids.every(isId)) return refuse('invalid_details');
   const asked = new Set(ids.map((id) => id.toLowerCase()));
   const list = createHash('sha256').update([...asked].sort().join()).digest('hex');
 
