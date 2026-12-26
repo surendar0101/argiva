@@ -1,12 +1,12 @@
 // Offers on many products at once, the list of all offers and the ids behind "select all".
 // Runs against the throwaway Postgres (pnpm test:integration).
 import { randomUUID } from 'node:crypto';
-import { catalogOffers, changeRequests } from '@argiva/db';
-import { eq } from 'drizzle-orm';
+import { catalogOffers, catalogProducts, changeRequests } from '@argiva/db';
+import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { catalogFixtures, db, NOWHERE, ok, priceColumns } from '../../../test/catalog-fixtures';
 import { getProductBySlug } from '../../lib/catalog';
-import { listAllOffers, matchingProductIds, previewOffers, saveOffers } from './bulk-offers';
+import { listAllOffers, matchingProductIds, previewOffers, saveOffers, type SaveOffersInput } from './bulk-offers';
 import { saveOffer } from './offers';
 import type { PricingDeps } from './pricing-shared';
 import type { ListQuery } from './product-list';
@@ -30,7 +30,7 @@ const offerRows = (productId: string) => db.select().from(catalogOffers).where(e
 const requests = () => db.select().from(changeRequests).where(eq(changeRequests.targetType, 'product_offer'));
 const preview = async (productIds: string[], percentBasisPoints = 1000, viewer = f.owner) =>
   ok(await previewOffers(viewer, { productIds, percentBasisPoints }, deps)).rows;
-const save = (viewer: typeof f.owner, items: { productId: string; expectedVersion: number }[], offer: ReturnType<typeof percent> | null, token: string = randomUUID()) =>
+const save = (viewer: typeof f.owner, items: SaveOffersInput['items'], offer: ReturnType<typeof percent> | null, token: string = randomUUID()) =>
   saveOffers(viewer, { token, items, offer }, deps);
 const items = (...ids: string[]) => ids.map((productId) => ({ productId, expectedVersion: 0 }));
 
@@ -95,6 +95,60 @@ describe('previewOffers', () => {
     expect(await preview([product.id])).toMatchObject([{ ownOffers: 1, offerFromPaise: 80300 }]);
   });
 
+  it('works a scheduled offer out on its first day', async () => {
+    const { product, size } = await priced();
+    const second = await f.addSize(product.id, { sizeValueId: f.size12, ...priceColumns, quantity: 1 });
+    await db.insert(catalogOffers).values([
+      // Cheaper than 10% off today, but over before the new offer starts.
+      { sizeId: size.id, priceBeforeGstPaise: 50000, endsOn: '2026-12-19' },
+      // Not running today, begun by then.
+      { sizeId: second.id, priceBeforeGstPaise: 60000, startsOn: '2026-12-18' },
+    ]);
+    const ask = async (startsOn?: string) =>
+      ok(await previewOffers(f.owner, { productIds: [product.id], percentBasisPoints: 1000, startsOn }, deps)).rows;
+    expect(await ask()).toMatchObject([{ ownOffers: 1, offerFromPaise: 51500 }]);
+    expect(await ask('2026-12-20')).toMatchObject([{ ownOffers: 1, offerFromPaise: 61800 }]);
+    // A start already past is today.
+    expect(await ask('2026-12-01')).toMatchObject([{ ownOffers: 1, offerFromPaise: 51500 }]);
+  });
+
+  it('checks the dates as a save would', async () => {
+    const { product } = await priced();
+    const ask = (startsOn: string | null, endsOn: string | null) =>
+      previewOffers(f.owner, { productIds: [product.id], percentBasisPoints: 1000, startsOn, endsOn }, deps);
+    expect(await ask('2026-12-20', '2026-12-19')).toEqual({ ok: false, reason: 'offer_dates_order', message: 'Ends before it starts.' });
+    expect(await ask(null, '2026-12-14')).toMatchObject({ ok: false, reason: 'offer_ended' });
+    expect(await ask('soon', null)).toMatchObject({ ok: false, reason: 'invalid_offer_dates' });
+  });
+
+  it('says nothing would change for the offer already in use', async () => {
+    const { product } = await priced();
+    ok(await save(f.owner, items(product.id), percent(1000, null, '2026-12-31')));
+    const ask = async (endsOn: string) =>
+      ok(await previewOffers(f.owner, { productIds: [product.id], percentBasisPoints: 1000, endsOn }, deps)).rows;
+    expect(await ask('2026-12-31')).toMatchObject([{ offerFromPaise: null, refusal: expect.stringContaining('Nothing has changed') as string }]);
+    expect(await ask('2026-12-30')).toMatchObject([{ offerFromPaise: 74200, refusal: null }]);
+  });
+
+  it('breaks a tie between sizes as the shop does', async () => {
+    const dearer = {
+      priceBeforeGstPaise: 90000,
+      priceFinalPaise: 92700,
+      priceHandSet: false,
+      priceInput: { ...priceColumns.priceInput, typedPricePaise: 90000 },
+    };
+    // Added in the opposite order to the sizes' own.
+    const { product } = await f.withSize(f.draft({ tracking: 'count' }), { sizeValueId: f.size14, ...priceColumns, quantity: 1 });
+    const first = await f.addSize(product.id, { sizeValueId: f.size12, ...dearer, quantity: 1 });
+    await db.insert(catalogOffers).values({ sizeId: first.id, priceBeforeGstPaise: 72000 });
+    const [row] = await preview([product.id]);
+    ok(await save(f.owner, items(product.id), percent(1000)));
+    await f.setState(product.id, 'published');
+    const shop = (await getProductBySlug(product.code.toLowerCase()))!.price!;
+    expect(shop).toMatchObject({ paise: 74200, wasPaise: 92700 });
+    expect(row).toMatchObject({ offerFromPaise: shop.paise, fromPaise: shop.wasPaise });
+  });
+
   it('names why a product cannot take the offer', async () => {
     const { product: none } = await f.withSize(f.draft({ tracking: 'count' }));
     const { product: archived } = await priced();
@@ -127,6 +181,7 @@ describe('saveOffers', () => {
       ok: true,
       mode: 'applied',
       done: 2,
+      withdrawn: 0,
       skipped: [],
     });
     for (const { product } of [one, two]) {
@@ -160,8 +215,8 @@ describe('saveOffers', () => {
     expect(ok(await save(f.owner, items(bare.id, good.product.id, NOWHERE), percent(1000)))).toMatchObject({
       done: 1,
       skipped: [
-        { productId: bare.id, name: 'Bare', message: expect.stringContaining('no saved price') as string },
-        { productId: NOWHERE, name: 'An item that no longer exists' },
+        { target: { type: 'product', id: bare.id }, name: 'Bare', message: expect.stringContaining('no saved price') as string },
+        { target: { type: 'product', id: NOWHERE }, name: 'An item that no longer exists' },
       ],
     });
     expect(await offerRows(good.product.id)).toHaveLength(1);
@@ -173,7 +228,7 @@ describe('saveOffers', () => {
     ok(await save(f.owner, items(one.product.id), percent(2000)));
     expect(ok(await save(f.owner, items(one.product.id, two.product.id), percent(1000)))).toMatchObject({
       done: 1,
-      skipped: [{ productId: one.product.id }],
+      skipped: [{ target: { type: 'product', id: one.product.id } }],
     });
     expect(await offerRows(one.product.id)).toMatchObject([{ percentBasisPoints: 2000, version: 1 }]);
   });
@@ -183,7 +238,7 @@ describe('saveOffers', () => {
     const two = await priced();
     ok(await save(f.owner, items(one.product.id), percent(2000)));
     const ended = ok(await save(f.owner, [{ productId: one.product.id, expectedVersion: 1 }, ...items(two.product.id)], null));
-    expect(ended).toMatchObject({ done: 1, skipped: [{ productId: two.product.id }] });
+    expect(ended).toMatchObject({ done: 1, skipped: [{ target: { type: 'product', id: two.product.id } }] });
     expect(await offerRows(one.product.id)).toMatchObject([{ percentBasisPoints: null, version: 2 }]);
   });
 
@@ -192,6 +247,87 @@ describe('saveOffers', () => {
     ok(await save(f.owner, items(product.id), percent(2000)));
     expect(ok(await save(f.manager, [{ productId: product.id, expectedVersion: 1 }], null))).toMatchObject({ mode: 'requested', done: 1 });
     expect(await offerRows(product.id)).toMatchObject([{ percentBasisPoints: 2000, version: 1 }]);
+  });
+
+  it('leaves the recently changed order alone for several products, not for one', async () => {
+    const one = await priced();
+    const two = await priced();
+    const long = new Date('2026-01-01T00:00:00Z');
+    const updated = async () => Promise.all([one, two].map(async ({ product }) => (await f.product(product.id)).updatedAt));
+    await db.update(catalogProducts).set({ updatedAt: long });
+    expect(ok(await save(f.owner, items(one.product.id, two.product.id), percent(1000)))).toMatchObject({ done: 2 });
+    expect(await updated()).toEqual([long, long]);
+    ok(await save(f.owner, [{ productId: one.product.id, expectedVersion: 1 }], percent(2000)));
+    const [first, second] = await updated();
+    expect(first!.getTime()).toBeGreaterThan(long.getTime());
+    expect(second).toEqual(long);
+  });
+
+  /** A size and a piece, each with its own offer. */
+  async function ownOffers() {
+    const { product, size } = await priced({ name: 'Anklet' });
+    const { product: kada, size: kadaSize } = await f.withSize(f.draft({ name: 'Kada' }), priceColumns);
+    const piece = await f.addPiece(kada.id, kadaSize.id, priceColumns);
+    await db.insert(catalogOffers).values([
+      { sizeId: size.id, priceBeforeGstPaise: 50000 },
+      { pieceId: piece.id, priceBeforeGstPaise: 50000 },
+    ]);
+    const targets = [
+      { target: { type: 'size' as const, id: size.id }, expectedVersion: 1 },
+      { target: { type: 'piece' as const, id: piece.id }, expectedVersion: 1 },
+    ];
+    const offers = () => db.select().from(catalogOffers);
+    return { size, piece, product, targets, offers };
+  }
+
+  it("ends a size's and a piece's own offer for an Owner", async () => {
+    const { size, targets, offers } = await ownOffers();
+    expect(ok(await save(f.owner, targets, null))).toMatchObject({ mode: 'applied', done: 2, skipped: [] });
+    expect((await offers()).map((one) => one.priceBeforeGstPaise)).toEqual([null, null]);
+    // Now at version 2: the old one is skipped and named.
+    expect(ok(await save(f.owner, [targets[0]!], null))).toMatchObject({
+      done: 0,
+      skipped: [{ target: { type: 'size', id: size.id }, name: 'Anklet, One size' }],
+    });
+  });
+
+  it("asks to end them for a Manager, and leaves them running", async () => {
+    const { targets, offers } = await ownOffers();
+    const token = randomUUID();
+    const first = ok(await save(f.manager, targets, null, token));
+    expect(first).toMatchObject({ mode: 'requested', done: 2 });
+    expect(ok(await save(f.manager, targets, null, token))).toEqual(first);
+    expect((await offers()).map((one) => one.priceBeforeGstPaise)).toEqual([50000, 50000]);
+    const asked = await db.select().from(changeRequests).where(inArray(changeRequests.targetType, ['size_offer', 'piece_offer']));
+    expect(asked.map((one) => [one.targetType, one.status]).sort()).toEqual([['piece_offer', 'pending'], ['size_offer', 'pending']]);
+  });
+
+  it('only ends, never sets, an offer on a size or a piece', async () => {
+    const { targets, product, offers } = await ownOffers();
+    for (const item of targets) {
+      expect(await save(f.owner, [item], percent(1000))).toMatchObject({ ok: false, reason: 'invalid_details' });
+    }
+    const bad = [{ target: { type: 'category' as never, id: product.id }, expectedVersion: 0 }];
+    expect(await save(f.owner, bad, null)).toMatchObject({ ok: false, reason: 'invalid_details' });
+    expect(await save(f.owner, [targets[0]!, targets[0]!], null)).toMatchObject({ ok: false, reason: 'invalid_details' });
+    expect((await offers()).map((one) => one.priceBeforeGstPaise)).toEqual([50000, 50000]);
+  });
+
+  it("counts a Manager's withdrawn request apart from those sent", async () => {
+    const one = await priced();
+    const two = await priced();
+    ok(await save(f.owner, items(one.product.id), percent(2000)));
+    const first = [{ productId: one.product.id, expectedVersion: 1 }];
+    ok(await save(f.manager, first, percent(1000)));
+    // Asking for what is in use takes the waiting request back.
+    expect(ok(await save(f.manager, [...first, ...items(two.product.id)], percent(2000)))).toEqual({
+      ok: true,
+      mode: 'requested',
+      done: 1,
+      withdrawn: 1,
+      skipped: [],
+    });
+    expect((await requests()).filter((one) => one.status === 'pending').map((one) => one.targetId)).toEqual([two.product.id]);
   });
 
   it('the same token twice saves once', async () => {

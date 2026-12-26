@@ -8,11 +8,31 @@ import {
   silverCategories,
   sizeValues,
 } from '@argiva/db';
-import { changeMode, checkOffer, hasOffer, indiaDate, offerFromColumns, offerState, type Offer, type OfferState } from '@argiva/domain';
+import {
+  changeMode,
+  checkOffer,
+  hasOffer,
+  indiaDate,
+  isSameOffer,
+  offerFromColumns,
+  offerState,
+  type Offer,
+  type OfferState,
+} from '@argiva/domain';
 import { and, asc, eq, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { assembleProduct } from '../../lib/catalog';
 import type { Viewer } from '../auth/guard';
-import { anyPriced, judgeOfferRequest, OFFER_REQUEST_TYPE, saveOfferIn, type OfferTarget } from './offers';
+import {
+  anyPriced,
+  isRefusal,
+  judgeOfferRequest,
+  OFFER_REQUEST_TYPE,
+  offerTargetName,
+  readTarget,
+  saveOfferIn,
+  type OfferTarget,
+} from './offers';
+import type { AuditTransaction } from './audit';
 import { once } from './once';
 import {
   defaultDeps,
@@ -59,10 +79,10 @@ export interface OfferPreviewRow {
   expectedVersion: number;
   /** The price the shop strikes through beside the offer; null with no price. */
   fromPaise: number | null;
-  /** The price the shop would show today with this offer; null with no price or a refusal. */
+  /** The price the shop would show with this offer on its first day; null with no price or a refusal. */
   offerFromPaise: number | null;
   replaces: boolean;
-  /** Sizes with an offer of their own, or a piece with one: they keep their own price. */
+  /** Sizes with their own offer, or a piece with one, running that day: they keep their own price. */
   ownOffers: number;
   /** Why `saveOffers` would skip it, or null. */
   refusal: string | null;
@@ -78,8 +98,14 @@ async function readProducts(db: Reader, ids: string[]) {
       .select({ size: catalogProductSizes, label: sizeValues.label })
       .from(catalogProductSizes)
       .leftJoin(sizeValues, eq(sizeValues.id, catalogProductSizes.sizeValueId))
-      .where(inArray(catalogProductSizes.productId, ids)),
-    db.select().from(catalogPieces).where(inArray(catalogPieces.productId, ids)),
+      .where(inArray(catalogProductSizes.productId, ids))
+      // Sizes and pieces in the shop's order (`readParts` in catalog.ts), so a tie goes the same way.
+      .orderBy(asc(sizeValues.position), asc(catalogProductSizes.id)),
+    db
+      .select()
+      .from(catalogPieces)
+      .where(inArray(catalogPieces.productId, ids))
+      .orderBy(sql`length(${catalogPieces.code})`, asc(catalogPieces.code)),
     db
       .select()
       .from(catalogOffers)
@@ -90,7 +116,8 @@ async function readProducts(db: Reader, ids: string[]) {
 
 type Read = Awaited<ReturnType<typeof readProducts>>;
 
-async function previewRow(read: Read, productId: string, offer: Offer, today: string): Promise<OfferPreviewRow> {
+/** `day` is the first the offer runs, `today` or later. */
+async function previewRow(read: Read, productId: string, offer: Offer, today: string, day: string): Promise<OfferPreviewRow> {
   const product = read.products.find((one) => one.id === productId);
   if (!product) {
     return {
@@ -118,6 +145,9 @@ async function previewRow(read: Read, productId: string, offer: Offer, today: st
     () => anyPriced(sizes.map(({ size }) => size), pieces),
   );
 
+  const inUse = current ? offerFromColumns(current) : null;
+  const refused = judged.refusal ?? (inUse && isSameOffer(inUse, offer) ? { reason: 'nothing_changed' as const, message: undefined } : null);
+
   // As the shop will read it once saved: the new offer in place of the product's.
   const others = read.offers.filter((row) => row.productId !== productId);
   const shown = assembleProduct(
@@ -132,13 +162,13 @@ async function previewRow(read: Read, productId: string, offer: Offer, today: st
       photos: [],
       occasions: [],
     },
-    today,
+    day,
   ).price;
 
   const kept = (match: (row: Read['offers'][number]) => boolean) => {
     const row = read.offers.find(match);
     const own = row && offerFromColumns(row);
-    return !!own && offerState(own, today) !== 'ended';
+    return !!own && offerState(own, day) === 'running';
   };
   const ownOffers = sizes.filter(
     ({ size }) =>
@@ -157,56 +187,89 @@ async function previewRow(read: Read, productId: string, offer: Offer, today: st
     code: product.code,
     expectedVersion: version,
     fromPaise: shown ? (shown.wasPaise ?? shown.paise) : null,
-    offerFromPaise: shown && !judged.refusal ? shown.paise : null,
-    replaces: !!current && offerFromColumns(current) !== null,
+    offerFromPaise: shown && !refused ? shown.paise : null,
+    replaces: inUse !== null,
     ownOffers,
-    refusal: judged.refusal ? refuse(judged.refusal.reason, judged.refusal.message).message : null,
+    refusal: refused ? refuse(refused.reason, refused.message).message : null,
   };
 }
 
 /**
  * What a percentage off would do to each product, in the order asked, for the Owner and a Manager.
- * It only reads. Prices are those of today, as if the offer were running.
+ * It only reads. Prices are worked out on the offer's first day, or today when it starts no later.
  */
 export async function previewOffers(
   viewer: Viewer,
-  input: { productIds: string[]; percentBasisPoints: number },
+  input: { productIds: string[]; percentBasisPoints: number; startsOn?: string | null | undefined; endsOn?: string | null | undefined },
   deps: PricingDeps = defaultDeps(),
 ): Promise<PricingResult<{ rows: OfferPreviewRow[] }>> {
   if (!mayAttempt(viewer, 'products.price')) return refuse('forbidden');
   const ids = Array.isArray(input?.productIds) ? readIds(input.productIds) : null;
   if (!ids) return refuse('invalid_details');
-  const offer: Offer = { percentBasisPoints: input.percentBasisPoints, startsOn: null, endsOn: null };
+  const offer: Offer = { percentBasisPoints: input.percentBasisPoints, startsOn: input.startsOn ?? null, endsOn: input.endsOn ?? null };
   const today = indiaDate(now(deps));
   const problem = checkOffer('product', offer, today);
-  if (problem) return refuse(problem);
+  if (problem) return refuse(problem, problem === 'offer_dates_order' ? ENDS_BEFORE_IT_STARTS : undefined);
+  const day = offer.startsOn !== null && offer.startsOn > today ? offer.startsOn : today;
 
   return readFor<PricingResult<{ rows: OfferPreviewRow[] }>>(deps, viewer, 'products.price', async (db) => {
     const read = await readProducts(db, ids);
-    return { ok: true, rows: await Promise.all(ids.map((id) => previewRow(read, id, offer, today))) };
+    return { ok: true, rows: await Promise.all(ids.map((id) => previewRow(read, id, offer, today, day))) };
   });
 }
 
 export interface SaveOffersInput {
   /** A UUID made once for this call and sent again on a retry (see once.ts). */
   token: string;
-  items: { productId: string; expectedVersion: number }[];
+  /** A product by id, or any target of `listAllOffers`; a size or piece only to end its offer. */
+  items: ({ expectedVersion: number } & ({ productId: string } | { target: OfferTarget }))[];
   /** A percentage off with its dates; null ends the offers. */
   offer: Offer | null;
 }
 
 export interface SkippedOffer {
-  productId: string;
+  target: OfferTarget;
   name: string;
   message: string;
 }
 
-type Saved = { ok: true; mode: 'applied' | 'requested'; done: number; skipped: SkippedOffer[] };
+type Saved = {
+  ok: true;
+  mode: 'applied' | 'requested';
+  /** Saved at once, or sent to the Owner. */
+  done: number;
+  /** A Manager's waiting requests taken back, because what they asked for is already in use. */
+  withdrawn: number;
+  skipped: SkippedOffer[];
+};
+
+/** 1 to 200 different items, or null. A size or piece is taken only when `ending`. */
+function readItems(values: unknown[], ending: boolean) {
+  if (values.length < 1 || values.length > MAX_PER_CALL) return null;
+  const items: { target: OfferTarget; expectedVersion: number }[] = [];
+  for (const value of values) {
+    if (!value || typeof value !== 'object') return null;
+    const { productId, target, expectedVersion } = value as { productId?: unknown; target?: unknown; expectedVersion?: unknown };
+    const read = readTarget(target ?? { type: 'product', id: productId });
+    if (isRefusal(read) || (read.type !== 'product' && !ending)) return null;
+    if (!Number.isSafeInteger(expectedVersion) || (expectedVersion as number) < 0) return null;
+    items.push({ target: read, expectedVersion: expectedVersion as number });
+  }
+  return new Set(items.map(({ target }) => `${target.type}:${target.id}`)).size === items.length ? items : null;
+}
+
+/** The product's name; for a size or piece, "Toe ring, Size 12". */
+async function nameOf(tx: AuditTransaction, { type, id }: OfferTarget): Promise<string> {
+  if (type !== 'product') return (await offerTargetName(tx, type, id)) ?? GONE;
+  const [product] = await tx.select({ name: catalogProducts.name }).from(catalogProducts).where(eq(catalogProducts.id, id));
+  return product?.name ?? GONE;
+}
 
 /**
- * Puts one offer on each product, or ends theirs: applied at once for an Owner, one request each for a
+ * Puts one offer on each product, or ends offers: applied at once for an Owner, one request each for a
  * Manager. Each is saved as `saveOffer` would; one that is out of date, refused or unchanged is
- * skipped and named, and the rest go ahead. At most 200.
+ * skipped and named, and the rest go ahead. At most 200. Only a call for one item marks its product as
+ * changed (see `touchProduct`).
  */
 export async function saveOffers(
   viewer: Viewer,
@@ -215,11 +278,8 @@ export async function saveOffers(
 ): Promise<PricingResult<Omit<Saved, 'ok'>>> {
   if (!mayAttempt(viewer, 'products.price')) return refuse('forbidden');
   if (!input || typeof input !== 'object' || !Array.isArray(input.items)) return refuse('invalid_details');
-  const ids = readIds(input.items.map((item) => item?.productId));
-  if (!ids || !input.items.every((item) => Number.isSafeInteger(item.expectedVersion) && item.expectedVersion >= 0)) {
-    return refuse('invalid_details');
-  }
-  const items = input.items.map(({ expectedVersion }, index) => ({ productId: ids[index]!, expectedVersion }));
+  const items = readItems(input.items, input.offer === null);
+  if (!items) return refuse('invalid_details');
   if (input.offer !== null && (typeof input.offer !== 'object' || Array.isArray(input.offer))) {
     return refuse(input.offer === undefined ? 'invalid_details' : 'invalid_offer_value');
   }
@@ -245,20 +305,21 @@ export async function saveOffers(
       const problem = wanted && checkOffer('product', wanted, today);
       if (problem) stop(problem, problem === 'offer_dates_order' ? ENDS_BEFORE_IT_STARTS : undefined);
       const skipped: SkippedOffer[] = [];
+      const saver = { id: actor.id, mode, touches: items.length === 1 };
       let done = 0;
-      for (const { productId, expectedVersion } of items) {
-        const target: OfferTarget = { type: 'product', id: productId };
+      let withdrawn = 0;
+      for (const { target, expectedVersion } of items) {
         try {
-          // A refusal undoes only this product; anything else undoes the whole call.
-          await tx.transaction((savepoint) => saveOfferIn(savepoint, { id: actor.id, mode }, target, expectedVersion, wanted, today));
-          done += 1;
+          // A refusal undoes only this item; anything else undoes the whole call.
+          const saved = await tx.transaction((savepoint) => saveOfferIn(savepoint, saver, target, expectedVersion, wanted, today));
+          if (saved.status === 'withdrawn') withdrawn += 1;
+          else done += 1;
         } catch (error) {
           if (!(error instanceof Refused)) throw error;
-          const [product] = await tx.select({ name: catalogProducts.name }).from(catalogProducts).where(eq(catalogProducts.id, productId));
-          skipped.push({ productId, name: product?.name ?? GONE, message: error.refusal.message });
+          skipped.push({ target, name: await nameOf(tx, target), message: error.refusal.message });
         }
       }
-      return { ok: true, mode: mode === 'apply' ? 'applied' : 'requested', done, skipped };
+      return { ok: true, mode: mode === 'apply' ? 'applied' : 'requested', done, withdrawn, skipped };
     });
   });
 }

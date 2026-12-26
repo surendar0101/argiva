@@ -98,7 +98,7 @@ function pickOffer(value: Record<string, unknown>): Offer {
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 
-function readTarget(target: unknown): OfferTarget | PricingRefusal {
+export function readTarget(target: unknown): OfferTarget | PricingRefusal {
   if (!isObject(target)) return refuse('invalid_details');
   const { type, id } = target;
   if (type !== 'product' && type !== 'size' && type !== 'piece') return refuse('invalid_details');
@@ -106,7 +106,7 @@ function readTarget(target: unknown): OfferTarget | PricingRefusal {
   return { type, id: id.toLowerCase() };
 }
 
-const isRefusal = (value: object): value is PricingRefusal => 'ok' in value && value.ok === false;
+export const isRefusal = (value: object): value is PricingRefusal => 'ok' in value && value.ok === false;
 
 /** What an offer is read from: the item, its product and, for a size or piece, its saved price. */
 interface LoadedOffer {
@@ -356,23 +356,24 @@ export async function saveOffer(viewer: Viewer, input: SaveOfferInput, deps: Pri
     const mode = changeMode(actor.role);
     if (mode === 'none') stop('forbidden');
     await takePricingLock(tx);
-    return saveOfferIn(tx, { id: actor.id, mode }, target, expectedVersion, wanted, indiaDate(now(deps)));
+    return saveOfferIn(tx, { id: actor.id, mode, touches: true }, target, expectedVersion, wanted, indiaDate(now(deps)));
   });
 }
 
 /**
  * `saveOffer` for one item, inside the caller's transaction, which holds the pricing lock and has
- * checked who `saver` is now. Refuses by throwing.
+ * checked who `saver` is now. Refuses by throwing. `touches` marks the product as changed (see
+ * `touchProduct`): not when many are saved in one go.
  */
 export async function saveOfferIn(
   tx: AuditTransaction,
-  saver: { id: string; mode: 'apply' | 'request' },
+  saver: { id: string; mode: 'apply' | 'request'; touches: boolean },
   target: OfferTarget,
   expectedVersion: number,
   wanted: Offer | null,
   today: string,
 ): Promise<Extract<SaveResult, { ok: true }>> {
-  const { id: actorId, mode } = saver;
+  const { id: actorId, mode, touches } = saver;
   const loaded = await findOfferTarget(tx, target);
   if (!loaded) stop('not_found');
   const current = await currentOffer(tx, target.type, target.id);
@@ -389,7 +390,7 @@ export async function saveOfferIn(
   }
   if (mode === 'apply') {
     const version = await applyOffer(tx, loaded, current, wanted, actorId);
-    await touchProduct(tx, loaded.product.id, actorId);
+    if (touches) await touchProduct(tx, loaded.product.id, actorId);
     return { ok: true, status: 'applied', id: loaded.id, version };
   }
   // Asking again for what the person already asked for changes nothing: their first request stays.
