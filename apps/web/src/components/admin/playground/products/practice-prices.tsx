@@ -21,6 +21,7 @@ export function PracticePrices({
   urls,
   lookId,
   onSilver,
+  onBack,
 }: {
   state: PracticeProducts;
   part: PricesPart;
@@ -29,6 +30,8 @@ export function PracticePrices({
   lookId: ThemeId;
   /** Goes to the practice silver rate and settings. */
   onSilver: () => void;
+  /** Where Back goes when the tab has nothing behind it: it stays in practice. */
+  onBack: () => void;
 }) {
   const { userId, role, apply, read } = host;
   const desk = useMemo(() => practicePriceDesk({ userId, role, apply, read, urls }), [userId, role, apply, read, urls]);
@@ -53,7 +56,7 @@ export function PracticePrices({
           Open Silver and settings
         </Button>
       </div>
-      <PricesScreen desk={desk} content={part === 'offers' ? { part } : { part, shopCategories, lookId }} link={ProductLink} />
+      <PricesScreen desk={desk} content={part === 'offers' ? { part } : { part, shopCategories, lookId }} link={ProductLink} fallback={onBack} />
     </>
   );
 }

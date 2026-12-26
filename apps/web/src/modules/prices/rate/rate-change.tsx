@@ -39,7 +39,17 @@ function override<T>(all: Record<string, T>, key: string, value: T, start: T): R
   return next;
 }
 
-export function RateChange({ desk, lookId, shopCategories }: { desk: PriceDesk; lookId: ThemeId; shopCategories: CategoryChoice[] }) {
+export function RateChange({
+  desk,
+  lookId,
+  shopCategories,
+  fallback,
+}: {
+  desk: PriceDesk;
+  lookId: ThemeId;
+  shopCategories: CategoryChoice[];
+  fallback?: (() => void) | undefined;
+}) {
   const router = useRouter();
   const manager = desk.role === 'manager';
   const offline = useOffline();
@@ -346,7 +356,7 @@ export function RateChange({ desk, lookId, shopCategories }: { desk: PriceDesk; 
       ) : null}
       <LeaveGuard
         atRisk={() => unsent}
-        fallback={() => router.push('/admin')}
+        fallback={fallback ?? (() => router.push('/admin'))}
         snapshot={() => {
           const rate = proposed.length > 0 || Object.values(typed).some((text) => text.trim());
           return { count: step === 2 || !rate ? sending.length : 0, rate };

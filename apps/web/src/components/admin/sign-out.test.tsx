@@ -148,6 +148,8 @@ describe('price work kept in the tab', () => {
   });
   const PRICE_KEYS = ['argiva.rate-change.real', 'argiva.change-many.real', 'argiva.change-many.practice', 'argiva.admin.picked.asha'];
   const left = () => PRICE_KEYS.filter((key) => window.sessionStorage.getItem(key) !== null);
+  /** Practice's own goes whenever practice does, which is in both of these too. */
+  const REAL_KEYS = PRICE_KEYS.filter((key) => !key.endsWith('.practice'));
 
   it('is wiped when the sign-out has happened', async () => {
     vi.mocked(signOutAction).mockResolvedValue(undefined);
@@ -162,7 +164,7 @@ describe('price work kept in the tab', () => {
     render(<SignOutButton />);
     await press();
     await screen.findByRole('alert');
-    expect(left()).toEqual(PRICE_KEYS);
+    expect(left()).toEqual(REAL_KEYS);
   });
 
   it('is wiped by the sign-in page after a sign-out, the plain form’s too', () => {
@@ -172,7 +174,7 @@ describe('price work kept in the tab', () => {
 
   it('stays when the session merely ended', () => {
     render(<ClearPracticeOnLoad />);
-    expect(left()).toEqual(PRICE_KEYS);
+    expect(left()).toEqual(REAL_KEYS);
   });
 });
 

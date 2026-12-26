@@ -200,6 +200,7 @@ function Board({ userId, role, start, lookId }: { userId: string; role: AdminRol
                 urls={urls}
                 lookId={lookId}
                 onSilver={() => nav.go('/admin/categories')}
+                onBack={() => nav.go('/admin/products')}
               />
             </>
           ) : null}

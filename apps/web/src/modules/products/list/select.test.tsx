@@ -4,6 +4,7 @@ import type { ListRow } from '../../../server/admin/product-list';
 import type { BulkDesk } from './bulk';
 import { forgetList } from './memory';
 import { ListScreen, type ListScreenProps } from './list-screen';
+import { ProductNavProvider } from '../nav';
 import type { ListView } from './query';
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }));
@@ -254,6 +255,23 @@ describe('the bulk bar', () => {
     expect(router.refresh).toHaveBeenCalled();
     // The one skipped stays ticked.
     expect(bar().textContent).toContain('1 ticked');
+  });
+
+  it('asks nothing of the server after a save in Practice', async () => {
+    vi.useFakeTimers();
+    render(
+      <ProductNavProvider value={{ href: (to) => to, go: () => {} }}>
+        <ListScreen {...props()} />
+      </ProductNavProvider>,
+    );
+    await settle();
+    await press('Select');
+    fireEvent.click(box(1));
+    await press('Put on offer');
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    await press(/^Start offer/);
+    expect(screen.getByText(/^Practice: Offer saved/)).toBeTruthy();
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 
   it('tells a Manager the offer is sent for approval', async () => {

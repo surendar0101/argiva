@@ -43,16 +43,19 @@ export function PricesScreen({
   desk,
   content,
   link: Anchor = Link,
+  fallback,
 }: {
   desk: PriceDesk;
   content: PricesContent;
   link?: PriceLink | undefined;
+  /** Where Back goes from a tab with nothing behind it, in place of the admin's Today: Practice gives its own. */
+  fallback?: (() => void) | undefined;
 }) {
   let body;
   if (content.part === 'offers') body = <Offers desk={desk} link={Anchor} />;
   else if ('problem' in content) body = <Unavailable message={content.problem} />;
-  else if (content.part === 'many') body = <ChangeMany desk={desk} lookId={content.lookId} shopCategories={content.shopCategories} />;
-  else body = <RateChange desk={desk} lookId={content.lookId} shopCategories={content.shopCategories} />;
+  else if (content.part === 'many') body = <ChangeMany desk={desk} fallback={fallback} lookId={content.lookId} shopCategories={content.shopCategories} />;
+  else body = <RateChange desk={desk} fallback={fallback} lookId={content.lookId} shopCategories={content.shopCategories} />;
 
   return (
     <>

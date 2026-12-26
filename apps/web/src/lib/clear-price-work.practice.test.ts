@@ -20,4 +20,13 @@ describe('practice’s picked products', () => {
     clearPractice(null);
     expect(Object.keys(window.sessionStorage)).toEqual(['argiva.admin.picked.u1']);
   });
+
+  it('go with the rates and prices typed in practice, and real typing stays', () => {
+    const real = ['argiva.change-many.u1', 'argiva.rate-change.u1'];
+    [...real, 'argiva.change-many.practice.me owner', 'argiva.rate-change.practice.me owner'].forEach((key) =>
+      window.sessionStorage.setItem(key, '{}'),
+    );
+    clearPractice(null);
+    expect(Object.keys(window.sessionStorage).sort()).toEqual(real);
+  });
 });

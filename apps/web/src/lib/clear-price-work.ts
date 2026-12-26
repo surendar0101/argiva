@@ -36,5 +36,3 @@ function wipe(starts: string[], storage: Storage | null): void {
 
 export const clearPriceWork = (storage: Storage | null = tabStorage()): void => wipe(KEPT, storage);
 export const clearPracticePriceWork = (storage: Storage | null = tabStorage()): void => wipe(PRACTICE, storage);
-/** Only what was picked: the products it names go with practice. */
-export const clearPracticePicked = (storage: Storage | null = tabStorage()): void => wipe(['argiva.practice.picked.'], storage);

@@ -5,9 +5,8 @@
  * chips and filters in the address, adds more rows when asked, and remembers its place while a
  * product is open. Round 4 of the redesign, sections 2.1 to 2.5 and 2.7.
  */
-import { ProductLink, useSaidWords } from '../nav';
+import { ProductLink, useProductRouter, useSaidWords } from '../nav';
 import type { AdminRole } from '@argiva/domain';
-import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { LinkPending } from '../../../components/admin/frame/waiting';
 import type { ListChip, ListQuery, ListSort } from '../../../server/admin/product-list';
@@ -134,7 +133,7 @@ export function ListScreen(props: ListScreenProps) {
   const select = useSelect(desk, toQuery(view), list, offline, !result);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const saidWords = useSaidWords();
-  const router = useRouter();
+  const router = useProductRouter();
   const countFor = async (next: ListView) => {
     const all = await count(toQuery(next)).catch(() => null);
     return all ? (all[next.chip] ?? 0) : null;

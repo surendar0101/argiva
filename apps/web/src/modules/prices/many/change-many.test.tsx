@@ -1,7 +1,8 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Link from 'next/link';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PricesScreen } from '../screen';
 import { gstOff, gstOn, pieceRateRow, saved } from '../../../components/admin/prices/fixtures';
 import type { PriceDesk } from '../desk';
 import { ChangeMany } from './change-many';
@@ -407,5 +408,21 @@ describe('kept work and rows', () => {
     await raise(user);
     await user.click(screen.getByRole('link', { name: 'Products' }));
     expect(screen.getByRole('dialog', { name: '1 price not published.' })).toBeInTheDocument();
+  });
+
+  it('goes where the screen says on Back from a tab with nothing behind it', async () => {
+    const user = userEvent.setup();
+    const home = vi.fn();
+    render(<PricesScreen desk={fakeDesk()} content={{ part: 'many', shopCategories: [], lookId: 'chandni' }} fallback={home} />);
+    await ready();
+    await raise(user);
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(2);
+    // Back off the guard's extra step.
+    act(() => {
+      window.history.replaceState(null, '');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await user.click(button('Leave without publishing'));
+    expect(home).toHaveBeenCalledOnce();
   });
 });

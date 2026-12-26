@@ -38,7 +38,17 @@ function fromLines({ products, prices, workedOut, unpriced }: From): string[] {
   ].filter(Boolean);
 }
 
-export function ChangeMany({ desk, lookId, shopCategories }: { desk: PriceDesk; lookId: ThemeId; shopCategories: CategoryChoice[] }) {
+export function ChangeMany({
+  desk,
+  lookId,
+  shopCategories,
+  fallback,
+}: {
+  desk: PriceDesk;
+  lookId: ThemeId;
+  shopCategories: CategoryChoice[];
+  fallback?: (() => void) | undefined;
+}) {
   const id = useId();
   const router = useRouter();
   const offline = useOffline();
@@ -300,7 +310,7 @@ export function ChangeMany({ desk, lookId, shopCategories }: { desk: PriceDesk; 
         atRisk={() =>
           Object.entries(typed).some(([key, text]) => ticks[key] && text.trim()) || (Boolean(amount.trim()) && Object.values(ticks).some(Boolean))
         }
-        fallback={() => router.push('/admin')}
+        fallback={fallback ?? (() => router.push('/admin'))}
         snapshot={() => ({ count, rate: false })}
       >
         {(asked, leaving) => (

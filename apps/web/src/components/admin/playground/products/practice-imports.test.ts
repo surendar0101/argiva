@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 const HERE = resolve(process.cwd(), 'src/components/admin/playground/products');
 const DESKS = ['practice-desk.ts', 'practice-price-desk.ts', 'practice-bulk-desk.ts', 'practice-answers.ts', 'batch-actions.ts'];
+/** The screens themselves, which draw the real ones. */
+const SCREENS = ['products-practice.tsx', '../playground.tsx'];
 
 /** What a file needs when it runs: type-only imports are erased. */
 function imports(file: string): string[] {
@@ -15,7 +17,7 @@ function imports(file: string): string[] {
   });
 }
 
-describe('the practice desks', () => {
+describe('the practice desks and screens', () => {
   it('reach no server action and nothing of the server', () => {
     const seen = new Set<string>();
     const look = (file: string) => {
@@ -23,8 +25,9 @@ describe('the practice desks', () => {
       seen.add(file);
       imports(file).forEach(look);
     };
-    DESKS.forEach((name) => look(join(HERE, name)));
-    expect(seen.size).toBeGreaterThan(DESKS.length);
+    const entries = [...DESKS, ...SCREENS];
+    entries.forEach((name) => look(join(HERE, name)));
+    expect(seen.size).toBeGreaterThan(entries.length);
     const names = [...seen].map((file) => relative(resolve(process.cwd(), 'src'), file));
     expect(names.filter((name) => /^(app|server)\//.test(name))).toEqual([]);
     expect([...seen].filter((file) => /^\s*['"]use server['"]/m.test(readFileSync(file, 'utf8')))).toEqual([]);

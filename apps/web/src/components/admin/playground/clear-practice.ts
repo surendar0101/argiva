@@ -1,4 +1,4 @@
-import { clearPracticePicked } from '../../../lib/clear-price-work';
+import { clearPracticePriceWork } from '../../../lib/clear-price-work';
 import { deviceDatabase, removeKept } from '../../../lib/kept-database';
 
 /**
@@ -26,7 +26,7 @@ export function deviceStorage(): PracticeStorage {
  * stay. It never throws: signing out must not depend on the browser's storage.
  */
 export function clearPractice(storage: PracticeStorage): void {
-  clearPracticePicked();
+  clearPracticePriceWork();
   // Changes to practice products that were still waiting go with them.
   void removeKept(deviceDatabase(), (row) => row.space === 'practice');
   for (const key of [PRACTICE_KEY, PRODUCTS_KEY]) {

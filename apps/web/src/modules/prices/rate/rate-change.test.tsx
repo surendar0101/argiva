@@ -1,6 +1,7 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PricesScreen } from '../screen';
 import { priced, reviewRow, saved, unpriced } from '../../../components/admin/prices/fixtures';
 import type { PriceDesk, SilverRate } from '../desk';
 import { RateChange } from './rate-change';
@@ -286,6 +287,23 @@ describe('kept work and leaving', () => {
     document.body.append(anchor);
     return anchor;
   };
+
+  it('goes where the screen says on Back from a tab with nothing behind it', async () => {
+    const user = userEvent.setup();
+    const home = vi.fn();
+    const desk = fakeDesk({ review: vi.fn().mockResolvedValue(listed(rowsOf(3))) });
+    render(<PricesScreen desk={desk} content={{ part: 'rate', shopCategories: [], lookId: 'chandni' }} fallback={home} />);
+    await screen.findByText(/no longer match/);
+    await user.click(tickOf('Kada 0'));
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(2);
+    // Back off the guard's extra step.
+    act(() => {
+      window.history.replaceState(null, '');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await user.click(button('Leave without publishing'));
+    expect(home).toHaveBeenCalledOnce();
+  });
 
   it('asks before leaving with ticks changed', async () => {
     const user = userEvent.setup();
