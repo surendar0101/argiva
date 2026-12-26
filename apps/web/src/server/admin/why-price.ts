@@ -272,25 +272,45 @@ async function tileWith(
         ? (await tx.select({ id: catalogPieces.id }).from(catalogPieces).where(takesSizePrice(tx, size.id))).map((one) => one.id)
         : [],
   );
-  const own = rows.photos.filter((photo) => photo.pieceId === null);
-  const tile = assembleProduct(
-    rows.listed,
+  return staffTile(
+    rows,
     {
       sizes: rows.sizes.map((one) => {
         const own = !piece && one.size.id === size.id ? columns : others.get(one.size.id);
         return own ? { ...one, size: { ...one.size, ...own } } : one;
       }),
-      pieces: rows.pieces
-        .map((one) => {
-          const own = taking.has(one.id) ? columns : others.get(one.id);
-          return own ? { ...one, ...own, state: stateAfterPricing(one.state) } : one;
-        })
-        .filter((one) => one.state === 'available'),
+      pieces: rows.pieces.map((one) => {
+        const own = taking.has(one.id) ? columns : others.get(one.id);
+        return own ? { ...one, ...own, state: stateAfterPricing(one.state) } : one;
+      }),
       offers: rows.offers,
+    },
+    today,
+    production,
+  );
+}
+
+/**
+ * The shop's reading of a product's rows as staff see it: the pieces for sale and the product's own
+ * photos, with sample photos left out in production.
+ */
+export function staffTile(
+  rows: Rows,
+  { sizes, pieces, offers }: Pick<Rows, 'sizes' | 'pieces' | 'offers'>,
+  day: string,
+  production: boolean,
+): TileFacts {
+  const own = rows.photos.filter((photo) => photo.pieceId === null);
+  const tile = assembleProduct(
+    rows.listed,
+    {
+      sizes,
+      pieces: pieces.filter((one) => one.state === 'available'),
+      offers,
       photos: production ? own.filter((photo) => !photo.sample) : own,
       occasions: rows.occasions,
     },
-    today,
+    day,
   );
   return { ...tile, photo: tile.photo && staffPhoto(tile.photo), worn: tile.worn && staffPhoto(tile.worn) };
 }

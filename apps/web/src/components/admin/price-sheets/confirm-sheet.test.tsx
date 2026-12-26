@@ -53,10 +53,17 @@ describe('ConfirmSheet', () => {
     expect(onConfirm.mock.calls[1]![0]).toBe(onConfirm.mock.calls[0]![0]);
   });
 
-  it('cannot be closed while publishing', async () => {
+  it('cannot be closed while publishing, and says so to a screen reader', async () => {
     const { onClose } = show();
     await tap('Publish 38 prices');
-    await tap('Close');
+    expect(screen.getByRole('status')).toHaveTextContent('Publishing…');
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+    const dialog = screen.getByRole<HTMLDialogElement>('dialog');
+    await act(async () => {
+      dialog.close();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(dialog.open).toBe(true);
     expect(onClose).not.toHaveBeenCalled();
   });
 

@@ -50,6 +50,35 @@ describe('LeaveGuard', () => {
     expect(unload.defaultPrevented).toBe(true);
   });
 
+  it('takes the extra history step as soon as it is drawn with work at risk', () => {
+    const push = vi.spyOn(window.history, 'pushState');
+    window.history.replaceState({}, '');
+    show();
+    expect(push).toHaveBeenCalledTimes(1);
+    push.mockRestore();
+  });
+
+  it('with a subscription, takes that step only when told of a change', () => {
+    window.history.replaceState({}, '');
+    const push = vi.spyOn(window.history, 'pushState');
+    let changed = () => {};
+    const subscribe = (tell: () => void) => {
+      changed = tell;
+      return () => {};
+    };
+    const guard = (
+      <LeaveGuard atRisk={() => true} fallback={() => {}} snapshot={() => 1} subscribe={subscribe}>
+        {() => null}
+      </LeaveGuard>
+    );
+    const { rerender } = render(guard);
+    rerender(<>{guard}</>);
+    expect(push).not.toHaveBeenCalled();
+    act(() => changed());
+    expect(push).toHaveBeenCalledTimes(1);
+    push.mockRestore();
+  });
+
   it('lets everything go when nothing is at risk', () => {
     show(() => false);
     const run = vi.fn();

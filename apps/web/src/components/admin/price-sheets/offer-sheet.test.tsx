@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { catalogProduct } from '../../../../test/shop-fixtures';
 import type { OfferPreviewRow } from '../../../server/admin/bulk-offers';
 import { OfferSheet, type OfferSheetProps } from './offer-sheet';
 
@@ -19,11 +20,13 @@ const line = (n: number, over: Partial<OfferPreviewRow> = {}): OfferPreviewRow =
 });
 const six = [1, 2, 3, 4, 5, 6].map((n) => line(n));
 
+const tile = catalogProduct();
+
 function show(rows: OfferPreviewRow[] = six, over: Partial<OfferSheetProps> = {}) {
-  const preview = vi.fn<OfferSheetProps['preview']>(() => Promise.resolve({ ok: true, rows }));
+  const preview = vi.fn<OfferSheetProps['preview']>(() => Promise.resolve({ ok: true, rows, tile }));
   const save = vi.fn<OfferSheetProps['save']>(() => new Promise(() => {}));
   const onDone = vi.fn();
-  render(<OfferSheet count={rows.length} today="2026-12-20" preview={preview} save={save} onDone={onDone} onClose={() => {}} {...over} />);
+  render(<OfferSheet count={rows.length} today="2026-12-20" lookId="chandni" preview={preview} save={save} onDone={onDone} onClose={() => {}} {...over} />);
   return { preview, save, onDone };
 }
 const set = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -38,6 +41,17 @@ const tap = async (button: HTMLElement) => {
     await Promise.resolve();
   });
 };
+
+/** A second Escape or Android Back closes a dialog whatever the page says. */
+async function reopens() {
+  expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+  const dialog = screen.getByRole<HTMLDialogElement>('dialog');
+  await act(async () => {
+    dialog.close();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  });
+  expect(dialog.open).toBe(true);
+}
 
 describe('OfferSheet', () => {
   it('starts an offer on the products', async () => {
@@ -74,7 +88,7 @@ describe('OfferSheet', () => {
   it('says when rounding leaves the price as it is, when a size keeps its own, and why one is refused', async () => {
     show([line(1, { offerFromPaise: 62000 }), line(2, { ownOffers: 1 }), line(3, { offerFromPaise: null, fromPaise: null, refusal: 'Needs a price.' })]);
     expect(await screen.findByText('No change after rounding')).toBeInTheDocument();
-    expect(screen.getByText('1 keeps its own price.')).toBeInTheDocument();
+    expect(screen.getByText('1 size keeps its own price.')).toBeInTheDocument();
     expect(screen.getByText('Needs a price.')).toBeInTheDocument();
   });
 
@@ -123,6 +137,89 @@ describe('OfferSheet', () => {
     const tokens = save.mock.calls.map(([input]) => input.token);
     expect(tokens[1]).toBe(tokens[0]);
     expect(tokens[2]).not.toBe(tokens[0]);
+  });
+
+  it('shows the shop tile of the first product, not published yet', async () => {
+    show();
+    expect(await screen.findByRole('heading', { name: 'How customers will see it' })).toBeInTheDocument();
+    const article = screen.getByRole('article');
+    expect(article.closest('[data-theme]')).toHaveAttribute('data-theme', 'chandni');
+    expect(article.querySelector('a, button')).toBeNull();
+    expect(screen.getByText('Not published yet.')).toBeInTheDocument();
+  });
+
+  it('says from when the tile holds for a later offer', async () => {
+    show();
+    set('Starts', '2026-12-25');
+    expect(await screen.findByText('Offer from 25 Dec.')).toBeInTheDocument();
+  });
+
+  it('does not say "No change" of a row with no price, nor list it first for that', async () => {
+    const none = line(7, { fromPaise: null, offerFromPaise: null });
+    show([...six, none]);
+    await ready('Start offer on 7 products');
+    expect(screen.queryByText('Ring 7')).not.toBeInTheDocument();
+    expect(screen.queryByText('No change after rounding')).not.toBeInTheDocument();
+  });
+
+  it('says sizes keep their own price', async () => {
+    show([line(1, { ownOffers: 2 })]);
+    expect(await screen.findByText('2 sizes keep their own price.')).toBeInTheDocument();
+  });
+
+  it('cannot send when every product is refused', async () => {
+    show([line(1, { refusal: 'Needs a price.', offerFromPaise: null })]);
+    await screen.findByText('Needs a price.');
+    expect(screen.getByRole('button', { name: 'Start offer on 1 product' })).toBeDisabled();
+  });
+
+  it('ignores a late answer for an offer no longer typed', async () => {
+    const waiting: ((rows: OfferPreviewRow[]) => void)[] = [];
+    const preview: OfferSheetProps['preview'] = () =>
+      new Promise((resolve) => waiting.push((rows) => resolve({ ok: true, rows, tile: null })));
+    show(six, { preview });
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    set('Percent off', '20');
+    await vi.waitFor(() => expect(waiting).toHaveLength(2));
+    await act(async () => {
+      waiting[1]!([line(1, { name: 'New' })]);
+      waiting[0]!([line(1, { name: 'Old' })]);
+      await Promise.resolve();
+    });
+    expect(screen.getByText('New')).toBeInTheDocument();
+    expect(screen.queryByText('Old')).not.toBeInTheDocument();
+  });
+
+  it('says it could not send, and can try again', async () => {
+    show([line(1)], { save: () => Promise.reject(new Error('x')) });
+    await tap(await ready('Start offer on 1 product'));
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not send. Try again.');
+    expect(screen.getByRole('button', { name: 'Start offer on 1 product' })).toBeEnabled();
+  });
+
+  it('announces that it is sending, locks the close button and stays open', async () => {
+    show([line(1)]);
+    await tap(await ready('Start offer on 1 product'));
+    expect(screen.getByRole('status')).toHaveTextContent('Publishing…');
+    await reopens();
+  });
+
+  it('does not call a failing caller a failed send', async () => {
+    const result = { mode: 'applied' as const, done: 1, withdrawn: 0, skipped: [] };
+    const onDone = vi.fn(() => {
+      throw new Error('caller');
+    });
+    // The caller's error is its own: it is left unhandled, so hear it in the runner's place.
+    const runners = process.listeners('unhandledRejection');
+    process.removeAllListeners('unhandledRejection');
+    const seen = vi.fn();
+    process.on('unhandledRejection', seen);
+    show([line(1)], { save: () => Promise.resolve({ ok: true, ...result }), onDone });
+    await tap(await ready('Start offer on 1 product'));
+    await vi.waitFor(() => expect(seen).toHaveBeenCalled());
+    process.off('unhandledRejection', seen);
+    for (const listener of runners) process.on('unhandledRejection', listener);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('hands back what was done', async () => {

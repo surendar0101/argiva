@@ -1,3 +1,4 @@
+import { getConfig } from '@argiva/config';
 import {
   catalogOffers,
   catalogPieces,
@@ -48,7 +49,9 @@ import {
   type PricingResult,
 } from './pricing-shared';
 import { chipCondition, filters, listOrder, productsOnOffer, querySchema, type ListQuery } from './product-list';
+import { readRows } from './preview';
 import { readFor, type Reader } from './read';
+import { staffTile, type TileFacts } from './why-price';
 
 /**
  * Offers on many products at once (a percentage off each), the list of every offer, and the ids
@@ -116,6 +119,12 @@ async function readProducts(db: Reader, ids: string[]) {
 
 type Read = Awaited<ReturnType<typeof readProducts>>;
 
+/** The offers read, with this one in place of the product's, as the shop will read them once saved. */
+function withOffer(offers: Read['offers'], productId: string, offer: Offer): Read['offers'] {
+  const wanted = { productId, sizeId: null, pieceId: null, percentBasisPoints: offer.percentBasisPoints!, priceBeforeGstPaise: null, startsOn: null, endsOn: null };
+  return [...offers.filter((row) => row.productId !== productId), wanted as Read['offers'][number]];
+}
+
 /** `day` is the first the offer runs, `today` or later. */
 async function previewRow(read: Read, productId: string, offer: Offer, today: string, day: string): Promise<OfferPreviewRow> {
   const product = read.products.find((one) => one.id === productId);
@@ -148,20 +157,9 @@ async function previewRow(read: Read, productId: string, offer: Offer, today: st
   const inUse = current ? offerFromColumns(current) : null;
   const refused = judged.refusal ?? (inUse && isSameOffer(inUse, offer) ? { reason: 'nothing_changed' as const, message: undefined } : null);
 
-  // As the shop will read it once saved: the new offer in place of the product's.
-  const others = read.offers.filter((row) => row.productId !== productId);
   const shown = assembleProduct(
     { product, categoryName: '', categorySlug: '', silver: null },
-    {
-      sizes,
-      pieces,
-      offers: [
-        ...others,
-        { productId, sizeId: null, pieceId: null, percentBasisPoints: offer.percentBasisPoints!, priceBeforeGstPaise: null, startsOn: null, endsOn: null } as Read['offers'][number],
-      ],
-      photos: [],
-      occasions: [],
-    },
+    { sizes, pieces, offers: withOffer(read.offers, productId, offer), photos: [], occasions: [] },
     day,
   ).price;
 
@@ -195,14 +193,15 @@ async function previewRow(read: Read, productId: string, offer: Offer, today: st
 }
 
 /**
- * What a percentage off would do to each product, in the order asked, for the Owner and a Manager.
+ * What a percentage off would do to each product, in the order asked, for the Owner and a Manager,
+ * with the shop tile of the first (null when it has no price or is refused).
  * It only reads. Prices are worked out on the offer's first day, or today when it starts no later.
  */
 export async function previewOffers(
   viewer: Viewer,
   input: { productIds: string[]; percentBasisPoints: number; startsOn?: string | null | undefined; endsOn?: string | null | undefined },
   deps: PricingDeps = defaultDeps(),
-): Promise<PricingResult<{ rows: OfferPreviewRow[] }>> {
+): Promise<PricingResult<{ rows: OfferPreviewRow[]; tile: TileFacts | null }>> {
   if (!mayAttempt(viewer, 'products.price')) return refuse('forbidden');
   const ids = Array.isArray(input?.productIds) ? readIds(input.productIds) : null;
   if (!ids) return refuse('invalid_details');
@@ -212,9 +211,17 @@ export async function previewOffers(
   if (problem) return refuse(problem, problem === 'offer_dates_order' ? ENDS_BEFORE_IT_STARTS : undefined);
   const day = offer.startsOn !== null && offer.startsOn > today ? offer.startsOn : today;
 
-  return readFor<PricingResult<{ rows: OfferPreviewRow[] }>>(deps, viewer, 'products.price', async (db) => {
+  return readFor<PricingResult<{ rows: OfferPreviewRow[]; tile: TileFacts | null }>>(deps, viewer, 'products.price', async (db) => {
     const read = await readProducts(db, ids);
-    return { ok: true, rows: await Promise.all(ids.map((id) => previewRow(read, id, offer, today, day))) };
+    const rows = await Promise.all(ids.map((id) => previewRow(read, id, offer, today, day)));
+    const first = rows[0]!;
+    let tile: TileFacts | null = null;
+    if (first.offerFromPaise !== null) {
+      const found = await readRows(db, read.products.find((one) => one.id === first.productId)!);
+      const offers = withOffer(found.offers, first.productId, offer);
+      tile = staffTile(found, { ...found, offers }, day, deps.production ?? getConfig().appEnv === 'production');
+    }
+    return { ok: true, rows, tile };
   });
 }
 

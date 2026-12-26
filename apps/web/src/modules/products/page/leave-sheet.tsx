@@ -46,42 +46,42 @@ export function ProductLeaveGuard({ wait }: { wait: SaveEngineOptions['wait'] })
       snapshot={() => Math.max(drafts.count().any ? 0 : 1, engine.page().unsaved)}
     >
       {(count, leaving) => {
-      const typed = drafts.count();
-      // Saving here is offered only for what a button saves; fields and photo uploads go by themselves.
-      const savable = drafts.savable();
-      const own = typed.photos + typed.words;
-      // Worded as `typedTitle` does: one kind has its own word, and a mix is "changes".
-      const total = count + own + typed.rows + typed.prices;
-      const prices = typed.prices > 0 && total === typed.prices;
-      const uploadsOnly = typed.photos > 0 && total === typed.photos;
-      const thing = uploadsOnly ? 'photo' : prices ? 'price' : typed.rows > 0 && total === typed.rows ? 'row' : 'change';
-      return (
-        <ModalSheet title={`${total} ${thing}${total === 1 ? '' : 's'} not saved`} onClose={() => leaving.stay()}>
-          <p className={styles.lead}>If you leave now, what is not saved yet may be lost.</p>
-          {drafts.stuck.size ? <p>Some of it can no longer be saved: see “Not saved” on the page.</p> : null}
-          <div className={styles.sheetActions}>
-            {savable ? (
-              <button
-                type="button"
-                className={styles.primary}
-                onClick={() => {
-                  leaving.hide();
-                  // What could not be saved says why at its row.
-                  void drafts.saveAll().then((all) => leaving.saved(all));
-                }}
-              >
-                {typed.prices && !typed.rows && !typed.words ? 'Save prices' : 'Save changes'}
+        const typed = drafts.count();
+        // Saving here is offered only for what a button saves; fields and photo uploads go by themselves.
+        const savable = drafts.savable();
+        const own = typed.photos + typed.words;
+        // Worded as `typedTitle` does: one kind has its own word, and a mix is "changes".
+        const total = count + own + typed.rows + typed.prices;
+        const prices = typed.prices > 0 && total === typed.prices;
+        const uploadsOnly = typed.photos > 0 && total === typed.photos;
+        const thing = uploadsOnly ? 'photo' : prices ? 'price' : typed.rows > 0 && total === typed.rows ? 'row' : 'change';
+        return (
+          <ModalSheet title={`${total} ${thing}${total === 1 ? '' : 's'} not saved`} onClose={() => leaving.stay()}>
+            <p className={styles.lead}>If you leave now, what is not saved yet may be lost.</p>
+            {drafts.stuck.size ? <p>Some of it can no longer be saved: see “Not saved” on the page.</p> : null}
+            <div className={styles.sheetActions}>
+              {savable ? (
+                <button
+                  type="button"
+                  className={styles.primary}
+                  onClick={() => {
+                    leaving.hide();
+                    // What could not be saved says why at its row.
+                    void drafts.saveAll().then((all) => leaving.saved(all));
+                  }}
+                >
+                  {typed.prices && !typed.rows && !typed.words ? 'Save prices' : 'Save changes'}
+                </button>
+              ) : null}
+              <button type="button" className={savable ? styles.button : styles.primary} onClick={() => leaving.stay()}>
+                Stay
               </button>
-            ) : null}
-            <button type="button" className={savable ? styles.button : styles.primary} onClick={() => leaving.stay()}>
-              Stay
-            </button>
-            <button type="button" className={styles.button} onClick={() => leaving.leave()}>
-              Leave without saving
-            </button>
-          </div>
-        </ModalSheet>
-      );
+              <button type="button" className={styles.button} onClick={() => leaving.leave()}>
+                Leave without saving
+              </button>
+            </div>
+          </ModalSheet>
+        );
       }}
     </LeaveGuard>
   );

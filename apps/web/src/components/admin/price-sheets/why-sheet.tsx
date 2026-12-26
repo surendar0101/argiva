@@ -6,9 +6,9 @@ import { useEffect, useState } from 'react';
 import type { PricingResult } from '../../../lib/refusal-messages';
 import { formatPercent, formatRupees } from '../../../lib/rupees';
 import type { WhyPrice } from '../../../server/admin/why-price';
-import { ProductTile } from '../../shop/product-tile';
 import { ModalSheet } from '../frame/more-sheet';
 import styles from './price-sheets.module.css';
+import { ShopTile } from './shop-tile';
 import { shortDay } from './words';
 
 type Loaded = { why: WhyPrice } | { error: string } | null;
@@ -107,8 +107,7 @@ export function WhySheet({
 
   const why = loaded && 'why' in loaded ? loaded.why : null;
   const price = why && !why.problem ? (why.finalPaise ?? why.roundedPaise) : null;
-  const later = why?.offer && !why.offer.running && why.offer.startsOn ? `Offer from ${shortDay(why.offer.startsOn)}.` : null;
-  const status = later ?? (published ? null : 'Not published yet.');
+  const later = why?.offer && !why.offer.running ? why.offer.startsOn : null;
 
   return (
     <ModalSheet title={price === null ? 'Why this price?' : `Why ${formatRupees(price)}?`} onClose={onClose}>
@@ -132,15 +131,7 @@ export function WhySheet({
         </>
       ) : null}
       {why?.problem ? <p>{why.problem}</p> : why ? <Sums why={why} typedPaise={typedPaise} /> : null}
-      {why?.tile && !why.problem ? (
-        <section className={styles.how}>
-          <h3>How customers will see it</h3>
-          <div className={styles.shop} data-theme={lookId}>
-            <ProductTile product={why.tile} still eager />
-          </div>
-          {status ? <p className={styles.quiet}>{status}</p> : null}
-        </section>
-      ) : null}
+      {why?.tile && !why.problem ? <ShopTile tile={why.tile} lookId={lookId} from={later} published={published} /> : null}
     </ModalSheet>
   );
 }

@@ -57,7 +57,7 @@ export function ConfirmSheet({
   };
 
   return (
-    <ModalSheet title={title} onClose={close}>
+    <ModalSheet title={title} onClose={close} locked={busy}>
       {lines.map((line, at) => (
         <p key={at}>{line}</p>
       ))}
@@ -67,6 +67,9 @@ export function ConfirmSheet({
           {error}
         </p>
       ) : null}
+      <p role="status" className="argiva-visually-hidden">
+        {busy ? busyLabel : ''}
+      </p>
       <div className={styles.actions}>
         <button type="button" className={styles.primary} disabled={busy || Boolean(reason)} onClick={() => void confirm()}>
           {busy ? busyLabel : action}

@@ -1,13 +1,16 @@
 'use client';
 
 /** Put on offer: a percentage, its dates and what each price becomes. The sheet is the review. */
+import type { ThemeId } from '@argiva/design-tokens';
 import type { Offer } from '@argiva/domain';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { PricingResult } from '../../../lib/refusal-messages';
 import { formatRupees, parsePercent } from '../../../lib/rupees';
 import type { OfferPreviewRow, SkippedOffer } from '../../../server/admin/bulk-offers';
+import type { TileFacts } from '../../../server/admin/why-price';
 import { ModalSheet } from '../frame/more-sheet';
 import styles from './price-sheets.module.css';
+import { ShopTile } from './shop-tile';
 import { shortDay } from './words';
 
 export interface OfferSaved {
@@ -22,6 +25,8 @@ export interface OfferSheetProps {
   count: number;
   /** Today in India, 'YYYY-MM-DD'. */
   today: string;
+  /** The shop's look, for the tile. */
+  lookId: ThemeId;
   /** A Manager's offer is a request. */
   request?: boolean | undefined;
   /** Why nothing can be started now, for example "Needs a connection." */
@@ -30,7 +35,7 @@ export interface OfferSheetProps {
     percentBasisPoints: number;
     startsOn: string | null;
     endsOn: string | null;
-  }) => Promise<PricingResult<{ rows: OfferPreviewRow[] }>>;
+  }) => Promise<PricingResult<{ rows: OfferPreviewRow[]; tile: TileFacts | null }>>;
   save: (input: {
     token: string;
     items: { productId: string; expectedVersion: number }[];
@@ -48,10 +53,13 @@ const BAD_PERCENT = 'Percent off must be 0.01 to 99.99.';
 
 const products = (count: number) => `${count} ${count === 1 ? 'product' : 'products'}`;
 
-type Preview = { key: string } & ({ rows: OfferPreviewRow[] } | { error: string });
+type Preview = { key: string } & ({ rows: OfferPreviewRow[]; tile: TileFacts | null } | { error: string });
+
+/** A row with no price has nothing that could change. */
+const unchanged = (row: OfferPreviewRow) => row.fromPaise !== null && row.fromPaise === row.offerFromPaise;
 
 function Line({ row }: { row: OfferPreviewRow }) {
-  const same = row.fromPaise !== null && row.fromPaise === row.offerFromPaise;
+  const same = unchanged(row);
   return (
     <li className={styles.row}>
       <span>
@@ -59,7 +67,7 @@ function Line({ row }: { row: OfferPreviewRow }) {
         {row.refusal ? <span className={styles.detail}>{row.refusal}</span> : null}
         {row.ownOffers ? (
           <span className={styles.detail}>
-            {row.ownOffers === 1 ? '1 keeps its own price.' : `${row.ownOffers} keep their own price.`}
+            {row.ownOffers === 1 ? '1 size keeps its own price.' : `${row.ownOffers} sizes keep their own price.`}
           </span>
         ) : null}
       </span>
@@ -84,12 +92,12 @@ function Line({ row }: { row: OfferPreviewRow }) {
 }
 
 function shown(rows: OfferPreviewRow[]): OfferPreviewRow[] {
-  const flagged = (row: OfferPreviewRow) => Boolean(row.refusal) || row.ownOffers > 0 || row.fromPaise === row.offerFromPaise;
+  const flagged = (row: OfferPreviewRow) => Boolean(row.refusal) || row.ownOffers > 0 || unchanged(row);
   let room = SHOWN - rows.filter(flagged).length;
   return rows.filter((row) => flagged(row) || room-- > 0);
 }
 
-export function OfferSheet({ count, today, request, reason, preview, save, onDone, onClose }: OfferSheetProps) {
+export function OfferSheet({ count, today, lookId, request, reason, preview, save, onDone, onClose }: OfferSheetProps) {
   const id = useId();
   const [percent, setPercent] = useState('10');
   const [starts, setStarts] = useState(today);
@@ -119,7 +127,7 @@ export function OfferSheet({ count, today, request, reason, preview, save, onDon
     const timer = window.setTimeout(() => {
       ask.current({ percentBasisPoints: basisPoints, startsOn, endsOn }).then(
         (result) => {
-          if (!left) setFound(result.ok ? { key, rows: result.rows } : { key, error: result.message });
+          if (!left) setFound(result.ok ? { key, rows: result.rows, tile: result.tile } : { key, error: result.message });
         },
         () => {
           if (!left) setFound({ key, error: 'Could not work out the prices.' });
@@ -134,12 +142,16 @@ export function OfferSheet({ count, today, request, reason, preview, save, onDon
 
   const current = valid && found?.key === key ? found : null;
   const rows = current && 'rows' in current ? current.rows : null;
+  const tile = current && 'rows' in current ? current.tile : null;
+  const sendable = rows?.some((row) => !row.refusal) ?? false;
   const replaced = rows?.filter((row) => row.replaces && !row.refusal).length ?? 0;
   const label = request
     ? 'Send offer for approval'
     : startsOn > today
       ? `Schedule offer for ${shortDay(startsOn)}`
       : `Start offer on ${products(count)}`;
+
+  const sendingWords = request ? 'Sending…' : 'Publishing…';
 
   /** A different offer is a different act: it gets its own token. */
   const typed = (set: (value: string) => void) => (event: { target: { value: string } }) => {
@@ -149,22 +161,23 @@ export function OfferSheet({ count, today, request, reason, preview, save, onDon
   };
 
   async function send() {
-    if (sending.current || !rows || basisPoints === null) return;
+    if (sending.current || !sendable || !rows || basisPoints === null) return;
     sending.current = true;
     setBusy(true);
     setError(null);
-    let problem: string;
+    let result: Awaited<ReturnType<typeof save>> | null = null;
     try {
-      const result = await save({
+      result = await save({
         token,
         items: rows.map(({ productId, expectedVersion }) => ({ productId, expectedVersion })),
         offer: { percentBasisPoints: basisPoints, startsOn, endsOn },
       });
-      if (result.ok) return onDone(result, startsOn);
-      problem = result.message;
     } catch {
-      problem = 'Could not send. Try again.';
+      // Said below.
     }
+    // Outside the try: what the caller does with it is not a failed send.
+    if (result?.ok) return onDone(result, startsOn);
+    const problem = result ? result.message : 'Could not send. Try again.';
     sending.current = false;
     setBusy(false);
     setError(problem);
@@ -174,7 +187,7 @@ export function OfferSheet({ count, today, request, reason, preview, save, onDon
   };
 
   return (
-    <ModalSheet title={`Offer on ${products(count)}`} onClose={close}>
+    <ModalSheet title={`Offer on ${products(count)}`} onClose={close} locked={busy}>
       <div className={styles.form}>
         <label htmlFor={`${id}-percent`}>Percent off</label>
         <input
@@ -212,7 +225,9 @@ export function OfferSheet({ count, today, request, reason, preview, save, onDon
           </p>
         ) : null}
       </div>
-      {valid && !current ? <p role="status">Working out the prices…</p> : null}
+      <p role="status">
+        {busy ? <span className="argiva-visually-hidden">{sendingWords}</span> : valid && !current ? 'Working out the prices…' : null}
+      </p>
       {current && 'error' in current ? (
         <>
           <p role="alert" className={styles.error}>
@@ -238,6 +253,7 @@ export function OfferSheet({ count, today, request, reason, preview, save, onDon
           ) : null}
         </>
       ) : null}
+      {tile ? <ShopTile tile={tile} lookId={lookId} from={startsOn > today ? startsOn : null} /> : null}
       {reason ? <p className={styles.quiet}>{reason}</p> : null}
       {error ? (
         <p role="alert" className={styles.error}>
@@ -245,8 +261,8 @@ export function OfferSheet({ count, today, request, reason, preview, save, onDon
         </p>
       ) : null}
       <div className={styles.actions}>
-        <button type="button" className={styles.primary} disabled={busy || !rows || Boolean(reason)} onClick={() => void send()}>
-          {busy ? (request ? 'Sending…' : 'Publishing…') : label}
+        <button type="button" className={styles.primary} disabled={busy || !sendable || Boolean(reason)} onClick={() => void send()}>
+          {busy ? sendingWords : label}
         </button>
         <button type="button" className={styles.button} disabled={busy} onClick={close}>
           Cancel

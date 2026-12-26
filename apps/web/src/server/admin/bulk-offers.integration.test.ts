@@ -173,6 +173,29 @@ describe('previewOffers', () => {
   });
 });
 
+describe("previewOffers' shop tile", () => {
+  const tileOf = async (productIds: string[], startsOn: string | null = null) =>
+    ok(await previewOffers(f.owner, { productIds, percentBasisPoints: 1000, startsOn }, deps));
+
+  it('is of the first product, at the offer price with GST, with no other tile', async () => {
+    const [first, second] = [await priced(), await priced()];
+    const { rows, tile } = await tileOf([first.product.id, second.product.id]);
+    expect(rows[0]).toMatchObject({ fromPaise: 82400, offerFromPaise: 74200 });
+    expect(tile).toMatchObject({ id: first.product.id, price: { paise: rows[0]!.offerFromPaise, wasPaise: rows[0]!.fromPaise } });
+  });
+
+  it("is worked out on the offer's first day", async () => {
+    const { product } = await priced();
+    const { rows, tile } = await tileOf([product.id], '2026-12-25');
+    expect(tile?.price?.paise).toBe(rows[0]!.offerFromPaise);
+  });
+
+  it('is null with no price or a refusal', async () => {
+    const { product } = await f.withSize(f.draft({ tracking: 'count' }), { quantity: 1 });
+    expect((await tileOf([product.id])).tile).toBeNull();
+  });
+});
+
 describe('saveOffers', () => {
   it("an Owner's offer starts on every product", async () => {
     const one = await priced();

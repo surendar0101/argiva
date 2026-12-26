@@ -36,7 +36,7 @@ export interface LeaveGuardProps<T> {
   snapshot: () => T;
   /** The sheet. */
   children: (asked: T, leaving: Leaving) => ReactNode;
-  /** For work that changes without the page drawing again. */
+  /** For work that changes without the page drawing again. The extra history step is then taken on a change only. */
   subscribe?: ((changed: () => void) => () => void) | undefined;
   /** What was being sent came back unsaved: the person stays, and sees it. */
   refused?: (() => boolean) | undefined;
@@ -55,7 +55,7 @@ export function LeaveGuard<T>(props: LeaveGuardProps<T>) {
   // Work held in React state shows only when the page draws again.
   useEffect(() => {
     latest.current = props;
-    arming.current();
+    if (!props.subscribe) arming.current();
   });
 
   useEffect(() => {
@@ -108,7 +108,7 @@ export function LeaveGuard<T>(props: LeaveGuardProps<T>) {
       guarded = window.location.href;
     };
     arming.current = arm;
-    arm();
+    if (!latest.current.subscribe) arm();
     const back = () => {
       const from = guarded;
       guarded = onGuard() ? window.location.href : null;
