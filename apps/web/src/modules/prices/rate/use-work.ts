@@ -2,13 +2,14 @@
 import { useRef, useState } from 'react';
 import { newToken } from '../../../lib/new-token';
 import type { PriceDesk } from '../desk';
-import { readKept } from './kept';
+import { readKept } from '../kept';
+import type { Kept } from './kept';
 
 const same = (a: Record<string, unknown>, b: Record<string, unknown>) =>
   Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([key, value]) => b[key] === value);
 
 export function useWork(desk: PriceDesk) {
-  const [start] = useState(() => readKept(desk.space, desk.person));
+  const [start] = useState(() => readKept<Kept>('rate-change', desk.space, desk.person));
   const [step, setStep] = useState<1 | 2>(start?.step ?? 1);
   const [typed, setTyped] = useState(start?.typed ?? {});
   const [proposed, setProposed] = useState(start?.proposed ?? []);

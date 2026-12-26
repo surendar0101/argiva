@@ -11,12 +11,13 @@ const m = vi.hoisted(() => ({
   listCategories: vi.fn(),
   reviewAction: vi.fn(),
   silverRatesAction: vi.fn(),
+  pieceRateAction: vi.fn(),
 }));
 vi.mock('../../../../server/admin/open-admin', () => ({ openAdminPage: m.openAdminPage }));
 vi.mock('../../../../server/admin/price-review', () => ({ listPriceReview: m.listPriceReview, listPieceRatePrices: m.listPieceRatePrices }));
 vi.mock('../../../../server/admin/product-reads', () => ({ listShopCategories: m.listShopCategories }));
 vi.mock('../../../../server/admin/categories', () => ({ listCategories: m.listCategories }));
-vi.mock('./actions', () => ({ publishAction: vi.fn(), reviewAction: m.reviewAction, silverRatesAction: m.silverRatesAction }));
+vi.mock('./actions', () => ({ publishAction: vi.fn(), reviewAction: m.reviewAction, silverRatesAction: m.silverRatesAction, pieceRateAction: m.pieceRateAction }));
 vi.mock('@argiva/config', () => ({ getConfig: () => ({ shopLookId: 'chandni' }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({}) }));
 
@@ -36,6 +37,13 @@ beforeEach(() => {
     rows: [pieceRateRow({ productName: 'Toe ring', shopCategoryId: 's1' })],
     rounding,
     gst: { enabled: false, rateBasisPoints: 300 },
+  });
+  m.pieceRateAction.mockResolvedValue({
+    ok: true,
+    rows: [pieceRateRow({ productName: 'Toe ring', shopCategoryId: 's1' })],
+    rounding,
+    gst: { enabled: false, rateBasisPoints: 300 },
+    workedOut: [],
   });
   m.listShopCategories.mockResolvedValue({ ok: true, categories: [{ id: 's1', name: 'Bangles', active: true }, { id: 's2', name: 'Unused', active: true }] });
   m.silverRatesAction.mockResolvedValue({
@@ -117,8 +125,8 @@ describe('the prices page', () => {
     await open('many');
     const tabs = within(screen.getByRole('navigation', { name: 'Price screens' }));
     expect(tabs.getByRole('link', { name: 'Change many' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('row', { name: /Toe ring/ })).toBeInTheDocument();
-    expect(screen.getByLabelText('Amount')).toBeInTheDocument();
+    expect(await screen.findByRole('checkbox', { name: /Tick Toe ring/ })).not.toBeChecked();
+    expect(screen.getByRole('textbox', { name: 'Amount' })).toBeInTheDocument();
     expect(m.listPriceReview).not.toHaveBeenCalled();
   });
 
@@ -134,15 +142,15 @@ describe('the prices page', () => {
     as('owner');
     await open('nonsense');
     expect(await screen.findByRole('navigation', { name: 'Steps' })).toBeInTheDocument();
-    expect(m.listPieceRatePrices).not.toHaveBeenCalled();
+    expect(m.pieceRateAction).not.toHaveBeenCalled();
   });
 
   it('says plainly when change many cannot be read', async () => {
     as('owner');
-    m.listPieceRatePrices.mockResolvedValue({ ok: false, reason: 'unavailable', message: 'Something went wrong.' });
+    m.pieceRateAction.mockResolvedValue({ ok: false, reason: 'unavailable', message: 'Something went wrong.' });
     await open('many');
-    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong.');
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong.');
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
   it('says plainly when the categories cannot be read', async () => {

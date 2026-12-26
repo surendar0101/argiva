@@ -7,7 +7,6 @@ import { Refused } from '../../../../components/admin/refused';
 import { RealPrices } from '../../../../modules/prices/real';
 import type { PricesContent, PricesPart } from '../../../../modules/prices/screen';
 import { openAdminPage } from '../../../../server/admin/open-admin';
-import { listPieceRatePrices } from '../../../../server/admin/price-review';
 import { listShopCategories } from '../../../../server/admin/product-reads';
 import type { Viewer } from '../../../../server/auth/guard';
 
@@ -39,21 +38,10 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
   );
 }
 
-/** Only the categories some row uses, so no choice leads to an empty list. */
-const used = <T extends { id: string; name: string }>(all: T[], ids: (string | null)[]) =>
-  all.filter((item) => ids.includes(item.id)).map(({ id, name }) => ({ id, name }));
-
 async function contentFor(part: PricesPart, viewer: Viewer): Promise<PricesContent> {
   if (part === 'offers') return { part };
-  if (part === 'many') {
-    const [prices, shop] = await Promise.all([listPieceRatePrices(viewer), listShopCategories(viewer)]);
-    if (!prices.ok) return { part, problem: prices.message };
-    if (!shop.ok) return { part, problem: shop.message };
-    const { rows, rounding, gst } = prices;
-    return { part, list: { rows, rounding, gst, shopCategories: used(shop.categories, rows.map((row) => row.shopCategoryId)) } };
-  }
   const shop = await listShopCategories(viewer);
   if (!shop.ok) return { part, problem: shop.message };
-  // The rate change reads the rates and the review itself, through its desk.
+  // Both parts read their prices themselves, through the desk.
   return { part, shopCategories: shop.categories.map(({ id, name }) => ({ id, name })), lookId: getConfig().shopLookId };
 }

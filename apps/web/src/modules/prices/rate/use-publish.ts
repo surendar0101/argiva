@@ -6,7 +6,7 @@ import { newToken } from '../../../lib/new-token';
 import type { RateClash } from '../../../server/admin/rate-change';
 import type { PriceDesk } from '../desk';
 import { publishRow, toPublish, type Chip, type PublishRow, type RowView } from './rows';
-import { newJob, send, type Job, type Skipped } from './send';
+import { newJob, send, type Job, type Skipped } from '../send';
 import { ratesKey, strandedLine } from './sent';
 import { approved, type Review } from './use-review';
 import type { Work } from './use-work';

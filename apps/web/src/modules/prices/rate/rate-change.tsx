@@ -7,7 +7,7 @@
  */
 import type { ThemeId } from '@argiva/design-tokens';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { plural } from '../../../components/admin/prices/price-cells';
 import { keyOf, type CategoryChoice } from '../../../components/admin/prices/types';
 import { ConfirmSheet } from '../../../components/admin/price-sheets/confirm-sheet';
@@ -16,10 +16,11 @@ import { WhySheet } from '../../../components/admin/price-sheets/why-sheet';
 import { newToken } from '../../../lib/new-token';
 import type { RateClash } from '../../../server/admin/rate-change';
 import type { PriceDesk } from '../desk';
+import { useOffline } from '../use-offline';
 import { CheckStep } from './check-step';
-import { writeKept } from './kept';
-import { LeaveSheet } from './leave-sheet';
-import { Outcome } from './outcome';
+import { writeKept } from '../kept';
+import { LeaveSheet } from '../leave-sheet';
+import { Outcome } from '../outcome';
 import { publishLines } from './publish-lines';
 import { RateStep, readRate } from './rate-step';
 import { defaultChoice, defaultTick, toPublish, viewOf, type Chip, type RowView } from './rows';
@@ -29,15 +30,6 @@ import { RATE_SAVED, usePublish, type Result } from './use-publish';
 import { useReview } from './use-review';
 import { useWork } from './use-work';
 import styles from './rate.module.css';
-
-const connection = (changed: () => void) => {
-  window.addEventListener('online', changed);
-  window.addEventListener('offline', changed);
-  return () => {
-    window.removeEventListener('online', changed);
-    window.removeEventListener('offline', changed);
-  };
-};
 
 /** Sets a row's choice, or forgets it when it is what the row starts with. */
 function override<T>(all: Record<string, T>, key: string, value: T, start: T): Record<string, T> {
@@ -49,7 +41,7 @@ function override<T>(all: Record<string, T>, key: string, value: T, start: T): R
 export function RateChange({ desk, lookId, shopCategories }: { desk: PriceDesk; lookId: ThemeId; shopCategories: CategoryChoice[] }) {
   const router = useRouter();
   const manager = desk.role === 'manager';
-  const offline = !useSyncExternalStore(connection, () => navigator.onLine, () => true);
+  const offline = useOffline();
   const work = useWork(desk);
   const { start, step, setStep, typed, setTyped, proposed, setProposed, ticks, setTicks, choices, setChoices, sent, unsent } = work;
   const [clashes, setClashes] = useState<RateClash[]>([]);
@@ -115,6 +107,7 @@ export function RateChange({ desk, lookId, shopCategories }: { desk: PriceDesk; 
     const seenNow = work.see(rows ? Object.fromEntries(sending.map(({ key, row }) => [key, row.expectedVersion])) : null);
     const kept = unsent || sent || Object.keys(ticks).length || Object.keys(choices).length;
     writeKept(
+      'rate-change',
       desk.space,
       desk.person,
       kept

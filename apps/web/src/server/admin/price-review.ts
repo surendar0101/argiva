@@ -74,6 +74,14 @@ export interface PieceRateRow extends RowBase {
   waitingRequest: boolean;
 }
 
+export interface PieceRateList {
+  rows: PieceRateRow[];
+  rounding: RoundingRule;
+  gst: GstSetting;
+  /** Products priced from the weight, which have no price to type here. */
+  workedOut: string[];
+}
+
 export interface PublishRow {
   target: PriceTarget;
   expectedVersion: number;
@@ -93,7 +101,7 @@ async function readPriced(tx: AuditTransaction) {
   const settings = await settingsIn(tx);
   const products = await tx.select().from(catalogProducts).where(ne(catalogProducts.state, 'archived'));
   const productIds = products.map((product) => product.id);
-  if (!productIds.length) return { settings, items: [] as Item[], silver: new Map<string, typeof silverCategories.$inferSelect>(), waiting: new Set<string>() };
+  if (!productIds.length) return { settings, products, items: [] as Item[], silver: new Map<string, typeof silverCategories.$inferSelect>(), waiting: new Set<string>() };
   const silver = new Map((await tx.select().from(silverCategories)).map((category) => [category.id, category]));
   const sizeRows = await tx
     .select({ size: catalogProductSizes, label: sizeValues.label })
@@ -150,7 +158,7 @@ async function readPriced(tx: AuditTransaction) {
       Number(a.type === 'piece') - Number(b.type === 'piece') ||
       a.label.localeCompare(b.label, undefined, { numeric: true }),
   );
-  return { settings, items, silver, waiting };
+  return { settings, products, items, silver, waiting };
 }
 
 type Item = LoadedTarget & { price: SavedPrice };
@@ -232,16 +240,17 @@ export async function countPriceReview(
 export async function listPieceRatePrices(
   viewer: Viewer,
   deps: PricingDeps = defaultDeps(),
-): Promise<PricingResult<{ rows: PieceRateRow[]; rounding: RoundingRule; gst: GstSetting }>> {
+): Promise<PricingResult<PieceRateList>> {
   if (!mayAttempt(viewer, 'products.price')) return refuse('forbidden');
-  return inTransaction<PricingResult<{ rows: PieceRateRow[]; rounding: RoundingRule; gst: GstSetting }>>(deps, async (tx) => {
+  return inTransaction<PricingResult<PieceRateList>>(deps, async (tx) => {
     await requireActor(tx, viewer, 'products.price');
     await takePricingLock(tx);
-    const { settings, items, waiting } = await readPriced(tx);
+    const { settings, products, items, waiting } = await readPriced(tx);
     const rows = items
       .filter((item) => item.product.method === 'piece_rate')
       .map((item) => ({ ...base(item), now: item.price, waitingRequest: waiting.has(`${item.type}:${item.id}`) }));
-    return { ok: true, rows, rounding: settings.rounding, gst: settings.gst };
+    const workedOut = products.filter((product) => product.method === 'calculator').map((product) => product.id);
+    return { ok: true, rows, rounding: settings.rounding, gst: settings.gst, workedOut };
   });
 }
 

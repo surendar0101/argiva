@@ -1,8 +1,8 @@
-/** Asked before a rate change is left with something not yet sent. */
-import { ModalSheet } from '../../../components/admin/frame/more-sheet';
-import type { Leaving } from '../../../components/admin/price-sheets/leave-guard';
-import { plural } from '../../../components/admin/prices/price-cells';
-import styles from './rate.module.css';
+/** Asked before a price screen is left with something not yet sent. */
+import { ModalSheet } from '../../components/admin/frame/more-sheet';
+import type { Leaving } from '../../components/admin/price-sheets/leave-guard';
+import { plural } from '../../components/admin/prices/price-cells';
+import styles from './rate/rate.module.css';
 
 export function LeaveSheet({
   count,

@@ -3,11 +3,11 @@
  * kept with exactly what it sends until it has gone through: a retry of the same rows publishes
  * nothing twice, and changed rows get a new token.
  */
-import { MAX_PUBLISH } from '../../../components/admin/prices/types';
-import { newToken } from '../../../lib/new-token';
-import type { PriceDesk } from '../desk';
-import type { ProposedRate } from '../../../server/admin/rate-change';
-import type { PublishRow } from './rows';
+import { MAX_PUBLISH } from '../../components/admin/prices/types';
+import { newToken } from '../../lib/new-token';
+import type { PriceDesk } from './desk';
+import type { ProposedRate } from '../../server/admin/rate-change';
+import type { PublishRow } from './rate/rows';
 
 type Answer = Awaited<ReturnType<PriceDesk['publish']>>;
 export type Skipped = Extract<Answer, { ok: true }>['skipped'][number];
