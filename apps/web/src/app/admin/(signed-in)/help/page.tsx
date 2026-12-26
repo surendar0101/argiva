@@ -232,7 +232,7 @@ export default async function HelpPage() {
           </li>
           <li>
             <strong>Check.</strong> Each price that would change is listed with the price now and the new one. A worked-out price is ticked.
-            One marked <em>Typed by hand</em> is not: choose <em>Keep my price</em> (your typed price, worked out again with today’s settings)
+            One marked <em>Typed by hand</em> is not, and neither is a price already waiting for the Owner. For one typed by hand, choose <em>Keep my price</em> (your typed price, worked out again with today’s settings)
             or <em>Use worked-out price</em>, then tick it. A change over 15% says “Big change. Check it.” The buttons and filters above the
             list never change a tick.
           </li>

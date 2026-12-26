@@ -32,7 +32,8 @@ for (const mode of MODES) {
     await expect(sheet.getByRole('list', { name: 'Preview' }).getByRole('listitem')).toHaveCount(6);
     await expect(sheet.getByRole('list', { name: 'Preview' })).toContainText('₹720');
     await expect(sheet.getByRole('heading', { name: 'How customers will see it' })).toBeVisible();
-    await expect(sheet).toContainText('₹720');
+    // The tile's own frame: the preview list above already says ₹720.
+    await expect(sheet.locator('[data-theme]')).toContainText('₹720');
     await accessible(page);
     await sheet.getByRole('button', { name: 'Start offer on 6 products' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Offer saved on 6 products.' })).toBeVisible();

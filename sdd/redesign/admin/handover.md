@@ -115,7 +115,7 @@ Branch: `admin-3-bulk`. Parts 1, 1b and 2 are expected to be in `main` already.
 - **Prices** is three screens: **Rate change** (rate, check, publish), **Change many** and **Offers**. **why?** shows the sums behind a price and the shop tile.
 - **Products** has **Select**: change prices, put on offer or end offers for several products.
 - A Manager's new rate and prices reach the Owner as **one card** on Today.
-- **Practice → Prices** works the same way.
+- In **Practice**, the **Products** tab, then **Prices**, works the same way.
 
 **This release changes the database** (migration `0012`: one empty column and an index). The staging deploy applies it by itself.
 

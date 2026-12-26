@@ -1018,7 +1018,7 @@ The **Site check** workflow runs once a day: it checks that `https://argivasilve
 
 ## 15. Changing prices, offers and history
 
-**A price you publish, and an offer that is running, show in the shop at once.** Everything can be rehearsed in Practice first (the Practice screen's **Prices** tab). Why it works this way: [ADR 0021](adr/0021-price-changes-offers-and-history.md) and [ADR 0027](adr/0027-price-batches.md). The Owner and Managers can use these screens.
+**A price you publish, and an offer that is running, show in the shop at once.** Everything can be rehearsed in Practice first (in Practice, the **Products** tab, then **Prices**). Why it works this way: [ADR 0021](adr/0021-price-changes-offers-and-history.md) and [ADR 0027](adr/0027-price-batches.md). The Owner and Managers can use these screens.
 
 ### When the silver rate changes
 
@@ -1031,6 +1031,7 @@ Open **Prices → Rate change**.
 The same check lists prices that no longer match after a change to charges, rounding or GST. Today and the menu show how many there are.
 
 - **Typed by hand** starts unticked. Choose **Keep my price** or **Use worked-out price**, then tick it.
+- **A price already waiting for the Owner** starts unticked too.
 - **A row that can't be ticked** says why, for example a missing weight. Its saved price stays.
 - **Some prices were left out:** they changed while you were looking, or a piece was sold. Check them again.
 - More than 200 are sent in groups of 200. If the connection drops, try again: nothing is published twice.
@@ -1042,7 +1043,7 @@ On **Today** the batch is one card: **Approve all**, **Look at each** or **Send 
 
 ### Changing many prices at once
 
-**Prices → Change many** covers prices typed by a person (not those worked out from the weight). Tick them and raise or lower by rupees or a percentage, or type a price into a row. A percentage follows your rounding rule. From **Products**, **Select**, tick products, then **Change prices**.
+**Prices → Change many** lists only products with a typed price. A product priced from its weight is not listed, even where a person typed its price by hand. Tick them and raise or lower by rupees or a percentage, or type a price into a row. A percentage follows your rounding rule. From **Products**, **Select**, tick products, then **Change prices**.
 
 ### Offers
 
@@ -1270,37 +1271,39 @@ About twenty minutes, on a real phone, once Part 3 is deployed to staging. The d
 
 **Set up**
 
-1. In **Categories**, **Add a category** named **Test silver** with a rate of 100.
-2. **Add product** "Test weighed ring": Test silver, **Work it out from the weight**, a weight of 10 g, one in stock, a photo, description and care. Publish it.
-3. **Add product** "Test typed ring": Test silver, a typed price of 500, one in stock, a photo, description and care. Publish it.
+1. In **Categories**, **Add a category** named **Test silver** with a rate of 100, any **Purity** and any **Finish**. Press **Save category**.
+2. **Add product** "Test weighed ring". First open **More details** and press **Work it out from the weight** (pressing it clears the **Silver** choice). Then choose any shop **Category**, choose Test silver under **Silver**, type a weight of 10 g under **More details**, and press the **Use ₹…** button under the weight. The price does not fill in by itself, and a different typed figure counts as **Typed by hand**. Add one in stock, a photo, description and care, then press **Save and publish**.
+3. **Add product** "Test typed ring", leaving **Work it out from the weight** off. Choose any shop **Category**. **Silver** now lists purity and finish pairs: pick the pair you gave Test silver. Type a price of 500, one in stock, a photo, description and care, then press **Save and publish**.
+
+Steps 4 to 13 assume GST is off.
 
 **Rate change**
 
-4. Open **Prices**. Under **Rate change**, type 110 for Test silver. It reads back ₹10 more, 10%. Press **Next: check prices**.
+4. Open **Prices**. If other prices are already out of date it opens on step 2: press **1 Rate** first. Under **Rate change**, type 110 for Test silver. It reads back ₹10 more, 10%. Press **Next: check prices**.
 5. Test weighed ring is listed and ticked. Tap **why?**: the sums and a shop tile show. Close it.
 6. Press **Next: publish**, read the summary, then **Publish 1 price** (more if other prices were already out of date; untick those first).
 7. Open the shop. The ring shows the new price.
 
 **Change many**
 
-8. **Prices → Change many**. Tick only Test typed ring, choose **Raise**, amount 20, ₹. The new price is ₹520. Publish it and check the shop.
+8. **Prices → Change many**. Tick only Test typed ring, choose **Raise**, amount 20, ₹. The new price is ₹520. Press **Publish 1 price**, confirm, and check the shop.
 
 **Offers**
 
 9. **Products**, search "Test", press **Select**, **Tick all shown**, **Put on offer**. Leave 10%, check the preview, press **Start offer on 2 products**.
 10. In the shop, both show the old price struck through.
-11. **Prices → Offers**. Both are under **Running**. **Tick all**, then end them. The shop shows the normal prices again.
+11. **Prices → Offers**. Both are under **Running**. Tick only the two test offers (**Tick all** would also tick every other running offer on staging), press **End 2 offers**, then **End offer**. The shop shows the normal prices again.
 
 **A Manager's prices**
 
-12. In a private window, sign in as a test **Manager** (add one in **People** if needed). **Prices → Rate change**, type 120 for Test silver, check the prices and **Send** them for approval. The shop does not change.
-13. As the Owner, open **Today**. One card shows the Manager, the rate and the price. Press **Look at each**, then **Approve it**, and confirm. The shop shows the new price.
+12. In a private window, sign in as a test **Manager** (add one in **People** if needed). Under **Prices → Rate change**, type 120 for Test silver (press **1 Rate** first if needed), press **Next: check prices**, tick only Test weighed ring, press **Next: send for approval**, then **Send 1 for approval**. The shop does not change.
+13. As the Owner, open **Today**. One card shows the Manager, the rate and the price. Press **Approve it**, then **Approve 1**. The shop shows the new price.
 
 **Phone and Practice**
 
 14. Type a new rate, then press the phone's Back. It asks before losing your work.
 15. Try **Light** and **Dark** (tap your initials) on the Prices screens.
-16. Open **Practice**, tab **Prices**: the same screens on made-up products. Nothing real changes.
+16. Open **Practice**, tab **Products**, then **Prices**: the same screens on made-up products. Nothing real changes.
 
 **Tidy up**
 
