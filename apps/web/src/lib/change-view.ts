@@ -102,14 +102,14 @@ export function templateChanges(before: TemplateDraft | null, after: TemplateDra
 
 function howSet(price: SavedPrice): string {
   if (price.input.method === 'piece_rate') return 'Typed';
-  return price.handSet ? 'Typed over the calculated price' : 'Worked out by the calculator';
+  return price.handSet ? 'Typed by hand' : 'Worked out price';
 }
 
 /** What the calculator worked from; nothing for a piece-rate price. */
 const calculatorPart = (price: SavedPrice, show: (input: Extract<SavedPrice['input'], { method: 'calculator' }>) => string) =>
   price.input.method === 'calculator' ? show(price.input) : null;
 
-/** An old and a new saved price: amounts, GST, how it was set and, for the calculator, what it used. */
+/** An old and a new saved price: amounts, GST, how it was set and, for a worked out price, what it used. */
 export function priceChanges(before: SavedPrice | null, after: SavedPrice): ChangeRow[] {
   const isNew = before === null;
   const one = (label: string, show: (price: SavedPrice) => string | null) =>

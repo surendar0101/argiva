@@ -26,6 +26,7 @@ import {
   type LoadedTarget,
   type PriceTarget,
   type PriceTargetType,
+  type ProposedRates,
 } from './price-target';
 import {
   auditSuperseded,
@@ -266,6 +267,7 @@ async function requestPrice(
   price: SavedPrice,
   basisKey: string,
   actorId: string,
+  batchId?: string,
 ): Promise<string> {
   const targetType = REQUEST_TYPE[loaded.type];
   const replaced = await tx
@@ -283,6 +285,7 @@ async function requestPrice(
       before: loaded.price as ChangeValues | null,
       after: after as unknown as ChangeValues,
       requestedBy: actorId,
+      batchId: batchId ?? null,
     })
     .returning({ id: changeRequests.id });
   const requestId = request!.id;
@@ -312,6 +315,10 @@ async function requestPrice(
 export interface PriceSaver {
   id: string;
   mode: 'apply' | 'request';
+  /** A Manager's rate change: rates to work the price out with, not saved yet. */
+  rates?: ProposedRates | undefined;
+  /** The batch a request belongs to. */
+  batchId?: string | undefined;
 }
 
 /**
@@ -332,7 +339,7 @@ export async function savePriceIn(
   const { mode } = saver;
   checkPriceable(loaded);
   if (!seen && loaded.priceVersion !== expectedVersion) stop('stale');
-  const worked = await workOut(tx, loaded, typed);
+  const worked = await workOut(tx, loaded, typed, saver.rates);
   const same = worked.ok && loaded.price !== null && isSamePrice(loaded.price, worked.price, worked.basisKey);
   if (seen && !same && (loaded.priceVersion !== expectedVersion || (worked.ok && worked.price.finalPaise !== seen.finalPaise))) {
     stop('stale', PRICE_CHANGED_MESSAGE);
@@ -351,8 +358,9 @@ export async function savePriceIn(
     return { ok: true, status: 'applied', id: loaded.id, version };
   }
   // Asking again for what the person already asked for changes nothing: their first request stays.
+  // Unless it is asked for in another batch: it then moves there, to be decided with that batch's rate.
   const own = await tx
-    .select({ after: changeRequests.after })
+    .select({ after: changeRequests.after, batchId: changeRequests.batchId })
     .from(changeRequests)
     .where(
       and(
@@ -362,14 +370,15 @@ export async function savePriceIn(
         eq(changeRequests.requestedBy, saver.id),
       ),
     );
-  for (const { after } of own) {
+  for (const { after, batchId } of own) {
+    if (saver.batchId && batchId !== saver.batchId) continue;
     const stored = requestedPrice(after);
     const storedKey = (after as Partial<PriceRequestValues> | null)?.basisKey;
     if (stored && typeof storedKey === 'string' && !requestDiffers({ price: stored, basisKey: storedKey }, worked)) {
       stop('nothing_changed', OWN_REQUEST_WAITING);
     }
   }
-  return { ok: true, status: 'requested', requestId: await requestPrice(tx, loaded, price, basisKey, saver.id) };
+  return { ok: true, status: 'requested', requestId: await requestPrice(tx, loaded, price, basisKey, saver.id, saver.batchId) };
 }
 
 /**
@@ -433,14 +442,18 @@ export async function judgePriceRequest(
   return { stale: requestDiffers(stored, worked), price: worked.price };
 }
 
-/** How a waiting price request stands now. Null when its size or piece no longer exists. */
+/**
+ * How a waiting price request stands now. Null when its size or piece no longer exists. `rates` are
+ * for listing a batch's price beside the new rate that waits with it; approving never passes them.
+ */
 export async function priceRequestState(
   tx: AuditTransaction,
   request: { targetType: string; targetId: string | null; baseVersion: number; after: unknown },
   type: PriceTargetType,
+  rates?: ProposedRates,
 ): Promise<PriceRequestState | null> {
   if (!request.targetId) return null;
   const loaded = await findTarget(tx, { type, id: request.targetId });
   if (!loaded) return null;
-  return { loaded, ...(await judgePriceRequest(loaded, request, () => priceContext(tx, loaded.product))) };
+  return { loaded, ...(await judgePriceRequest(loaded, request, () => priceContext(tx, loaded.product, rates))) };
 }

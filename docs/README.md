@@ -8,7 +8,7 @@ Start here to find any document in the project. When a new document is added, li
 | --- | --- |
 | [Project README](../README.md) | You want to know what's in the repo and how to start the site locally |
 | [Setup guide](setup.md) | You're doing the one-time setup: tools, GitHub, Google Cloud, Neon, GitHub settings, the sign-in secret, Google sign-in, the first Owner and [photo storage (Cloudflare R2)](setup.md#9-photo-storage-cloudflare-r2-optional), the [domain and Cloudflare Worker](setup.md#10-domain-and-cloudflare), [email](setup.md#11-email-zoho-mail), [staying on free plans](setup.md#12-staying-free) and [being found on Google](setup.md#14-be-found-on-google-before-opening) |
-| [Runbook](runbook.md) | Day-to-day work: local development, configuration, deploying, rollback, troubleshooting, costs, [admin accounts, lockouts and resets](runbook.md#10-admin-accounts-and-sign-in), [products, stock and price approvals](runbook.md#11-products-stock-and-prices), [photos, publishing and storage problems](runbook.md#photos-and-publishing), [the Cloudflare Worker and its shared secret](runbook.md#12-cloudflare-worker-and-shared-secret), [email problems](runbook.md#13-email), [changing prices, offers and history](runbook.md#15-changing-prices-offers-and-history), [the shop's look, WhatsApp and samples](runbook.md#16-the-shops-look-whatsapp-and-samples), [home page words and pictures, search and known limits](runbook.md#17-home-page-words-and-pictures-search-and-known-limits), [the product page](runbook.md#18-the-product-page), [admin page speed](runbook.md#19-admin-page-speed), the staging checks after admin redesign [Part 1](runbook.md#20-staging-check-after-admin-redesign-part-1) and [Part 2](runbook.md#21-staging-check-after-admin-redesign-part-2) |
+| [Runbook](runbook.md) | Day-to-day work: local development, configuration, deploying, rollback, troubleshooting, costs, [admin accounts, lockouts and resets](runbook.md#10-admin-accounts-and-sign-in), [products, stock and price approvals](runbook.md#11-products-stock-and-prices), [photos, publishing and storage problems](runbook.md#photos-and-publishing), [the Cloudflare Worker and its shared secret](runbook.md#12-cloudflare-worker-and-shared-secret), [email problems](runbook.md#13-email), [changing prices, offers and history](runbook.md#15-changing-prices-offers-and-history), [the shop's look, WhatsApp and samples](runbook.md#16-the-shops-look-whatsapp-and-samples), [home page words and pictures, search and known limits](runbook.md#17-home-page-words-and-pictures-search-and-known-limits), [the product page](runbook.md#18-the-product-page), [admin page speed](runbook.md#19-admin-page-speed), the staging checks after admin redesign [Part 1](runbook.md#20-staging-check-after-admin-redesign-part-1) [Part 2](runbook.md#21-staging-check-after-admin-redesign-part-2) and [Part 3](runbook.md#22-staging-check-after-admin-redesign-part-3) |
 
 ## Product and design
 
@@ -55,6 +55,7 @@ Start here to find any document in the project. When a new document is added, li
 | [Admin redesign design](superpowers/specs/2026-12-23-admin-redesign-design.md) | The new admin: frame, look, and its five parts |
 | [Admin redesign part 1 plan](superpowers/plans/2026-12-23-admin-1-foundation.md) | Task-by-task plan for the foundation |
 | [Admin redesign part 2 plan](superpowers/plans/2026-12-24-admin-2-products.md) | Task-by-task plan for the product screens (design: section 4 of the admin redesign design) |
+| [Admin redesign part 3 plan](superpowers/plans/2026-12-26-admin-3-prices.md) | Task-by-task plan for Prices, offers from the list and batch approval |
 
 ### Architecture Decision Records
 
@@ -86,12 +87,14 @@ Start here to find any document in the project. When a new document is added, li
 | [0024](adr/0024-product-page.md) | The product page: two database waits, one add-to-bag rule, no sample photos in public previews |
 | [0025](adr/0025-admin-frame-and-look.md) | The admin's frame and look, light page reads, and start-up CPU boost |
 | [0026](adr/0026-product-screens-and-preview.md) | Product screens: autosave per field, publish only seen prices, the preview frame, one desk for real and practice |
+| [0027](adr/0027-price-batches.md) | Price batches: a Manager's rate and prices are decided together |
 
 ## Apps and packages
 
 | README | What it is |
 | --- | --- |
 | [apps/web](../apps/web/README.md) | The website (Next.js): shop and admin |
+| [Prices screens](../apps/web/src/modules/prices/README.md) | Rate change, Change many and Offers: files, rules and known limits |
 | [apps/edge](../apps/edge/README.md) | The Cloudflare Worker that forwards the domain to the website |
 | [apps/ui-preview](../apps/ui-preview/README.md) | Preview page for the design system |
 | [packages/ui](../packages/ui/README.md) | Shared React components, themes and fonts |

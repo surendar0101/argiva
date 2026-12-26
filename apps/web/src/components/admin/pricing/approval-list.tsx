@@ -4,9 +4,10 @@ import { Button } from '@argiva/ui';
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeRow } from '../../../lib/change-view';
 import styles from '../admin.module.css';
-import { IDLE, type BatchDecisionState, type DecisionState } from '../form-state';
+import { IDLE, type BatchDecisionState, type BatchStepState, type DecisionState } from '../form-state';
 import { useAdminAction } from '../use-admin-action';
 import { useHydrated } from '../use-hydrated';
+import { BatchCard, BatchSheet, group, items, type Batch, type BatchDecision, type BatchOutcome } from './batch-card';
 import { ChangeTable } from './change-table';
 import { ReloadOffer } from './save-status';
 
@@ -33,7 +34,15 @@ export interface ApprovalView {
   when: string;
   stale: boolean;
   nameTaken: boolean;
+  /** Out of date only until a newer request for the same silver rate is approved. */
+  overtaken?: boolean | undefined;
   rows: ChangeRow[];
+  /** The batch a Manager sent it in; it is then shown in that batch's card. */
+  batchId?: string | null | undefined;
+  /** For a price: the final price in paise, before and after. */
+  amounts?: { before: number; after: number } | undefined;
+  /** For a silver category: the rate a gram in paise, before and after. */
+  rate?: { before: number; after: number } | undefined;
 }
 
 const KIND = {
@@ -59,6 +68,9 @@ const title = (request: ApprovalView) => {
     : `${request.isNew ? `New ${KIND[request.kind]}` : `Change to ${KIND[request.kind]}`}: ${request.name}`;
 };
 
+const HELD_PRICE = 'It uses the new silver rate, so it is approved with its batch.';
+const HELD_RATE = 'This rate is decided with its prices: approve all or send back.';
+
 /** The most requests the Owner can decide in one go. The service holds the same limit. */
 const MAX_TOGETHER = 200;
 
@@ -69,6 +81,7 @@ const piecesGoingOnSale = (count: number) =>
 function blocked(request: ApprovalView, canDecide: boolean): string | null {
   // Someone who cannot decide can only send the change again.
   const again = request.nameTaken ? 'Send the change again with a different name.' : 'Send the change again.';
+  if (request.overtaken) return 'A newer request asks for the same silver rate. Approve that one first; then this can be approved.';
   if (request.stale) {
     const next = canDecide ? 'Reject it and ask for the change again.' : again;
     const what = isOffer(request)
@@ -95,15 +108,21 @@ export function ApprovalList({
   canDecide,
   action,
   batchAction,
+  wholeBatchAction,
   withoutNotes = false,
+  practice = false,
 }: {
   requests: ApprovalView[];
   canDecide: boolean;
   action: (data: FormData) => Promise<DecisionState>;
   /** Where given, the Owner can tick price requests and decide the ticked ones together. */
   batchAction?: (data: FormData) => Promise<BatchDecisionState>;
+  /** Where given, the Owner can approve or send back a Manager's batch as one. */
+  wholeBatchAction?: (data: FormData) => Promise<BatchStepState>;
   /** Practice keeps no notes, so it offers none. */
   withoutNotes?: boolean;
+  /** What was decided starts "Practice:". */
+  practice?: boolean;
 }) {
   const { state, pending, run } = useAdminAction(action);
   const together = useAdminAction<BatchDecisionState>(batchAction ?? (() => Promise.resolve(IDLE)));
@@ -124,7 +143,15 @@ export function ApprovalList({
   }, [state]);
 
   // Only requests still listed count: a decided one leaves the list.
-  const prices = canDecide && batchAction ? requests.filter(isPrice) : [];
+  const { batches, singles } = group(requests);
+  const prices = canDecide && batchAction ? singles.filter(isPrice) : [];
+  /** The batch being approved or sent back, as it was when the sheet opened. */
+  const [asking, setAsking] = useState<{ batch: Batch; decision: BatchDecision } | null>(null);
+  const [decided, setDecided] = useState<BatchOutcome | null>(null);
+  const outcome = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (decided) outcome.current?.focus();
+  }, [decided]);
   const ticked = prices.filter((request) => ticks[request.id]);
   const busy = pending || together.pending;
   const done = !together.pending && together.state.status === 'done' ? together.state : null;
@@ -162,6 +189,91 @@ export function ApprovalList({
       {shown.reload ? <ReloadOffer /> : null}
     </>
   );
+
+  /** `held`: decided only with its batch, so it cannot be approved here (nor, for the rate, rejected). */
+  const card = (request: ApprovalView, held?: 'price' | 'rate') => {
+    const mine = error?.requestId === request.id ? error : null;
+    const noteError = mine?.field === 'note' ? mine.message : null;
+    const why = blocked(request, canDecide);
+    const id = `request-${request.id}`;
+    const decideButton = (decision: 'approve' | 'reject', label: string) => (
+      <Button
+        variant={decision === 'approve' ? 'primary' : 'outline'}
+        disabled={!hydrated}
+        aria-disabled={pending || undefined}
+        onClick={() => decide(request.id, decision)}
+      >
+        {label}{' '}
+        <span className="argiva-visually-hidden">the change to {named(request)}</span>
+      </Button>
+    );
+    return (
+      <li key={request.id} className={styles.card} aria-labelledby={`${id}-title`}>
+        {prices.includes(request) ? (
+          <label className={styles.checkbox}>
+            <input
+              type="checkbox"
+              checked={ticks[request.id] ?? false}
+              onChange={(event) => setTicks((all) => ({ ...all, [request.id]: event.target.checked }))}
+            />
+            <span>
+              Tick <span className="argiva-visually-hidden">{named(request)}</span>
+            </span>
+          </label>
+        ) : null}
+        <h3 id={`${id}-title`}>{title(request)}</h3>
+        <p className={styles.hint}>
+          Asked by {request.requestedBy} on {request.when}
+        </p>
+        {request.productCode ? <p className={styles.email}>Product code {request.productCode}</p> : null}
+        {why ? <p className={styles.warning}>{why}</p> : null}
+        {request.normalText ? <p className={styles.email}>Price in use now: {request.normalText}</p> : null}
+        {request.unreadable ? (
+          <p>The requested {isOffer(request) ? 'offer' : 'price'} cannot be read.</p>
+        ) : (
+          <ChangeTable name={named(request)} rows={request.rows} />
+        )}
+        {!why && request.waitingPieces ? <p>{piecesGoingOnSale(request.waitingPieces)}</p> : null}
+        {canDecide && held ? <p>{held === 'price' ? HELD_PRICE : HELD_RATE}</p> : null}
+        {canDecide && held === 'rate' ? null : canDecide ? (
+          <>
+            {withoutNotes ? null : (
+              <div className={styles.field}>
+                <label htmlFor={`${id}-note`}>
+                  Note{' '}
+                  <span className="argiva-visually-hidden">about {named(request)}</span>
+                </label>
+                <p id={`${id}-hint`} className={styles.hint}>
+                  Optional, up to 500 characters. It is kept with your decision; it is not shown on screen yet.
+                </p>
+                <textarea
+                  id={`${id}-note`}
+                  className={styles.input}
+                  rows={2}
+                  value={notes[request.id] ?? ''}
+                  onChange={(event) => setNotes((all) => ({ ...all, [request.id]: event.target.value }))}
+                  aria-invalid={noteError ? true : undefined}
+                  aria-describedby={noteError ? `${id}-hint ${id}-error` : `${id}-hint`}
+                />
+                {noteError ? (
+                  <p id={`${id}-error`} className={styles.error} role="alert">
+                    {noteError}
+                  </p>
+                ) : null}
+              </div>
+            )}
+            {mine ? problem(mine, mine.field === 'note') : null}
+            <div className={styles.actions}>
+              {why || held ? null : decideButton('approve', 'Approve')}
+              {decideButton('reject', 'Reject')}
+            </div>
+          </>
+        ) : why ? null : (
+          <p>Waiting for the Owner.</p>
+        )}
+      </li>
+    );
+  };
 
   return (
     <div ref={list} className={styles.form}>
@@ -223,6 +335,37 @@ export function ApprovalList({
           </div>
         </div>
       ) : null}
+      {decided ? (
+        <div ref={outcome} tabIndex={-1}>
+          <p className={styles.success} role="status">
+            {practice ? `Practice: ${decided.text}` : decided.text}
+          </p>
+          {decided.skipped.length ? (
+            <ul>
+              {decided.skipped.map((skipped) => (
+                <li key={skipped.id}>
+                  <strong>{skipped.name}:</strong> <span>{skipped.message}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+      {asking && wholeBatchAction ? (
+        <BatchSheet
+          batch={asking.batch}
+          decision={asking.decision}
+          action={wholeBatchAction}
+          onDone={(done) => {
+            setAsking(null);
+            setDecided(done);
+          }}
+          onClose={(left) => {
+            setAsking(null);
+            setDecided(left);
+          }}
+        />
+      ) : null}
       {error && gone ? (
         <>
           {problem(error, false)}
@@ -233,88 +376,27 @@ export function ApprovalList({
         <p>{canDecide ? 'Nothing is waiting for your approval.' : 'Nothing is waiting for the Owner.'}</p>
       ) : (
         <ul className={styles.people}>
-          {requests.map((request) => {
-            const mine = error?.requestId === request.id ? error : null;
-            const noteError = mine?.field === 'note' ? mine.message : null;
-            const why = blocked(request, canDecide);
-            const id = `request-${request.id}`;
-            const decideButton = (decision: 'approve' | 'reject', label: string) => (
-              <Button
-                variant={decision === 'approve' ? 'primary' : 'outline'}
-                disabled={!hydrated}
-                aria-disabled={pending || undefined}
-                onClick={() => decide(request.id, decision)}
+          {items(requests, batches).map((item) =>
+            'prices' in item ? (
+              <BatchCard
+                key={item.batchId}
+                batch={item}
+                canDecide={canDecide && Boolean(wholeBatchAction)}
+                waiting={!canDecide}
+                ready={hydrated}
+                onDecide={(decision) => {
+                  setDecided(null);
+                  setAsking({ batch: item, decision });
+                }}
               >
-                {label}{' '}
-                <span className="argiva-visually-hidden">the change to {named(request)}</span>
-              </Button>
-            );
-            return (
-              <li key={request.id} className={styles.card} aria-labelledby={`${id}-title`}>
-                {batchAction && canDecide && isPrice(request) ? (
-                  <label className={styles.checkbox}>
-                    <input
-                      type="checkbox"
-                      checked={ticks[request.id] ?? false}
-                      onChange={(event) => setTicks((all) => ({ ...all, [request.id]: event.target.checked }))}
-                    />
-                    <span>
-                      Tick <span className="argiva-visually-hidden">{named(request)}</span>
-                    </span>
-                  </label>
-                ) : null}
-                <h3 id={`${id}-title`}>{title(request)}</h3>
-                <p className={styles.hint}>
-                  Asked by {request.requestedBy} on {request.when}
-                </p>
-                {request.productCode ? <p className={styles.email}>Product code {request.productCode}</p> : null}
-                {why ? <p className={styles.warning}>{why}</p> : null}
-                {request.normalText ? <p className={styles.email}>Price in use now: {request.normalText}</p> : null}
-                {request.unreadable ? (
-                  <p>The requested {isOffer(request) ? 'offer' : 'price'} cannot be read.</p>
-                ) : (
-                  <ChangeTable name={named(request)} rows={request.rows} />
+                {[...item.rates, ...item.prices].map((request) =>
+                  card(request, !item.rates.length ? undefined : isPrice(request) ? 'price' : 'rate'),
                 )}
-                {!why && request.waitingPieces ? <p>{piecesGoingOnSale(request.waitingPieces)}</p> : null}
-                {canDecide ? (
-                  <>
-                    {withoutNotes ? null : (
-                      <div className={styles.field}>
-                        <label htmlFor={`${id}-note`}>
-                          Note{' '}
-                          <span className="argiva-visually-hidden">about {named(request)}</span>
-                        </label>
-                        <p id={`${id}-hint`} className={styles.hint}>
-                          Optional, up to 500 characters. It is kept with your decision; it is not shown on screen yet.
-                        </p>
-                        <textarea
-                          id={`${id}-note`}
-                          className={styles.input}
-                          rows={2}
-                          value={notes[request.id] ?? ''}
-                          onChange={(event) => setNotes((all) => ({ ...all, [request.id]: event.target.value }))}
-                          aria-invalid={noteError ? true : undefined}
-                          aria-describedby={noteError ? `${id}-hint ${id}-error` : `${id}-hint`}
-                        />
-                        {noteError ? (
-                          <p id={`${id}-error`} className={styles.error} role="alert">
-                            {noteError}
-                          </p>
-                        ) : null}
-                      </div>
-                    )}
-                    {mine ? problem(mine, mine.field === 'note') : null}
-                    <div className={styles.actions}>
-                      {why ? null : decideButton('approve', 'Approve')}
-                      {decideButton('reject', 'Reject')}
-                    </div>
-                  </>
-                ) : why ? null : (
-                  <p>Waiting for the Owner.</p>
-                )}
-              </li>
-            );
-          })}
+              </BatchCard>
+            ) : (
+              card(item)
+            ),
+          )}
         </ul>
       )}
     </div>

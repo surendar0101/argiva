@@ -54,6 +54,8 @@ async function ratePiece(draft = f.draft()) {
   return { product, size, piece: await f.piece(piece.id) };
 }
 
+const publish = (viewer: Parameters<typeof publishPrices>[0], rows: PublishRow[]) =>
+  publishPrices(viewer, { token: crypto.randomUUID(), rows });
 const review = async (viewer = f.owner) => ok(await listPriceReview(viewer)).rows;
 const rowFor = (rows: ReviewRow[], id: string) => rows.find((row) => row.target.id === id);
 const finalOf = (row: ReviewRow) => (row.calculated.ok ? row.calculated.finalPaise : 0);
@@ -171,7 +173,7 @@ describe('listing the prices to review', () => {
     await calculatorPiece();
     await setRate(11000);
     queries = 0;
-    expect(ok(await listPriceReview(f.owner, counting())).rows).toHaveLength(2);
+    expect(ok(await listPriceReview(f.owner, {}, counting())).rows).toHaveLength(2);
     const few = queries;
     for (let i = 0; i < 4; i += 1) {
       await calculatorSize();
@@ -180,7 +182,7 @@ describe('listing the prices to review', () => {
     await ratePiece();
     await setRate(12000);
     queries = 0;
-    expect(ok(await listPriceReview(f.owner, counting())).rows).toHaveLength(10);
+    expect(ok(await listPriceReview(f.owner, {}, counting())).rows).toHaveLength(10);
     expect(queries).toBe(few);
   });
 });
@@ -192,10 +194,14 @@ describe('listing piece-rate prices', () => {
     const { piece: sold } = await ratePiece();
     await db.update(catalogPieces).set({ state: 'sold' }).where(eq(catalogPieces.id, sold.id));
     const { size: unpriced } = await f.withSize(f.draft());
-    await calculatorSize();
+    const { product: weighed } = await calculatorSize();
     const { product: archived } = await ratePiece();
     await f.setState(archived.id, 'archived');
+    const { product: gone } = await calculatorSize();
+    await f.setState(gone.id, 'archived');
     const result = ok(await listPieceRatePrices(f.manager));
+    // Priced from the weight: the calculator product, not the archived one nor any piece-rate one.
+    expect(result.workedOut).toEqual([weighed.id]);
     expect(result.rounding).toEqual({ stepPaise: 100, mode: 'nearest' });
     // The screen works out the customer's price with today's rounding and GST.
     expect(result.gst).toEqual({ enabled: false, rateBasisPoints: 300 });
@@ -222,7 +228,7 @@ describe('publishing prices', () => {
     const { piece } = await calculatorPiece();
     await setRate(11000);
     const rows = await review();
-    const result = ok(await publishPrices(f.owner, [publishRow(rowFor(rows, size.id)!)]));
+    const result = ok(await publish(f.owner, [publishRow(rowFor(rows, size.id)!)]));
     expect(result).toMatchObject({ mode: 'applied', done: 1, skipped: [] });
     expect(await f.size(size.id)).toMatchObject({ priceFinalPaise: 140000, priceVersion: 3, pricedBy: f.owner.id });
     expect((await f.audit(size.id)).at(-1)).toMatchObject({ action: 'price.saved', userId: f.owner.id, details: { fromFinalPaise: 130000, toFinalPaise: 140000 } });
@@ -241,7 +247,7 @@ describe('publishing prices', () => {
     const { piece } = await calculatorPiece();
     await setRate(11000);
     const rows = await review(f.manager);
-    const result = ok(await publishPrices(f.manager, rows.map((row) => publishRow(row))));
+    const result = ok(await publish(f.manager, rows.map((row) => publishRow(row))));
     expect(result).toMatchObject({ mode: 'requested', done: 2, skipped: [] });
     expect(await f.size(size.id)).toMatchObject({ priceFinalPaise: 130000, priceVersion: 2 });
     expect(await f.piece(piece.id)).toMatchObject({ priceFinalPaise: 130000, priceVersion: 2 });
@@ -255,11 +261,11 @@ describe('publishing prices', () => {
     await setRate(11000);
     const [row] = await review();
     for (const viewer of [f.editor, f.support]) {
-      expect(await publishPrices(viewer, [publishRow(row!)])).toMatchObject({ ok: false, reason: 'forbidden' });
+      expect(await publish(viewer, [publishRow(row!)])).toMatchObject({ ok: false, reason: 'forbidden' });
     }
     const gone = await f.addPerson('owner');
     await db.update(users).set({ active: false }).where(eq(users.id, gone.id));
-    expect(await publishPrices(gone, [publishRow(row!)])).toMatchObject({ ok: false, reason: 'forbidden' });
+    expect(await publish(gone, [publishRow(row!)])).toMatchObject({ ok: false, reason: 'forbidden' });
     expect(await f.size(size.id)).toMatchObject({ priceFinalPaise: 130000 });
   });
 
@@ -278,7 +284,7 @@ describe('publishing prices', () => {
     await f.setState(archived.product.id, 'archived');
     await save(sizeTarget(repriced.size.id), 2, 111000);
     await db.update(silverCategories).set({ ratePaisePerGram: 12000 }).where(eq(silverCategories.id, f.silverId));
-    const result = ok(await publishPrices(f.owner, rows.map((row) => publishRow(row))));
+    const result = ok(await publish(f.owner, rows.map((row) => publishRow(row))));
     // Only the piece-rate row does not depend on the rate or a change made since.
     expect(result.done).toBe(1);
     expect(await f.piece(rate.piece.id)).toMatchObject({ priceFinalPaise: 82400 });
@@ -303,9 +309,9 @@ describe('publishing prices', () => {
     await setRate(11000);
     await gstOn();
     const rows = (await review()).map((row) => publishRow(row));
-    expect(ok(await publishPrices(f.owner, rows))).toMatchObject({ done: 2, skipped: [] });
+    expect(ok(await publish(f.owner, rows))).toMatchObject({ done: 2, skipped: [] });
     const versions = [(await f.size(size.id)).priceVersion, (await f.piece(piece.id)).priceVersion];
-    const again = ok(await publishPrices(f.owner, rows));
+    const again = ok(await publish(f.owner, rows));
     expect(again.done).toBe(0);
     expect(again.skipped).toHaveLength(2);
     expect(again.skipped.every((entry) => entry.message === MESSAGES.nothing_changed)).toBe(true);
@@ -319,12 +325,12 @@ describe('publishing prices', () => {
     await setRate(11000);
     await gstOn();
     const rows = (await review(f.manager)).map((row) => publishRow(row));
-    expect(ok(await publishPrices(f.manager, rows))).toMatchObject({ mode: 'requested', done: 2, skipped: [] });
+    expect(ok(await publish(f.manager, rows))).toMatchObject({ mode: 'requested', done: 2, skipped: [] });
     const pending = async () =>
       (await db.select().from(changeRequests).where(eq(changeRequests.status, 'pending'))).filter((r) => [size.id, piece.id].includes(r.targetId!));
     const first = await pending();
     expect(first).toHaveLength(2);
-    const again = ok(await publishPrices(f.manager, rows));
+    const again = ok(await publish(f.manager, rows));
     expect(again.done).toBe(0);
     expect(again.skipped).toHaveLength(2);
     expect(again.skipped.every((entry) => entry.message.includes('already waiting'))).toBe(true);
@@ -338,7 +344,7 @@ describe('publishing prices', () => {
     const asked = ok(await savePrice(f.manager, { target: sizeTarget(size.id), expectedVersion: 2, typedPricePaise: 120000 }));
     const requestId = (asked as { requestId: string }).requestId;
     const [row] = await review();
-    ok(await publishPrices(f.owner, [publishRow(row!)]));
+    ok(await publish(f.owner, [publishRow(row!)]));
     expect(await f.request(requestId)).toMatchObject({ status: 'superseded' });
     expect((await f.audit(requestId)).at(-1)).toMatchObject({ action: 'change_request.superseded', userId: f.owner.id });
   });
@@ -363,7 +369,7 @@ describe('publishing prices', () => {
     await gstOn();
     const rows = await review();
     const result = ok(
-      await publishPrices(f.owner, [
+      await publish(f.owner, [
         publishRow(rowFor(rows, small.size.id)!),
         publishRow(rowFor(rows, rate.piece.id)!, { typedPricePaise: 2 ** 31 }),
       ]),
@@ -379,7 +385,7 @@ describe('publishing prices', () => {
     const rate = await ratePiece();
     await gstOn();
     const [row] = await review();
-    const result = ok(await publishPrices(f.owner, [{ ...publishRow(row!), typedPricePaise: 2_147_483_647, expectedFinalPaise: 1 }]));
+    const result = ok(await publish(f.owner, [{ ...publishRow(row!), typedPricePaise: 2_147_483_647, expectedFinalPaise: 1 }]));
     expect(result).toMatchObject({ done: 0 });
     expect(result.skipped).toHaveLength(1);
     expect(await f.piece(rate.piece.id)).toMatchObject({ priceBeforeGstPaise: 80000 });
@@ -394,7 +400,7 @@ describe('publishing prices', () => {
     const keptRow = rowFor(rows, kept.size.id)!;
     const replacedRow = rowFor(rows, replaced.size.id)!;
     const result = ok(
-      await publishPrices(f.owner, [
+      await publish(f.owner, [
         { target: keptRow.target, expectedVersion: keptRow.expectedVersion, expectedFinalPaise: keptRow.kept!.ok ? keptRow.kept!.finalPaise : 0, typedPricePaise: 125000 },
         publishRow(replacedRow),
       ]),
@@ -411,7 +417,7 @@ describe('publishing prices', () => {
     await gstOn();
     const [row] = await review();
     expect(row).toMatchObject({ target: { id: size.id } });
-    ok(await publishPrices(f.owner, [publishRow(row!)]));
+    ok(await publish(f.owner, [publishRow(row!)]));
     expect(await f.piece(waiting.id)).toMatchObject({ state: 'available', priceFinalPaise: 82400 });
   });
 
@@ -419,7 +425,7 @@ describe('publishing prices', () => {
     const { piece } = await ratePiece();
     const row = ok(await listPieceRatePrices(f.owner)).rows.find((item) => item.target.id === piece.id)!;
     const result = ok(
-      await publishPrices(f.owner, [{ target: row.target, expectedVersion: row.expectedVersion, expectedFinalPaise: 90000, typedPricePaise: 90000 }]),
+      await publish(f.owner, [{ target: row.target, expectedVersion: row.expectedVersion, expectedFinalPaise: 90000, typedPricePaise: 90000 }]),
     );
     expect(result).toMatchObject({ done: 1 });
     expect(await f.piece(piece.id)).toMatchObject({ priceFinalPaise: 90000 });
@@ -428,13 +434,13 @@ describe('publishing prices', () => {
   it('refuses an empty list, more than 200 rows, duplicates and rows that are not targets', async () => {
     const { size } = await calculatorSize();
     const row: PublishRow = { target: sizeTarget(size.id), expectedVersion: 2, expectedFinalPaise: 140000 };
-    expect(await publishPrices(f.owner, [])).toMatchObject({ ok: false, reason: 'invalid_details' });
+    expect(await publish(f.owner, [])).toMatchObject({ ok: false, reason: 'invalid_details' });
     const many = Array.from({ length: 201 }, () => ({ ...row, target: sizeTarget(crypto.randomUUID()) }));
-    expect(await publishPrices(f.owner, many)).toMatchObject({ ok: false, reason: 'invalid_details' });
-    expect(await publishPrices(f.owner, [row, { ...row, target: { ...row.target, id: row.target.id.toUpperCase() } }])).toMatchObject({ ok: false, reason: 'invalid_details' });
-    expect(await publishPrices(f.owner, [{ ...row, expectedVersion: 1.5 }])).toMatchObject({ ok: false, reason: 'invalid_details' });
-    expect(await publishPrices(f.owner, [{ ...row, target: { type: 'other', id: size.id } } as unknown as PublishRow])).toMatchObject({ ok: false });
-    expect(await publishPrices(f.owner, 'x' as unknown as PublishRow[])).toMatchObject({ ok: false, reason: 'invalid_details' });
+    expect(await publish(f.owner, many)).toMatchObject({ ok: false, reason: 'invalid_details' });
+    expect(await publish(f.owner, [row, { ...row, target: { ...row.target, id: row.target.id.toUpperCase() } }])).toMatchObject({ ok: false, reason: 'invalid_details' });
+    expect(await publish(f.owner, [{ ...row, expectedVersion: 1.5 }])).toMatchObject({ ok: false, reason: 'invalid_details' });
+    expect(await publish(f.owner, [{ ...row, target: { type: 'other', id: size.id } } as unknown as PublishRow])).toMatchObject({ ok: false });
+    expect(await publish(f.owner, 'x' as unknown as PublishRow[])).toMatchObject({ ok: false, reason: 'invalid_details' });
     expect(await f.size(size.id)).toMatchObject({ priceVersion: 2 });
   });
 
@@ -443,7 +449,7 @@ describe('publishing prices', () => {
     await setRate(11000);
     const [row] = await review();
     const result = ok(
-      await publishPrices(f.owner, [{ target: sizeTarget(crypto.randomUUID()), expectedVersion: 1, expectedFinalPaise: 100 }, publishRow(row!)]),
+      await publish(f.owner, [{ target: sizeTarget(crypto.randomUUID()), expectedVersion: 1, expectedFinalPaise: 100 }, publishRow(row!)]),
     );
     expect(result.done).toBe(1);
     expect(result.skipped[0]).toMatchObject({ message: MESSAGES.not_found });

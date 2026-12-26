@@ -16,6 +16,7 @@ import type { ProductView } from '../../../../server/admin/product-reads';
 import type { ProductChoices } from '../../products/choices';
 import type { PhotoUrls } from './photo-urls';
 import { offerOf, offerRequestState } from './offer-actions';
+import { withRates, waitingRates } from './price-actions';
 import { requestState, targetLabel } from './pricing';
 import type { PracticeProduct, PracticeProducts } from './types';
 
@@ -123,10 +124,11 @@ export function practiceOffers(state: PracticeProducts, productId: string, now: 
 
 /** The prices waiting for the Owner, oldest first, as the approvals screen lists them. */
 export function practiceRequests(state: PracticeProducts, now: Date = new Date()): PendingRequest[] {
+  const rates = ratesWaiting(state);
   const prices = pricesWaiting(state);
   const offers = offersWaiting(state, now);
   // Oldest first, prices before offers made at the same moment.
-  return [...prices, ...offers].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  return [...rates, ...prices, ...offers].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 }
 
 function offersWaiting(state: PracticeProducts, now: Date): PendingRequest[] {
@@ -139,6 +141,7 @@ function offersWaiting(state: PracticeProducts, now: Date): PendingRequest[] {
         id: request.id,
         targetType: `${request.type}_offer` as const,
         targetId: request.targetId,
+        batchId: null,
         before: request.before && hasOffer(request.before) ? request.before : null,
         after: request.offer,
         removes: request.offer === null,
@@ -155,17 +158,56 @@ function offersWaiting(state: PracticeProducts, now: Date): PendingRequest[] {
   });
 }
 
-function pricesWaiting(state: PracticeProducts): PendingRequest[] {
-  return state.requests.flatMap((request): PendingRequest[] => {
-    const now = requestState(state, request);
-    if (!now) return [];
-    const { product, size, piece, type } = now.target;
-    const label = sizesOf(state, product).find((one) => one.id === size.id)!.label;
+/** The new rates waiting with a batch, as changes to their silver categories. */
+function ratesWaiting(state: PracticeProducts): PendingRequest[] {
+  return state.rateRequests.flatMap((request): PendingRequest[] => {
+    const current = state.silver.find((one) => one.id === request.silverCategoryId);
+    if (!current) return [];
+    const { name, purity, purityVerified, finish, lines, active } = current;
+    const draft = { name, purity, purityVerified, finish, lines, active };
     return [
       {
         id: request.id,
+        targetType: 'silver_category',
+        targetId: current.id,
+        batchId: request.batchId,
+        name: current.name,
+        before: structuredClone({ ...draft, ratePaisePerGram: request.before }),
+        after: structuredClone({ ...draft, ratePaisePerGram: request.ratePaisePerGram }),
+        requestedBy: REQUESTER,
+        createdAt: new Date(request.createdAt),
+        stale: (current.version ?? 1) !== request.baseVersion,
+        nameTaken: false,
+      },
+    ];
+  });
+}
+
+/** The state a batch's prices are judged in: with its rates that can still be applied. */
+function withBatchRates(state: PracticeProducts, batchId: string | undefined): PracticeProducts {
+  const waiting = state.rateRequests.filter(
+    (one) => one.batchId === batchId && (state.silver.find((silver) => silver.id === one.silverCategoryId)?.version ?? 1) === one.baseVersion,
+  );
+  return withRates(state, new Map(waiting.map((one) => [one.silverCategoryId, one.ratePaisePerGram])));
+}
+
+function pricesWaiting(state: PracticeProducts): PendingRequest[] {
+  return state.requests.flatMap((request): PendingRequest[] => {
+    const now = requestState(withBatchRates(state, request.batchId), request);
+    if (!now) return [];
+    const { product, size, piece, type } = now.target;
+    const label = sizesOf(state, product).find((one) => one.id === size.id)!.label;
+    const batchRate = state.rateRequests.some((one) => one.batchId === request.batchId);
+    // Out of date only until a newer request for the same rate is approved.
+    const later = now.stale && request.batchId && !batchRate ? requestState(withRates(state, waitingRates(state)), request) : null;
+    return [
+      {
+        ...(later && !later.stale && later.price ? { overtaken: true } : {}),
+        id: request.id,
         targetType: type === 'size' ? 'size_price' : 'piece_price',
         targetId: request.targetId,
+        batchId: request.batchId ?? null,
+        batchRate,
         name: product.name,
         product: { id: product.id, code: product.code },
         target: piece ? `Piece ${piece.code}` : sizeName(label),

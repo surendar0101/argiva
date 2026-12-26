@@ -85,6 +85,13 @@
       "when": 1798095479470,
       "tag": "0011_audit_product_version",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798272086547,
+      "tag": "0012_change_request_batch",
+      "breakpoints": true
     }
   ]
 }

@@ -56,12 +56,12 @@ export const MESSAGES = {
   invalid_item_weight: 'Enter a weight above 0 and at most 100000 g, with up to 2 decimals.',
   invalid_quantity: 'Enter a quantity that is a whole number from 0 to 100000.',
   invalid_pieces: 'Enter either the weights of the new pieces or how many there are, from 1 to 100.',
-  wrong_tracking: 'Pieces are for products tracked by piece, and quantities for products tracked by count.',
+  wrong_tracking: 'Pieces are for products where each one is different, and quantities for products where all are the same.',
   invalid_move: 'A piece cannot be changed that way. Reload the page to see how it is now.',
   duplicate_piece_code: 'A piece code was taken at the same moment. Nothing was saved. Please try again.',
   invalid_price: 'Enter a price of more than zero rupees that is not too large.',
   no_price: 'A price cannot be worked out for this yet.',
-  wrong_target: 'A calculator product tracked by piece is priced piece by piece, not by size.',
+  wrong_target: 'With a worked out price where each one is different, set the price on each piece, not on the size.',
   invalid_offer_value:
     'For a whole product, enter a percentage off from 0.01 to 99.99. For a size or a piece, enter an offer price of more than zero rupees that is not too large.',
   invalid_offer_dates: 'Enter real dates for when the offer starts and ends, or leave them empty.',
@@ -156,10 +156,10 @@ const PUBLISH_ITEM_NAMES: Record<PublishItem, string> = {
   code: 'a product code',
   category: 'a shop category',
   photo: 'at least one product photo',
-  silver: 'the silver composition',
+  silver: 'the silver details',
   description: 'a description',
   care: 'care instructions',
-  priced_stock: 'at least one size with an approved price (by count) or at least one available piece (by piece)',
+  priced_stock: 'at least one size with an approved price (if all are the same) or at least one available piece (if each one is different)',
 };
 
 export const notReadyMessage = (missing: readonly PublishItem[]) =>
@@ -180,11 +180,15 @@ const named = (label: string | null | undefined) => (label ? `Size ${label}` : '
 export const sizeInUseMessage = (label: string | null | undefined) =>
   `${named(label)} has pieces or stock, so it cannot be removed.`;
 
-export const SIZE_WEIGHTS_NOT_TAKEN = 'Only a calculator product counted by size takes a weight per size.';
-export const WEIGHT_EACH_PIECE = 'Enter the weight of each piece: the price of a calculator piece is worked out from it.';
+/** A Manager's batch that can take no more. */
+export const BATCH_DECIDED = 'These prices were already decided or replaced. Start again.';
+/** A later send into a batch named another rate, say because the answer to an earlier send was lost. */
+export const OTHER_RATE_WAITING = 'A different rate is already waiting from an earlier send. Check the prices and send again.';
+export const SIZE_WEIGHTS_NOT_TAKEN = 'A weight per size is only for a worked out price where all are the same.';
+export const WEIGHT_EACH_PIECE = 'Enter the weight of each piece: its worked out price comes from it.';
 /** A piece-rate piece keeps its price when reweighed, so this one is open to a Manager. */
 export const PRICED_PIECE_WEIGHT = 'This piece has a saved price, so only the Owner or a Manager can change its weight.';
-export const NO_PIECE_CHARGES = 'A piece-rate piece has no charges to change.';
+export const NO_PIECE_CHARGES = 'A piece with a price typed by hand has no charges to change.';
 export const invalidLimitMessage = (max: number) => `Enter a low-stock limit that is a whole number from 0 to ${max}.`;
 
 export type PricingRefusalReason = keyof typeof MESSAGES;

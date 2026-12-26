@@ -183,7 +183,7 @@ describe('publishing prices', () => {
     const outcome = publishPrices(moved, 'owner', [publishRow(row!), ringRow]);
     expect(outcome).toMatchObject({
       ok: true,
-      publish: { mode: 'applied', done: 1, skipped: [{ name: 'Practice kada, Piece PK-1-1', message: PRICE_CHANGED_MESSAGE }] },
+      publish: { mode: 'applied', done: 1, skipped: [{ target: { type: 'piece', id: kadaPiece(state).id }, name: 'Practice kada, Piece PK-1-1', message: PRICE_CHANGED_MESSAGE }] },
     });
     const next = done(outcome);
     expect(priceOf(next, row!.target.id).price!.finalPaise).toBe(450000);

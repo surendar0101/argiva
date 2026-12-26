@@ -5,6 +5,7 @@
  * on practice's own desk; prices, lists, silver and approvals have their practice views. Everything is
  * kept on this device until sign-out and nothing is sent to the server.
  */
+import { defaultThemeId, type ThemeId } from '@argiva/design-tokens';
 import { can, type AdminRole } from '@argiva/domain';
 import { Button } from '@argiva/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -13,7 +14,7 @@ import { ListScreen } from '../../../../modules/products/list/list-screen';
 import { toQuery } from '../../../../modules/products/list/query';
 import { readView } from '../../../../modules/products/list/read-view';
 import { ProductLink, ProductNavProvider, type ProductNav } from '../../../../modules/products/nav';
-import { unlessTyped } from '../../../../modules/products/page/leave-guard';
+import { unlessTyped } from '../../price-sheets/leave-guard';
 import { ProductPage } from '../../../../modules/products/page/product-page';
 import { QuickAdd } from '../../../../modules/products/quick-add/quick-add';
 import { SavedToast } from '../../../../modules/products/quick-add/saved-toast';
@@ -28,24 +29,36 @@ import { Gone } from './gone';
 import { PhotoUrls } from './photo-urls';
 import { PracticePrice } from './practice-price';
 import { practiceAnswers } from './practice-answers';
+import { practiceBulkDesk } from './practice-bulk-desk';
 import { practiceDesk, practiceQuickAddDesk } from './practice-desk';
 import { practiceFind, practiceList } from './practice-list';
 import { addressOfHash, hrefOf, routeOf, shownUrls } from './practice-nav';
 import { practicePage } from './practice-page';
-import { PricesPractice } from './prices-practice';
+import { PracticePrices } from './practice-prices';
 import { RolePanel } from './role-panel';
 import type { PracticeProducts, TryAs } from './types';
 import { usePractice } from './use-practice';
 import { ValuesView } from './values-view';
 import { practiceChoices, practiceRequests } from './views';
 
-export function ProductsPractice({ userId, role, view }: { userId: string; role: AdminRole; view?: 'prices' | undefined }) {
+export function ProductsPractice({
+  userId,
+  role,
+  view,
+  lookId = defaultThemeId,
+}: {
+  userId: string;
+  role: AdminRole;
+  view?: 'prices' | undefined;
+  /** The shop's look, for the tiles shown beside prices. */
+  lookId?: ThemeId | undefined;
+}) {
   // The device is only read once the page is running, so the server's page and the first one match.
   const hydrated = useHydrated();
-  return hydrated ? <Board userId={userId} role={role} start={view} /> : <p>Getting your practice ready…</p>;
+  return hydrated ? <Board userId={userId} role={role} start={view} lookId={lookId} /> : <p>Getting your practice ready…</p>;
 }
 
-function Board({ userId, role, start }: { userId: string; role: AdminRole; start: 'prices' | undefined }) {
+function Board({ userId, role, start, lookId }: { userId: string; role: AdminRole; start: 'prices' | undefined; lookId: ThemeId }) {
   const { state, warning, apply, read, reset } = usePractice(userId);
   const [tryAs, setTryAs] = useState<TryAs>(role);
   const [address, setAddress] = useState(() => addressOfHash(window.location.hash) ?? (start === 'prices' ? '/admin/prices' : '/admin/products'));
@@ -159,7 +172,17 @@ function Board({ userId, role, start }: { userId: string; role: AdminRole; start
         {/* Screens start afresh for another role or after a reset. */}
         <div key={`${resets} ${tryAs}`} ref={content} tabIndex={-1} className={styles.form}>
           {route.at === 'list' || route.at === 'add' ? (
-            <ListAndAdd state={state} userId={userId} role={tryAs} route={route} apply={apply} read={read} urls={urls} nav={nav} />
+            <ListAndAdd
+              state={state}
+              userId={userId}
+              role={tryAs}
+              route={route}
+              apply={apply}
+              read={read}
+              urls={urls}
+              nav={nav}
+              lookId={lookId}
+            />
           ) : null}
           {route.at === 'product' ? (
             <OneProduct state={state} userId={userId} role={tryAs} route={route} apply={apply} read={read} urls={urls} nav={nav} />
@@ -170,7 +193,15 @@ function Board({ userId, role, start }: { userId: string; role: AdminRole; start
           {route.at === 'prices' ? (
             <>
               <h2>Practice prices</h2>
-              <PricesPractice state={state} tryAs={tryAs} answers={answers} onSilver={() => nav.go('/admin/categories')} />
+              <PracticePrices
+                state={state}
+                part={route.part}
+                host={{ userId, role: tryAs, apply, read }}
+                urls={urls}
+                lookId={lookId}
+                onSilver={() => nav.go('/admin/categories')}
+                onBack={() => nav.go('/admin/products')}
+              />
             </>
           ) : null}
           {route.at === 'lists' ? (
@@ -202,7 +233,9 @@ function Board({ userId, role, start }: { userId: string; role: AdminRole; start
                   canDecide={can(tryAs, 'pricing.approve')}
                   action={answers.decide}
                   batchAction={answers.decideMany}
+                  wholeBatchAction={answers.decideBatch}
                   withoutNotes
+                  practice
                 />
               ) : (
                 <p>Waiting prices are decided by the Owner, and seen by Managers. This role does not see them.</p>
@@ -225,7 +258,17 @@ interface ScreenProps {
   nav: ProductNav;
 }
 
-function ListAndAdd({ state, userId, role, route, apply, read, urls, nav }: ScreenProps & { route: { at: 'list' | 'add'; params: Record<string, string[]> } }) {
+function ListAndAdd({
+  state,
+  userId,
+  role,
+  route,
+  apply,
+  read,
+  urls,
+  nav,
+  lookId,
+}: ScreenProps & { route: { at: 'list' | 'add'; params: Record<string, string[]> }; lookId: ThemeId }) {
   const canPrice = can(role, 'products.price');
   // The list's address stays as it was under Quick add.
   const query = route.at === 'add' ? '' : JSON.stringify(route.params);
@@ -236,6 +279,10 @@ function ListAndAdd({ state, userId, role, route, apply, read, urls, nav }: Scre
   }, [state, view, role, urls]);
   const desk = useMemo(() => practiceQuickAddDesk({ userId, role, apply, read, urls }), [userId, role, apply, read, urls]);
   const choices = useMemo(() => practiceChoices(state), [state]);
+  const bulk = useMemo(
+    () => practiceBulkDesk({ userId, role, apply, read, urls, lookId, open: nav.go }),
+    [userId, role, apply, read, urls, lookId, nav],
+  );
 
   return (
     <>
@@ -248,6 +295,7 @@ function ListAndAdd({ state, userId, role, route, apply, read, urls, nav }: Scre
         </p>
       ) : null}
       <ListScreen
+        bulk={bulk}
         view={view}
         result={listed.result}
         counts={listed.counts}

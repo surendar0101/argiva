@@ -13,6 +13,13 @@ import type { ListRow } from '../../../server/admin/product-list';
 import styles from './list.module.css';
 import { changedWhen, missingWords, money, offerWords, shortDay, STAMP_WORDS, stampOf } from './words';
 
+export interface Picking {
+  ticks: ReadonlySet<string>;
+  /** `range` for a Shift-click. */
+  toggle: (id: string, range: boolean) => void;
+  all: (on: boolean) => void;
+}
+
 const COLUMNS = ['Photo', 'Product', 'State', 'Price', 'Stock', 'Changed'];
 
 /**
@@ -118,17 +125,32 @@ export function ProductRows({
   now,
   marked,
   onOpen,
+  picking,
 }: {
   rows: ListRow[];
   now: Date;
   marked: string | undefined;
   onOpen: (id: string) => void;
+  /** Set in select mode. */
+  picking?: Picking | undefined;
 }) {
   const today = indiaDate(now);
   return (
-    <table className={styles.table} role="table" aria-label="Products">
+    <table className={styles.table} role="table" aria-label="Products" data-selecting={picking ? '' : undefined}>
       <thead role="rowgroup">
         <tr role="row">
+          {picking ? (
+            <th scope="col" role="columnheader" data-col="tick">
+              <label className={styles.tick}>
+                <input
+                  type="checkbox"
+                  aria-label="Tick all shown"
+                  checked={rows.every((row) => picking.ticks.has(row.id))}
+                  onChange={(event) => picking.all(event.target.checked)}
+                />
+              </label>
+            </th>
+          ) : null}
           {COLUMNS.map((column) => (
             <th key={column} scope="col" role="columnheader" data-col={column.toLowerCase()}>
               {column === 'Photo' ? <span className="argiva-visually-hidden">{column}</span> : column}
@@ -145,6 +167,18 @@ export function ProductRows({
             data-archived={row.state === 'archived' ? '' : undefined}
             onClick={openFromRow}
           >
+            {picking ? (
+              <td role="cell" data-col="tick">
+                <label className={styles.tick}>
+                  <input
+                    type="checkbox"
+                    aria-label={`Tick ${row.name}, ${row.code}`}
+                    checked={picking.ticks.has(row.id)}
+                    onChange={(event) => picking.toggle(row.id, (event.nativeEvent as globalThis.MouseEvent).shiftKey)}
+                  />
+                </label>
+              </td>
+            ) : null}
             <td role="cell" data-col="photo">
               {row.photo ? (
                 // The staff-only route already serves a small size; Next's optimiser could not sign in to it.

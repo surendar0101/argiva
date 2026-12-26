@@ -1,0 +1,182 @@
+/* The rate change steps; --admin-* tokens only. */
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: flex;
+  border-bottom: 3px solid var(--admin-field);
+}
+
+.steps li[aria-current='step'] {
+  border-bottom-color: var(--admin-mark);
+  font-weight: 700;
+}
+
+.step {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--admin-ink);
+  font: inherit;
+}
+
+button.step {
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rate,
+.row {
+  padding-block: 8px;
+  border-bottom: 1px solid var(--admin-field);
+  overflow-wrap: anywhere;
+}
+
+.rate p,
+.row p {
+  margin: 2px 0;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.middle {
+  flex: 1;
+  min-width: 0;
+}
+
+.tick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  max-width: 16rem;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1.5px solid var(--admin-field);
+  border-radius: var(--admin-r-field);
+  background: var(--admin-surface);
+  color: var(--admin-ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 6px;
+}
+
+.button,
+.primary,
+.link {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1.5px solid var(--admin-field);
+  border-radius: var(--admin-r-btn);
+  background: var(--admin-surface);
+  color: var(--admin-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.link {
+  border-color: transparent;
+  background: none;
+  text-decoration: underline;
+}
+
+/* A link drawn as a button, its words centred. */
+a.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.button[aria-pressed='true'] {
+  border-color: var(--admin-ink);
+  background: var(--admin-ink);
+  color: var(--admin-bg);
+}
+
+.primary {
+  border-color: var(--admin-btn-primary-bg);
+  background: var(--admin-btn-primary-bg);
+  color: var(--admin-btn-primary-fg);
+  font-weight: 600;
+}
+
+.button:disabled,
+.primary:disabled {
+  border-style: dashed;
+  border-color: var(--admin-field);
+  background: var(--admin-btn-disabled-bg);
+  color: var(--admin-btn-disabled-fg);
+  cursor: not-allowed;
+}
+
+.foot {
+  position: sticky;
+  /* Above the phone menu, which gives its height (bottom-bar.tsx). */
+  bottom: var(--admin-bottom-bar, calc(64px + env(safe-area-inset-bottom)));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-block: 8px;
+  border-top: 1px solid var(--admin-field);
+  background: var(--admin-bg);
+}
+
+@media (min-width: 48rem) {
+  .foot {
+    bottom: 0;
+  }
+}
+
+.note {
+  margin-block: 8px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--admin-field);
+  border-radius: var(--admin-r-field);
+}
+
+.warn {
+  font-weight: 700;
+}
+
+.flag {
+  font-style: italic;
+}

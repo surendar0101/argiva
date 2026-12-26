@@ -18,7 +18,7 @@ The ARGIVA Silvers website (the shop and the staff admin), built with Next.js 16
 | `/cart` | Browser-persisted cart; says online checkout is not available yet |
 | `/our-story`, `/faq`, `/contact` | Brand and customer information |
 | `/policies/[slug]` | Database-backed policy content with a draft notice when its status is `draft` |
-| `/admin` | Today, for signed-in staff. Menu at the side on a computer, along the bottom on a phone. The Owner sees changes waiting for approval, with old and new values, and approves or rejects them with an optional note; Managers see what is waiting (and are told to send again a request that can no longer be approved). Above it, the getting-started checklist for the person's role, which they can skip and show again. Below, the first five drafts, products waiting for a price (Owner and Manager only), products low on stock and published products (Owner and Manager), each linking to the part of the product where it is dealt with. |
+| `/admin` | Today, for signed-in staff. Menu at the side on a computer, along the bottom on a phone. The Owner sees changes waiting for approval, with old and new values, and approves or rejects them with an optional note; prices a Manager sent together are one card, decided as a [batch](../../docs/adr/0027-price-batches.md); Managers see what is waiting (and are told to send again a request that can no longer be approved). Above it, the getting-started checklist for the person's role, which they can skip and show again. Below, the first five drafts, products waiting for a price (Owner and Manager only), products low on stock and published products (Owner and Manager), each linking to the part of the product where it is dealt with. |
 | `/admin/playground` | Practice. All three admin roles: practise pricing, and products (`?tab=products`), in the browser (see [Practice](#practice)). |
 | `/admin/help` | All three admin roles: how prices are worked out, with examples computed by `@argiva/pricing`, adding and changing a product, all-the-same or one-off pieces, typed or weight-based prices, restocking and low stock, who can do what, and a button to show the guide again. |
 | `/admin/products` | The product list: search by name or code, chips, filters, sort, 50 at a time. The choices are in the address |
@@ -30,7 +30,7 @@ The ARGIVA Silvers website (the shop and the staff admin), built with Next.js 16
 | `/admin/playground/preview/products/[id]`, `…/frame` | The same for a Practice product, read from the device |
 | `/api/admin/products/field` | `POST`: saves one product field ([ADR 0026](../../docs/adr/0026-product-screens-and-preview.md)) |
 | `/api/admin/products/preview` | `GET`: how a product stands, for the preview's band |
-| `/admin/prices` | Owner and Manager: review and publish prices that are out of date, or change many piece-rate prices (`?tab=many`). |
+| `/admin/prices` | Owner and Manager: **Rate change** in three steps, **Change many** typed prices (`?tab=many`) and **Offers** (`?tab=offers`). See [the module](src/modules/prices/README.md) |
 | `/admin/history` | The audit log in plain English. The Owner sees everything; a Manager sees prices, products and stock. |
 | `/admin/lists` | Size lists, occasions, styles and the overall low-stock limit. Owner and Manager. |
 | `/admin/categories`, `/admin/categories/new`, `/admin/categories/[id]` | Silver categories. The Owner saves at once, a Manager's save is sent for approval, a Catalog Editor can only look. Categories are deactivated, never deleted. |

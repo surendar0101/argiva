@@ -6,7 +6,8 @@ import { PurityBadge, type PurityTone } from '../PurityBadge/PurityBadge';
 import styles from './ProductCard.module.css';
 
 export type ProductCardProps = {
-  href: string;
+  /** Left out for a picture of a card that leads nowhere. */
+  href?: string | undefined;
   name: string;
   image?: ImageData;
   /** null when no price can be shown, for example while the silver rate is unconfirmed. */
@@ -92,7 +93,7 @@ export function ProductCard({
       </div>
       {action ? <div className={styles.action}>{action}</div> : null}
       <Title className={styles.name}>
-        <Link href={href} className={styles.link}>{name}</Link>
+        {href === undefined ? name : <Link href={href} className={styles.link}>{name}</Link>}
       </Title>
       {labelAsText ? <p className={styles.facts}>{facts}</p> : null}
       <p className={styles.meta}>

@@ -1,11 +1,12 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import type { BatchDecisionState, DecisionState } from '../../../components/admin/form-state';
+import type { BatchDecisionState, BatchStepState, DecisionState } from '../../../components/admin/form-state';
 import { decidedTogetherAnswer, OUT_OF_STEP } from '../../../lib/pricing-answer';
 import { MAX_NOTE_LENGTH } from '../../../lib/pricing-limits';
 import { decideRequest, decideRequests, type Decision } from '../../../server/admin/change-requests';
 import { openAdminAction } from '../../../server/admin/open-admin';
+import { decideBatch } from '../../../server/admin/price-batches';
 import type { PricingRefusalReason } from '../../../server/admin/pricing-shared';
 
 const text = (data: FormData, name: string): string => {
@@ -73,4 +74,24 @@ export async function decideRequestsAction(data: FormData): Promise<BatchDecisio
   if (!result.ok) return { status: 'error', message: result.message, ...(OUT_OF_STEP.has(result.reason) ? { reload: true } : {}) };
   revalidatePath('/admin', 'layout');
   return decidedTogetherAnswer(decision === 'approve' ? 'approve' : 'reject', result);
+}
+
+/**
+ * The Owner approves or rejects the requests of a batch they were shown (`id`), up to 200 a call; call again while any remain,
+ * with a new `token` each time. The same token is only for retrying a call: it returns that call's
+ * answer again and decides nothing more.
+ */
+export async function decideBatchAction(data: FormData): Promise<BatchStepState> {
+  const gate = await openAdminAction('pricing.approve');
+  if (!gate.allowed) return { status: 'error', message: gate.message };
+  const note = text(data, 'note').replace(/\r\n/g, '\n');
+  if (note.trim().length > MAX_NOTE_LENGTH) return { status: 'error', message: NOTE_PROBLEM };
+  const decision = text(data, 'decision') as Decision;
+  // The service refuses anything but "approve" and "reject", a bad batch and a bad token.
+  const ids = data.getAll('id').filter((id): id is string => typeof id === 'string');
+  const result = await decideBatch(gate.viewer, { token: text(data, 'token'), batchId: text(data, 'batchId'), ids, decision, note });
+  if (!result.ok) return { status: 'error', message: result.message, ...(OUT_OF_STEP.has(result.reason) ? { reload: true } : {}) };
+  revalidatePath('/admin', 'layout');
+  const { done, decided, remaining, newer, skipped } = result;
+  return { status: 'done', done, decided, remaining, newer, skipped };
 }

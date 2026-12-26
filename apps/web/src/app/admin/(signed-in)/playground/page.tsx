@@ -1,3 +1,4 @@
+import { getConfig } from '@argiva/config';
 import { PageHeader } from '../../../../components/admin/frame/page-header';
 import { Playground, type RealCategories } from '../../../../components/admin/playground/playground';
 import { Refused } from '../../../../components/admin/refused';
@@ -35,6 +36,7 @@ export default async function PlaygroundPage({ searchParams }: { searchParams: P
         userId={page.viewer.id}
         real={real}
         role={page.viewer.role}
+        lookId={getConfig().shopLookId}
         tab={tab === 'products' ? 'products' : 'prices'}
         {...(tab === 'products' && view === 'prices' ? { view: 'prices' as const } : {})}
       />

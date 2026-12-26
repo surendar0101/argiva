@@ -78,7 +78,7 @@ vi.mock('./(signed-in)/categories/actions', () => ({ saveCategoryAction: vi.fn()
 vi.mock('./(signed-in)/categories/templates/actions', () => ({ saveTemplateAction: vi.fn() }));
 vi.mock('../../server/shop-settings', () => ({ getShopSettings: m.getShopSettings }));
 vi.mock('./(signed-in)/settings/actions', () => ({ saveSettingsAction: vi.fn(), saveWhatsappAction: vi.fn() }));
-vi.mock('./approvals/actions', () => ({ decideRequestAction: vi.fn(), decideRequestsAction: vi.fn() }));
+vi.mock('./approvals/actions', () => ({ decideRequestAction: vi.fn(), decideRequestsAction: vi.fn(), decideBatchAction: vi.fn() }));
 vi.mock('../../server/admin/open-admin', () => ({ openAdminPage: m.openAdminPage, leaveSignIn: m.leaveSignIn }));
 vi.mock('../../server/admin/staff', () => ({ listStaff: m.listStaff }));
 vi.mock('./actions', () => ({ signOutAction: vi.fn() }));
@@ -580,18 +580,18 @@ describe('home, playground and help', () => {
     expect(m.playground).toHaveBeenCalledWith(expect.objectContaining({ tab: 'products', view: 'prices' }));
   });
 
-  it('help explains changing prices in three steps, many at once, offers and history', async () => {
+  it('help explains a rate change, approving, many at once, offers and history, in the screens’ words', async () => {
     as('manager');
     render(await HelpPage());
-    for (const name of ['Changing prices in three steps', 'Changing many prices at once', 'Offers', 'History']) {
+    for (const name of ['Changing the silver rate in three steps', 'Approving a Manager’s prices', 'Changing many prices at once', 'Offers', 'History']) {
       expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument();
     }
     const page = screen.getByRole('main');
     for (const words of [
       'Saving a rate, charge, rounding or GST changes no saved price.',
-      'A typed price is left unticked',
+      'Typed by hand',
       'Keep my price',
-      'Use calculated price',
+      'Use worked-out price',
       'India time',
       'Shoppers see an offer while it runs',
       'Try your own in Practice, which changes nothing real.',
@@ -600,6 +600,8 @@ describe('home, playground and help', () => {
       expect(page).toHaveTextContent(words);
     }
     expect(page).not.toHaveTextContent('comes in a later stage');
+    expect(page.textContent).not.toMatch(/by piece|by count|calculator|piece rate|composition|calculated price/i);
+    expect(screen.getByRole('link', { name: /Prices, Offers/ })).toHaveAttribute('href', '/admin/prices?tab=offers');
     expect(screen.getByRole('link', { name: 'Prices in Practice' })).toHaveAttribute('href', '/admin/playground?tab=products&view=prices');
   });
 
@@ -617,7 +619,7 @@ describe('home, playground and help', () => {
       '₹3,288',
       '₹3,200',
       '₹500',
-      'a price like this will be marked as hand-set',
+      'a price like this is marked Typed by hand',
     ]) {
       expect(page).toHaveTextContent(words);
     }
@@ -712,6 +714,8 @@ describe('products on home', () => {
     expect(m.listProducts).toHaveBeenCalledTimes(1);
     expect(m.listProducts).toHaveBeenCalledWith(expect.objectContaining({ role }));
     expect(links('Drafts')).toEqual([['Draft ring', '/admin/products/d']]);
+    expect(screen.getByRole('main')).not.toHaveTextContent(/By count|By piece/);
+    expect(section('Low stock').getAllByText('All the same').length).toBeGreaterThan(0);
     expect(links('Waiting for a price')).toEqual([['Draft ring', '/admin/products/d/price']]);
     expect(links('Low stock')).toEqual([
       ['Counted ring', '/admin/products/c#section-sizes'],

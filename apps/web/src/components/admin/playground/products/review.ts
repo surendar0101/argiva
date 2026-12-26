@@ -6,7 +6,7 @@
 import { reviewPrice, type SavedPrice } from '@argiva/domain';
 import { calculatePrice } from '@argiva/pricing';
 import { explainPrice } from '../../../../lib/product-charges';
-import type { PieceRateRowView, ReviewRowView } from '../../prices/types';
+import type { PieceRateRow, ReviewRow } from '../../../../server/admin/price-review';
 import { inputFor, missingFor, targetLabel, type Target } from './pricing';
 import type { PracticeProducts } from './types';
 
@@ -43,6 +43,7 @@ function pricedTargets(state: PracticeProducts): (Target & { price: SavedPrice; 
 const base = ({ type, own, product, label }: Target & { label: string }) => ({
   target: { type, id: own.id },
   expectedVersion: own.priceVersion,
+  productId: product.id,
   productName: product.name,
   productCode: product.code,
   label,
@@ -50,8 +51,8 @@ const base = ({ type, own, product, label }: Target & { label: string }) => ({
 });
 
 /** The saved prices that differ from what they would be today. */
-export function reviewRows(state: PracticeProducts): ReviewRowView[] {
-  const rows: ReviewRowView[] = [];
+export function reviewRows(state: PracticeProducts): ReviewRow[] {
+  const rows: ReviewRow[] = [];
   for (const item of pricedTargets(state)) {
     const { product, price, own } = item;
     const waitingRequest = state.requests.some((request) => request.targetId === own.id);
@@ -60,7 +61,8 @@ export function reviewRows(state: PracticeProducts): ReviewRowView[] {
     if (!reviewed.listed) continue;
     rows.push({
       ...base(item),
-      silverCategoryId: product.silverCategoryId,
+      silverCategoryId: product.silverCategoryId ?? null,
+      method: product.method,
       now: price,
       // The calculator's reason is put in plain words, as when suggesting a price.
       calculated: product.method === 'calculator' ? explainPrice(calculatePrice(inputFor(state, item)), missingFor(state, item)) : reviewed.calculated,
@@ -75,7 +77,7 @@ export function reviewRows(state: PracticeProducts): ReviewRowView[] {
 }
 
 /** The saved prices of piece-rate products, which can be changed in bulk. */
-export function pieceRateRows(state: PracticeProducts): PieceRateRowView[] {
+export function pieceRateRows(state: PracticeProducts): PieceRateRow[] {
   return pricedTargets(state)
     .filter((item) => item.product.method === 'piece_rate')
     .map((item) => ({ ...base(item), now: item.price, waitingRequest: state.requests.some((request) => request.targetId === item.own.id) }));

@@ -357,6 +357,7 @@ describe('a Manager only asks', () => {
       id: edit,
       targetType: 'silver_category',
       targetId: id,
+      batchId: null,
       name: draft.name,
       before: draft,
       after: { ...draft, ratePaisePerGram: 12000 },

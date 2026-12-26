@@ -408,6 +408,8 @@ Another option: on the GitHub Actions tab, re-run the "Deploy production" run of
 
 **Migrations `0010` and `0011` (admin redesign part 2) add a table (`admin_once`), three empty columns on `catalog_products` and some indexes.** Rolling back needs no database change: the earlier app ignores them. Adding the columns and building the indexes briefly holds back product and price changes while the deploy migrates.
 
+**Migration `0012` (admin redesign part 3) adds one empty column, `batch_id` on `change_requests`, and an index.** Rolling back needs no database change: the earlier app ignores them, so leave them in place. Before rolling back, have the Owner approve or send back every waiting batch on **Today**. The earlier app lists a batch's rate and prices as separate requests; a price sent with a new rate is refused as out of date until that rate is approved.
+
 ### Rolling back after prices have been requested
 
 The problem below also happens when rolling back from the stage 3 app to the stage 2b app while a **Manager's offer** is waiting. Decide the waiting offers first, or send traffic back to the stage 3 revision by name to decide them.
@@ -1016,29 +1018,36 @@ The **Site check** workflow runs once a day: it checks that `https://argivasilve
 
 ## 15. Changing prices, offers and history
 
-**A price you publish, and an offer that is running, show in the shop at once.** Everything can be rehearsed in Practice first. Why it works this way: [ADR 0021](adr/0021-price-changes-offers-and-history.md).
+**A price you publish, and an offer that is running, show in the shop at once.** Everything can be rehearsed in Practice first (in Practice, the **Products** tab, then **Prices**). Why it works this way: [ADR 0021](adr/0021-price-changes-offers-and-history.md) and [ADR 0027](adr/0027-price-batches.md). The Owner and Managers can use these screens.
 
 ### When the silver rate changes
 
-1. **Categories:** open the silver category and save the new rate. No price changes yet.
-2. **Prices → Review:** every price that no longer matches is listed, with the old price, the new price and the difference. Untick any you don't want to change.
-3. **Publish.** The Owner's prices apply at once. A Manager's are sent to the Owner.
+Open **Prices → Rate change**.
 
-The same review follows a change to charges, rounding or GST. Today shows how many prices are out of date.
+1. Type the new rate and press **Next: check prices**. The Owner's rate is saved now. No price has changed yet. A Manager's rate is not saved.
+2. Tick the prices to change. **why?** shows the sums behind one. Press **Next: publish** (a Manager: **Next: send for approval**).
+3. Read the summary and confirm. The Owner's prices apply at once. A Manager's go to the Owner with the new rate, as one batch.
 
-- **A price you typed yourself** ("Typed price") starts unticked. Choose **Keep my price** or **Use calculated price**, then tick it.
+The same check lists prices that no longer match after a change to charges, rounding or GST. Today and the menu show how many there are.
+
+- **Typed by hand** starts unticked. Choose **Keep my price** or **Use worked-out price**, then tick it.
+- **A price already waiting for the Owner** starts unticked too.
 - **A row that can't be ticked** says why, for example a missing weight. Its saved price stays.
-- **Some prices were left as they were:** they changed while you were looking, or a piece was sold. Review them again.
-- At most 200 prices are published at a time. Publish again for the rest.
+- **Some prices were left out:** they changed while you were looking, or a piece was sold. Check them again.
+- More than 200 are sent in groups of 200. If the connection drops, try again: nothing is published twice.
 - **There is no undo.** Find the old price in History and save it again.
+
+### Approving a Manager's prices
+
+On **Today** the batch is one card: **Approve all**, **Look at each** or **Send back**. The new rate is applied first. If it can no longer be applied, nothing is approved: send the batch back and ask the Manager to send it again. A price that no longer matches is left out and stays waiting.
 
 ### Changing many prices at once
 
-**Prices → Change many** covers piece-rate prices. Tick them and raise or lower by rupees or a percentage, or type a price into a row. A percentage follows your rounding rule.
+**Prices → Change many** lists only products with a typed price. A product priced from its weight is not listed, even where a person typed its price by hand. Tick them and raise or lower by rupees or a percentage, or type a price into a row. A percentage follows your rounding rule. From **Products**, **Select**, tick products, then **Change prices**.
 
 ### Offers
 
-On a product's page, open **More details → Offers and charges** (Owner and Manager; the address ends `/price`). A whole product takes a percentage off; a size or piece takes its own price before GST. The same page holds the charges of a product priced from its weight.
+For several products: **Products → Select**, tick them, **Put on offer**. For one size or piece: the product page, **More details → Offers and charges** (the address ends `/price`); that page also holds the charges of a product priced from its weight. A whole product takes a percentage off; a size or piece takes its own price before GST. **Prices → Offers** lists offers and ends them; **End offers** is also in the **…** of the ticked products.
 
 - The most specific offer wins: a piece's, then its size's, then the product's.
 - Dates are whole days in India, and the last day is included. Leave them empty to start now or to run until you remove it.
@@ -1053,9 +1062,10 @@ On a product's page, open **More details → Offers and charges** (Owner and Man
 
 | What you see | What to do |
 | --- | --- |
-| A new rate is saved but prices are the same | That is intended: publish them under **Prices → Review** |
-| A price isn't in the review | It already matches, or the product is archived, or the piece is sold or withdrawn. A price that was never set is in the product's size table or **Price** part |
-| "This price changed while you were looking" | Someone changed the rate or price meanwhile. Reload and review again |
+| A new rate is saved but prices are the same | That is intended: publish them under **Prices → Rate change** |
+| A price isn't listed | It already matches, or the product is archived, or the piece is sold or withdrawn. A price that was never set is in the product's size table or **Price** part |
+| "Changed meanwhile" on a row, or a price left out | Someone changed the rate or price meanwhile. Check it and send it again |
+| "Nothing was approved. These prices use ₹… a gram" | The rate changed after the Manager sent them. Send the batch back and ask for it again |
 | An approval is refused as out of date | The rate, weight, charges or price changed after it was asked for. Reject it and ask for it again |
 | An offer isn't running | Check its dates, whether a piece or size has its own offer, and whether it is below the normal price |
 
@@ -1252,3 +1262,54 @@ About ten minutes, on a real phone, once Part 2 is deployed to staging. The depl
 8. Publish again. Open the shop and find the product, then **…** and **Unpublish**.
 9. Open **…** and **Archive**, then **Undo**.
 10. Open **Practice → Products** and add a made-up product with **Add product**.
+
+---
+
+## 22. Staging check after admin redesign Part 3
+
+About twenty minutes, on a real phone, once Part 3 is deployed to staging. The deploy updates the database itself. Use only made-up things: a rate change moves every price that uses that silver type. Why it works this way: [ADR 0027](adr/0027-price-batches.md).
+
+**Set up**
+
+1. In **Categories**, **Add a category** named **Test silver** with a rate of 100, any **Purity** and any **Finish**. Press **Save category**.
+2. **Add product** "Test weighed ring". First open **More details** and press **Work it out from the weight** (pressing it clears the **Silver** choice). Then choose any shop **Category**, choose Test silver under **Silver**, type a weight of 10 g under **More details**, and press the **Use ₹…** button under the weight. The price does not fill in by itself, and a different typed figure counts as **Typed by hand**. Add one in stock, a photo, description and care, then press **Save and publish**.
+3. **Add product** "Test typed ring", leaving **Work it out from the weight** off. Choose any shop **Category**. **Silver** now lists purity and finish pairs: pick the pair you gave Test silver. Type a price of 500, one in stock, a photo, description and care, then press **Save and publish**.
+
+Steps 4 to 13 assume GST is off.
+
+**Rate change**
+
+4. Open **Prices**. If other prices are already out of date it opens on step 2: press **1 Rate** first. Under **Rate change**, type 110 for Test silver. It reads back ₹10 more, 10%. Press **Next: check prices**.
+5. Test weighed ring is listed and ticked. Tap **why?**: the sums and a shop tile show. Close it.
+6. Press **Next: publish**, read the summary, then **Publish 1 price** (more if other prices were already out of date; untick those first).
+7. Open the shop. The ring shows the new price.
+
+**Change many**
+
+8. **Prices → Change many**. Tick only Test typed ring, choose **Raise**, amount 20, ₹. The new price is ₹520. Press **Publish 1 price**, confirm, and check the shop.
+
+**Offers**
+
+9. **Products**, search "Test", press **Select**, **Tick all shown**, **Put on offer**. Leave 10%, check the preview, press **Start offer on 2 products**.
+10. In the shop, both show the old price struck through.
+11. **Prices → Offers**. Both are under **Running**. Tick only the two test offers (**Tick all** would also tick every other running offer on staging), press **End 2 offers**, then **End offer**. The shop shows the normal prices again.
+
+**A Manager's prices**
+
+12. In a private window, sign in as a test **Manager** (add one in **People** if needed). Under **Prices → Rate change**, type 120 for Test silver (press **1 Rate** first if needed), press **Next: check prices**, tick only Test weighed ring, press **Next: send for approval**, then **Send 1 for approval**. The shop does not change.
+    Step 1 now says **₹120 already waiting** under Test silver. A further send of 120 joins the same batch.
+13. As the Owner, open **Today**. One card shows the Manager, the rate and the price. Press **Approve it**, then **Approve 1**. The shop shows the new price.
+
+If a card says **A newer request asks for the same silver rate**, another Manager sent that rate later. Approve the newer card first; the older one can then be approved.
+
+If the connection drops while publishing, sending or deciding, the screen says no answer came: it may or may not have gone through. Try again on the same sheet (nothing is sent twice), or close it and look at the list, which is read again.
+
+**Phone and Practice**
+
+14. Type a new rate, then press the phone's Back. It asks before losing your work.
+15. Try **Light** and **Dark** (tap your initials) on the Prices screens.
+16. Open **Practice**, tab **Products**, then **Prices**: the same screens on made-up products. Nothing real changes.
+
+**Tidy up**
+
+17. Archive both test products, deactivate **Test silver**, and deactivate the test Manager if you added one.

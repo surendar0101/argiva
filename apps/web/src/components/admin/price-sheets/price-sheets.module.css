@@ -1,0 +1,132 @@
+/* The confirm, "why?" and offer sheets. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.button,
+.primary {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 14px;
+  border: 1.5px solid var(--admin-field);
+  border-radius: var(--admin-r-btn);
+  background: var(--admin-surface);
+  color: var(--admin-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primary {
+  border-color: var(--admin-btn-primary-bg);
+  background: var(--admin-btn-primary-bg);
+  color: var(--admin-btn-primary-fg);
+}
+
+.button:disabled,
+.primary:disabled {
+  border-style: dashed;
+  border-color: var(--admin-field);
+  background: var(--admin-btn-disabled-bg);
+  color: var(--admin-btn-disabled-fg);
+  cursor: not-allowed;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border: 1.5px solid var(--admin-field);
+  border-radius: var(--admin-r-btn);
+  background: var(--admin-surface);
+  color: var(--admin-ink);
+  font: inherit;
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--admin-mark);
+  border-width: 2px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--admin-field);
+  overflow-wrap: anywhere;
+}
+
+.row[data-strong] {
+  border-bottom-color: var(--admin-ink);
+  font-weight: 700;
+}
+
+.detail {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.amount {
+  flex: none;
+  /* No tabular figures: this font gives the comma of ₹1,200 a digit's width with them. */
+  text-align: right;
+}
+
+.name,
+.error {
+  font-weight: 600;
+}
+
+.error {
+  border-inline-start: 4px solid var(--admin-mark);
+  padding-inline-start: 8px;
+}
+
+.quiet {
+  font-size: 0.875rem;
+}
+
+.how {
+  margin-block: 16px;
+}
+
+.how h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+/* The tile takes the shop's look, set by data-theme, inside the admin's. */
+.shop {
+  box-sizing: border-box;
+  width: 196px;
+  max-width: 100%;
+  padding: 8px;
+  background: var(--argiva-color-surface-page);
+  color: var(--argiva-color-text-primary);
+  font-family: var(--argiva-font-family-body);
+  font-synthesis-weight: none;
+}

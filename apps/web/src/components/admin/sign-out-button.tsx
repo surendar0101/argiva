@@ -5,6 +5,7 @@ import { startTransition, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { signOutAction } from '../../app/admin/actions';
 import { signOutPlainAction } from '../../app/admin/sign-out-action';
+import { clearPriceWork } from '../../lib/clear-price-work';
 import { currentPerson, deviceDatabase, listKept, noteLeaving, noteSignedOut } from '../../lib/kept-database';
 import { openPageUnsaved } from '../../lib/unsaved-changes';
 import styles from './admin.module.css';
@@ -85,6 +86,7 @@ export function SignOutButton() {
         }
       }
       noteSignedOut();
+      clearPriceWork();
     });
   }
 

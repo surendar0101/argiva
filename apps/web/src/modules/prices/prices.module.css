@@ -1,0 +1,37 @@
+/* The switch between the parts of Prices; --admin-* tokens only. */
+
+.parts {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 0 8px;
+  list-style: none;
+}
+
+.parts li {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.part {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 1.5px solid var(--admin-field);
+  border-radius: var(--admin-r-field);
+  color: var(--admin-ink);
+  text-align: center;
+  text-decoration: none;
+}
+
+.part[aria-current='page'] {
+  border-color: var(--admin-ink);
+  background: var(--admin-ink);
+  color: var(--admin-bg);
+  font-weight: 600;
+}

@@ -128,26 +128,20 @@ test('practising prices, Quick add and the preview works on a phone and a comput
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/admin/playground?tab=products&view=prices', { waitUntil: 'networkidle' });
   await expect(page.getByRole('heading', { name: 'Practice prices' })).toBeVisible();
-  await expect(page.getByText('Every price is up to date.')).toBeVisible();
+  const rate = page.getByLabel(/New rate for Practice 92\.5/);
+  await expect(rate).toBeVisible();
   await accessible(page);
   const loaded = requests.length;
 
-  // Change the practice rate where the screen says to, then review and publish.
-  await page.getByRole('button', { name: 'Open Silver and settings' }).click();
-  const category = page.locator('details').filter({ hasText: 'Change “Practice 92.5”' });
-  await category.getByText('Change “Practice 92.5”').click();
-  await category.getByLabel('Silver rate per gram (rupees)').fill('120');
-  await category.getByRole('button', { name: 'Save category' }).click();
-  await expect(page.getByText('Saved. Saved prices do not change by themselves.').first()).toBeVisible();
-  await page.getByRole('navigation', { name: 'Practice products' }).getByRole('link', { name: 'Prices', exact: true }).click();
-  const row = page.getByRole('row', { name: /Practice kada/ });
-  await expect(row.getByRole('checkbox')).toBeChecked();
+  // The real rate change, on practice data: type the rate, check the prices, publish.
+  await rate.fill('120');
+  await page.getByRole('button', { name: 'Next: check prices' }).click();
+  await expect(page.getByText('Practice: Rate saved. No price has changed yet.')).toBeVisible();
   await accessible(page);
-  await page.getByRole('button', { name: 'Publish 1 ticked price' }).click();
+  await page.getByRole('button', { name: 'Next: publish' }).click();
   await accessible(page);
-  await page.getByRole('button', { name: 'Publish 1 price' }).click();
-  await expect(page.getByText('Saved 1 price. They apply now.')).toBeVisible();
-  await expect(page.getByText('Every price is up to date.')).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Publish 1 price' }).click();
+  await expect(page.getByText('Practice: Published 1 price')).toBeVisible();
 
   // Quick add on a phone, then its product's page and preview on a computer.
   await page.getByRole('navigation', { name: 'Practice products' }).getByRole('link', { name: 'Products' }).click();

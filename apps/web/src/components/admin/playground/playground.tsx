@@ -5,6 +5,7 @@
  * nothing is sent to the server, and practice is kept only on this device, until sign-out. The real
  * categories that can be copied in arrive with the page.
  */
+import type { ThemeId } from '@argiva/design-tokens';
 import type { AdminRole } from '@argiva/domain';
 import type { ChargeLine } from '@argiva/pricing';
 import { Button } from '@argiva/ui';
@@ -60,6 +61,7 @@ export function Playground({
   role,
   tab: initial = 'prices',
   view,
+  lookId,
 }: {
   userId: string;
   real: RealCategories;
@@ -68,6 +70,7 @@ export function Playground({
   tab?: PlaygroundTab;
   /** Where practice products open: the practice Prices screen. */
   view?: 'prices';
+  lookId?: ThemeId | undefined;
 }) {
   // The device is only read once the page is running, so the server's page and the first one match.
   const hydrated = useHydrated();
@@ -136,7 +139,7 @@ export function Playground({
       {TABS.filter(([id]) => opened.has(id)).map(([id]) => (
         <div key={id} id={`panel-${id}`} role="tabpanel" aria-labelledby={`tab-${id}`} hidden={tab !== id}>
           {id === 'products' ? (
-            <ProductsPractice userId={userId} role={role} view={view} />
+            <ProductsPractice userId={userId} role={role} view={view} lookId={lookId} />
           ) : hydrated ? (
             <Board userId={userId} real={real} />
           ) : (

@@ -743,3 +743,30 @@
     background: Highlight;
   }
 }
+
+/* A count beside a menu link; it stands over the link and lets the tap through. */
+.badged {
+  position: relative;
+}
+
+.badge {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  box-sizing: border-box;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--admin-btn-primary-bg);
+  color: var(--admin-btn-primary-fg);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.rail .badge {
+  top: calc(50% - 9px);
+  right: 8px;
+}

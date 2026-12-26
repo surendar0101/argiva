@@ -1,6 +1,6 @@
 import { catalogPieces, catalogProductSizes, changeRequests, chargeTemplates, silverCategories, users, type ChangeTargetType } from '@argiva/db';
 import { givesSizePriceToPieces, type Offer, type OfferTargetType, type SavedPrice } from '@argiva/domain';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, not, sql } from 'drizzle-orm';
 import { MAX_NOTE_LENGTH, PLAIN_TEXT } from '../../lib/pricing-limits';
 import { STALE_PRICE_MESSAGE } from '../../lib/refusal-messages';
 import type { Viewer } from '../auth/guard';
@@ -21,7 +21,15 @@ import {
   type PricingDeps,
   type PricingResult,
 } from './pricing-shared';
-import { applyOffer, offerRequestState, offerTargetName, previousOffer, requestedOffer } from './offers';
+import {
+  applyOffer,
+  offerRequestState,
+  offerRequestStates,
+  offerTargetName,
+  previousOffer,
+  requestedOffer,
+  type OfferRequestState,
+} from './offers';
 import { findTarget, type PriceTargetType } from './price-target';
 import { applyPrice, priceRequestClosed, priceRequestState, takesSizePrice } from './prices';
 import { touchProduct } from './product-writes';
@@ -52,6 +60,10 @@ type Requested =
       product: { id: string; code: string };
       /** "Size 12", "One size" or "Piece KADA-3". */
       target: string;
+      /** A new silver rate waits in its batch, so it can only be approved with the batch. */
+      batchRate?: boolean;
+      /** Its batch's rate was replaced by a waiting request for the same rate: it can be approved after that one. */
+      overtaken?: boolean;
     }
   | {
       targetType: 'product_offer' | 'size_offer' | 'piece_offer';
@@ -73,6 +85,8 @@ export type PendingRequest = Requested & {
   id: string;
   /** Null when the request is for something new. */
   targetId: string | null;
+  /** The batch it was sent in, with a new silver rate or other prices; null if it was asked for alone. */
+  batchId: string | null;
   /** The requested name; for a price, the product's name. */
   name: string;
   requestedBy: { id: string; name: string };
@@ -115,22 +129,51 @@ export async function listPendingRequests(
       .where(eq(changeRequests.status, 'pending'))
       .orderBy(asc(changeRequests.createdAt), asc(changeRequests.id));
     const requests: PendingRequest[] = [];
+    // Read once each, not once a request: a batch can hold hundreds, and every change waits on this lock.
+    const batchRates = new Set(rows.flatMap(({ request }) => (request.targetType === 'silver_category' ? (request.batchId ?? []) : [])));
+    const ratesByBatch = new Map<string | null, Map<string, number>>();
+    const offers = await offerRequestStates(
+      tx,
+      rows.flatMap(({ request }) => {
+        const handler = KINDS[request.targetType];
+        return 'offer' in handler ? [{ request, type: handler.offer }] : [];
+      }),
+      nowOf(deps),
+    );
+    // The rates waiting that can still be applied, whoever asked: at most one for each category.
+    const waiting = new Map(
+      rows.flatMap(({ request, currentVersion }) =>
+        request.targetType === 'silver_category' && request.targetId && currentVersion === request.baseVersion
+          ? [[request.targetId, Number(request.after.ratePaisePerGram)] as const]
+          : [],
+      ),
+    );
     for (const { request, requesterName, currentVersion } of rows) {
       const common = {
         id: request.id,
         targetType: request.targetType,
         targetId: request.targetId,
+        batchId: request.batchId,
         requestedBy: { id: request.requestedBy, name: requesterName },
         createdAt: request.createdAt,
       };
       const handler = KINDS[request.targetType];
       if ('price' in handler) {
-        const listed = await priceListing(tx, request, handler.price);
-        if (listed) requests.push({ ...common, ...listed } as PendingRequest);
+        let rates = ratesByBatch.get(request.batchId);
+        if (!rates) ratesByBatch.set(request.batchId, (rates = await waitingRates(tx, request.batchId)));
+        const listed = await priceListing(tx, request, handler.price, rates);
+        const batchRate = request.batchId !== null && batchRates.has(request.batchId);
+        if (!listed) continue;
+        // Out of date only until the newer request for the same rate is approved.
+        const later =
+          listed.stale && request.batchId && !batchRate && waiting.size
+            ? await priceRequestState(tx, request, handler.price, waiting)
+            : null;
+        requests.push({ ...common, ...listed, batchRate, ...(later && !later.stale ? { overtaken: true } : {}) } as PendingRequest);
         continue;
       }
       if ('offer' in handler) {
-        const listed = await offerListing(tx, request, handler.offer, nowOf(deps));
+        const listed = offerListing(request, offers.get(request.id));
         if (listed) requests.push({ ...common, ...listed } as PendingRequest);
         continue;
       }
@@ -150,9 +193,35 @@ export async function listPendingRequests(
   });
 }
 
+/**
+ * The new rates still waiting with a batch that can still be applied. Its prices are listed as they
+ * would be judged once `decideBatch` has applied them; judged at the saved rate, every one would look
+ * out of date.
+ */
+async function waitingRates(tx: AuditTransaction, batchId: string | null): Promise<Map<string, number>> {
+  const rates = new Map<string, number>();
+  if (!batchId) return rates;
+  const requests = await tx
+    .select({ id: changeRequests.targetId, baseVersion: changeRequests.baseVersion, after: changeRequests.after, version: silverCategories.version })
+    .from(changeRequests)
+    .innerJoin(silverCategories, eq(silverCategories.id, changeRequests.targetId))
+    .where(
+      and(eq(changeRequests.batchId, batchId), eq(changeRequests.status, 'pending'), eq(changeRequests.targetType, 'silver_category')),
+    );
+  for (const { id, baseVersion, after, version } of requests) {
+    if (version === baseVersion) rates.set(id!, Number(after.ratePaisePerGram));
+  }
+  return rates;
+}
+
 /** A price request as listed, or null if its size or piece no longer exists. */
-async function priceListing(tx: AuditTransaction, request: typeof changeRequests.$inferSelect, type: PriceTargetType) {
-  const state = await priceRequestState(tx, request, type);
+async function priceListing(
+  tx: AuditTransaction,
+  request: typeof changeRequests.$inferSelect,
+  type: PriceTargetType,
+  rates: Map<string, number>,
+) {
+  const state = await priceRequestState(tx, request, type, rates);
   if (!state) return null;
   const { loaded, stale } = state;
   const after = requestedPrice(request.after);
@@ -175,8 +244,7 @@ async function priceListing(tx: AuditTransaction, request: typeof changeRequests
 }
 
 /** An offer request as listed, or null if its product, size or piece no longer exists. */
-async function offerListing(tx: AuditTransaction, request: typeof changeRequests.$inferSelect, type: OfferTargetType, at: Date) {
-  const state = await offerRequestState(tx, request, type, at);
+function offerListing(request: typeof changeRequests.$inferSelect, state: OfferRequestState | undefined) {
   if (!state) return null;
   const { loaded, stale, readable } = state;
   if (!readable) console.error('pricing admin: an offer request cannot be read', request.id);
@@ -216,7 +284,7 @@ function ordered(kind: AnyItemKind, stored: Record<string, unknown>) {
 }
 
 /** Trimmed; empty means no note. Null result: not acceptable. */
-function checkNote(note: unknown): { note: string | null } | null {
+export function checkNote(note: unknown): { note: string | null } | null {
   if (note === undefined || note === null) return { note: null };
   if (typeof note !== 'string') return null;
   const text = note.trim();
@@ -242,14 +310,14 @@ export async function decideRequest(
   return inTransaction<DecideResult>(deps, async (tx) => {
     const actor = await requireActor(tx, viewer, 'pricing.approve');
     await takePricingLock(tx);
-    return decideOne(tx, actor.id, requestId, decision, checked.note, nowOf(deps), true);
+    return decideOne(tx, actor.id, requestId, decision, checked.note, nowOf(deps), true, true);
   });
 }
 
 const MAX_BATCH = 200;
 
 /** What a skipped request is called: the product and size or piece for a price or an offer, else its name. */
-async function requestName(tx: AuditTransaction, request: typeof changeRequests.$inferSelect): Promise<string> {
+export async function requestName(tx: AuditTransaction, request: typeof changeRequests.$inferSelect): Promise<string> {
   const handler = KINDS[request.targetType];
   if ('price' in handler && request.targetId) {
     const loaded = await findTarget(tx, { type: handler.price, id: request.targetId });
@@ -264,7 +332,7 @@ async function requestName(tx: AuditTransaction, request: typeof changeRequests.
 }
 
 /** Whether every one of these requests is a price or an offer of one and the same product. */
-async function forOneProduct(tx: AuditTransaction, ids: string[]): Promise<boolean> {
+export async function forOneProduct(tx: AuditTransaction, ids: string[]): Promise<boolean> {
   const sizeProduct = sql`(select ${catalogProductSizes.productId} from ${catalogProductSizes} where ${catalogProductSizes.id} = ${changeRequests.targetId})`;
   const pieceProduct = sql`(select ${catalogPieces.productId} from ${catalogPieces} where ${catalogPieces.id} = ${changeRequests.targetId})`;
   const found = await tx
@@ -316,7 +384,7 @@ export async function decideRequests(
       const name = request ? await requestName(tx, request) : 'A request that no longer exists';
       try {
         // A refusal undoes only this request.
-        await tx.transaction((savepoint) => decideOne(savepoint, actor.id, id, decision, checked.note, nowOf(deps), touches));
+        await tx.transaction((savepoint) => decideOne(savepoint, actor.id, id, decision, checked.note, nowOf(deps), touches, true));
         done += 1;
       } catch (error) {
         if (!(error instanceof Refused)) throw error;
@@ -327,8 +395,31 @@ export async function decideRequests(
   });
 }
 
+const DECIDE_TOGETHER = 'Approve these together: they use a new silver rate.';
+const RATE_HAS_PRICES = 'Decide this rate together with its prices: they are waiting with it.';
+
+/**
+ * Stops a request of a batch that may not be decided by itself: the batch's rate while prices wait
+ * with it (they would be left without it), and, to approve, a price while the rate waits (it would be
+ * judged against the old rate).
+ */
+async function checkAlone(tx: AuditTransaction, request: typeof changeRequests.$inferSelect, decision: Decision) {
+  if (!request.batchId) return;
+  const isRate = request.targetType === 'silver_category';
+  if (!isRate && decision !== 'approve') return;
+  const rateType = eq(changeRequests.targetType, 'silver_category');
+  const [other] = await tx
+    .select({ id: changeRequests.id })
+    .from(changeRequests)
+    .where(
+      and(eq(changeRequests.batchId, request.batchId), eq(changeRequests.status, 'pending'), isRate ? not(rateType) : rateType),
+    )
+    .limit(1);
+  if (other) stop('invalid_decision', isRate ? RATE_HAS_PRICES : DECIDE_TOGETHER);
+}
+
 /** Decides one request inside a transaction that holds the pricing lock. Refusals are thrown. */
-async function decideOne(
+export async function decideOne(
   tx: AuditTransaction,
   actorId: string,
   requestId: string,
@@ -337,6 +428,8 @@ async function decideOne(
   at: Date,
   /** Record the approver on the product of an approved price or offer. */
   touches: boolean,
+  /** Decided on its own, not with the rest of its batch (`decideBatch`). */
+  alone: boolean,
 ): Promise<Extract<DecideResult, { ok: true }>> {
   if (!isId(requestId)) stop('not_found');
   const [request] = await tx.select().from(changeRequests).where(eq(changeRequests.id, requestId));
@@ -344,6 +437,7 @@ async function decideOne(
   const { targetType } = request;
   if (request.status === 'superseded') stop('superseded');
   if (request.status !== 'pending') stop('already_decided');
+  if (alone) await checkAlone(tx, request, decision);
 
   /** Marks the request decided; only one decision can ever succeed. */
   const claim = async (status: 'approved' | 'rejected') => {

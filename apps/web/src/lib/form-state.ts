@@ -44,10 +44,16 @@ export type BatchDecisionState =
   | { status: 'done'; message: string; done: number; skipped: { id: string; name: string; message: string }[] }
   | { status: 'error'; message: string; reload?: boolean };
 
-/** Publishing many prices: how many were saved or sent for approval, and each one left out with its reason. */
-export type PublishState =
-  | IdleState
-  | { status: 'done'; mode: 'applied' | 'requested'; message: string; done: number; skipped: { name: string; message: string }[] }
+/** One call of approving or rejecting a batch; see `decideBatch`. */
+export type BatchStepState =
+  | {
+      status: 'done';
+      done: number;
+      decided: string[];
+      remaining: number;
+      newer: number;
+      skipped: { id: string; name: string; message: string; gone?: boolean }[];
+    }
   | { status: 'error'; message: string; reload?: boolean };
 
 export const IDLE: IdleState = { status: 'idle' };

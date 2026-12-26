@@ -4,6 +4,7 @@ import {
   catalogProducts,
   catalogProductSizes,
   changeRequests,
+  sizeValues,
   users,
   type ChangeTargetType,
   type ChangeValues,
@@ -28,6 +29,7 @@ import { formatRupees } from '../../lib/rupees';
 import type { Viewer } from '../auth/guard';
 import { recordAudit, type AuditTransaction } from './audit';
 import { findTarget, type PieceRow, type SizeRow } from './price-target';
+import { savedPriceOf } from './product-reads';
 import {
   auditSuperseded,
   defaultDeps,
@@ -98,7 +100,7 @@ function pickOffer(value: Record<string, unknown>): Offer {
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 
-function readTarget(target: unknown): OfferTarget | PricingRefusal {
+export function readTarget(target: unknown): OfferTarget | PricingRefusal {
   if (!isObject(target)) return refuse('invalid_details');
   const { type, id } = target;
   if (type !== 'product' && type !== 'size' && type !== 'piece') return refuse('invalid_details');
@@ -106,7 +108,7 @@ function readTarget(target: unknown): OfferTarget | PricingRefusal {
   return { type, id: id.toLowerCase() };
 }
 
-const isRefusal = (value: object): value is PricingRefusal => 'ok' in value && value.ok === false;
+export const isRefusal = (value: object): value is PricingRefusal => 'ok' in value && value.ok === false;
 
 /** What an offer is read from: the item, its product and, for a size or piece, its saved price. */
 interface LoadedOffer {
@@ -356,45 +358,62 @@ export async function saveOffer(viewer: Viewer, input: SaveOfferInput, deps: Pri
     const mode = changeMode(actor.role);
     if (mode === 'none') stop('forbidden');
     await takePricingLock(tx);
-    const loaded = await findOfferTarget(tx, target);
-    if (!loaded) stop('not_found');
-    const current = await currentOffer(tx, target.type, target.id);
-    if ((current?.version ?? 0) !== expectedVersion) stop('stale');
-    const inUse = current?.offer ?? null;
-    if (wanted === null ? inUse === null : inUse !== null && isSameOffer(inUse, wanted)) {
-      if (mode !== 'request') stop('nothing_changed');
-      return withdrawOwnRequest(tx, OFFER_REQUEST_TYPE[target.type], loaded.id, actor.id);
-    }
-    // Taking an offer away is always allowed; putting one on has to meet every rule.
-    if (wanted) {
-      const refusal = await offerRefusal(tx, loaded, wanted, indiaDate(now(deps)));
-      if (refusal) refusalStop(refusal);
-    }
-    if (mode === 'apply') {
-      const version = await applyOffer(tx, loaded, current, wanted, actor.id);
-      await touchProduct(tx, loaded.product.id, actor.id);
-      return { ok: true, status: 'applied', id: loaded.id, version };
-    }
-    // Asking again for what the person already asked for changes nothing: their first request stays.
-    const own = await tx
-      .select({ after: changeRequests.after })
-      .from(changeRequests)
-      .where(
-        and(
-          eq(changeRequests.targetType, OFFER_REQUEST_TYPE[target.type]),
-          eq(changeRequests.targetId, loaded.id),
-          eq(changeRequests.status, 'pending'),
-          eq(changeRequests.requestedBy, actor.id),
-        ),
-      );
-    for (const { after } of own) {
-      const asked = requestedOffer(after);
-      if (asked !== undefined && (wanted === null ? asked === null : asked !== null && isSameOffer(asked, wanted))) {
-        stop('nothing_changed', OWN_REQUEST_WAITING);
-      }
-    }
-    return { ok: true, status: 'requested', requestId: await requestOffer(tx, loaded, current, wanted, actor.id) };
+    return saveOfferIn(tx, { id: actor.id, mode, touches: true }, target, expectedVersion, wanted, indiaDate(now(deps)));
   });
+}
+
+/**
+ * `saveOffer` for one item, inside the caller's transaction, which holds the pricing lock and has
+ * checked who `saver` is now. Refuses by throwing. `touches` marks the product as changed (see
+ * `touchProduct`): not when many are saved in one go.
+ */
+export async function saveOfferIn(
+  tx: AuditTransaction,
+  saver: { id: string; mode: 'apply' | 'request'; touches: boolean },
+  target: OfferTarget,
+  expectedVersion: number,
+  wanted: Offer | null,
+  today: string,
+): Promise<Extract<SaveResult, { ok: true }>> {
+  const { id: actorId, mode, touches } = saver;
+  const loaded = await findOfferTarget(tx, target);
+  if (!loaded) stop('not_found');
+  const current = await currentOffer(tx, target.type, target.id);
+  if ((current?.version ?? 0) !== expectedVersion) stop('stale');
+  const inUse = current?.offer ?? null;
+  if (wanted === null ? inUse === null : inUse !== null && isSameOffer(inUse, wanted)) {
+    if (mode !== 'request') stop('nothing_changed');
+    return withdrawOwnRequest(tx, OFFER_REQUEST_TYPE[target.type], loaded.id, actorId);
+  }
+  // Taking an offer away is always allowed; putting one on has to meet every rule.
+  if (wanted) {
+    const refusal = await offerRefusal(tx, loaded, wanted, today);
+    if (refusal) refusalStop(refusal);
+  }
+  if (mode === 'apply') {
+    const version = await applyOffer(tx, loaded, current, wanted, actorId);
+    if (touches) await touchProduct(tx, loaded.product.id, actorId);
+    return { ok: true, status: 'applied', id: loaded.id, version };
+  }
+  // Asking again for what the person already asked for changes nothing: their first request stays.
+  const own = await tx
+    .select({ after: changeRequests.after })
+    .from(changeRequests)
+    .where(
+      and(
+        eq(changeRequests.targetType, OFFER_REQUEST_TYPE[target.type]),
+        eq(changeRequests.targetId, loaded.id),
+        eq(changeRequests.status, 'pending'),
+        eq(changeRequests.requestedBy, actorId),
+      ),
+    );
+  for (const { after } of own) {
+    const asked = requestedOffer(after);
+    if (asked !== undefined && (wanted === null ? asked === null : asked !== null && isSameOffer(asked, wanted))) {
+      stop('nothing_changed', OWN_REQUEST_WAITING);
+    }
+  }
+  return { ok: true, status: 'requested', requestId: await requestOffer(tx, loaded, current, wanted, actorId) };
 }
 
 export interface OfferRequestState {
@@ -440,6 +459,73 @@ export async function offerRequestState(
   const current = await currentOffer(tx, type, loaded.id);
   const judged = await judgeOfferRequest(loaded, current?.version ?? 0, request, indiaDate(at), () => hasPrice(tx, loaded.product.id));
   return { loaded, current, ...judged, stale: judged.refusal !== null };
+}
+
+/**
+ * `offerRequestState` for many requests at once, by request id, with a handful of reads in all. A
+ * request whose product, size or piece no longer exists is left out.
+ */
+export async function offerRequestStates(
+  tx: AuditTransaction,
+  wanted: { request: { id: string; targetId: string | null; baseVersion: number; after: unknown }; type: OfferTargetType }[],
+  at: Date,
+): Promise<Map<string, OfferRequestState>> {
+  const states = new Map<string, OfferRequestState>();
+  if (!wanted.length) return states;
+  const idsOf = (type: OfferTargetType) => wanted.flatMap((one) => (one.type === type ? (one.request.targetId ?? []) : []));
+  const pieceRows = await tx
+    .select({ piece: catalogPieces, productId: catalogProductSizes.productId })
+    .from(catalogPieces)
+    .innerJoin(catalogProductSizes, eq(catalogProductSizes.id, catalogPieces.sizeId))
+    .where(inArray(catalogPieces.id, idsOf('piece')));
+  const sizeIds = [...idsOf('size'), ...pieceRows.map(({ piece }) => piece.sizeId)];
+  const ownSizes = await tx
+    .select({ size: catalogProductSizes, value: sizeValues.label })
+    .from(catalogProductSizes)
+    .leftJoin(sizeValues, eq(sizeValues.id, catalogProductSizes.sizeValueId))
+    .where(inArray(catalogProductSizes.id, sizeIds));
+  const productIds = [...new Set([...idsOf('product'), ...ownSizes.map(({ size }) => size.productId)])];
+  const products = await tx.select().from(catalogProducts).where(inArray(catalogProducts.id, productIds));
+  // Only a whole-product offer asks whether the product has any price.
+  const priceSizes = await tx.select().from(catalogProductSizes).where(inArray(catalogProductSizes.productId, idsOf('product')));
+  const pricePieces = await tx.select().from(catalogPieces).where(inArray(catalogPieces.productId, idsOf('product')));
+  const offerRows = await tx
+    .select()
+    .from(catalogOffers)
+    .where(or(inArray(COLUMN.product, idsOf('product')), inArray(COLUMN.size, idsOf('size')), inArray(COLUMN.piece, idsOf('piece'))));
+
+  const productById = new Map(products.map((row) => [row.id, row]));
+  const sizeById = new Map(ownSizes.map((row) => [row.size.id, row]));
+  const pieceById = new Map(pieceRows.map((row) => [row.piece.id, row.piece]));
+  const loadedOf = (type: OfferTargetType, id: string): LoadedOffer | null => {
+    if (type === 'product') {
+      const product = productById.get(id);
+      return product ? { type, id, product, size: null, piece: null, price: null, label: 'Whole product' } : null;
+    }
+    const piece = type === 'piece' ? pieceById.get(id) : undefined;
+    const found = sizeById.get(type === 'piece' ? (piece?.sizeId ?? '') : id);
+    const product = found && productById.get(found.size.productId);
+    if (!found || !product) return null;
+    const { size, value } = found;
+    const label = piece ? `Piece ${piece.code}` : size.sizeValueId ? `Size ${value ?? '?'}` : 'One size';
+    return { type, id, product, size, piece: piece ?? null, price: savedPriceOf(piece ?? size), label };
+  };
+
+  const today = indiaDate(at);
+  for (const { request, type } of wanted) {
+    const loaded = request.targetId ? loadedOf(type, request.targetId) : null;
+    if (!loaded) continue;
+    const row = offerRows.find((one) => (type === 'product' ? one.productId : type === 'size' ? one.sizeId : one.pieceId) === loaded.id);
+    const current = row ? { id: row.id, version: row.version, offer: offerOf(row) } : null;
+    const priced = () =>
+      anyPriced(
+        priceSizes.filter((size) => size.productId === loaded.product.id),
+        pricePieces.filter((piece) => piece.productId === loaded.product.id),
+      );
+    const judged = await judgeOfferRequest(loaded, current?.version ?? 0, request, today, priced);
+    states.set(request.id, { loaded, current, ...judged, stale: judged.refusal !== null });
+  }
+  return states;
 }
 
 /**

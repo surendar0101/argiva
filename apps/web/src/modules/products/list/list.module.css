@@ -465,6 +465,89 @@ s.note {
   cursor: pointer;
 }
 
+/* Select mode. A phone's rows gain a column on the left for the tick. */
+.table[data-selecting] tbody tr {
+  grid-template-columns: 44px 48px minmax(0, 1fr) minmax(0, auto);
+  grid-template-areas:
+    'tick photo product price'
+    'tick photo product stock'
+    'tick photo state state';
+}
+
+.table td[data-col='tick'] {
+  grid-area: tick;
+  align-self: center;
+}
+
+.tick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.tick input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--admin-ink);
+}
+
+.picked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.picked p {
+  margin: 0;
+}
+
+/* Above the bottom bar on a phone. */
+.bulk {
+  position: sticky;
+  bottom: var(--admin-bottom-bar, calc(64px + env(safe-area-inset-bottom)));
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1.5px solid var(--admin-ink);
+  background: var(--admin-bg);
+}
+
+.bulk .button,
+.bulk .primary {
+  padding-inline: 10px;
+}
+
+.bulk .problem {
+  width: 100%;
+  margin: 0;
+}
+
+/* On a phone the count has its own line: beside three buttons "3 ticked" has no room. */
+.bulkCount {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+.bulkCount strong {
+  white-space: nowrap;
+}
+
+.button:disabled,
+.primary:disabled {
+  border-style: dashed;
+  border-color: var(--admin-field);
+  background: var(--admin-btn-disabled-bg);
+  color: var(--admin-btn-disabled-fg);
+  cursor: not-allowed;
+}
+
 /* Sheets. */
 .choices {
   display: flex;
@@ -535,6 +618,25 @@ s.note {
 
   .top {
     position: static;
+  }
+
+  /* No bottom bar here. */
+  .bulk {
+    bottom: 0;
+  }
+
+  .bulkCount {
+    flex: 1;
+  }
+
+  .button.phoneButton {
+    display: none;
+  }
+
+  .table td[data-col='tick'],
+  .table th[data-col='tick'] {
+    width: 44px;
+    padding-inline: 4px 0;
   }
 
   .find {

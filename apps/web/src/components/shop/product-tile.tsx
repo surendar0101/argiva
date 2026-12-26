@@ -17,16 +17,19 @@ export function ProductTile({
   product,
   eager,
   titleAs,
+  still,
 }: {
   product: CatalogProduct;
   eager?: boolean;
   titleAs?: 'h2' | 'h3';
+  /** A picture of the tile only, with no link and no +, for the admin. */
+  still?: boolean;
 }) {
   const props = cardProps(product);
-  const addable = quickAdd(product.options).kind !== 'none';
+  const addable = !still && quickAdd(product.options).kind !== 'none';
   return (
     <ProductCard
-      href={`/products/${product.slug}`}
+      href={still ? undefined : `/products/${product.slug}`}
       name={product.name}
       {...props}
       eager={eager}
@@ -42,7 +45,7 @@ export function ProductTile({
       }}
       link={TapLink}
       labelAsText
-      keepActionRoom
+      keepActionRoom={!still}
       action={
         addable ? (
           <QuickAdd

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Viewer } from '../../../server/auth/guard';
 import { AdminFrame } from './admin-frame';
 import { Icon, type IconName } from './icons';
+import { PricesBadge } from './prices-badge';
 
 const route = vi.hoisted(() => ({ pathname: '/admin' }));
 vi.mock('next/navigation', () => ({ usePathname: () => route.pathname }));
@@ -147,5 +148,33 @@ describe('the frame', () => {
     expect([...boxes[0]!.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Categories', 'Size lists and tags', 'Settings', 'People', 'History', 'Practice', 'Help']);
     expect(page.querySelector('[data-frame="top"] details form button')?.textContent).toBe('Sign out');
     expect(page.querySelector('[data-frame="rail"] details form button')?.textContent).toBe('Sign out');
+  });
+});
+
+describe('the Prices badge', () => {
+  const withBadge = () =>
+    render(
+      <AdminFrame viewer={viewer('owner')} pricesBadge={<PricesBadge count={12} />}>
+        <p>The page</p>
+      </AdminFrame>,
+    );
+
+  it('stands beside Prices on the bar and the side menu, and leaves the link’s name alone', () => {
+    withBadge();
+    for (const menu of [part('bar'), part('rail')]) {
+      const link = within(menu).getByRole('link', { name: 'Prices' });
+      expect(link.closest('li')).toHaveTextContent('12 prices out of date');
+      expect(within(menu).getAllByText('12')).toHaveLength(1);
+    }
+  });
+
+  it('is nothing when every price is up to date', () => {
+    const { container } = render(<PricesBadge count={0} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('says price for one', () => {
+    const { container } = render(<PricesBadge count={1} />);
+    expect(container).toHaveTextContent('1 price out of date');
   });
 });

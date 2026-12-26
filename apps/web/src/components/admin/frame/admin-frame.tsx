@@ -15,12 +15,19 @@ import { You } from './you';
  */
 export function AdminFrame({
   viewer,
+  pricesBadge,
+  todayBadge,
   children,
 }: {
   /** Null for a signed-in person with no admin access: no menu. */
   viewer: Viewer | null;
+  /** The count beside "Prices", for those who may publish them. */
+  pricesBadge?: ReactNode;
+  /** The count beside "Today", for those who may approve. */
+  todayBadge?: ReactNode;
   children: ReactNode;
 }): ReactNode {
+  const badges = pricesBadge || todayBadge ? { prices: pricesBadge, today: todayBadge } : undefined;
   return (
     <div className={styles.frame} data-menu={viewer ? '' : undefined}>
       <a className={styles.skip} href="#admin-page">
@@ -42,12 +49,12 @@ export function AdminFrame({
           <SignOutButton />
         )}
       </header>
-      {viewer ? <Rail role={viewer.role} you={<You name={viewer.name} role={viewer.role} label />} /> : null}
+      {viewer ? <Rail role={viewer.role} you={<You name={viewer.name} role={viewer.role} label />} badges={badges} /> : null}
       <main id="admin-page" className={styles.main} tabIndex={-1}>
         {viewer ? <WaitingChanges person={viewer.id} /> : null}
         {children}
       </main>
-      {viewer ? <BottomBar role={viewer.role} /> : null}
+      {viewer ? <BottomBar role={viewer.role} badges={badges} /> : null}
     </div>
   );
 }

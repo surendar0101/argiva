@@ -16,7 +16,8 @@ export type Route =
   | { at: 'product'; id: string; piece: string | undefined }
   /** The offers and charges of a product. */
   | { at: 'price'; id: string }
-  | { at: 'prices' | 'lists' | 'values' | 'approvals' };
+  | { at: 'prices'; part: 'rate' | 'many' | 'offers' }
+  | { at: 'lists' | 'values' | 'approvals' };
 
 export function routeOf(address: string): Route {
   const url = new URL(address, 'http://practice.invalid'); // allow-hardcoded: only to read the address's parts
@@ -29,7 +30,11 @@ export function routeOf(address: string): Route {
     if (part === 'price') return { at: 'price', id: decodeURIComponent(id) };
     return { at: 'product', id: decodeURIComponent(id), piece: params.piece?.[0] };
   }
-  if (section === 'prices' || section === 'lists' || section === 'approvals') return { at: section };
+  if (section === 'prices') {
+    const tab = url.searchParams.get('tab');
+    return { at: 'prices', part: tab === 'many' || tab === 'offers' ? tab : 'rate' };
+  }
+  if (section === 'lists' || section === 'approvals') return { at: section };
   // "Sent for approval" leads to the real admin's Today, where what waits is listed.
   if (!section) return { at: 'approvals' };
   // The real admin's Categories are where silver and settings are.

@@ -122,9 +122,11 @@ function SheetInside({
   title,
   closeRef,
   onClose,
+  locked,
   children,
 }: {
   titleId: string;
+  locked?: boolean | undefined;
   title: string;
   closeRef: Ref<HTMLButtonElement>;
   onClose: () => void;
@@ -135,7 +137,7 @@ function SheetInside({
       <span className={styles.grab} aria-hidden="true" />
       <div className={styles.sheetHead}>
         <span id={titleId}>{title}</span>
-        <button ref={closeRef} type="button" className={styles.close} aria-label="Close" onClick={onClose}>
+        <button ref={closeRef} type="button" className={styles.close} aria-label="Close" disabled={locked} onClick={onClose}>
           <Icon name="close" />
         </button>
       </div>
@@ -153,10 +155,13 @@ export function ModalSheet({
   onClose,
   panelClass,
   returnTo,
+  locked,
   children,
 }: {
   title: string;
   onClose: () => void;
+  /** Work is on its way: the close button is off, and `onClose` is expected to be ignored. */
+  locked?: boolean | undefined;
   panelClass?: string | undefined;
   /** Where the focus goes when there was nowhere it came from. */
   returnTo?: () => HTMLElement | null;
@@ -188,7 +193,17 @@ export function ModalSheet({
       aria-labelledby={`${id}-title`}
       // Closed by the browser itself, as after Escape pressed twice.
       onClose={() => {
-        if (!closing.current && !dialog.current?.open) onClose();
+        if (closing.current || dialog.current?.open) return;
+        onClose();
+        // Only while work is on its way: shown again, or the page would be left with a sheet
+        // nobody can see. Any other sheet stays closed, as `onClose` may have opened another one.
+        if (!locked) return;
+        window.setTimeout(() => {
+          const element = dialog.current;
+          if (closing.current || !element || element.open || document.querySelector('dialog[open]')) return;
+          element.showModal();
+          closeButton.current?.focus();
+        }, 0);
       }}
       onCancel={(event) => {
         event.preventDefault();
@@ -203,7 +218,7 @@ export function ModalSheet({
         if (event.target === dialog.current) onClose();
       }}
     >
-      <SheetInside titleId={`${id}-title`} title={title} closeRef={closeButton} onClose={onClose}>
+      <SheetInside titleId={`${id}-title`} title={title} closeRef={closeButton} onClose={onClose} locked={locked}>
         {children}
       </SheetInside>
     </dialog>

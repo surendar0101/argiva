@@ -126,7 +126,7 @@ describe('prices', () => {
     expect(changes).toEqual([
       { label: 'Final amount', from: '₹1,200', to: '₹1,350.50' },
       { label: 'Price before GST', from: null, to: '₹1,311.18' },
-      { label: 'How it was set', from: null, to: 'Typed over the calculated price' },
+      { label: 'How it was set', from: null, to: 'Typed by hand' },
     ]);
   });
 
@@ -195,7 +195,7 @@ describe('change request and price sentences name the item and say how it ended'
     const calculator = JSON.stringify({ method: 'calculator' });
     expect(
       describeEntry(entry('price.saved', { toFinalPaise: 5000, handSet: false, input: calculator }, { entityType: 'piece', entityId: PIECE })).changes,
-    ).toContainEqual({ label: 'How it was set', from: null, to: 'Worked out by the calculator' });
+    ).toContainEqual({ label: 'How it was set', from: null, to: 'Worked out price' });
   });
 });
 

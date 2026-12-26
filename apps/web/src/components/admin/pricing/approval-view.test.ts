@@ -6,6 +6,7 @@ const base = {
   id: 'r1',
   targetType: 'size_offer' as const,
   targetId: 's1',
+  batchId: null,
   name: 'Toe ring',
   target: 'Size 12',
   product: { id: 'p1', code: 'TR-1' },
