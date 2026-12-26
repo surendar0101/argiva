@@ -13,7 +13,7 @@ import { ListScreen } from '../../../../modules/products/list/list-screen';
 import { toQuery } from '../../../../modules/products/list/query';
 import { readView } from '../../../../modules/products/list/read-view';
 import { ProductLink, ProductNavProvider, type ProductNav } from '../../../../modules/products/nav';
-import { unlessTyped } from '../../../../modules/products/page/leave-guard';
+import { unlessTyped } from '../../price-sheets/leave-guard';
 import { ProductPage } from '../../../../modules/products/page/product-page';
 import { QuickAdd } from '../../../../modules/products/quick-add/quick-add';
 import { SavedToast } from '../../../../modules/products/quick-add/saved-toast';

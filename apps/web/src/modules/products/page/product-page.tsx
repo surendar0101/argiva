@@ -19,7 +19,7 @@ import { Basics } from './basics';
 import { createDrafts, DraftsContext } from './drafts';
 import { CompareContext } from './field';
 import { JumpStrip } from './jump-strip';
-import { LeaveGuard } from './leave-guard';
+import { ProductLeaveGuard } from './leave-sheet';
 import { Leftovers } from './leftovers';
 import { MoreDetails } from './more-details';
 import type { PageProduct } from './page-product';
@@ -357,7 +357,7 @@ function Screen({ desk, product, values, choices: loaded, openedPiece, suggested
       </div>
       <ReadyBar desk={desk} product={product} above={<Toast />} />
       <PageSheets page={page} choices={choices} clashes={clashes} moved={moved} />
-      <LeaveGuard wait={wait} />
+      <ProductLeaveGuard wait={wait} />
     </div>
     </CompareContext.Provider>
   );
