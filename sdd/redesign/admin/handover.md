@@ -105,3 +105,36 @@ Check that the deploy workflow on GitHub turned green, then follow [runbook sect
 ### If something is wrong
 
 [Roll back](../../../docs/runbook.md#7-rollback) the staging service, or revert the merge on GitHub. Leave the new database pieces where they are: the earlier app ignores them.
+
+## Part 3: prices
+
+Branch: `admin-3-bulk`. Parts 1, 1b and 2 are expected to be in `main` already.
+
+### What changed
+
+- **Prices** is three screens: **Rate change** (rate, check, publish), **Change many** and **Offers**. **why?** shows the sums behind a price and the shop tile.
+- **Products** has **Select**: change prices, put on offer or end offers for several products.
+- A Manager's new rate and prices reach the Owner as **one card** on Today.
+- **Practice → Prices** works the same way.
+
+**This release changes the database** (migration `0012`: one empty column and an index). The staging deploy applies it by itself.
+
+### 1. Push and open the pull request
+
+Wait until the agent says the checks and the final review have passed. Then, from the repository folder:
+
+```sh
+git push -u origin admin-3-bulk
+```
+
+Open a pull request into `main` on GitHub. Wait for `verify`, `container` and `e2e` to pass, then choose **Create a merge commit**, not squash.
+
+If a job stops with "Data limit exceeded", it is the image download, not the code: run that job again.
+
+### 2. Try it on staging (twenty minutes, on your phone)
+
+Check that the deploy workflow on GitHub turned green, then follow [runbook section 22](../../../docs/runbook.md#22-staging-check-after-admin-redesign-part-3).
+
+### If something is wrong
+
+Approve or send back any waiting batch on Today first. Then [roll back](../../../docs/runbook.md#7-rollback) the staging service, or revert the merge on GitHub. Leave the new database column where it is: the earlier app ignores it.

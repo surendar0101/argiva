@@ -218,51 +218,76 @@ export default async function HelpPage() {
           {explainChange(example.rise)}
         </p>
         <p>
-          Saving a new rate does not change any saved product price. The prices that no longer match are listed on the Prices
-          screen, where you choose which to publish (see the next part).
+          A new rate changes no price by itself. You see each new price and publish it (see the next part).
         </p>
 
-        <h2>Changing prices in three steps</h2>
+        <h2>Changing the silver rate in three steps</h2>
+        <p>
+          Open <Link href="/admin/prices">Prices<LinkPending /></Link>, then <strong>Rate change</strong>. The Owner and Managers can open it.
+        </p>
         <ol className={styles.charges}>
           <li>
-            <strong>Change the rate.</strong> Saving a rate, charge, rounding or GST changes no saved price. The Owner makes the change
-            (a Manager can ask for a rate change, which the Owner approves).
+            <strong>Rate.</strong> Type only the rates that changed. The Owner’s rate is saved when they press <em>Next: check prices</em>. A
+            Manager’s rate is not saved yet: it goes to the Owner together with the prices.
           </li>
           <li>
-            <strong>Review.</strong> Open <Link href="/admin/prices">Prices<LinkPending /></Link>. It lists the saved prices that no longer match, with the
-            price now, the new price and the difference. A calculated price is ticked. A typed price is left unticked, and shows a choice:{' '}
-            <em>Keep my price</em> (your typed price, worked out again with today’s settings) or <em>Use calculated price</em>. The filters
-            never change a tick.
+            <strong>Check.</strong> Each price that would change is listed with the price now and the new one. A worked-out price is ticked.
+            One marked <em>Typed by hand</em> is not: choose <em>Keep my price</em> (your typed price, worked out again with today’s settings)
+            or <em>Use worked-out price</em>, then tick it. A change over 15% says “Big change. Check it.” The buttons and filters above the
+            list never change a tick.
           </li>
           <li>
-            <strong>Publish.</strong> Press Publish and check the summary. The Owner’s prices apply at once. A Manager’s are sent to the
-            Owner, who can approve or reject several together from Today. Each price is worked out again and checked on its own: one that
-            changed while you were looking, was sold, or is already that price is left as it was and named with the reason, and the rest go
-            ahead. Up to 200 at a time.
+            <strong>Publish</strong>, or <strong>Send</strong> for a Manager. Read the summary, then confirm. The Owner’s prices show in the shop
+            at once, and there is no undo. A price that changed while you were looking, or whose piece was sold, is left as it was and named,
+            and the rest go ahead. More than 200 go in groups of 200.
           </li>
         </ol>
+        <p>
+          <strong>why?</strong> beside a price shows the sums behind it and the product’s tile as the shop would show it.
+        </p>
+        <p>
+          Saving a rate, charge, rounding or GST changes no saved price. After a change to charges, rounding or GST, the same check lists the
+          prices that no longer match. Today and the menu show how many there are.
+        </p>
+
+        <h2>Approving a Manager’s prices</h2>
+        <p>
+          Prices a Manager sends together wait on Today as one card, with the new rate if there is one. The Owner can approve them all, look at
+          each, or send them back. A new rate is applied first: if it can no longer be applied, none of the prices with it are approved. A price
+          that no longer matches is left out and stays waiting.
+        </p>
 
         <h2>Changing many prices at once</h2>
         <p>
-          On <Link href="/admin/prices?tab=many">Prices, Change many<LinkPending /></Link>, tick typed prices and raise or lower them by an amount in
-          rupees or a percentage, or type a new price into a row. A percentage follows your rounding rule; a typed price is used exactly as
-          typed. With GST on, the changes and typed prices are before GST. The new price, as the customer pays it, shows before anything is
-          published.
+          On <Link href="/admin/prices?tab=many">Prices, Change many<LinkPending /></Link>, tick prices you typed and raise or lower them by an
+          amount in rupees or a percentage, or type a new price into a row. A percentage follows your rounding rule; a typed price is used exactly
+          as typed. With GST on, the changes and typed prices are before GST. The new price, as the customer pays it, shows before anything is
+          published. A price worked out from the weight is changed in Rate change instead.
+        </p>
+        <p>
+          You can also start from the product list: press <strong>Select</strong>, tick products, then <strong>Change prices</strong>.
         </p>
 
         <h2>Offers</h2>
         <ul className={styles.charges}>
           <li>
-            An offer is a lower price for a time. On a whole product it is a percentage off every size and piece that has a price. On a size or
-            a piece it is a price before GST, which must be lower than the normal price.
+            To put several products on offer, open <Link href="/admin/products">Products<LinkPending /></Link>, press <strong>Select</strong>, tick
+            them, then <strong>Put on offer</strong>. Type the percent off and the dates, check what each price becomes, then confirm.
           </li>
           <li>
-            Dates are whole days in India time. Leave the start empty to begin at once and the end empty to run until you remove it. An offer
-            that has not started or has ended does nothing, and no one has to switch it off.
+            An offer on one size or piece is made on the product page, under More details, Offers and charges. It is a price before GST, which must
+            be lower than the normal price.
+          </li>
+          <li>
+            Dates are whole days in India time. Leave the end empty to run until you remove it. An offer that has not started or has ended does
+            nothing, and no one has to switch it off.
           </li>
           <li>Each item has one offer. Saving a new one replaces it. A piece’s offer beats its size’s, and a size’s beats the whole product’s.</li>
           <li>The Owner’s offers apply at once. A Manager’s are sent to the Owner to approve. A Catalog Editor can only look.</li>
-          <li>Offers are set under Offers and charges, in More details on a product’s page. Shoppers see an offer while it runs, with the normal price struck through.</li>
+          <li>
+            <Link href="/admin/prices?tab=offers">Prices, Offers<LinkPending /></Link> lists offers that are running, upcoming or ended, and ends
+            them. Shoppers see an offer while it runs, with the normal price struck through.
+          </li>
         </ul>
 
         <h2>History</h2>
@@ -306,17 +331,17 @@ export default async function HelpPage() {
         </p>
         <p>The rounding step above shapes suggested prices only. It does not change the total after GST.</p>
 
-        <h2>A price typed over a calculated one</h2>
+        <h2>A price typed over a worked-out one</h2>
         <p>
-          You may type a price in place of the calculated one. Say you set {money(finalOf(handSet.before))} and the rate
-          then rises: your price stays {money(finalOf(handSet.after))}, although the calculated price is now{' '}
-          {money(finalOf(handSet.proposed))}. When prices are reviewed, a price like this will be marked as hand-set and left
+          You may type a price in place of the worked-out one. Say you set {money(finalOf(handSet.before))} and the rate
+          then rises: your price stays {money(finalOf(handSet.after))}, although the worked-out price is now{' '}
+          {money(finalOf(handSet.proposed))}. In Rate change, a price like this is marked <em>Typed by hand</em> and left
           unticked, so it only changes if you tick it.
         </p>
 
         <h2>When there is no price</h2>
         <p>
-          A calculated price needs both a weight and a silver rate. If either is missing there is no new price; nothing is
+          A worked-out price needs both a weight and a silver rate. If either is missing there is no new price; nothing is
           guessed.
         </p>
 
