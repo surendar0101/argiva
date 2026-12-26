@@ -44,9 +44,16 @@ export type BatchDecisionState =
   | { status: 'done'; message: string; done: number; skipped: { id: string; name: string; message: string }[] }
   | { status: 'error'; message: string; reload?: boolean };
 
-/** One call of approving or rejecting a batch: as above, and how many it did not reach. */
+/** One call of approving or rejecting a batch; see `decideBatch`. */
 export type BatchStepState =
-  | { status: 'done'; message: string; done: number; remaining: number; skipped: { id: string; name: string; message: string }[] }
+  | {
+      status: 'done';
+      done: number;
+      decided: string[];
+      remaining: number;
+      newer: number;
+      skipped: { id: string; name: string; message: string; gone?: boolean }[];
+    }
   | { status: 'error'; message: string; reload?: boolean };
 
 /** Publishing many prices: how many were saved or sent for approval, and each one left out with its reason. */

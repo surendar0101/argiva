@@ -20,7 +20,7 @@ import { LeaveSheet } from '../leave-sheet';
 import { Outcome } from '../outcome';
 import styles from '../rate/rate.module.css';
 import { BIG, isBig } from '../rate/rows';
-import { useOffline } from '../use-offline';
+import { useOffline } from '../../../components/admin/use-offline';
 import { readBack, readChange, toPublish, viewOf, type RowView } from './rows';
 import { useMany, type From } from './use-many';
 import { usePublish } from './use-publish';

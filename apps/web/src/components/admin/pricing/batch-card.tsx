@@ -9,10 +9,10 @@ import { Button } from '@argiva/ui';
 import { useRef, useState, type ReactNode } from 'react';
 import { newToken } from '../../../lib/new-token';
 import { formatRupees } from '../../../lib/rupees';
-import { useOffline } from '../../../modules/prices/use-offline';
 import styles from '../admin.module.css';
 import type { BatchStepState } from '../form-state';
 import { ConfirmSheet } from '../price-sheets/confirm-sheet';
+import { useOffline } from '../use-offline';
 import type { ApprovalView } from './approval-list';
 
 /** The most the service decides in one call. */
@@ -27,9 +27,11 @@ export interface Batch {
 
 export type BatchDecision = 'approve' | 'reject';
 
+type Skipped = Extract<BatchStepState, { status: 'done' }>['skipped'][number];
+
 export interface BatchOutcome {
   text: string;
-  skipped: { id: string; name: string; message: string }[];
+  skipped: Skipped[];
 }
 
 const RATE_CHANGED = 'The silver category was changed after this was sent, so it may no longer be approvable.';
@@ -68,6 +70,11 @@ export function items(requests: ApprovalView[], batches: Map<string, Batch>): (A
 
 const counted = (count: number) => `${count} ${count === 1 ? 'price' : 'prices'}`;
 
+/** The prices that can still be approved, as the list judged them. */
+const current = (prices: ApprovalView[]) => prices.filter((price) => !price.stale && !price.unreadable);
+
+const leftOut = (count: number) => `${count} ${count === 1 ? 'is' : 'are'} out of date and will be left out.`;
+
 /** ", 6% more" for the prices together; nothing where there is no old price to compare. */
 function change(prices: ApprovalView[]): string {
   let before = 0;
@@ -101,14 +108,16 @@ export function BatchCard({
   children: ReactNode;
 }) {
   const [looking, setLooking] = useState(false);
-  const count = batch.prices.length;
+  const ok = current(batch.prices);
+  const count = ok.length;
+  const out = batch.prices.length - count;
   const first = batch.prices[0]!;
   const id = `batch-${batch.batchId}`;
   return (
     <li className={styles.card} aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`}>
         {first.requestedBy}: {counted(count)}
-        {change(batch.prices)}
+        {change(ok)}
       </h3>
       {batch.rates.map((rate) =>
         rate.rate ? (
@@ -120,13 +129,14 @@ export function BatchCard({
       <p className={styles.hint}>
         Asked by {first.requestedBy} on {first.when}
       </p>
-      {batch.prices.some(big) ? <p className={styles.warning}>Big change. Check it.</p> : null}
+      {ok.some(big) ? <p className={styles.warning}>Big change. Check it.</p> : null}
       {batch.rates.some((rate) => rate.stale) ? (
         <p className={styles.warning}>{RATE_CHANGED}</p>
       ) : null}
+      {out ? <p className={styles.warning}>{leftOut(out)}</p> : null}
       {waiting ? <p>Waiting for the Owner.</p> : null}
       <div className={styles.actions}>
-        {canDecide ? (
+        {canDecide && count ? (
           <Button disabled={!ready} onClick={() => onDecide('approve')}>
             {count === 1 ? 'Approve it' : `Approve all ${count}`}
           </Button>
@@ -164,11 +174,21 @@ export function BatchSheet({
   const offline = useOffline();
   const [note, setNote] = useState('');
   const [progress, setProgress] = useState(0);
-  const job = useRef({ token: null as string | null, reached: 0, started: false, skipped: new Map<string, BatchOutcome['skipped'][number]>() });
+  const job = useRef({
+    token: null as string | null,
+    started: false,
+    decided: new Set<string>(),
+    newer: 0,
+    skipped: new Map<string, Skipped>(),
+  });
   const left = useRef<BatchOutcome | null>(null);
 
-  const count = asked.prices.length;
   const approve = decision === 'approve';
+  const ok = current(asked.prices);
+  const out = asked.prices.length - ok.length;
+  /** What the person is deciding: to approve, not the ones out of date. */
+  const count = approve ? ok.length : asked.prices.length;
+  const pieces = ok.reduce((sum, price) => sum + (price.waitingPieces ?? 0), 0);
   const name = asked.prices[0]!.requestedBy;
   const noteId = `batch-${asked.batchId}-note`;
 
@@ -177,14 +197,17 @@ export function BatchSheet({
     for (;;) {
       now.token ??= now.started ? newToken() : sheetToken;
       now.started = true;
-      setProgress(Math.min(now.reached + PER_STEP, count));
+      setProgress(Math.min(now.decided.size + PER_STEP, count));
       const data = new FormData();
       data.set('batchId', asked.batchId);
       data.set('decision', decision);
       data.set('note', note);
       data.set('token', now.token);
+      // What was on screen, the same for every step.
+      for (const request of [...asked.rates, ...asked.prices]) data.append('id', request.id);
+      const some = now.decided.size;
+      const sofar = some ? `${approve ? 'Approved' : 'Sent back'} ${counted(some)}. ` : '';
       const skipped = () => [...now.skipped.values()];
-      const sofar = now.reached ? `${approve ? 'Approved' : 'Sent back'} some of them. ` : '';
       let answer: BatchStepState;
       try {
         answer = await action(data);
@@ -194,21 +217,40 @@ export function BatchSheet({
         return `${sofar}No answer came, so it may or may not have gone through. Try again; nothing is decided twice.`;
       }
       if (answer.status === 'error') {
-        left.current = now.reached ? { text: `${sofar}${answer.message}`, skipped: skipped() } : null;
-        return `${sofar}${answer.message}`;
+        const message = some
+          ? `${sofar}The rest were not ${approve ? 'approved' : 'sent back'}. ${answer.message.replace(/^Nothing was approved\.\s*/, '')}`
+          : answer.message;
+        left.current = some ? { text: message, skipped: skipped() } : null;
+        return message;
       }
       for (const one of answer.skipped) now.skipped.set(one.id, one);
+      for (const id of answer.decided) {
+        now.decided.add(id);
+        now.skipped.delete(id);
+      }
+      now.newer = answer.newer;
       now.token = null;
       if (answer.remaining === 0) break;
-      now.reached = count - answer.remaining;
     }
-    const skipped = [...job.current.skipped.values()];
-    const out = skipped.length;
-    const words = approve ? `Approved ${counted(count - out)}.` : 'Sent back. Nothing changed for customers.';
-    onDone({
-      text: out ? `${words} ${out} ${out === 1 ? 'was left out and still waits' : 'were left out and still wait'}.` : words,
-      skipped,
-    });
+    finish();
+  }
+
+  function finish() {
+    const { decided, skipped, newer } = job.current;
+    // On screen and neither decided here nor named by the server: somebody else had decided it.
+    const elsewhere = asked.prices
+      .filter((price) => !decided.has(price.id) && !skipped.has(price.id))
+      .map((price) => ({ id: price.id, name: `${price.name}, ${price.target}`, message: 'It was no longer waiting.', gone: true }));
+    const all = [...skipped.values(), ...elsewhere];
+    const gone = all.filter((one) => one.gone).length;
+    const still = all.length - gone;
+    const words = [
+      approve ? `Approved ${counted(decided.size)}.` : 'Sent back. Nothing changed for customers.',
+      still ? `${still} ${still === 1 ? 'was left out and still waits' : 'were left out and still wait'}.` : '',
+      gone ? `${gone} ${gone === 1 ? 'was' : 'were'} no longer waiting.` : '',
+      newer ? `${newer} newer ${newer === 1 ? 'change' : 'changes'} arrived after this list and still ${newer === 1 ? 'waits' : 'wait'}.` : '',
+    ];
+    onDone({ text: words.filter(Boolean).join(' '), skipped: all });
   }
 
   const rates = asked.rates.flatMap((rate) => (rate.rate ? [`the rate ${formatRupees(rate.rate.after)} for ${rate.name}`] : []));
@@ -216,6 +258,8 @@ export function BatchSheet({
     ? [
         `Customers see ${count === 1 ? 'it' : 'them'} at once.`,
         ...(asked.rates.some((rate) => rate.stale) ? [RATE_CHANGED] : []),
+        ...(out ? [leftOut(out)] : []),
+        ...(pieces ? [`Approving also puts ${pieces} waiting ${pieces === 1 ? 'piece' : 'pieces'} on sale at these prices.`] : []),
         ...(count > PER_STEP ? [`${counted(count)} go in ${Math.ceil(count / PER_STEP)} batches of ${PER_STEP} at most.`] : []),
         'Any price that changed meanwhile is left out and stays waiting.',
       ]
@@ -236,9 +280,7 @@ export function BatchSheet({
       }
       lines={lines}
       action={approve ? `Approve ${count}` : 'Send back'}
-      busyLabel={
-        !approve ? 'Sending back…' : count > PER_STEP ? `Approving ${progress} of ${count}…` : 'Approving…'
-      }
+      busyLabel={`${approve ? 'Approving' : 'Sending back'}${count > PER_STEP ? ` ${progress} of ${count}` : ''}…`}
       reason={offline ? 'Needs a connection.' : null}
       onConfirm={confirm}
       onClose={() => onClose(left.current)}

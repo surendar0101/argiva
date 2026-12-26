@@ -16,7 +16,7 @@ import { WhySheet } from '../../../components/admin/price-sheets/why-sheet';
 import { newToken } from '../../../lib/new-token';
 import type { RateClash } from '../../../server/admin/rate-change';
 import type { PriceDesk } from '../desk';
-import { useOffline } from '../use-offline';
+import { useOffline } from '../../../components/admin/use-offline';
 import { CheckStep } from './check-step';
 import { writeKept } from '../kept';
 import { LeaveSheet } from '../leave-sheet';

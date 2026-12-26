@@ -28,14 +28,20 @@ const prices = (count: number) => Array.from({ length: count }, (_, at) => price
 const batch = (count = 38) => [rate, ...prices(count)];
 
 type Step = (data: FormData) => Promise<BatchStepState>;
-const done = (remaining = 0, skipped: { id: string; name: string; message: string }[] = [], count = 1): BatchStepState => ({
+type Skipped = { id: string; name: string; message: string; gone?: boolean };
+/** Price ids "p{from}" to "p{to}". */
+const span = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, at) => `p${from + at}`);
+const done = (remaining = 0, skipped: Skipped[] = [], decided: string[] = [], newer = 0): BatchStepState => ({
   status: 'done',
-  message: '',
-  done: count,
+  done: decided.length,
+  decided,
   remaining,
+  newer,
   skipped,
 });
-const step = () => vi.fn<Step>().mockResolvedValue(done());
+/** Decides every price it is sent. */
+const step = () =>
+  vi.fn<Step>().mockImplementation((data) => Promise.resolve(done(0, [], (data.getAll('id') as string[]).filter((id) => id !== 'rate'))));
 const single = () => vi.fn<(data: FormData) => Promise<DecisionState>>().mockResolvedValue({ status: 'success', requestId: 'p1', message: 'Approved.' });
 const together = () => vi.fn().mockResolvedValue({ status: 'done', done: 0, skipped: [], message: '' });
 const show = (requests: ApprovalView[], whole = step(), canDecide = true) => {
@@ -48,6 +54,7 @@ const show = (requests: ApprovalView[], whole = step(), canDecide = true) => {
 const click = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }));
 const sheet = () => within(screen.getByRole('dialog'));
 const sent = (whole: ReturnType<typeof step>) => whole.mock.calls.map(([data]) => Object.fromEntries(data));
+const idsSent = (whole: ReturnType<typeof step>) => whole.mock.calls.map(([data]) => data.getAll('id'));
 
 afterEach(() => {
   cleanup();
@@ -85,34 +92,37 @@ describe('a batch waiting for approval', () => {
     await click('Approve all 38');
     await userEvent.click(sheet().getByRole('button', { name: 'Approve 38' }));
     expect((await screen.findByText('Approved 38 prices.')).parentElement).toHaveFocus();
-    expect(sent(whole)).toEqual([{ batchId: 'b1', decision: 'approve', note: '', token: expect.any(String) as string }]);
+    expect(sent(whole)).toMatchObject([{ batchId: 'b1', decision: 'approve', note: '' }]);
+    expect(idsSent(whole)).toEqual([['rate', ...span(1, 38)]]);
   });
 
   it('goes in steps of 200 with a token each, the progress line, and skipped rows merged and shown', async () => {
     const gone = { id: 'p3', name: 'Ring 3, One size', message: 'The price has changed.' };
     let release: (state: BatchStepState) => void = () => {};
     const whole = step()
-      .mockResolvedValueOnce(done(238, [gone], 200))
+      .mockResolvedValueOnce(done(238, [gone], span(4, 203)))
       .mockImplementationOnce(() => new Promise((resolve) => (release = resolve)))
       // A further step with `remaining: 0` ends it.
-      .mockResolvedValueOnce(done(0, [gone], 0));
+      .mockResolvedValueOnce(done(0, [gone], span(404, 438)));
     show(batch(438), whole);
     await click('Approve all 438');
     expect(sheet().getByText('438 prices go in 3 batches of 200 at most.')).toBeInTheDocument();
     await userEvent.click(sheet().getByRole('button', { name: 'Approve 438' }));
     // Still on the second step.
     expect(sheet().getByRole('button', { name: 'Approving 400 of 438…' })).toBeDisabled();
-    release(done(38, [gone], 200));
+    release(done(38, [gone], [...span(1, 2), ...span(204, 403)]));
     expect(await screen.findByText('Approved 437 prices. 1 was left out and still waits.')).toBeInTheDocument();
     expect(screen.getAllByText('The price has changed.')).toHaveLength(1);
     expect(new Set(sent(whole).map((data) => data.token)).size).toBe(3);
+    // The same list every time.
+    expect(new Set(idsSent(whole).map((ids) => JSON.stringify(ids))).size).toBe(1);
   });
 
   it('retries only the step that had no answer, with its own token', async () => {
     const whole = step()
-      .mockResolvedValueOnce(done(38, [], 200))
+      .mockResolvedValueOnce(done(38, [], span(1, 200)))
       .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce(done(0, [], 38));
+      .mockResolvedValueOnce(done(0, [], span(201, 238)));
     show(batch(238), whole);
     await click('Approve all 238');
     await userEvent.click(sheet().getByRole('button', { name: 'Approve 238' }));
@@ -141,13 +151,82 @@ describe('a batch waiting for approval', () => {
     await userEvent.type(sheet().getByLabelText(/Note/), 'Too high');
     await userEvent.click(sheet().getByRole('button', { name: 'Send back' }));
     expect(await screen.findByText('Sent back. Nothing changed for customers.')).toBeInTheDocument();
-    expect(sent(whole)).toEqual([{ batchId: 'b1', decision: 'reject', note: 'Too high', token: expect.any(String) as string }]);
+    expect(sent(whole)).toMatchObject([{ batchId: 'b1', decision: 'reject', note: 'Too high' }]);
   });
 
   it('warns on the card and in the confirm when the rate was changed since', async () => {
     show([{ ...rate, stale: true }, price(1)]);
     await click('Approve it');
     expect(screen.getAllByText(/changed after this was sent/)).toHaveLength(2);
+  });
+
+  it('says what the server decided, names what had gone, and that newer changes wait', async () => {
+    const gone = { id: 'p1', name: 'Ring 1, One size', message: 'It was replaced.', gone: true };
+    const whole = step().mockResolvedValue(done(0, [gone], ['p2'], 2));
+    show(batch(3), whole);
+    await click('Approve all 3');
+    await userEvent.click(sheet().getByRole('button', { name: 'Approve 3' }));
+    expect(
+      await screen.findByText('Approved 1 price. 2 were no longer waiting. 2 newer changes arrived after this list and still wait.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Ring 3, One size:')).toBeInTheDocument();
+    expect(screen.getByText('It was replaced.')).toBeInTheDocument();
+  });
+
+  it('forgets that a price was left out once it is decided', async () => {
+    const out = { id: 'p1', name: 'Ring 1, One size', message: 'Changed.' };
+    const whole = step()
+      .mockResolvedValueOnce(done(38, [out], span(2, 201)))
+      .mockResolvedValueOnce(done(0, [], ['p1', ...span(202, 238)]));
+    show(batch(238), whole);
+    await click('Approve all 238');
+    await userEvent.click(sheet().getByRole('button', { name: 'Approve 238' }));
+    expect(await screen.findByText('Approved 238 prices.')).toBeInTheDocument();
+    expect(screen.queryByText('Changed.')).not.toBeInTheDocument();
+  });
+
+  it('says how many were approved when a later step is refused', async () => {
+    const whole = step()
+      .mockResolvedValueOnce(done(38, [], span(1, 200)))
+      .mockResolvedValueOnce({ status: 'error', message: 'Nothing was approved. Reject them and ask again.' });
+    show(batch(238), whole);
+    await click('Approve all 238');
+    await userEvent.click(sheet().getByRole('button', { name: 'Approve 238' }));
+    expect(await sheet().findByRole('alert')).toHaveTextContent('Approved 200 prices. The rest were not approved. Reject them and ask again.');
+    expect(sheet().getByRole('alert')).not.toHaveTextContent('Nothing was approved');
+  });
+
+  it('shows progress while sending back more than 200', async () => {
+    const whole = step()
+      .mockResolvedValueOnce(done(38, [], span(1, 200)))
+      .mockImplementationOnce(() => new Promise(() => {}));
+    show(batch(238), whole);
+    await click('Send back');
+    await userEvent.click(sheet().getByRole('button', { name: 'Send back' }));
+    expect(await sheet().findByRole('button', { name: 'Sending back 238 of 238…' })).toBeDisabled();
+  });
+
+  it('says in the confirm how many waiting pieces go on sale', async () => {
+    show([{ ...price(1), waitingPieces: 2 }, { ...price(2), waitingPieces: 3 }, { ...price(3), waitingPieces: 9, stale: true }]);
+    await click('Approve all 2');
+    expect(sheet().getByText('Approving also puts 5 waiting pieces on sale at these prices.')).toBeInTheDocument();
+  });
+
+  it('does not count prices that are out of date or unreadable', async () => {
+    show([price(1), price(2), { ...price(3, 100_00, 900_00), stale: true }, { ...price(4), amounts: undefined, unreadable: true }]);
+    expect(screen.getByRole('heading', { level: 3, name: 'Ravi: 2 prices, 6% more' })).toBeInTheDocument();
+    expect(screen.getByText('2 are out of date and will be left out.')).toBeInTheDocument();
+    expect(screen.queryByText(/Big change/)).not.toBeInTheDocument();
+    await click('Approve all 2');
+    expect(screen.getByRole('dialog', { name: 'Approve 2 prices?' })).toBeInTheDocument();
+    expect(sheet().getByText('2 are out of date and will be left out.')).toBeInTheDocument();
+  });
+
+  it('offers only Send back when every price is out of date', () => {
+    show([{ ...price(1), stale: true }]);
+    expect(screen.queryByRole('button', { name: /^Approve/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send back' })).toBeInTheDocument();
+    expect(screen.getByText('1 is out of date and will be left out.')).toBeInTheDocument();
   });
 
   it('lets a price with a waiting rate be rejected alone, not approved; the rate neither', async () => {

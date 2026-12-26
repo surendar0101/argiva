@@ -66,8 +66,18 @@ async function send(sizeIds: string[], ratePaisePerGram = 11000, manager: Viewer
   }
   return batchId;
 }
-const decide = (batchId: string, decision: Decision = 'approve', token: string = crypto.randomUUID(), viewer: Viewer = f.owner) =>
-  decideBatch(viewer, { token, batchId, decision });
+/** A list holding every request the batch has had; `NOWHERE` where there is no batch to read. */
+const seen = async (batchId: string) => {
+  const found = batchId.length === 36 ? await requestsOf(batchId) : [];
+  return found.length ? found.map((request) => request.id) : [NOWHERE];
+};
+const decide = async (
+  batchId: string,
+  decision: Decision = 'approve',
+  token: string = crypto.randomUUID(),
+  viewer: Viewer = f.owner,
+  ids?: string[],
+) => decideBatch(viewer, { token, batchId, decision, ids: ids ?? (await seen(batchId)) });
 const silver = async () => (await db.select().from(silverCategories).where(eq(silverCategories.id, f.silverId)))[0]!;
 const requestsOf = (batchId: string) => db.select().from(changeRequests).where(eq(changeRequests.batchId, batchId));
 const statusesOf = async (batchId: string) => (await requestsOf(batchId)).map((request) => request.status).sort();
@@ -99,7 +109,7 @@ describe('deciding a batch', () => {
     const a = await calculatorSize();
     const b = await calculatorSize();
     const batchId = await send([a.id, b.id]);
-    expect(await decide(batchId)).toEqual({ ok: true, done: 3, remaining: 0, skipped: [] });
+    expect(await decide(batchId)).toMatchObject({ ok: true, done: 2, remaining: 0, skipped: [] });
     expect((await silver()).ratePaisePerGram).toBe(11000);
     for (const size of [a, b]) expect(await priceOf(size.id)).toBe(140000);
     expect(await statusesOf(batchId)).toEqual(['approved', 'approved', 'approved']);
@@ -173,14 +183,14 @@ describe('deciding a batch', () => {
     expect(!result.ok && result.message).toContain('now ₹90');
     expect(await statusesOf(batchId)).toEqual(['pending', 'pending']);
     expect(await priceOf(a.id)).toBe(130000);
-    expect(ok(await decide(batchId, 'reject'))).toMatchObject({ done: 2, remaining: 0 });
+    expect(ok(await decide(batchId, 'reject'))).toMatchObject({ done: 1, remaining: 0 });
   });
 
   it('approves the prices when the rate asked for has already been saved', async () => {
     const a = await calculatorSize();
     const batchId = await send([a.id]);
     await changeRate(11000);
-    expect(await decide(batchId)).toEqual({ ok: true, done: 1, remaining: 0, skipped: [] });
+    expect(await decide(batchId)).toMatchObject({ ok: true, done: 1, remaining: 0, skipped: [] });
     expect(await priceOf(a.id)).toBe(140000);
     expect((await rateRequestOf(batchId)).status).toBe('superseded');
   });
@@ -214,7 +224,7 @@ describe('deciding a batch', () => {
     const b = await calculatorSize();
     const batchId = await send([a.id, b.id]);
     ok(await savePrice(f.manager, { target: sizeTarget(a.id), expectedVersion: 2, typedPricePaise: 200000 }));
-    expect(ok(await decide(batchId))).toEqual({ ok: true, done: 2, remaining: 0, skipped: [] });
+    expect(ok(await decide(batchId))).toMatchObject({ ok: true, done: 1, remaining: 0, skipped: [{ gone: true }] });
     expect([await priceOf(a.id), await priceOf(b.id)]).toEqual([130000, 140000]);
   });
 
@@ -224,7 +234,7 @@ describe('deciding a batch', () => {
     const batchId = await send([a.id, b.id]);
     await db.update(catalogProductSizes).set({ weightCentigrams: 1100 }).where(eq(catalogProductSizes.id, a.id));
     const result = ok(await decide(batchId));
-    expect(result).toMatchObject({ done: 2, remaining: 0, skipped: [{ message: STALE_PRICE_MESSAGE }] });
+    expect(result).toMatchObject({ done: 1, remaining: 0, skipped: [{ message: STALE_PRICE_MESSAGE }] });
     expect(result.skipped[0]!.name).toContain('One size');
     expect([await priceOf(a.id), await priceOf(b.id)]).toEqual([130000, 140000]);
     expect(await statusesOf(batchId)).toEqual(['approved', 'approved', 'pending']);
@@ -234,9 +244,9 @@ describe('deciding a batch', () => {
     const sizes: string[] = [];
     for (let index = 0; index < 201; index += 1) sizes.push((await calculatorSize()).id);
     const batchId = await send(sizes);
-    expect(ok(await decide(batchId))).toEqual({ ok: true, done: 200, remaining: 2, skipped: [] });
+    expect(ok(await decide(batchId))).toMatchObject({ ok: true, done: 199, remaining: 2, skipped: [] });
     expect((await silver()).ratePaisePerGram).toBe(11000);
-    expect(ok(await decide(batchId))).toEqual({ ok: true, done: 2, remaining: 0, skipped: [] });
+    expect(ok(await decide(batchId))).toMatchObject({ ok: true, done: 2, remaining: 0, skipped: [] });
     for (const id of [sizes[0]!, sizes[200]!]) expect(await priceOf(id)).toBe(140000);
   }, 240_000);
 
@@ -244,7 +254,7 @@ describe('deciding a batch', () => {
     const sizes: string[] = [];
     for (let index = 0; index < 201; index += 1) sizes.push((await calculatorSize()).id);
     const batchId = await send(sizes);
-    expect(ok(await decide(batchId))).toMatchObject({ done: 200, remaining: 2 });
+    expect(ok(await decide(batchId))).toMatchObject({ done: 199, remaining: 2 });
     const waiting = (await requestsOf(batchId)).filter((request) => request.status === 'pending');
     await changeRate(9000);
     const second = ok(await decide(batchId));
@@ -257,7 +267,7 @@ describe('deciding a batch', () => {
     const a = await calculatorSize();
     const batchId = await send([a.id]);
     const results = await Promise.all([decide(batchId), decide(batchId)]);
-    expect(results.filter((result) => result.ok)).toEqual([{ ok: true, done: 2, remaining: 0, skipped: [] }]);
+    expect(results.filter((result) => result.ok)).toMatchObject([{ ok: true, done: 1, remaining: 0, skipped: [] }]);
     expect(results.filter((result) => !result.ok)).toMatchObject([{ reason: 'already_decided' }]);
     const approved = and(eq(auditLogs.action, 'change_request.approved'), eq(auditLogs.entityId, (await priceRequestOf(batchId)).id));
     expect(await db.select().from(auditLogs).where(approved)).toHaveLength(1);
@@ -291,9 +301,9 @@ describe('deciding a batch', () => {
   it('rejecting rejects all', async () => {
     const a = await calculatorSize();
     const batchId = await send([a.id]);
-    expect(await decideBatch(f.owner, { token: crypto.randomUUID(), batchId, decision: 'reject', note: ' Too high ' })).toEqual({
+    expect(await decideBatch(f.owner, { token: crypto.randomUUID(), batchId, ids: await seen(batchId), decision: 'reject', note: ' Too high ' })).toMatchObject({
       ok: true,
-      done: 2,
+      done: 1,
       remaining: 0,
       skipped: [],
     });
@@ -352,11 +362,11 @@ describe('two batches on one category', () => {
     expect(!refused.ok && refused.message).toContain(`use ₹110 a gram for ${name}`);
     expect(await priceOf(b.id)).toBe(130000);
 
-    expect(ok(await decide(second))).toMatchObject({ done: 2, skipped: [] });
+    expect(ok(await decide(second))).toMatchObject({ done: 1, skipped: [] });
     expect([(await silver()).ratePaisePerGram, await priceOf(a.id), await priceOf(b.id)]).toEqual([12000, 150000, 130000]);
     // Still refused, at the new stored rate; it can be rejected.
     expect(await decide(first)).toMatchObject({ ok: false, reason: 'stale' });
-    expect(ok(await decide(first, 'reject'))).toEqual({ ok: true, done: 1, remaining: 0, skipped: [] });
+    expect(ok(await decide(first, 'reject'))).toMatchObject({ done: 1, remaining: 0, skipped: [{ gone: true }] });
   });
 
   it('from two Managers at one rate: the earlier one is approvable once that rate is saved', async () => {
@@ -368,7 +378,7 @@ describe('two batches on one category', () => {
     expect((await rateRequestOf(first)).status).toBe('superseded');
     expect(await decide(first)).toMatchObject({ ok: false, reason: 'stale' });
     ok(await decide(second));
-    expect(ok(await decide(first))).toEqual({ ok: true, done: 1, remaining: 0, skipped: [] });
+    expect(ok(await decide(first))).toMatchObject({ ok: true, done: 1, remaining: 0, skipped: [] });
     expect([await priceOf(a.id), await priceOf(b.id)]).toEqual([140000, 140000]);
   });
 
@@ -425,5 +435,53 @@ describe('what waits for the Owner', () => {
 
   it('is counted only for someone who can approve', async () => {
     expect(await countWaiting(f.manager)).toMatchObject({ ok: false, reason: 'forbidden' });
+  });
+});
+
+describe('only what the Owner saw is decided', () => {
+  it('leaves waiting a price that joined the batch after the list was read', async () => {
+    const first = await calculatorSize();
+    const second = await calculatorSize();
+    const batchId = await send([first.id]);
+    const ids = await seen(batchId);
+    await send([second.id], 11000, f.manager, batchId);
+    expect(ok(await decide(batchId, 'approve', crypto.randomUUID(), f.owner, ids))).toMatchObject({ done: 1, remaining: 0, newer: 1, skipped: [] });
+    expect(await priceOf(second.id)).toBe(second.priceFinalPaise);
+    expect(await statusesOf(batchId)).toEqual(['approved', 'approved', 'pending']);
+  });
+
+  it('names a price replaced after the list was read, and approves neither the old nor the new', async () => {
+    const first = await calculatorSize();
+    const second = await calculatorSize();
+    const batchId = await send([first.id, second.id]);
+    const ids = await seen(batchId);
+    const [old] = (await requestsOf(batchId)).filter((request) => request.targetId === first.id);
+    ok(await savePrice(f.manager, { target: sizeTarget(first.id), expectedVersion: 2, typedPricePaise: 200000 }));
+    const result = ok(await decide(batchId, 'approve', crypto.randomUUID(), f.owner, ids));
+    expect(result).toMatchObject({ done: 1, remaining: 0, newer: 0, skipped: [{ id: old!.id, gone: true }] });
+    expect(await priceOf(first.id)).toBe(first.priceFinalPaise);
+  });
+
+  it('binds the token to the list, and refuses a list that is not ids', async () => {
+    const first = await calculatorSize();
+    const second = await calculatorSize();
+    const batchId = await send([first.id, second.id]);
+    const ids = await seen(batchId);
+    const token = crypto.randomUUID();
+    ok(await decide(batchId, 'approve', token, f.owner, ids));
+    expect(await decide(batchId, 'approve', token, f.owner, ids.slice(1))).toMatchObject({ ok: false, reason: 'invalid_details' });
+    for (const bad of [[], ['x']]) {
+      expect(await decide(batchId, 'approve', crypto.randomUUID(), f.owner, bad)).toMatchObject({ ok: false, reason: 'invalid_details' });
+    }
+  });
+
+  it('does not count a request whose size is gone', async () => {
+    const before = ok(await countWaiting(f.owner)).count;
+    const [row] = await db
+      .insert(changeRequests)
+      .values({ targetType: 'size_price', targetId: NOWHERE, baseVersion: 1, before: null, after: { name: 'Gone' }, requestedBy: f.manager.id })
+      .returning();
+    expect(ok(await countWaiting(f.owner)).count).toBe(before);
+    await db.delete(changeRequests).where(eq(changeRequests.id, row!.id));
   });
 });

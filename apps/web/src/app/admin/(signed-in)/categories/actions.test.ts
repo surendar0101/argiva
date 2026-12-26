@@ -243,15 +243,13 @@ describe('deciding several requests', () => {
 
 describe('deciding a batch', () => {
   it('sends the batch with its token and note, and says how many are still to do', async () => {
-    m.decideBatch.mockResolvedValue({ ok: true, done: 200, remaining: 2, skipped: [] });
-    expect(await decideBatchAction(batch({ note: 'a\r\nb' }))).toEqual({
-      status: 'done',
-      done: 200,
-      remaining: 2,
-      skipped: [],
-      message: 'Approved 200 requests.',
-    });
-    expect(m.decideBatch).toHaveBeenCalledWith(viewer, { token: 't1', batchId: 'b1', decision: 'approve', note: 'a\nb' });
+    const step = { done: 200, decided: ['r1'], remaining: 2, newer: 0, skipped: [] };
+    m.decideBatch.mockResolvedValue({ ok: true, ...step });
+    const data = batch({ note: 'a\r\nb' });
+    data.append('id', 'r1');
+    data.append('id', 'r2');
+    expect(await decideBatchAction(data)).toEqual({ status: 'done', ...step });
+    expect(m.decideBatch).toHaveBeenCalledWith(viewer, { token: 't1', batchId: 'b1', ids: ['r1', 'r2'], decision: 'approve', note: 'a\nb' });
     expect(m.revalidatePath).toHaveBeenCalledWith('/admin', 'layout');
   });
 

@@ -13,7 +13,7 @@ import { formatPercent, formatRupees } from '../../../lib/rupees';
 import type { OfferListRow } from '../../../server/admin/bulk-offers';
 import type { PriceDesk } from '../desk';
 import styles from '../rate/rate.module.css';
-import { useOffline } from '../use-offline';
+import { useOffline } from '../../../components/admin/use-offline';
 
 type State = OfferListRow['state'];
 const CHIPS: [State, string][] = [
