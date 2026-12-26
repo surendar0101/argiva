@@ -380,3 +380,29 @@ Owner asked for a full admin pass: simpler and less wordy (KISS, a recognised UX
 2026-12-25: PR #22 merged (767a2e8) without that fix; CI on main run 51795398988 failed on the same `document-title` fault in admin-product-sizes, so staging did not deploy. The title wait moved into `violationsOn`, which every admin accessibility check uses. Linux Docker copy: the admin specs that use it pass (phone and desktop); the sizes and Owner's screens tests timed out with three workers and passed with one.
 2026-12-25: PR #23 merged (b76a0c0); CI on main passed and staging deployed, so Part 2 is on staging. Commit 32b9558 (the wider title wait) was not in that merge; it travels with the Part 3 branch.
 2026-12-26: admin Part 3 started on admin-3-bulk (from main b76a0c0 plus the two unmerged commits). Plan written: docs/superpowers/plans/2026-12-26-admin-3-prices.md. Waiting for the owner's approval.
+2026-12-26: owner approved the Part 3 plan; build started (Task 1).
+2026-12-26: Part 3 Task 1 done (262e11f, 83d2f25): proposed rates, batch ids, migration 0012; Opus review, 5 findings fixed and re-checked.
+2026-12-26: Part 3 Task 2 done (6ac6253, e3cfa1b): batch decision, rate first; Opus review, 6 findings fixed and re-checked. Integration 1326 passed.
+2026-12-26: Part 3 Task 3 done (3a2189f, 7a8a812, a19b3d3): why-price sums and shop tile facts; two review rounds, clean.
+2026-12-26: Part 3 Task 4 done (5e47580, a60fdd4): bulk offers; Opus review, 6 findings fixed and re-checked.
+2026-12-26: Part 3 Task 5 done (9ededc3, 0835b0f, 7c13896): shared price sheets, offer shop tile; a Quick add trap found in re-check and fixed.
+2026-12-26: Part 3 Task 6 done (9cdfcc9, 9d52d68, c0f8db0, 30d90b3): Prices screen and Rate change; two fix rounds around partly sent batches.
+2026-12-26: Part 3 Task 7 done (f8b6800, 5ba14b8): Change many; price work is now wiped on sign-out.
+2026-12-26: Part 3 Task 8 done (0a296b4, e5e96fa): Offers part; end-offer wording now says what customers will really see.
+2026-12-26: Part 3 Task 9 done (a9af29e, 2a5f43e): select mode and bulk bar. Web unit suite 3111 passed.
+2026-12-26: Part 3 Task 10 review found that a batch approval could apply rows added after the Owner saw the card; being fixed (decideBatch takes the ids seen).
+2026-12-26: Part 3 Task 10 done (290eb5c, e2a03d4, 05763d8): batch card; approval now covers only what the Owner saw (Opus re-check).
+2026-12-26: Part 3 Task 11a done (6e8b8d9): Practice shows the new Prices screen.
+2026-12-26: Part 3 Task 11 done (6e8b8d9, 6296523, 03e120e): Practice has every new price feature; old tables removed.
+2026-12-26: Part 3 Task 12a done (2f6bc7d): browser tests; fixed two phone buttons hidden behind the bottom menu.
+2026-12-26: Part 3 Task 12 documents done (501f23f); checking them, and the screens by eye.
+2026-12-26: Screens checked by eye: stacked price lines and sheet spacing to fix before the final review.
+2026-12-26: Part 3 Task 12 done bar the full Linux run (1a882ce); final Opus review started.
+2026-12-26: Part 3 final review: no critical fault; three to fix (second send strands a Manager's batch, lost-answer wording, banned words).
+2026-12-26: Owner: from Part 4, review in groups of 3-4 tasks and run the whole suite once per part (sign-in and price code still closely reviewed; Part 5 as before). Pause about 5 minutes between tasks and run one heavy job at a time (laptop heat).
+2026-12-26: Part 3 final-review fixes in (36a663e); checking them.
+2026-12-26: Part 3: two faults left in the stuck-batch fix (two silver types); one short fix round.
+2026-12-26: Part 3 stuck-batch fix finished (e29eed7).
+2026-12-26: Part 3: one more stuck state (lost answer, then corrected rate); small fix before the final run.
+2026-12-26: Part 3 last fix in (d43b810); running the whole suite on a clean Linux copy.
+2026-12-26: Owner: no more pauses. Part 3 push steps given; local Linux run still going (unit: ui workers timed out under parallel load; integration, lint, typecheck pass).

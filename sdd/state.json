@@ -23,9 +23,8 @@
     "Record the architecture and every critical workflow in docs as they are built, so someone new can understand the code without the agent; keep them current through every phase (owner, 2026-12-14)."
   ],
   "currentPhase": "redesign",
-  "currentStep": "Admin Part 3 (Prices) plan written on branch admin-3-bulk: docs/superpowers/plans/2026-12-26-admin-3-prices.md (12 tasks, one additive migration 0012). Waiting for the owner to approve it; then build, subagent-driven. The owner's phone check of Part 2 on staging is still to come.",
+  "currentStep": "Admin Part 3 (Prices) done at d43b810 on admin-3-bulk. Owner given push steps (CI as the check) while the local Linux run finishes; unit step failed there only on @argiva/ui worker start timeouts, rerun unit alone after e2e.",
   "awaitingOwner": [
-    "Approve the admin Part 3 plan (docs/superpowers/plans/2026-12-26-admin-3-prices.md) before the build starts.",
     "Question, not blocking (price rule A): when the Owner rejects a piece's own price request, the piece stays without a price, and saving the size's price again changes nothing, so it must be priced by itself. Should it take the size's price on rejection instead? Default: leave as it is. Related, unchanged: a Manager or Editor who unticks a size (and may tick it again with another weight), or an Editor who changes a piece's weight, still drops a waiting price request; and offers are not part of rule C.",
     "For information, can be reversed: --cpu-boost was added to the deploy command (faster start after a quiet period). Estimate: two thirds of the free Cloud Run CPU at 100 starts a day; about 1.44 USD a month if that guess is wrong by the whole boost. Check the Cloud Run billing report a week after deploy, or say no and it comes out. 2026-12-25: owner reports Cloud Run cost Rs 0; the boost had been live only since 2026-12-24, so look once more about 2027-01-01.",
     "Optional, not blocking: the 'before' speeds (in runbook section 19) cover only sign-in and code; Today, Products and Prices had no full loads 17 to 24 December. The owner may try the same command from 2026-11-25. 'After' figures: a day of normal use after the Part 1b deploy.",
@@ -193,7 +192,7 @@
     "closedNote": "2026-12-13: closed as done through Stage 2, Stage 3 and the redesign. Owner delegated the two leftovers: hero 'Discover Our Story' button dropped (the Our Story teaser with 'Get to know ARGIVA' covers it); style filter deferred until products are tagged with styles (styles tables exist). Stock reservation, damage claims and re-polishing move to Phase 5; permission tables to Phase 6; pricing formula was built in Stage 1."
   },
   "nextActions": [
-    "[waiting on the owner] Approve the Part 3 plan (docs/superpowers/plans/2026-12-26-admin-3-prices.md). Then build its Task 1, subagent-driven, on admin-3-bulk.",
+    "[in progress 2026-12-26] Build Part 3 Tasks 1-12 (docs/superpowers/plans/2026-12-26-admin-3-prices.md); sonnet builds and reviews, opus reviews Tasks 1, 2, 4 and the final branch.",
     "[waiting on the owner] Phone check of admin Part 2 on staging (runbook section 21), later.",
     "[todo, admin build later part] The admin's first frame on a dark device can be a blank light one for a few milliseconds: React's stylesheet holds back the inline mode script (components/admin/frame/mode-script.tsx, from Part 1). No admin content shows light. Found 2026-12-25 on Linux; the test now waits for content.",
     "[in progress 2026-12-24, Part 2 on admin-2-products] 1) Task 9 Quick add screens (copy fix7), 2) fixes of the review of 7b and 8: M1-M6, L1-L5, L7, L8, L10 (copy fix6), 3) the whole browser suite again once 1 and 2 are in; then 12, 13, 14.",
@@ -368,6 +367,10 @@
     }
   ],
   "decisions": {
+    "lighter-process-and-pauses": {
+      "date": "2026-12-26",
+      "decision": "Owner: a lighter build process for admin Part 4: review in groups of 3 or 4 tasks, run the whole suite once at the end of the part, keep close (Opus) review for sign-in and price code. Part 5 (sign-in) keeps a review after every task. Also: pause between tasks because the laptop gets hot (agent's choice: about 5 minutes, and only one heavy run at a time). UPDATE 2026-12-26: Owner said enough pausing; no more pauses between tasks. Lighter review for Part 4 stays; still one heavy run at a time."
+    },
     "headroomEvaluation": "2026-11-27: owner asked to evaluate headroom-ai 0.45.0 and install it if effective. Agent evaluation: not installed. Offline replay of 32 past transcripts saved 1.36% (default) and 3.19% (aggressive, model loaded) of estimated tokens. Details in sdd/phase-0-discovery.md.",
     "phase4Execution": {
       "workspace": "Continue the interrupted, uncommitted work in the existing main worktree at the owner's explicit request; moving to a new worktree would omit the in-progress changes.",
