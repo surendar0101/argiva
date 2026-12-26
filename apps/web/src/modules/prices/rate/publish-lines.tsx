@@ -12,12 +12,15 @@ export function publishLines({
   manager,
   proposed,
   categories,
+  stranded,
   onShowBig,
 }: {
   views: RowView[];
   manager: boolean;
   proposed: ProposedRate[];
   categories: SilverRate[];
+  /** Said when this send would leave prices already sent without their rate. */
+  stranded: string | null;
   onShowBig: () => void;
 }) {
   const sending = toPublish(views);
@@ -37,6 +40,7 @@ export function publishLines({
     manager ? `Nothing changes until the Owner approves ${count === 1 ? 'it' : 'them'}.` : null,
     manager ? direction : `${direction ?? ''} Customers see ${count === 1 ? 'it' : 'them'} at once.`.trim(),
     named.length ? `Your new rate goes with them: ${named.map(({ name, rate }) => `${name} to ${rate}`).join(', ')}.` : null,
+    stranded,
     // The server replaces a waiting rate without a word, so it is said here.
     named.length ? `A rate change already waiting for ${named.map(({ name }) => name).join(', ')} is replaced by this one.` : null,
     hand ? `${plural(hand, 'typed by hand is', 'typed by hand are')} left as ${hand === 1 ? 'it is' : 'they are'}.` : null,

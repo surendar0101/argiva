@@ -1,0 +1,169 @@
+/** The confirm sheet of a rate change: what it sends, and what each answer does to the screen. */
+import { useRef, useState } from 'react';
+import { plural } from '../../../components/admin/prices/price-cells';
+import { keyOf } from '../../../components/admin/prices/types';
+import { newToken } from '../../../lib/new-token';
+import type { RateClash } from '../../../server/admin/rate-change';
+import type { PriceDesk } from '../desk';
+import { publishRow, toPublish, type Chip, type PublishRow, type RowView } from './rows';
+import { newJob, send, type Job, type Skipped } from './send';
+import { ratesKey, strandedLine } from './sent';
+import { approved, type Review } from './use-review';
+import type { Work } from './use-work';
+
+export const RATE_SAVED = 'The new rate is now saved. Review the rest and send them again.';
+const REST_FIRST = ' Send the rest before changing the rate.';
+
+export interface Result {
+  text: string;
+  skipped: Skipped[];
+}
+
+export interface Says {
+  notice: (text: string | null) => void;
+  result: (result: Result | null) => void;
+  clashes: (clashes: RateClash[]) => void;
+  chip: (chip: Chip) => void;
+  auto: (count: number) => void;
+}
+
+const without = <T>(all: Record<string, T>, keys: Set<string>) => Object.fromEntries(Object.entries(all).filter(([key]) => !keys.has(key)));
+
+export function usePublish({ desk, work, review, says }: { desk: PriceDesk; work: Work; review: Review; says: Says }) {
+  const manager = desk.role === 'manager';
+  /** The publish being confirmed, with the rows as they were when the sheet opened. */
+  const [asking, setAsking] = useState<{ job: Job; views: RowView[]; stranded: string | null } | null>(null);
+  const [progress, setProgress] = useState(0);
+  const tokens = useRef(new Map<string, string>());
+  /** A Manager's batch without rates, only to group its prices. */
+  const plain = useRef<string | null>(null);
+  /** Rows are on their way: the sheet may not be closed or replaced meanwhile. */
+  const inFlight = useRef(false);
+
+  function batchId(): string | undefined {
+    if (!manager) return undefined;
+    if (!work.proposed.length) return (plain.current ??= newToken());
+    return work.batchFor(ratesKey(work.proposed));
+  }
+
+  function open(views: RowView[]) {
+    const sending = toPublish(views);
+    if (!sending.length || inFlight.current) return;
+    setProgress(0);
+    says.result(null);
+    says.notice(null);
+    setAsking({
+      job: newJob(sending.map(publishRow), work.proposed, batchId()),
+      views,
+      stranded: strandedLine(work.sent, work.proposed),
+    });
+  }
+
+  /** A part went through: its rows leave the list, and those left out need a fresh tick. */
+  function wentThrough(job: Job, rows: PublishRow[]) {
+    const gone = new Set(rows.map((row) => keyOf(row.target)));
+    const skipped = new Set(job.skipped.map((row) => keyOf(row.target)).filter((key) => gone.has(key)));
+    review.setData((now) => now && { ...now, rows: now.rows && now.rows.filter((row) => !gone.has(keyOf(row.target))) });
+    const ticks = (all: Record<string, boolean>) => ({
+      ...without(all, gone),
+      ...Object.fromEntries([...skipped].map((key) => [key, false])),
+    });
+    work.setTicks(ticks);
+    work.setChoices((all) => without(all, gone));
+    if (manager && job.proposed.length) {
+      work.setSent((now) => ({
+        proposed: job.proposed,
+        keys: [...new Set([...(now?.keys ?? []), ...[...gone].filter((key) => !skipped.has(key))])],
+      }));
+    }
+    setProgress(job.sent);
+  }
+
+  /** Every row went: only the unticks, and what was left out, stay on. */
+  async function finished(job: Job) {
+    const left = job.skipped.length;
+    const verb = manager ? 'Sent' : 'Published';
+    const text = left
+      ? `${verb} ${job.done}. ${left} ${left === 1 ? 'was' : 'were'} left out. Check ${left === 1 ? 'it' : 'them'}.`
+      : manager
+        ? `Sent ${job.done} for approval`
+        : `Published ${plural(job.done, 'price', 'prices')}`;
+    setAsking(null);
+    says.result({ text, skipped: job.skipped });
+    work.settle();
+    work.setTyped({});
+    work.setProposed([]);
+    work.setSent(null);
+    work.forgetBatch();
+    work.setBasis(null);
+    plain.current = null;
+    says.auto(0);
+    work.setStep(left ? 2 : 1);
+    review.drop();
+    await review.load([]);
+  }
+
+  async function confirm(job: Job, sheetToken: string): Promise<string | void> {
+    inFlight.current = true;
+    const answer = await send(desk, job, sheetToken, tokens.current, (rows) => wentThrough(job, rows));
+    inFlight.current = false;
+    if (answer === null) return finished(job);
+    const rest = job.total - job.sent;
+    const partial = job.sent ? `${manager ? 'Sent' : 'Published'} ${job.done}. ` : '';
+    const restFirst = partial && job.proposed.length ? REST_FIRST : '';
+    const notSent = `${rest} ${rest === 1 ? 'was' : 'were'} not sent.`;
+    const leftOut = () => says.result(job.skipped.length ? { text: '', skipped: job.skipped } : null);
+
+    if (answer !== 'lost' && 'clashes' in answer) {
+      const saved = approved(answer.clashes, job.proposed);
+      setAsking(null);
+      leftOut();
+      work.setProposed([]);
+      if (saved) {
+        work.setSent(null);
+        says.notice(`${partial}${RATE_SAVED}`);
+      } else {
+        says.notice(partial ? `${partial}${notSent}${restFirst}` : null);
+        says.clashes(answer.clashes);
+        work.setStep(1);
+      }
+      review.drop();
+      await review.load([]);
+      return;
+    }
+    // The batch can take no more: trying it again would only be refused again.
+    if (answer !== 'lost' && answer.reason === 'stale') {
+      setAsking(null);
+      leftOut();
+      work.forgetBatch();
+      plain.current = null;
+      work.setSent(null);
+      says.notice(`${partial}${answer.message}`);
+      await review.load(job.proposed);
+      return;
+    }
+    if (answer !== 'lost' && answer.reason === 'signed_out') {
+      return `${partial}Sign in in another tab to ${manager ? 'send' : 'publish'}. Your ${plural(rest, 'price is', 'prices are')} kept.${restFirst}`;
+    }
+    if (partial) return `${partial}${notSent}${answer === 'lost' ? '' : ` ${answer.message}`}${restFirst}`;
+    return answer === 'lost' ? 'Could not send. Try again.' : answer.message;
+  }
+
+  function close() {
+    if (!asking || inFlight.current) return;
+    const { job } = asking;
+    setAsking(null);
+    if (job.skipped.length) says.result({ text: '', skipped: job.skipped });
+    if (job.tried) void review.load(work.proposed);
+  }
+
+  /** "Show" in the sheet: closed as by Go back, then the big changes. */
+  function showBig() {
+    if (inFlight.current) return;
+    close();
+    work.setStep(2);
+    says.chip('big');
+  }
+
+  return { asking, progress, open, confirm, close, showBig };
+}

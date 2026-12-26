@@ -315,3 +315,182 @@ describe('kept work and leaving', () => {
     expect(sessionStorage.length).toBe(0);
   });
 });
+
+describe('review findings', () => {
+  type User = ReturnType<typeof userEvent.setup>;
+  const clash = { silverCategoryId: 'silver-925', name: '92.5% plain', ratePaisePerGram: 9000, by: 'Asha', at: new Date(), rateChanged: true };
+  const STRANDED = '200 prices already sent use ₹92 and can’t be approved after a new rate. They are ticked to send again.';
+  const calls = (desk: ReturnType<typeof fakeDesk>) => desk.publish.mock.calls.map(([input]) => input as Sent);
+  const box = () => screen.getByLabelText(/New rate for/);
+
+  /** A Manager whose first 200 went through and whose last one did not. */
+  async function partly(user: User) {
+    const rows = rowsOf(201);
+    const publish = vi
+      .fn()
+      .mockResolvedValueOnce(published(200))
+      .mockRejectedValueOnce(new Error('lost'))
+      .mockImplementation((input: { rows: unknown[] }) => Promise.resolve(published(input.rows.length)));
+    const desk = fakeDesk({ publish }, 'manager');
+    show(desk);
+    await user.type(await screen.findByLabelText(/New rate for/), '92');
+    desk.review.mockResolvedValue(listed(rows));
+    await user.click(button('Next: check prices'));
+    await user.click(await findButton('Next: send for approval'));
+    desk.review.mockResolvedValue(listed(rows.map((row, at) => ({ ...row, waitingRequest: at < 200 }))));
+    await user.click(button('Send 201 for approval'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Send the rest before changing the rate.');
+    await user.click(button('Go back'));
+    await user.click(await findButton('1 Rate'));
+    return desk;
+  }
+
+  it('ticks the sent prices again when a different rate is proposed, and says so', async () => {
+    const user = userEvent.setup();
+    const desk = await partly(user);
+    await user.type(box(), '{Backspace}5');
+    expect(screen.getByText(STRANDED)).toBeInTheDocument();
+    await user.click(await findButton('Next: check prices'));
+    await user.click(await findButton('Next: send for approval'));
+    expect(within(screen.getByRole('dialog')).getByText(STRANDED)).toBeInTheDocument();
+    await user.click(button('Send 201 for approval'));
+    expect(await screen.findByText('Sent 201 for approval')).toBeInTheDocument();
+    expect(calls(desk).at(-2)!.batchId).not.toBe(calls(desk)[0]!.batchId);
+  }, 60000);
+
+  it('keeps the batch when the same rate is typed again', async () => {
+    const user = userEvent.setup();
+    const desk = await partly(user);
+    await user.type(box(), '{Backspace}2');
+    expect(screen.queryByText(STRANDED)).not.toBeInTheDocument();
+    await user.click(await findButton('Next: check prices'));
+    await user.click(await findButton('Next: send for approval'));
+    await user.click(button('Send 1 for approval'));
+    await screen.findByText('Sent 1 for approval');
+    expect(calls(desk).at(-1)!.batchId).toBe(calls(desk)[0]!.batchId);
+  }, 60000);
+
+  it('shows no old prices when they cannot be read after the rate is saved', async () => {
+    const user = userEvent.setup();
+    const desk = fakeDesk({ review: vi.fn().mockResolvedValue(listed(rowsOf(2))) });
+    show(desk);
+    await user.click(await findButton('1 Rate'));
+    await user.type(box(), '92');
+    desk.review.mockRejectedValue(new Error('gone'));
+    await user.click(button('Next: check prices'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the review.');
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(button('Try again')).toBeInTheDocument();
+  });
+
+  it('shows no prices of a withdrawn rate when the new read fails', async () => {
+    const user = userEvent.setup();
+    const desk = fakeDesk({}, 'manager');
+    show(desk);
+    await user.type(await screen.findByLabelText(/New rate for/), '92');
+    desk.review.mockResolvedValue(listed(rowsOf(2)));
+    await user.click(button('Next: check prices'));
+    await user.click(await findButton('1 Rate'));
+    desk.review.mockRejectedValue(new Error('gone'));
+    await user.type(box(), '{Backspace}5');
+    await user.click(button('2 Check'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the review.');
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('keeps unticks after publishing and leaves skipped rows unticked', async () => {
+    const user = userEvent.setup();
+    const rows = rowsOf(3);
+    const desk = fakeDesk({
+      review: vi.fn().mockResolvedValue(listed(rows)),
+      publish: vi.fn().mockResolvedValue(published(1, [{ target: rows[1]!.target, name: 'Kada 1, Size 12', message: 'It changed.' }])),
+    });
+    show(desk);
+    await screen.findByText(/no longer match/);
+    await user.click(tickOf('Kada 0'));
+    await user.click(button('Next: publish'));
+    await user.click(button('Publish 2 prices'));
+    await screen.findByText(/was left out/);
+    await waitFor(() => expect(tickOf('Kada 2')).toBeChecked());
+    expect(tickOf('Kada 0')).not.toBeChecked();
+    expect(tickOf('Kada 1')).not.toBeChecked();
+    // Nothing is left unsent, so leaving asks nothing.
+    const anchor = document.createElement('a');
+    anchor.href = '/admin/products';
+    document.body.append(anchor);
+    await user.click(anchor);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    anchor.remove();
+  });
+
+  it('keeps unticks when Next is taken again with the same rate', async () => {
+    const user = userEvent.setup();
+    const desk = fakeDesk({}, 'manager');
+    show(desk);
+    await user.type(await screen.findByLabelText(/New rate for/), '92');
+    desk.review.mockResolvedValue(listed(rowsOf(2)));
+    await user.click(button('Next: check prices'));
+    await findButton('Next: send for approval');
+    await user.click(tickOf('Kada 0'));
+    await user.click(button('1 Rate'));
+    await user.click(button('Next: check prices'));
+    await findButton('Next: send for approval');
+    expect(tickOf('Kada 0')).not.toBeChecked();
+  });
+
+  it('reads again when Show is tapped in a sheet that has tried to send', async () => {
+    const user = userEvent.setup();
+    const rows = [reviewRow({ calculated: priced(200000) })];
+    const desk = fakeDesk({ review: vi.fn().mockResolvedValue(listed(rows)), publish: vi.fn().mockRejectedValue(new Error('lost')) });
+    show(desk);
+    await user.click(await findButton('Next: publish'));
+    await user.click(button('Publish 1 price'));
+    await screen.findByRole('alert');
+    const reads = desk.review.mock.calls.length;
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Show' }));
+    await waitFor(() => expect(desk.review.mock.calls.length).toBe(reads + 1));
+  });
+
+  it('closes the sheet when the batch was already decided', async () => {
+    const user = userEvent.setup();
+    const message = 'These prices were already decided or replaced. Start again.';
+    const desk = fakeDesk(
+      { review: vi.fn().mockResolvedValue(listed(rowsOf(1))), publish: vi.fn().mockResolvedValue({ ok: false, reason: 'stale', message }) },
+      'manager',
+    );
+    show(desk);
+    await user.click(await findButton('Next: send for approval'));
+    await user.click(button('Send 1 for approval'));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('names changed rows when kept work comes back into a rate clash', async () => {
+    const rows = rowsOf(2);
+    sessionStorage.setItem(
+      'argiva.rate-change.real',
+      JSON.stringify({
+        person: 'u1',
+        step: 2,
+        typed: { 'silver-925': '92' },
+        proposed: [{ silverCategoryId: 'silver-925', expectedVersion: 3, ratePaisePerGram: 9200 }],
+        ticks: {},
+        choices: {},
+        batch: null,
+        seen: { 'size:s0': 1 },
+      }),
+    );
+    const review = vi.fn().mockResolvedValueOnce({ ok: false, reason: 'stale', message: 'x', clashes: [clash] }).mockResolvedValue(listed(rows));
+    show(fakeDesk({ review }, 'manager'));
+    expect(await screen.findByText('Changed meanwhile and now unticked: Kada 0, Size 12.')).toBeInTheDocument();
+  });
+
+  it('moves focus to the step’s heading when the step changes', async () => {
+    const user = userEvent.setup();
+    show(fakeDesk({ review: vi.fn().mockResolvedValue(listed(rowsOf(1))) }));
+    await user.click(await findButton('1 Rate'));
+    expect(screen.getByRole('heading', { name: 'New rate' })).toHaveFocus();
+    await user.click(button('2 Check'));
+    expect(screen.getByRole('heading', { name: 'Check the prices' })).toHaveFocus();
+  });
+});
