@@ -195,11 +195,12 @@ export function ModalSheet({
       onClose={() => {
         if (closing.current || dialog.current?.open) return;
         onClose();
-        // Still drawn after all, as while work is on its way: shown again, or the page would be
-        // left with a sheet nobody can see.
+        // Only while work is on its way: shown again, or the page would be left with a sheet
+        // nobody can see. Any other sheet stays closed, as `onClose` may have opened another one.
+        if (!locked) return;
         window.setTimeout(() => {
           const element = dialog.current;
-          if (closing.current || !element || element.open) return;
+          if (closing.current || !element || element.open || document.querySelector('dialog[open]')) return;
           element.showModal();
           closeButton.current?.focus();
         }, 0);
