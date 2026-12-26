@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { decideRequestAction, decideRequestsAction } from '../../approvals/actions';
+import { decideBatchAction, decideRequestAction, decideRequestsAction } from '../../approvals/actions';
 import { saveSettingsAction } from '../settings/actions';
 import { saveCategoryAction } from './actions';
 import { saveTemplateAction } from './templates/actions';
@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   getPricingSettings: vi.fn(),
   decideRequest: vi.fn(),
   decideRequests: vi.fn(),
+  decideBatch: vi.fn(),
   revalidatePath: vi.fn(),
 }));
 vi.mock('../../../../server/admin/open-admin', () => ({ openAdminAction: m.openAdminAction }));
@@ -20,6 +21,7 @@ vi.mock('../../../../server/admin/categories', () => ({ saveCategory: m.saveCate
 vi.mock('../../../../server/admin/templates', () => ({ saveTemplate: m.saveTemplate }));
 vi.mock('../../../../server/admin/settings', () => ({ saveSettings: m.saveSettings, getPricingSettings: m.getPricingSettings }));
 vi.mock('../../../../server/admin/change-requests', () => ({ decideRequest: m.decideRequest, decideRequests: m.decideRequests }));
+vi.mock('../../../../server/admin/price-batches', () => ({ decideBatch: m.decideBatch }));
 vi.mock('next/cache', () => ({ revalidatePath: m.revalidatePath }));
 
 const viewer = { id: 'owner-id', name: 'Asha', email: 'asha@example.test', role: 'owner' as const };
@@ -38,14 +40,17 @@ const decisions = (decisionValue = 'approve', ids = ['r1', 'r2'], note = '') => 
   return data;
 };
 
+const batch = (over: Record<string, string> = {}) => form({ batchId: 'b1', token: 't1', decision: 'approve', note: '', ...over });
+
 const cases = [
   ['saveCategoryAction', () => saveCategoryAction(category()), 'pricing.edit'],
   ['saveTemplateAction', () => saveTemplateAction(form({ name: 'Usual', active: 'yes' })), 'pricing.edit'],
   ['saveSettingsAction', () => saveSettingsAction(settings()), 'settings.edit'],
   ['decideRequestAction', () => decideRequestAction(decision()), 'pricing.approve'],
   ['decideRequestsAction', () => decideRequestsAction(decisions()), 'pricing.approve'],
+  ['decideBatchAction', () => decideBatchAction(batch()), 'pricing.approve'],
 ] as const;
-const services = () => [m.saveCategory, m.saveTemplate, m.saveSettings, m.decideRequest, m.decideRequests, m.getPricingSettings];
+const services = () => [m.saveCategory, m.saveTemplate, m.saveSettings, m.decideRequest, m.decideRequests, m.decideBatch, m.getPricingSettings];
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -233,5 +238,28 @@ describe('deciding several requests', () => {
     expect(m.decideRequests).not.toHaveBeenCalled();
     m.decideRequests.mockResolvedValue({ ok: false, reason: 'invalid_details', message: 'Plain words.' });
     expect(await decideRequestsAction(decisions())).toEqual({ status: 'error', message: 'Plain words.', reload: true });
+  });
+});
+
+describe('deciding a batch', () => {
+  it('sends the batch with its token and note, and says how many are still to do', async () => {
+    m.decideBatch.mockResolvedValue({ ok: true, done: 200, remaining: 2, skipped: [] });
+    expect(await decideBatchAction(batch({ note: 'a\r\nb' }))).toEqual({
+      status: 'done',
+      done: 200,
+      remaining: 2,
+      skipped: [],
+      message: 'Approved 200 requests.',
+    });
+    expect(m.decideBatch).toHaveBeenCalledWith(viewer, { token: 't1', batchId: 'b1', decision: 'approve', note: 'a\nb' });
+    expect(m.revalidatePath).toHaveBeenCalledWith('/admin', 'layout');
+  });
+
+  it('refuses a long note without deciding, and shows a refusal with a reload where the screen is out of step', async () => {
+    expect(await decideBatchAction(batch({ note: 'x'.repeat(501) }))).toMatchObject({ status: 'error' });
+    expect(m.decideBatch).not.toHaveBeenCalled();
+    m.decideBatch.mockResolvedValue({ ok: false, reason: 'stale', message: 'Plain words.' });
+    expect(await decideBatchAction(batch({ decision: 'reject' }))).toEqual({ status: 'error', message: 'Plain words.', reload: true });
+    expect(m.revalidatePath).not.toHaveBeenCalled();
   });
 });

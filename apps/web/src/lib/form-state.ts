@@ -44,6 +44,11 @@ export type BatchDecisionState =
   | { status: 'done'; message: string; done: number; skipped: { id: string; name: string; message: string }[] }
   | { status: 'error'; message: string; reload?: boolean };
 
+/** One call of approving or rejecting a batch: as above, and how many it did not reach. */
+export type BatchStepState =
+  | { status: 'done'; message: string; done: number; remaining: number; skipped: { id: string; name: string; message: string }[] }
+  | { status: 'error'; message: string; reload?: boolean };
+
 /** Publishing many prices: how many were saved or sent for approval, and each one left out with its reason. */
 export type PublishState =
   | IdleState

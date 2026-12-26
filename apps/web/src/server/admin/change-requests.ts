@@ -1,6 +1,6 @@
 import { catalogPieces, catalogProductSizes, changeRequests, chargeTemplates, silverCategories, users, type ChangeTargetType } from '@argiva/db';
 import { givesSizePriceToPieces, type Offer, type OfferTargetType, type SavedPrice } from '@argiva/domain';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, not, sql } from 'drizzle-orm';
 import { MAX_NOTE_LENGTH, PLAIN_TEXT } from '../../lib/pricing-limits';
 import { STALE_PRICE_MESSAGE } from '../../lib/refusal-messages';
 import type { Viewer } from '../auth/guard';
@@ -73,6 +73,8 @@ export type PendingRequest = Requested & {
   id: string;
   /** Null when the request is for something new. */
   targetId: string | null;
+  /** The batch it was sent in, with a new silver rate or other prices; null if it was asked for alone. */
+  batchId: string | null;
   /** The requested name; for a price, the product's name. */
   name: string;
   requestedBy: { id: string; name: string };
@@ -120,6 +122,7 @@ export async function listPendingRequests(
         id: request.id,
         targetType: request.targetType,
         targetId: request.targetId,
+        batchId: request.batchId,
         requestedBy: { id: request.requestedBy, name: requesterName },
         createdAt: request.createdAt,
       };
@@ -216,7 +219,7 @@ function ordered(kind: AnyItemKind, stored: Record<string, unknown>) {
 }
 
 /** Trimmed; empty means no note. Null result: not acceptable. */
-function checkNote(note: unknown): { note: string | null } | null {
+export function checkNote(note: unknown): { note: string | null } | null {
   if (note === undefined || note === null) return { note: null };
   if (typeof note !== 'string') return null;
   const text = note.trim();
@@ -242,14 +245,14 @@ export async function decideRequest(
   return inTransaction<DecideResult>(deps, async (tx) => {
     const actor = await requireActor(tx, viewer, 'pricing.approve');
     await takePricingLock(tx);
-    return decideOne(tx, actor.id, requestId, decision, checked.note, nowOf(deps), true);
+    return decideOne(tx, actor.id, requestId, decision, checked.note, nowOf(deps), true, true);
   });
 }
 
 const MAX_BATCH = 200;
 
 /** What a skipped request is called: the product and size or piece for a price or an offer, else its name. */
-async function requestName(tx: AuditTransaction, request: typeof changeRequests.$inferSelect): Promise<string> {
+export async function requestName(tx: AuditTransaction, request: typeof changeRequests.$inferSelect): Promise<string> {
   const handler = KINDS[request.targetType];
   if ('price' in handler && request.targetId) {
     const loaded = await findTarget(tx, { type: handler.price, id: request.targetId });
@@ -316,7 +319,7 @@ export async function decideRequests(
       const name = request ? await requestName(tx, request) : 'A request that no longer exists';
       try {
         // A refusal undoes only this request.
-        await tx.transaction((savepoint) => decideOne(savepoint, actor.id, id, decision, checked.note, nowOf(deps), touches));
+        await tx.transaction((savepoint) => decideOne(savepoint, actor.id, id, decision, checked.note, nowOf(deps), touches, true));
         done += 1;
       } catch (error) {
         if (!(error instanceof Refused)) throw error;
@@ -327,8 +330,31 @@ export async function decideRequests(
   });
 }
 
+const DECIDE_TOGETHER = 'Approve these together: they use a new silver rate.';
+const RATE_HAS_PRICES = 'Decide this rate together with its prices: they are waiting with it.';
+
+/**
+ * Stops a request of a batch that may not be decided by itself: the batch's rate while prices wait
+ * with it (they would be left without it), and, to approve, a price while the rate waits (it would be
+ * judged against the old rate).
+ */
+async function checkAlone(tx: AuditTransaction, request: typeof changeRequests.$inferSelect, decision: Decision) {
+  if (!request.batchId) return;
+  const isRate = request.targetType === 'silver_category';
+  if (!isRate && decision !== 'approve') return;
+  const rateType = eq(changeRequests.targetType, 'silver_category');
+  const [other] = await tx
+    .select({ id: changeRequests.id })
+    .from(changeRequests)
+    .where(
+      and(eq(changeRequests.batchId, request.batchId), eq(changeRequests.status, 'pending'), isRate ? not(rateType) : rateType),
+    )
+    .limit(1);
+  if (other) stop('invalid_decision', isRate ? RATE_HAS_PRICES : DECIDE_TOGETHER);
+}
+
 /** Decides one request inside a transaction that holds the pricing lock. Refusals are thrown. */
-async function decideOne(
+export async function decideOne(
   tx: AuditTransaction,
   actorId: string,
   requestId: string,
@@ -337,6 +363,8 @@ async function decideOne(
   at: Date,
   /** Record the approver on the product of an approved price or offer. */
   touches: boolean,
+  /** Decided on its own, not with the rest of its batch (`decideBatch`). */
+  alone: boolean,
 ): Promise<Extract<DecideResult, { ok: true }>> {
   if (!isId(requestId)) stop('not_found');
   const [request] = await tx.select().from(changeRequests).where(eq(changeRequests.id, requestId));
@@ -344,6 +372,7 @@ async function decideOne(
   const { targetType } = request;
   if (request.status === 'superseded') stop('superseded');
   if (request.status !== 'pending') stop('already_decided');
+  if (alone) await checkAlone(tx, request, decision);
 
   /** Marks the request decided; only one decision can ever succeed. */
   const claim = async (status: 'approved' | 'rejected') => {

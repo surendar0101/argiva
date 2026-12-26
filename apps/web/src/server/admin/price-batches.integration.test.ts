@@ -1,0 +1,296 @@
+// Deciding a Manager's batch: the rate first, then its prices. Runs against the throwaway Postgres.
+import { auditLogs, catalogProductSizes, changeRequests, silverCategories, silverRateHistory } from '@argiva/db';
+import { and, eq } from 'drizzle-orm';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { catalogFixtures, db, designLine, NOWHERE, ok } from '../../../test/catalog-fixtures';
+import { STALE_PRICE_MESSAGE } from '../../lib/refusal-messages';
+import type { Viewer } from '../auth/guard';
+import { saveCategory } from './categories';
+import { decideRequest, decideRequests, listPendingRequests, type Decision } from './change-requests';
+import { decideBatch } from './price-batches';
+import { listPriceReview, publishPrices, type PublishRow } from './price-review';
+import { savePrice, type PriceTarget } from './prices';
+
+const f = catalogFixtures('price-batches');
+beforeAll(() => f.setUp());
+afterAll(async () => {
+  await f.emptyCatalog();
+  await db.delete(silverRateHistory).where(eq(silverRateHistory.categoryId, f.silverId));
+  await f.tearDown();
+});
+beforeEach(() => f.emptyCatalog());
+afterEach(async () => {
+  // `emptyCatalog` does not know of rate requests.
+  await db.delete(changeRequests).where(eq(changeRequests.targetId, f.silverId));
+  await db.delete(silverRateHistory).where(eq(silverRateHistory.categoryId, f.silverId));
+  await db.update(silverCategories).set({ ratePaisePerGram: 10000, lines: [designLine], version: 1 }).where(eq(silverCategories.id, f.silverId));
+});
+
+const sizeTarget = (id: string): PriceTarget => ({ type: 'size', id });
+/** Rs 100 a gram, 10 g and a Rs 300 charge: Rs 1300 saved; Rs 1400 at Rs 110, Rs 1500 at Rs 120. */
+async function calculatorSize() {
+  const { size } = await f.withSize(f.calculator({ tracking: 'count' }), { weightCentigrams: 1000 });
+  ok(await savePrice(f.owner, { target: sizeTarget(size.id), expectedVersion: 1 }));
+  return f.size(size.id);
+}
+/** Sends the prices of these sizes at a new rate, as one batch of the Manager's. */
+async function send(sizeIds: string[], ratePaisePerGram = 11000, manager: Viewer = f.manager, batchId = crypto.randomUUID()) {
+  const category = await silver();
+  const proposed = [{ silverCategoryId: f.silverId, expectedVersion: category.version, ratePaisePerGram }];
+  const { rows } = ok(await listPriceReview(manager, { proposed }));
+  const publish: PublishRow[] = rows
+    .filter((row) => sizeIds.includes(row.target.id))
+    .map((row) => ({
+      target: row.target,
+      expectedVersion: row.expectedVersion,
+      expectedFinalPaise: row.calculated.ok ? row.calculated.finalPaise : 0,
+    }));
+  expect(publish).toHaveLength(sizeIds.length);
+  for (let start = 0; start < publish.length; start += 200) {
+    const chunk = publish.slice(start, start + 200);
+    ok(await publishPrices(manager, { token: crypto.randomUUID(), rows: chunk, proposed, batchId }));
+  }
+  return batchId;
+}
+const decide = (batchId: string, decision: Decision = 'approve', token: string = crypto.randomUUID(), viewer: Viewer = f.owner) =>
+  decideBatch(viewer, { token, batchId, decision });
+const silver = async () => (await db.select().from(silverCategories).where(eq(silverCategories.id, f.silverId)))[0]!;
+const requestsOf = (batchId: string) => db.select().from(changeRequests).where(eq(changeRequests.batchId, batchId));
+const statusesOf = async (batchId: string) => (await requestsOf(batchId)).map((request) => request.status).sort();
+const rateRequestOf = async (batchId: string) => (await requestsOf(batchId)).find((request) => request.targetType === 'silver_category')!;
+const priceRequestOf = async (batchId: string) => (await requestsOf(batchId)).find((request) => request.targetType === 'size_price')!;
+const priceOf = async (id: string) => (await f.size(id)).priceFinalPaise;
+/** The Owner saves the rate, as the silver category screen does. */
+const changeRate = async (ratePaisePerGram: number) => {
+  const row = await silver();
+  ok(
+    await saveCategory(f.owner, {
+      id: row.id,
+      expectedVersion: row.version,
+      name: row.name,
+      ratePaisePerGram,
+      purity: row.purity,
+      purityVerified: row.purityVerified,
+      finish: row.finish,
+      lines: [designLine],
+      active: true,
+    }),
+  );
+};
+const TOGETHER = 'Approve these together: they use a new silver rate.';
+const WITH_PRICES = 'Decide this rate together with its prices: they are waiting with it.';
+
+describe('deciding a batch', () => {
+  it('approving applies the rate, then the prices', async () => {
+    const a = await calculatorSize();
+    const b = await calculatorSize();
+    const batchId = await send([a.id, b.id]);
+    expect(await decide(batchId)).toEqual({ ok: true, done: 3, remaining: 0, skipped: [] });
+    expect((await silver()).ratePaisePerGram).toBe(11000);
+    for (const size of [a, b]) expect(await priceOf(size.id)).toBe(140000);
+    expect(await statusesOf(batchId)).toEqual(['approved', 'approved', 'approved']);
+  });
+
+  it('lists each request with its batch', async () => {
+    const a = await calculatorSize();
+    const batchId = await send([a.id]);
+    const { requests } = ok(await listPendingRequests(f.owner));
+    expect(requests.filter((request) => request.batchId === batchId)).toHaveLength(2);
+  });
+
+  it('a rate that moved on approves nothing', async () => {
+    const a = await calculatorSize();
+    const batchId = await send([a.id]);
+    await changeRate(9000);
+    const { name } = await silver();
+    const result = await decide(batchId);
+    expect(result).toMatchObject({ ok: false, reason: 'stale' });
+    expect(!result.ok && result.message).toContain(`Nothing was approved. These prices use ₹110 a gram for ${name}`);
+    expect(!result.ok && result.message).toContain('now ₹90');
+    expect(await statusesOf(batchId)).toEqual(['pending', 'pending']);
+    expect(await priceOf(a.id)).toBe(130000);
+    expect(ok(await decide(batchId, 'reject'))).toMatchObject({ done: 2, remaining: 0 });
+  });
+
+  it('approves the prices when the rate asked for has already been saved', async () => {
+    const a = await calculatorSize();
+    const batchId = await send([a.id]);
+    await changeRate(11000);
+    expect(await decide(batchId)).toEqual({ ok: true, done: 1, remaining: 0, skipped: [] });
+    expect(await priceOf(a.id)).toBe(140000);
+    expect((await rateRequestOf(batchId)).status).toBe('superseded');
+  });
+
+  it('a price of a batch with a waiting rate cannot be approved alone', async () => {
+    const a = await calculatorSize();
+    const batchId = await send([a.id]);
+    const price = await priceRequestOf(batchId);
+    expect(await decideRequest(f.owner, price.id, 'approve')).toMatchObject({ ok: false, message: TOGETHER });
+    expect(ok(await decideRequests(f.owner, [price.id], 'approve'))).toMatchObject({ done: 0, skipped: [{ message: TOGETHER }] });
+    expect(await statusesOf(batchId)).toEqual(['pending', 'pending']);
+    // A price may be turned down on its own; the rate then has nothing waiting with it.
+    ok(await decideRequest(f.owner, price.id, 'reject'));
+    ok(await decideRequest(f.owner, (await rateRequestOf(batchId)).id, 'approve'));
+  });
+
+  it('a batch’s rate cannot be decided alone while its prices wait', async () => {
+    const a = await calculatorSize();
+    const batchId = await send([a.id]);
+    const rate = await rateRequestOf(batchId);
+    for (const decision of ['approve', 'reject'] as const) {
+      expect(await decideRequest(f.owner, rate.id, decision)).toMatchObject({ ok: false, message: WITH_PRICES });
+      expect(ok(await decideRequests(f.owner, [rate.id], decision))).toMatchObject({ done: 0, skipped: [{ message: WITH_PRICES }] });
+    }
+    expect(await statusesOf(batchId)).toEqual(['pending', 'pending']);
+    expect((await silver()).ratePaisePerGram).toBe(10000);
+  });
+
+  it('a price replaced since is left out', async () => {
+    const a = await calculatorSize();
+    const b = await calculatorSize();
+    const batchId = await send([a.id, b.id]);
+    ok(await savePrice(f.manager, { target: sizeTarget(a.id), expectedVersion: 2, typedPricePaise: 200000 }));
+    expect(ok(await decide(batchId))).toEqual({ ok: true, done: 2, remaining: 0, skipped: [] });
+    expect([await priceOf(a.id), await priceOf(b.id)]).toEqual([130000, 140000]);
+  });
+
+  it('names a price that is out of date, leaves it waiting and approves the rest', async () => {
+    const a = await calculatorSize();
+    const b = await calculatorSize();
+    const batchId = await send([a.id, b.id]);
+    await db.update(catalogProductSizes).set({ weightCentigrams: 1100 }).where(eq(catalogProductSizes.id, a.id));
+    const result = ok(await decide(batchId));
+    expect(result).toMatchObject({ done: 2, remaining: 0, skipped: [{ message: STALE_PRICE_MESSAGE }] });
+    expect(result.skipped[0]!.name).toContain('One size');
+    expect([await priceOf(a.id), await priceOf(b.id)]).toEqual([130000, 140000]);
+    expect(await statusesOf(batchId)).toEqual(['approved', 'approved', 'pending']);
+  });
+
+  it('201 prices take two calls', async () => {
+    const sizes: string[] = [];
+    for (let index = 0; index < 201; index += 1) sizes.push((await calculatorSize()).id);
+    const batchId = await send(sizes);
+    expect(ok(await decide(batchId))).toEqual({ ok: true, done: 200, remaining: 2, skipped: [] });
+    expect((await silver()).ratePaisePerGram).toBe(11000);
+    expect(ok(await decide(batchId))).toEqual({ ok: true, done: 2, remaining: 0, skipped: [] });
+    for (const id of [sizes[0]!, sizes[200]!]) expect(await priceOf(id)).toBe(140000);
+  }, 240_000);
+
+  it('rejecting rejects all', async () => {
+    const a = await calculatorSize();
+    const batchId = await send([a.id]);
+    expect(await decideBatch(f.owner, { token: crypto.randomUUID(), batchId, decision: 'reject', note: ' Too high ' })).toEqual({
+      ok: true,
+      done: 2,
+      remaining: 0,
+      skipped: [],
+    });
+    expect((await requestsOf(batchId)).map((request) => [request.status, request.note])).toEqual([
+      ['rejected', 'Too high'],
+      ['rejected', 'Too high'],
+    ]);
+    expect([(await silver()).ratePaisePerGram, await priceOf(a.id)]).toEqual([10000, 130000]);
+  });
+
+  it('approves nothing once the rate has been rejected, as a part-way rejection leaves it', async () => {
+    const a = await calculatorSize();
+    const batchId = await send([a.id]);
+    await db.update(changeRequests).set({ status: 'rejected' }).where(eq(changeRequests.id, (await rateRequestOf(batchId)).id));
+    const result = await decide(batchId);
+    expect(!result.ok && result.message).toContain('that rate is no longer waiting and the rate is now ₹100');
+    expect(await priceOf(a.id)).toBe(130000);
+    expect(ok(await decide(batchId, 'reject'))).toMatchObject({ done: 1, remaining: 0 });
+  });
+
+  it('the same token twice decides once', async () => {
+    const a = await calculatorSize();
+    const batchId = await send([a.id]);
+    const token = crypto.randomUUID();
+    const first = ok(await decide(batchId, 'approve', token));
+    expect(await decide(batchId, 'approve', token)).toEqual(first);
+    expect(await decide(batchId, 'reject', token)).toMatchObject({ ok: false, reason: 'invalid_details' });
+    const approved = and(eq(auditLogs.action, 'change_request.approved'), eq(auditLogs.entityId, (await priceRequestOf(batchId)).id));
+    expect(await db.select().from(auditLogs).where(approved)).toHaveLength(1);
+    expect(await decide(batchId)).toMatchObject({ ok: false, reason: 'already_decided' });
+  });
+
+  it('a Manager cannot decide, and nor is a wrong call accepted', async () => {
+    const a = await calculatorSize();
+    const batchId = await send([a.id]);
+    expect(await decide(batchId, 'approve', crypto.randomUUID(), f.manager)).toMatchObject({ reason: 'forbidden' });
+    // The role in the database decides, not the one on the viewer.
+    expect(await decide(batchId, 'approve', crypto.randomUUID(), { ...f.manager, role: 'owner' })).toMatchObject({ reason: 'forbidden' });
+    expect(await decide(NOWHERE)).toMatchObject({ reason: 'not_found' });
+    expect(await decide('x')).toMatchObject({ reason: 'not_found' });
+    expect(await decide(batchId, 'maybe' as Decision)).toMatchObject({ reason: 'invalid_decision' });
+    expect(await decide(batchId, 'approve', 'x')).toMatchObject({ reason: 'invalid_details' });
+    expect(await statusesOf(batchId)).toEqual(['pending', 'pending']);
+  });
+});
+
+describe('two batches on one category', () => {
+  it('from one Manager: the earlier one cannot be approved at its overtaken rate', async () => {
+    const a = await calculatorSize();
+    const b = await calculatorSize();
+    const first = await send([a.id, b.id], 11000);
+    const second = await send([a.id], 12000);
+    const { name } = await silver();
+    const refused = await decide(first);
+    expect(refused).toMatchObject({ ok: false, reason: 'stale' });
+    expect(!refused.ok && refused.message).toContain(`use ₹110 a gram for ${name}`);
+    expect(await priceOf(b.id)).toBe(130000);
+
+    expect(ok(await decide(second))).toMatchObject({ done: 2, skipped: [] });
+    expect([(await silver()).ratePaisePerGram, await priceOf(a.id), await priceOf(b.id)]).toEqual([12000, 150000, 130000]);
+    // Still refused, at the new stored rate; it can be rejected.
+    expect(await decide(first)).toMatchObject({ ok: false, reason: 'stale' });
+    expect(ok(await decide(first, 'reject'))).toEqual({ ok: true, done: 1, remaining: 0, skipped: [] });
+  });
+
+  it('from two Managers at one rate: the earlier one is approvable once that rate is saved', async () => {
+    const a = await calculatorSize();
+    const b = await calculatorSize();
+    const other = await f.addPerson('manager');
+    const first = await send([a.id], 11000);
+    const second = await send([b.id], 11000, other);
+    expect((await rateRequestOf(first)).status).toBe('superseded');
+    expect(await decide(first)).toMatchObject({ ok: false, reason: 'stale' });
+    ok(await decide(second));
+    expect(ok(await decide(first))).toEqual({ ok: true, done: 1, remaining: 0, skipped: [] });
+    expect([await priceOf(a.id), await priceOf(b.id)]).toEqual([140000, 140000]);
+  });
+
+  it('from two Managers at different rates: only the batch whose rate waits is approvable', async () => {
+    const a = await calculatorSize();
+    const b = await calculatorSize();
+    const other = await f.addPerson('manager');
+    const first = await send([a.id], 11000);
+    const second = await send([b.id], 12000, other);
+    expect(await decide(first)).toMatchObject({ ok: false, reason: 'stale' });
+    ok(await decide(second));
+    expect(await decide(first)).toMatchObject({ ok: false, reason: 'stale' });
+    expect([(await silver()).ratePaisePerGram, await priceOf(a.id), await priceOf(b.id)]).toEqual([12000, 130000, 150000]);
+  });
+
+  it('a name or charges edit request overtakes the rate, so nothing is approved', async () => {
+    const a = await calculatorSize();
+    const batchId = await send([a.id]);
+    const row = await silver();
+    ok(
+      await saveCategory(f.manager, {
+        id: row.id,
+        expectedVersion: row.version,
+        name: row.name,
+        ratePaisePerGram: row.ratePaisePerGram,
+        purity: row.purity,
+        purityVerified: row.purityVerified,
+        finish: row.finish,
+        lines: [{ ...designLine, value: 40000 }],
+        active: true,
+      }),
+    );
+    expect(await decide(batchId)).toMatchObject({ ok: false, reason: 'stale' });
+    expect(await priceOf(a.id)).toBe(130000);
+    expect((await priceRequestOf(batchId)).status).toBe('pending');
+  });
+});
