@@ -425,12 +425,17 @@ export const changeRequests = pgTable(
       .notNull(),
     decidedBy: uuid('decided_by').references(() => users.id),
     note: text('note'),
+    /** Ties together the rate and price requests a Manager sent as one rate change; else empty. */
+    batchId: uuid('batch_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
   },
   (table) => [
     index('change_requests_status_idx').on(table.status),
     index('change_requests_target_idx').on(table.targetType, table.targetId),
+    index('change_requests_batch_idx')
+      .on(table.batchId)
+      .where(sql`${table.status} = 'pending'`),
     // One undecided request per item: supersede the older one before inserting a newer one.
     uniqueIndex('change_requests_pending_target_unique')
       .on(table.targetType, table.targetId)

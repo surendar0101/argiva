@@ -296,12 +296,13 @@ export async function withdrawOwnRequest(
 }
 
 /** Replaces any waiting request for the same item (or new name), then records the new one. */
-async function requestChange<V extends ChangeValues & { name: string }>(
+export async function requestChange<V extends ChangeValues & { name: string }>(
   tx: AuditTransaction,
   kind: ItemKind<V>,
   current: CurrentItem<V>,
   values: V,
   actorId: string,
+  batchId?: string,
 ): Promise<string> {
   const itemId = current?.id ?? null;
   const replaced = await supersede(tx, kind.targetType, itemId, values.name);
@@ -314,6 +315,7 @@ async function requestChange<V extends ChangeValues & { name: string }>(
       before: current?.values ?? null,
       after: values,
       requestedBy: actorId,
+      batchId: batchId ?? null,
     })
     .returning({ id: changeRequests.id });
   const requestId = request!.id;

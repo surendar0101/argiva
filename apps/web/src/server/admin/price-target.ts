@@ -69,13 +69,16 @@ export async function loadTarget(tx: AuditTransaction, target: PriceTarget): Pro
 /** Why no price can be set on this target, if so (see `priceProblem`). */
 export const unpriceable = (loaded: Pick<LoadedTarget, 'type' | 'product'>) => priceProblem(loaded.type, loaded.product);
 
+/** Rates not saved yet, by silver category id, to work prices out with in place of the saved ones. */
+export type ProposedRates = ReadonlyMap<string, number>;
+
 /** What every price of one product shares: the saved rounding and GST, and its silver category. */
-export async function priceContext(tx: Reader, product: Row) {
+export async function priceContext(tx: Reader, product: Row, rates?: ProposedRates) {
   const { rounding, gst } = await settingsIn(tx);
   if (product.method === 'piece_rate') return { rounding, gst, silver: null };
   // The database requires a silver category for a calculator product.
   const [silver] = await tx.select().from(silverCategories).where(eq(silverCategories.id, product.silverCategoryId!));
-  return { rounding, gst, silver: silver! };
+  return { rounding, gst, silver: { ...silver!, ratePaisePerGram: rates?.get(silver!.id) ?? silver!.ratePaisePerGram } };
 }
 
 /**
@@ -107,8 +110,8 @@ export function suggestionFrom(context: Awaited<ReturnType<typeof priceContext>>
 }
 
 /** The price and its basis key worked out now, or why there is none. */
-export async function workOut(tx: AuditTransaction, loaded: LoadedTarget, typedPricePaise?: number) {
-  const context = await priceContext(tx, loaded.product);
+export async function workOut(tx: AuditTransaction, loaded: LoadedTarget, typedPricePaise?: number, rates?: ProposedRates) {
+  const context = await priceContext(tx, loaded.product, rates);
   const worked = workOutPrice(inputFrom(context, loaded, typedPricePaise));
   return worked.ok ? worked : { ...worked, reason: missingFor(context, loaded) ?? worked.reason };
 }

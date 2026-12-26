@@ -46,10 +46,10 @@ describe('publishPricesAction', () => {
       row({ typedPricePaise: 5000, finalPaise: 1, role: 'owner', beforeGstPaise: 1 }),
       row({ target: { type: 'piece', id: 'b'.repeat(8), extra: 1 } }),
     ]);
-    expect(m.publishPrices).toHaveBeenCalledWith(viewer, [
+    expect(m.publishPrices).toHaveBeenCalledWith(viewer, { token: expect.stringMatching(/^[0-9a-f-]{36}$/) as string, rows: [
       { target: { type: 'size', id: 'a'.repeat(8) }, expectedVersion: 2, expectedFinalPaise: 120000, typedPricePaise: 5000 },
       { target: { type: 'piece', id: 'b'.repeat(8) }, expectedVersion: 2, expectedFinalPaise: 120000 },
-    ]);
+    ] });
   });
 
   it('says how many were saved, redraws, and names each one left out', async () => {

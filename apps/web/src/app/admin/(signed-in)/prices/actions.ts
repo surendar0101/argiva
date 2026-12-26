@@ -1,5 +1,6 @@
 'use server';
 
+import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import type { PublishState } from '../../../../components/admin/form-state';
 import { OUT_OF_STEP, publishedAnswer } from '../../../../lib/pricing-answer';
@@ -40,7 +41,8 @@ export async function publishPricesAction(input: unknown): Promise<PublishState>
   if (!gate.allowed) return { status: 'error', message: gate.message };
   const rows = readRows(input);
   if (!rows) return { status: 'error', message: MESSAGES.invalid_details, reload: true };
-  const result = await publishPrices(gate.viewer, rows);
+  // This screen sends no token of its own yet, so each call is new; its screen is being replaced.
+  const result = await publishPrices(gate.viewer, { token: randomUUID(), rows });
   if (!result.ok) return { status: 'error', message: result.message, ...(OUT_OF_STEP.has(result.reason) ? { reload: true } : {}) };
   revalidatePath('/admin', 'layout');
   return publishedAnswer(result);

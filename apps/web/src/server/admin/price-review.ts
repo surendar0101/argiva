@@ -7,10 +7,12 @@ import { MESSAGES, NO_LONGER_FOR_SALE } from '../../lib/refusal-messages';
 import type { Viewer } from '../auth/guard';
 import type { AuditTransaction } from './audit';
 import { findTarget, inputFrom, suggestionFrom, type LoadedTarget, type PriceTarget } from './price-target';
+import { once } from './once';
 import { readTarget, isRefusal, savePriceIn } from './prices';
 import {
   defaultDeps,
   inTransaction,
+  isId,
   mayAttempt,
   Refused,
   refuse,
@@ -21,6 +23,7 @@ import {
   type PricingResult,
 } from './pricing-shared';
 import { savedPriceOf } from './product-reads';
+import { addRateRequests, checkRates, ratesOf, readProposed, type CheckedRate, type ProposedRate, type StaleRates } from './rate-change';
 import { settingsIn } from './settings';
 
 /**
@@ -192,17 +195,26 @@ function reviewRows({ settings, items, silver, waiting }: Awaited<ReturnType<typ
   return rows;
 }
 
-/** Saved prices that are out of date, for the Owner and a Manager, with whether GST is on now. */
+/**
+ * Saved prices that are out of date, for the Owner and a Manager, with whether GST is on now. With
+ * `proposed` rates, the rows are what they would be if those rates were saved; nothing is stored.
+ */
 export async function listPriceReview(
   viewer: Viewer,
+  input: { proposed?: ProposedRate[] | undefined } = {},
   deps: PricingDeps = defaultDeps(),
-): Promise<PricingResult<{ rows: ReviewRow[]; gst: GstSetting }>> {
+): Promise<PricingResult<{ rows: ReviewRow[]; gst: GstSetting }> | StaleRates> {
+  type Listed = PricingResult<{ rows: ReviewRow[]; gst: GstSetting }>;
   if (!mayAttempt(viewer, 'products.price')) return refuse('forbidden');
-  return inTransaction<PricingResult<{ rows: ReviewRow[]; gst: GstSetting }>>(deps, async (tx) => {
+  const proposed = readProposed(input.proposed);
+  if (isRefusal(proposed)) return proposed;
+  return inTransaction<Listed>(deps, async (tx) => {
     await requireActor(tx, viewer, 'products.price');
     // Every price change holds this lock, so everything is read as one moment.
     await takePricingLock(tx);
+    const rates = ratesOf(await checkRates(tx, proposed));
     const priced = await readPriced(tx);
+    for (const [id, ratePaisePerGram] of rates) priced.silver.set(id, { ...priced.silver.get(id)!, ratePaisePerGram });
     return { ok: true, rows: reviewRows(priced), gst: priced.settings.gst };
   });
 }
@@ -212,7 +224,7 @@ export async function countPriceReview(
   viewer: Viewer,
   deps: PricingDeps = defaultDeps(),
 ): Promise<PricingResult<{ count: number }>> {
-  const listed = await listPriceReview(viewer, deps);
+  const listed = await listPriceReview(viewer, {}, deps);
   return listed.ok ? { ok: true, count: listed.rows.length } : listed;
 }
 
@@ -257,50 +269,75 @@ function readRows(rows: unknown): PublishRow[] | Extract<PricingResult, { ok: fa
   return read;
 }
 
+export interface PublishInput {
+  /** A UUID made once for this call and sent again on a retry (see once.ts). */
+  token: string;
+  rows: PublishRow[];
+  /** A Manager's rate change: the rates the prices are worked out at, asked for with them. */
+  proposed?: ProposedRate[] | undefined;
+  /** A UUID the screen makes once for all the chunks of one batch; needed with `proposed`. */
+  batchId?: string | undefined;
+}
+
+type Published = { ok: true; mode: 'applied' | 'requested'; done: number; skipped: Skipped[] };
+
 /**
  * Saves the prices of the rows the person ticked: applied at once for an Owner, one request per row
- * for a Manager. Each row is worked out again and saved on its own, as `savePrice` would; a row that
- * is out of date, refused or unchanged is skipped and named, and the rest go ahead. At most 200.
+ * for a Manager, who may also send the rates they are worked out at. Each row is worked out again and
+ * saved on its own, as `savePrice` would; a row that is out of date, refused or unchanged is skipped
+ * and named, and the rest go ahead. A rate that changed meanwhile refuses the whole call. At most 200.
  */
 export async function publishPrices(
   viewer: Viewer,
-  rows: PublishRow[],
+  input: PublishInput,
   deps: PricingDeps = defaultDeps(),
-): Promise<PricingResult<{ mode: 'applied' | 'requested'; done: number; skipped: Skipped[] }>> {
-  type Published = PricingResult<{ mode: 'applied' | 'requested'; done: number; skipped: Skipped[] }>;
+): Promise<PricingResult<Omit<Published, 'ok'>> | StaleRates> {
   if (!mayAttempt(viewer, 'products.price')) return refuse('forbidden');
-  const read = readRows(rows);
+  if (!input || typeof input !== 'object') return refuse('invalid_details');
+  const read = readRows(input.rows);
   if ('ok' in read) return read;
+  const proposed = readProposed(input.proposed);
+  if (isRefusal(proposed)) return proposed;
+  if (input.batchId === undefined ? proposed.length > 0 : !isId(input.batchId)) return refuse('invalid_details');
+  const batchId = input.batchId?.toLowerCase();
 
-  return inTransaction<Published>(deps, async (tx) => {
+  return inTransaction<PricingResult<Omit<Published, 'ok'>>>(deps, async (tx) => {
     const actor = await requireActor(tx, viewer, 'products.price');
     const mode = changeMode(actor.role);
     if (mode === 'none') stop('forbidden');
+    // The Owner saves rates with `saveRates`, before publishing.
+    if (mode === 'apply' && proposed.length) stop('forbidden');
     await takePricingLock(tx);
-    const skipped: Skipped[] = [];
-    let done = 0;
-    for (const row of read) {
-      const loaded = await findTarget(tx, row.target);
-      if (!loaded) {
-        skipped.push({ target: row.target, name: 'An item that no longer exists', message: MESSAGES.not_found });
-        continue;
+    return once<Published>(tx, { token: input.token, userId: actor.id, action: 'prices.publish' }, async () => {
+      const checked: CheckedRate[] = await checkRates(tx, proposed);
+      const batch = mode === 'request' ? batchId : undefined;
+      if (batch) await addRateRequests(tx, checked, batch, actor.id);
+      const saver = { id: actor.id, mode, rates: ratesOf(checked), batchId: batch };
+      const skipped: Skipped[] = [];
+      let done = 0;
+      for (const row of read) {
+        const loaded = await findTarget(tx, row.target);
+        if (!loaded) {
+          skipped.push({ target: row.target, name: 'An item that no longer exists', message: MESSAGES.not_found });
+          continue;
+        }
+        try {
+          // A refusal undoes only this row; anything else undoes the whole call.
+          await tx.transaction(async (savepoint) => {
+            const typed = typedPriceSchema.safeParse(row.typedPricePaise);
+            if (!typed.success) stop('invalid_price');
+            if (loaded.piece && !(FOR_SALE as readonly string[]).includes(loaded.piece.state)) stop('stale', NO_LONGER_FOR_SALE);
+            // Piece rate has no suggestion: leaving the price out keeps the saved one, as GST or rounding now work it out.
+            const price = typed.data ?? (loaded.product.method === 'piece_rate' ? loaded.price?.beforeGstPaise : undefined);
+            await savePriceIn(savepoint, saver, loaded, row.expectedVersion, price, { finalPaise: row.expectedFinalPaise });
+          });
+          done += 1;
+        } catch (error) {
+          if (!(error instanceof Refused)) throw error;
+          skipped.push({ target: row.target, name: `${loaded.product.name}, ${loaded.label}`, message: error.refusal.message });
+        }
       }
-      try {
-        // A refusal undoes only this row; anything else undoes the whole call.
-        await tx.transaction(async (savepoint) => {
-          const typed = typedPriceSchema.safeParse(row.typedPricePaise);
-          if (!typed.success) stop('invalid_price');
-          if (loaded.piece && !(FOR_SALE as readonly string[]).includes(loaded.piece.state)) stop('stale', NO_LONGER_FOR_SALE);
-          // Piece rate has no suggestion: leaving the price out keeps the saved one, as GST or rounding now work it out.
-          const price = typed.data ?? (loaded.product.method === 'piece_rate' ? loaded.price?.beforeGstPaise : undefined);
-          await savePriceIn(savepoint, { id: actor.id, mode }, loaded, row.expectedVersion, price, { finalPaise: row.expectedFinalPaise });
-        });
-        done += 1;
-      } catch (error) {
-        if (!(error instanceof Refused)) throw error;
-        skipped.push({ target: row.target, name: `${loaded.product.name}, ${loaded.label}`, message: error.refusal.message });
-      }
-    }
-    return { ok: true, mode: mode === 'apply' ? 'applied' : 'requested', done, skipped };
+      return { ok: true, mode: mode === 'apply' ? 'applied' : 'requested', done, skipped };
+    });
   });
 }

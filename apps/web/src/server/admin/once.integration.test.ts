@@ -323,14 +323,14 @@ describe('a change to one size, piece or offer', () => {
     const first = await f.size(size.id);
     ok(await savePrice(f.owner, price(size.id, first.priceVersion, 20000)));
     await names(product.id, null, async () => {
-      const published = await publishPrices(f.owner, [
+      const published = await publishPrices(f.owner, { token: crypto.randomUUID(), rows: [
         {
           target: { type: 'size', id: size.id },
           expectedVersion: first.priceVersion + 1,
           expectedFinalPaise: first.priceFinalPaise!,
           typedPricePaise: 10000,
         },
-      ]);
+      ] });
       expect(ok(published).done).toBe(1);
     });
   });

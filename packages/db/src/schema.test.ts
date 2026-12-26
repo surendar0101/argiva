@@ -314,6 +314,7 @@ describe('Pricing administration tables', () => {
       requestedBy: 'requested_by uuid not null',
       decidedBy: 'decided_by uuid',
       note: 'note text',
+      batchId: 'batch_id uuid',
       createdAt,
       decidedAt: `decided_at ${timestamptz}`,
     });
@@ -331,7 +332,7 @@ describe('Pricing administration tables', () => {
       'requested_by -> users.id no action',
       'decided_by -> users.id no action',
     ]);
-    expect(indexedColumns(changeRequests)).toEqual(['status', 'target_type,target_id', 'target_type,target_id']);
+    expect(indexedColumns(changeRequests)).toEqual(['status', 'target_type,target_id', 'batch_id', 'target_type,target_id']);
   });
 
   it('allows only one pending request for each existing item', () => {
