@@ -69,7 +69,8 @@ export function useMany(desk: PriceDesk) {
   const [notice, setNotice] = useState<string | null>(null);
   const reads = useRef(0);
   const picked = useRef<string[] | null>(null);
-  const [handed] = useState(() => readPicked(desk.person));
+  // Practice has made-up products: the real choice is not for it.
+  const [handed] = useState(() => (desk.space === 'real' ? readPicked(desk.person) : null));
   /** The price version of each ticked row last on the screen. */
   const seen = useRef<Record<string, number>>(start?.seen ?? {});
 
@@ -103,8 +104,9 @@ export function useMany(desk: PriceDesk) {
       const theirs = rows.filter((row) => wanted.has(row.productId));
       const products = new Set(theirs.map((row) => row.productId));
       const weighed = workedOut.filter((id) => wanted.has(id)).length;
-      // A new choice starts with no amount: one left over must not reach these rows unasked.
+      // A new choice starts clean: an amount or a price left over must not reach these rows unasked.
       setAmount('');
+      setTyped({});
       setTicks(Object.fromEntries(theirs.map((row) => [keyOf(row.target), true])));
       setFrom({ products: products.size, prices: theirs.length, workedOut: weighed, unpriced: wanted.size - products.size - weighed });
       forgetPicked(desk.person);

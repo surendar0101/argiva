@@ -139,6 +139,43 @@ describe('Sign out', () => {
   });
 });
 
+describe('price work kept in the tab', () => {
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    noteSignedIn('asha');
+    for (const key of PRICE_KEYS) window.sessionStorage.setItem(key, 'x');
+    window.sessionStorage.setItem('argiva.admin.copied', 'x');
+  });
+  const PRICE_KEYS = ['argiva.rate-change.real', 'argiva.change-many.real', 'argiva.change-many.practice', 'argiva.admin.picked.asha'];
+  const left = () => PRICE_KEYS.filter((key) => window.sessionStorage.getItem(key) !== null);
+
+  it('is wiped when the sign-out has happened', async () => {
+    vi.mocked(signOutAction).mockResolvedValue(undefined);
+    render(<SignOutButton />);
+    await press();
+    await waitFor(() => expect(left()).toEqual([]));
+    expect(window.sessionStorage.getItem('argiva.admin.copied')).toBe('x');
+  });
+
+  it('stays when the sign-out fails', async () => {
+    vi.mocked(signOutAction).mockRejectedValue(new Error('down'));
+    render(<SignOutButton />);
+    await press();
+    await screen.findByRole('alert');
+    expect(left()).toEqual(PRICE_KEYS);
+  });
+
+  it('is wiped by the sign-in page after a sign-out, the plain form’s too', () => {
+    render(<ClearPracticeOnLoad signedOut />);
+    expect(left()).toEqual([]);
+  });
+
+  it('stays when the session merely ended', () => {
+    render(<ClearPracticeOnLoad />);
+    expect(left()).toEqual(PRICE_KEYS);
+  });
+});
+
 describe('Sign out with changes not saved', () => {
   beforeEach(() => noteSignedIn('asha'));
   const title = (count: string) => screen.findByRole('dialog', { name: count });

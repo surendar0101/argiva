@@ -194,10 +194,14 @@ describe('listing piece-rate prices', () => {
     const { piece: sold } = await ratePiece();
     await db.update(catalogPieces).set({ state: 'sold' }).where(eq(catalogPieces.id, sold.id));
     const { size: unpriced } = await f.withSize(f.draft());
-    await calculatorSize();
+    const { product: weighed } = await calculatorSize();
     const { product: archived } = await ratePiece();
     await f.setState(archived.id, 'archived');
+    const { product: gone } = await calculatorSize();
+    await f.setState(gone.id, 'archived');
     const result = ok(await listPieceRatePrices(f.manager));
+    // Priced from the weight: the calculator product, not the archived one nor any piece-rate one.
+    expect(result.workedOut).toEqual([weighed.id]);
     expect(result.rounding).toEqual({ stepPaise: 100, mode: 'nearest' });
     // The screen works out the customer's price with today's rounding and GST.
     expect(result.gst).toEqual({ enabled: false, rateBasisPoints: 300 });

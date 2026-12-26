@@ -16,7 +16,9 @@ export type Ready = { kind: 'ready'; typed: boolean; beforeGstPaise: number; res
 export type Outcome =
   /** Nothing typed and no amount. */
   | { kind: 'none' }
-  | { kind: 'unchanged' }
+  | { kind: 'unchanged'; rounded?: boolean }
+  /** Rounding a percentage would move the price against the direction asked. */
+  | { kind: 'against' }
   /** The price would be nothing or less. */
   | { kind: 'zero' }
   | { kind: 'problem'; message: string }
@@ -68,11 +70,13 @@ function outcomeFor(row: PieceRateRow, typedText: string, change: Change, roundi
     if (!change.adjustment) return { kind: 'none' };
     const next = adjustPrice(row.now.beforeGstPaise, change.adjustment, rounding);
     if (next === null) return change.down ? { kind: 'zero' } : { kind: 'problem', message: 'This change would make the price too large.' };
+    const before = row.now.beforeGstPaise;
+    if (change.down ? next > before : next < before) return { kind: 'against' };
     beforeGstPaise = next;
   }
   const result = calculatePrice({ method: 'piece_rate', typedPricePaise: beforeGstPaise, rounding, gst });
   if (!result.ok) return { kind: 'problem', message: result.detail };
-  if (beforeGstPaise === row.now.beforeGstPaise && result.finalPaise === row.now.finalPaise) return { kind: 'unchanged' };
+  if (beforeGstPaise === row.now.beforeGstPaise && result.finalPaise === row.now.finalPaise) return { kind: 'unchanged', rounded: !typed && change.adjustment?.kind === 'percent' };
   return { kind: 'ready', typed: Boolean(typed), beforeGstPaise, result };
 }
 

@@ -170,6 +170,27 @@ describe('arriving from Products', () => {
     expect(button('Publish 0 prices')).toBeDisabled();
   });
 
+  it('drops prices typed before, which would win over the new choice', async () => {
+    const user = userEvent.setup();
+    show(fakeDesk());
+    await ready();
+    await user.type(priceBox('Kada'), '503');
+    cleanup();
+    sessionStorage.setItem('argiva.admin.picked.u1', JSON.stringify(['p-Kada']));
+    show(fakeDesk());
+    await ready();
+    expect(priceBox('Kada')).toHaveValue('');
+    expect(button('Publish 0 prices')).toBeDisabled();
+  });
+
+  it('does not take the real choice in Practice', async () => {
+    sessionStorage.setItem('argiva.admin.picked.u1', JSON.stringify(['p-Kada']));
+    show(fakeDesk(undefined, { space: 'practice' }));
+    await ready();
+    expect(tickOf('Kada')).not.toBeChecked();
+    expect(sessionStorage.getItem('argiva.admin.picked.u1')).not.toBeNull();
+  });
+
   it('leaves another person’s choice alone', async () => {
     sessionStorage.setItem('argiva.admin.picked.u2', JSON.stringify(['p-Kada']));
     show(fakeDesk());
@@ -297,6 +318,54 @@ describe('publishing', () => {
     await raise(user);
     expect(button('Publish 1 price')).toBeDisabled();
     expect(screen.getByText('Needs a connection')).toBeInTheDocument();
+  });
+});
+
+describe('rounding a percentage', () => {
+  it('leaves out a price that rounding would move the other way', async () => {
+    const user = userEvent.setup();
+    show(fakeDesk([row('Kada', 45300)]));
+    await ready();
+    await raise(user, '0.1');
+    expect(screen.getByText('Rounding would lower this price.')).toBeInTheDocument();
+    expect(screen.getByText('1 is left out: rounding would move the price the other way.')).toBeInTheDocument();
+    expect(button('Publish 0 prices')).toBeDisabled();
+    await user.click(button('Lower'));
+    expect(screen.queryByText(/other way/)).not.toBeInTheDocument();
+    expect(button('Publish 1 price')).toBeEnabled();
+  });
+
+  it('says so when rounding leaves the price as it is', async () => {
+    const user = userEvent.setup();
+    show(fakeDesk([row('Kada', 45000)]));
+    await ready();
+    await raise(user, '0.1');
+    expect(screen.getByText('No change after rounding.')).toBeInTheDocument();
+    expect(screen.queryByText(/too large|left out/)).not.toBeInTheDocument();
+  });
+});
+
+describe('after a publish', () => {
+  it('shows Loading while the prices are read again, and drops the big-changes filter', async () => {
+    const user = userEvent.setup();
+    let arrive: (answer: unknown) => void = () => {};
+    const pieceRate = vi
+      .fn()
+      .mockResolvedValueOnce(listed([row('Kada')]))
+      .mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    show(fakeDesk([], { pieceRate }));
+    await ready();
+    await raise(user, '20');
+    await user.click(button('Publish 1 price'));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Show' }));
+    expect(button('Show all prices')).toBeInTheDocument();
+    await user.click(button('Publish 1 price'));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish 1 price' }));
+    await waitFor(() => expect(status()).toHaveTextContent('Loading…'));
+    arrive(listed([row('Kada', 54000, { expectedVersion: 4 })]));
+    await ready();
+    expect(status()).not.toHaveTextContent('Loading…');
+    expect(screen.queryByRole('button', { name: 'Show all prices' })).not.toBeInTheDocument();
   });
 });
 

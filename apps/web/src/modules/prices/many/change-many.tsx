@@ -44,10 +44,10 @@ export function ChangeMany({ desk, lookId, shopCategories }: { desk: PriceDesk; 
   const manager = desk.role === 'manager';
   const many = useMany(desk);
   const { data, failed, ticks, typed, amount, unit, down, from } = many;
-  const publish = usePublish(desk, many);
   const [filter, setFilter] = useState(NO_FILTER);
   /** "Show" narrows the list to the big changes, or to the rows left out. */
   const [only, setOnly] = useState<'big' | 'left' | null>(null);
+  const publish = usePublish(desk, many, () => setOnly(null));
   const [why, setWhy] = useState<RowView | null>(null);
 
   const rows = data?.rows ?? null;
@@ -58,6 +58,7 @@ export function ChangeMany({ desk, lookId, shopCategories }: { desk: PriceDesk; 
   const count = sending.length;
   const read = data && rows ? readBack(views, change, data.rounding, gstOn) : null;
   const zero = views.filter((view) => view.outcome?.kind === 'zero').length;
+  const against = views.filter((view) => view.outcome?.kind === 'against').length;
   const refused = views.filter((view) => view.outcome?.kind === 'problem').length;
   const leftOut = new Set((publish.result?.skipped ?? []).map((skipped) => keyOf(skipped.target)));
   const shown = views.filter(
@@ -154,7 +155,7 @@ export function ChangeMany({ desk, lookId, shopCategories }: { desk: PriceDesk; 
       ) : null}
       {/* The one status line of this screen. */}
       <div role="status">
-        {!data && !failed ? <p>Loading…</p> : null}
+        {!rows && !failed ? <p>Loading…</p> : null}
         {publish.result ? (
           <Outcome
             {...publish.result}
@@ -178,6 +179,7 @@ export function ChangeMany({ desk, lookId, shopCategories }: { desk: PriceDesk; 
       ) : null}
       {from && rows ? fromLines(from).map((line) => <p key={line}>{line}</p>) : null}
       {zero ? <p>{plural(zero, 'is', 'are')} left out: price would be {formatRupees(0)} or less.</p> : null}
+      {against ? <p>{plural(against, 'is', 'are')} left out: rounding would move the price the other way.</p> : null}
       {refused ? <p>{plural(refused, 'is', 'are')} left out. The reason is on the row.</p> : null}
       {rows?.length === 0 ? <p>No typed prices to change yet.</p> : null}
       {rows?.length ? (
@@ -227,7 +229,10 @@ export function ChangeMany({ desk, lookId, shopCategories }: { desk: PriceDesk; 
                       ) : null}
                     </p>
                     {outcome?.kind === 'ready' && outcome.typed ? <p className={styles.flag}>Typed</p> : null}
-                    {outcome?.kind === 'unchanged' ? <p>No change</p> : null}
+                    {outcome?.kind === 'unchanged' ? <p>{outcome.rounded ? 'No change after rounding.' : 'No change'}</p> : null}
+                    {outcome?.kind === 'against' ? (
+                      <p className={styles.warn}>Rounding would {down ? 'raise' : 'lower'} this price.</p>
+                    ) : null}
                     {outcome?.kind === 'zero' ? <p className={styles.warn}>Price would be {formatRupees(0)} or less.</p> : null}
                     {outcome?.kind === 'problem' ? <p className={styles.warn}>{outcome.message}</p> : null}
                     {bigChange(view) ? <p className={styles.warn}>Big change. Check it.</p> : null}

@@ -14,7 +14,7 @@ export interface Result {
   skipped: Skipped[];
 }
 
-export function usePublish(desk: PriceDesk, many: Many) {
+export function usePublish(desk: PriceDesk, many: Many, onFinished: () => void) {
   const manager = desk.role === 'manager';
   const verb = manager ? 'Sent' : 'Published';
   /** The publish being confirmed, with the rows and words as they were when the sheet opened. */
@@ -58,6 +58,7 @@ export function usePublish(desk: PriceDesk, many: Many) {
         : `Published ${plural(job.done, 'price', 'prices')}`;
     setAsking(null);
     setResult({ text, skipped: job.skipped });
+    onFinished();
     many.setAmount('');
     many.setFrom(null);
     batch.current = null;
