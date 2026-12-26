@@ -7,9 +7,12 @@
  */
 import { ProductLink } from '../nav';
 import type { AdminRole } from '@argiva/domain';
+import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { LinkPending } from '../../../components/admin/frame/waiting';
 import type { ListChip, ListQuery, ListSort } from '../../../server/admin/product-list';
+import type { BulkDesk } from './bulk';
+import { BulkBar, type Outcome } from './bulk-bar';
 import { ActiveFilters, FilterSheet, SortSheet } from './controls';
 import styles from './list.module.css';
 import { ownerOf } from './memory';
@@ -17,6 +20,7 @@ import { Nothing } from './nothing';
 import { addressOf, CHIP_LABELS, cleanSearch, filterCount, SORT_LABELS, toQuery, type ListView } from './query';
 import { ProductRows } from './rows';
 import { useRows, type LoadMore, type Page } from './use-rows';
+import { useSelect } from './use-select';
 import { useView, type Find } from './use-view';
 import { clock } from './words';
 
@@ -37,6 +41,8 @@ export interface ListScreenProps {
   loadMore: LoadMore;
   find: Find;
   count: (query: ListQuery) => Promise<Counts | null>;
+  /** Select mode's calls; without them there is no Select. */
+  bulk?: BulkDesk | undefined;
 }
 
 const onLine = (listener: () => void) => {
@@ -124,6 +130,10 @@ export function ListScreen(props: ListScreenProps) {
   const summary = `${result ? list.total : '–'} ${noun}`;
   const filters = filterCount(current);
   const reason = useId();
+  const desk = viewer.canPrice ? props.bulk : undefined;
+  const select = useSelect(desk, toQuery(view), list, offline);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const router = useRouter();
   const countFor = async (next: ListView) => {
     const all = await count(toQuery(next)).catch(() => null);
     return all ? (all[next.chip] ?? 0) : null;
@@ -204,6 +214,21 @@ export function ListScreen(props: ListScreenProps) {
               triggerClass={styles.summaryButton}
             />
           </span>
+          {desk ? (
+            <button
+              type="button"
+              className={styles.button}
+              // Leaving select mode needs no connection.
+              aria-disabled={(offline && !select.on) || undefined}
+              onClick={() => {
+                if (offline && !select.on) return;
+                setOutcome(null);
+                select.turn();
+              }}
+            >
+              {select.on ? 'Done' : 'Select'}
+            </button>
+          ) : null}
           <span className={`${styles.summary} ${styles.wideOnly}`}>{summary}</span>
         </div>
       </div>
@@ -221,6 +246,43 @@ export function ListScreen(props: ListScreenProps) {
         {asked.stillLoading ? 'Still loading…' : ''}
       </p>
 
+      {outcome ? (
+        <div className={styles.band} role="status">
+          <p>{outcome.line}</p>
+          {outcome.skipped.length ? (
+            <>
+              <p>Not saved, and still ticked:</p>
+              <ul>
+                {outcome.skipped.map((line, at) => (
+                  <li key={at}>{line}</li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+      {select.on && result ? (
+        <div className={styles.picked}>
+          <button type="button" className={`${styles.button} ${styles.phoneButton}`} onClick={() => select.all(true)}>
+            Tick all shown
+          </button>
+          {select.hidden ? <p className={styles.note}>{select.hidden}</p> : null}
+          {select.offer ? (
+            <p className={styles.note}>
+              All {list.rows.length} shown are ticked.{' '}
+              <button type="button" className={styles.link} disabled={offline} onClick={() => void select.matching()}>
+                Tick all {list.total} that match
+              </button>
+            </p>
+          ) : null}
+          {select.said ? (
+            <p className={styles.note} role="status">
+              {select.said}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       {!result ? (
         <div className={styles.empty} role="alert">
           <p>Could not load products.</p>
@@ -229,7 +291,7 @@ export function ListScreen(props: ListScreenProps) {
           </button>
         </div>
       ) : rows.length ? (
-        <ProductRows rows={rows} now={new Date(props.now)} marked={list.marked} onOpen={open} />
+        <ProductRows rows={rows} now={new Date(props.now)} marked={list.marked} onOpen={open} picking={select.picking(rows.map((row) => row.id))} />
       ) : (
         <Nothing
           view={needle ? { ...view, q: cleanSearch(asked.text) } : view}
@@ -271,6 +333,22 @@ export function ListScreen(props: ListScreenProps) {
             </>
           ) : null}
         </div>
+      ) : null}
+      {select.on && desk ? (
+        <BulkBar
+          desk={desk}
+          ids={select.ids}
+          request={viewer.role !== 'owner'}
+          offline={offline}
+          unread={!result}
+          clear={() => select.keep([])}
+          onSaved={(saved, skipped) => {
+            setOutcome(saved);
+            select.keep(skipped);
+            router.refresh();
+            recount();
+          }}
+        />
       ) : null}
     </div>
   );

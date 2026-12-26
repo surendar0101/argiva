@@ -1,8 +1,9 @@
+import { getConfig } from '@argiva/config';
 import { can } from '@argiva/domain';
 import { cookies } from 'next/headers';
 import { PageHeader } from '../../../../components/admin/frame/page-header';
 import { Refused } from '../../../../components/admin/refused';
-import { ListScreen } from '../../../../modules/products/list/list-screen';
+import { RealList } from '../../../../modules/products/list/real-list';
 import { SORT_COOKIE, SORT_LABELS, toQuery } from '../../../../modules/products/list/query';
 import { readView } from '../../../../modules/products/list/read-view';
 import { SavedToast } from '../../../../modules/products/quick-add/saved-toast';
@@ -31,7 +32,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader title="Products" />
-      <ListScreen
+      <RealList
+        lookId={getConfig().shopLookId}
         view={view}
         remembered={remembered}
         result={result.ok ? { rows: result.rows, next: result.next, total: result.total } : null}

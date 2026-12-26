@@ -31,6 +31,8 @@ export interface OfferSheetProps {
   request?: boolean | undefined;
   /** Why nothing can be started now, for example "Needs a connection." */
   reason?: string | null | undefined;
+  /** In place of "Publishing…", for a caller that sends in batches. */
+  busyLabel?: string | undefined;
   preview: (input: {
     percentBasisPoints: number;
     startsOn: string | null;
@@ -97,7 +99,7 @@ function shown(rows: OfferPreviewRow[]): OfferPreviewRow[] {
   return rows.filter((row) => flagged(row) || room-- > 0);
 }
 
-export function OfferSheet({ count, today, lookId, request, reason, preview, save, onDone, onClose }: OfferSheetProps) {
+export function OfferSheet({ count, today, lookId, request, reason, busyLabel, preview, save, onDone, onClose }: OfferSheetProps) {
   const id = useId();
   const [percent, setPercent] = useState('10');
   const [starts, setStarts] = useState(today);
@@ -151,7 +153,7 @@ export function OfferSheet({ count, today, lookId, request, reason, preview, sav
       ? `Schedule offer for ${shortDay(startsOn)}`
       : `Start offer on ${products(count)}`;
 
-  const sendingWords = request ? 'Sending…' : 'Publishing…';
+  const sendingWords = busyLabel ?? (request ? 'Sending…' : 'Publishing…');
 
   /** A different offer is a different act: it gets its own token. */
   const typed = (set: (value: string) => void) => (event: { target: { value: string } }) => {
