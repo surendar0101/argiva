@@ -22,6 +22,9 @@ export function useFrameLocation() {
   return { current, prefetch: current === 'practice' ? false : null };
 }
 
+/** What the menu shows beside a screen's link, such as a count. It stands outside the link, so the link's name stays. */
+export type MenuBadges = Partial<Record<string, ReactNode>>;
+
 export function MenuLink({ module, className }: { module: AdminModule; className: string | undefined }) {
   const { current, prefetch } = useFrameLocation();
   const here = module.id === current;
@@ -35,7 +38,17 @@ export function MenuLink({ module, className }: { module: AdminModule; className
 }
 
 /** One named group of the menu, as in the side menu and the More sheet. */
-export function MenuGroup({ group, items, children }: { group: AdminModule['group']; items: AdminModule[]; children?: ReactNode }) {
+export function MenuGroup({
+  group,
+  items,
+  badges,
+  children,
+}: {
+  group: AdminModule['group'];
+  items: AdminModule[];
+  badges?: MenuBadges | undefined;
+  children?: ReactNode;
+}) {
   const id = useId();
   return (
     <>
@@ -44,8 +57,9 @@ export function MenuGroup({ group, items, children }: { group: AdminModule['grou
       </p>
       <ul className={styles.list} aria-labelledby={id}>
         {items.map((module) => (
-          <li key={module.id}>
+          <li key={module.id} className={badges?.[module.id] ? styles.badged : undefined}>
             <MenuLink module={module} className={styles.item} />
+            {badges?.[module.id]}
           </li>
         ))}
         {children}
@@ -66,13 +80,13 @@ export function AddProduct({ label, className }: { label: string; className: str
 }
 
 /** The computer's menu, down the side. `you` sits at its foot. */
-export function Rail({ role, you }: { role: AdminRole; you: ReactNode }) {
+export function Rail({ role, you, badges }: { role: AdminRole; you: ReactNode; badges?: MenuBadges | undefined }) {
   const { bottom, more } = menuFor(role);
   const itemsOf = (group: AdminModule['group']) => more.find((entry) => entry.group === group)?.items ?? [];
   return (
     <nav className={styles.rail} aria-label="Admin menu" data-frame="rail">
       <p className={styles.logo}>ARGIVA</p>
-      <MenuGroup group="main" items={[...bottom, ...itemsOf('main')]} />
+      <MenuGroup group="main" items={[...bottom, ...itemsOf('main')]} badges={badges} />
       {(['setup', 'records'] as const).map((group) =>
         itemsOf(group).length > 0 ? <MenuGroup key={group} group={group} items={itemsOf(group)} /> : null,
       )}

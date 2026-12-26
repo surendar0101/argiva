@@ -5,10 +5,10 @@ import { useEffect, useRef } from 'react';
 import styles from './frame.module.css';
 import { menuFor } from './modules';
 import { MoreSheet } from './more-sheet';
-import { AddProduct, MenuLink } from './rail';
+import { AddProduct, MenuLink, type MenuBadges } from './rail';
 
 /** The phone's menu: up to three screens, "Add" in the middle and More. */
-export function BottomBar({ role }: { role: AdminRole }) {
+export function BottomBar({ role, badges }: { role: AdminRole; badges?: MenuBadges | undefined }) {
   const { bottom, more, canAdd } = menuFor(role);
   const bar = useRef<HTMLElement>(null);
   // Large text makes it taller: what stands above it (the Ready bar) asks for its real height.
@@ -24,8 +24,9 @@ export function BottomBar({ role }: { role: AdminRole }) {
     };
   }, []);
   const slots = bottom.map((module) => (
-    <li key={module.id}>
+    <li key={module.id} className={badges?.[module.id] ? styles.badged : undefined}>
       <MenuLink module={module} className={styles.slot} />
+      {badges?.[module.id]}
     </li>
   ));
   if (canAdd) {

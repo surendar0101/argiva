@@ -15,7 +15,7 @@ vi.mock('../../../../server/admin/open-admin', () => ({ openAdminPage: m.openAdm
 vi.mock('../../../../server/admin/price-review', () => ({ listPriceReview: m.listPriceReview, listPieceRatePrices: m.listPieceRatePrices }));
 vi.mock('../../../../server/admin/product-reads', () => ({ listShopCategories: m.listShopCategories }));
 vi.mock('../../../../server/admin/categories', () => ({ listCategories: m.listCategories }));
-vi.mock('./actions', () => ({ publishPricesAction: vi.fn() }));
+vi.mock('./actions', () => ({ publishAction: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({}) }));
 
 const person = { id: 'u1', name: 'Asha', email: 'asha@example.test' };
@@ -45,7 +45,7 @@ describe('the prices page', () => {
     expect(metadata.title).toBe('Prices');
   });
 
-  it('links to the same screens in Practice, on either tab', async () => {
+  it('links to the same screens in Practice, on any part', async () => {
     as('owner');
     await open();
     expect(screen.getByRole('link', { name: 'Try it in Practice' })).toHaveAttribute('href', '/admin/playground?tab=products&view=prices');
@@ -64,13 +64,14 @@ describe('the prices page', () => {
     }
   });
 
-  it('shows the Owner the review first, with two tabs as links', async () => {
+  it('shows the Owner the rate change first, with three parts as links', async () => {
     as('owner');
     await open();
     expect(screen.getByRole('heading', { level: 1, name: 'Prices' })).toBeInTheDocument();
     const tabs = within(screen.getByRole('navigation', { name: 'Price screens' }));
-    expect(tabs.getByRole('link', { name: 'Review' })).toHaveAttribute('aria-current', 'page');
-    expect(tabs.getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/admin/prices');
+    expect(tabs.getByRole('link', { name: 'Rate change' })).toHaveAttribute('aria-current', 'page');
+    expect(tabs.getByRole('link', { name: 'Rate change' })).toHaveAttribute('href', '/admin/prices');
+    expect(tabs.getByRole('link', { name: 'Offers' })).toHaveAttribute('href', '/admin/prices?tab=offers');
     expect(tabs.getByRole('link', { name: 'Change many' })).toHaveAttribute('href', '/admin/prices?tab=many');
     expect(screen.getByRole('row', { name: /Kada/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Publish 1 ticked price' })).toBeInTheDocument();
@@ -119,7 +120,15 @@ describe('the prices page', () => {
     expect(m.listPriceReview).not.toHaveBeenCalled();
   });
 
-  it('treats any other tab as the review', async () => {
+  it('shows Offers as coming, and reads nothing for it', async () => {
+    as('owner');
+    await open('offers');
+    expect(screen.getByRole('link', { name: 'Offers' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByText('Offers are coming in this update.')).toBeInTheDocument();
+    for (const read of [m.listPriceReview, m.listPieceRatePrices, m.listShopCategories, m.listCategories]) expect(read).not.toHaveBeenCalled();
+  });
+
+  it('treats any other tab as the rate change', async () => {
     as('owner');
     await open('nonsense');
     expect(m.listPriceReview).toHaveBeenCalled();
