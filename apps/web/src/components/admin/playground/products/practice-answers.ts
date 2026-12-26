@@ -3,7 +3,7 @@
  * the real readers, runs the practice action and answers as the real one does. Nothing is sent.
  */
 import { can, type PieceState } from '@argiva/domain';
-import { decidedTogetherAnswer, publishedAnswer, savedAnswer, unreadAnswer } from '../../../../lib/pricing-answer';
+import { decidedTogetherAnswer, savedAnswer, unreadAnswer } from '../../../../lib/pricing-answer';
 import { readCategoryForm, readSettingsForm, readWhatsappForm, type Read } from '../../../../lib/pricing-form';
 import {
   readLimitForm,
@@ -18,11 +18,10 @@ import {
 import { PIECE_STATE_LABELS } from '../../../../lib/product-labels';
 import { MESSAGES } from '../../../../lib/refusal-messages';
 import { saveList, saveProduct } from './catalog-actions';
-import type { BatchDecisionState, DecisionState, PricingFormState, PublishState } from '../../form-state';
-import type { PublishRowInput } from '../../prices/types';
+import type { BatchDecisionState, DecisionState, PricingFormState, } from '../../form-state';
 import { removePhoto, reorderPhotos, setPhotoAlt } from './photo-actions';
 import { saveOffer } from './offer-actions';
-import { decideRequest, decideRequests, publishPrices, savePrice, saveSettings, saveSilver } from './price-actions';
+import { decideRequest, decideRequests, savePrice, saveSettings, saveSilver } from './price-actions';
 import { saveWhatsapp } from './whatsapp-action';
 import { addPieces, movePiece, setLowStockLimit, updatePiece } from './stock-actions';
 import type { Outcome, PracticeProducts, TryAs } from './types';
@@ -145,12 +144,6 @@ export function practiceAnswers({ tryAs, apply, added }: PracticeWork) {
         const outcome = apply((state) => saveOffer(state, tryAs, input));
         return outcome.ok ? answerFor(outcome, input.target.id) : refused(outcome.message);
       })),
-
-    /** The Prices screens: what publishing says, each price left out named with its reason. */
-    publishPrices: later((rows: PublishRowInput[]): PublishState => {
-      const outcome = apply((state) => publishPrices(state, tryAs, rows));
-      return outcome.ok ? publishedAnswer(outcome.publish!) : { status: 'error', message: outcome.message };
-    }),
 
     /** Several requests, prices and offers, decided at once by the Owner. */
     decideMany: later((data: FormData): BatchDecisionState => {

@@ -6,7 +6,7 @@
  */
 import type { ThemeId } from '@argiva/design-tokens';
 import Link from 'next/link';
-import { type ComponentProps } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { LinkPending } from '../../components/admin/frame/waiting';
 import type { CategoryChoice } from '../../components/admin/prices/types';
 import { Unavailable } from '../../components/admin/pricing/unavailable';
@@ -17,6 +17,9 @@ import { Offers } from './offers/offers';
 import { RateChange } from './rate/rate-change';
 
 export type PricesPart = 'rate' | 'many' | 'offers';
+
+/** `Link`, or what stands in for it: Practice gives its own, so that no address leads out of it. */
+export type PriceLink = ComponentType<{ href: string; className?: string | undefined; 'aria-current'?: 'page' | undefined; children?: ReactNode }>;
 
 /** What the open part is drawn from; `problem` says why it could not be read. */
 export type PricesContent =
@@ -39,14 +42,14 @@ const ADDRESSES: Record<PricesPart, string> = {
 export function PricesScreen({
   desk,
   content,
-  hrefOf = (part) => ADDRESSES[part],
+  link: Anchor = Link,
 }: {
   desk: PriceDesk;
   content: PricesContent;
-  hrefOf?: ((part: PricesPart) => ComponentProps<typeof Link>['href']) | undefined;
+  link?: PriceLink | undefined;
 }) {
   let body;
-  if (content.part === 'offers') body = <Offers desk={desk} />;
+  if (content.part === 'offers') body = <Offers desk={desk} link={Anchor} />;
   else if ('problem' in content) body = <Unavailable message={content.problem} />;
   else if (content.part === 'many') body = <ChangeMany desk={desk} lookId={content.lookId} shopCategories={content.shopCategories} />;
   else body = <RateChange desk={desk} lookId={content.lookId} shopCategories={content.shopCategories} />;
@@ -57,10 +60,10 @@ export function PricesScreen({
         <ul className={styles.parts}>
           {PARTS.map(([part, label]) => (
             <li key={part}>
-              <Link href={hrefOf(part)} className={styles.part} aria-current={part === content.part ? 'page' : undefined}>
+              <Anchor href={ADDRESSES[part]} className={styles.part} aria-current={part === content.part ? 'page' : undefined}>
                 {label}
                 <LinkPending />
-              </Link>
+              </Anchor>
             </li>
           ))}
         </ul>

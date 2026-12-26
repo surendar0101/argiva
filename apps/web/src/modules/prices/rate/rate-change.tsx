@@ -21,6 +21,7 @@ import { CheckStep } from './check-step';
 import { writeKept } from '../kept';
 import { LeaveSheet } from '../leave-sheet';
 import { Outcome } from '../outcome';
+import { saidIn } from '../send';
 import { publishLines } from './publish-lines';
 import { RateStep, readRate } from './rate-step';
 import { defaultChoice, defaultTick, toPublish, viewOf, type Chip, type RowView } from './rows';
@@ -236,12 +237,13 @@ export function RateChange({ desk, lookId, shopCategories }: { desk: PriceDesk; 
     <>
       {notice ? (
         <p role="status" className={styles.note}>
-          {notice}
+          {saidIn(desk.space, notice)}
         </p>
       ) : null}
       {result ? (
         <Outcome
           {...result}
+          text={saidIn(desk.space, result.text)}
           onShow={() => {
             setStep(2);
             setChip('stale');

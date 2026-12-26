@@ -12,6 +12,9 @@ import type { PublishRow } from './rate/rows';
 type Answer = Awaited<ReturnType<PriceDesk['publish']>>;
 export type Skipped = Extract<Answer, { ok: true }>['skipped'][number];
 
+/** What a result or notice says: in Practice it starts "Practice:", so that nobody takes it for the shop. */
+export const saidIn = (space: PriceDesk['space'], words: string) => (space === 'practice' && words ? `Practice: ${words}` : words);
+
 export interface Job {
   /** The rows still to be sent, in chunks, as they were when the sheet opened. */
   chunks: PublishRow[][];

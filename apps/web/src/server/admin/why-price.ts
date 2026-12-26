@@ -1,24 +1,20 @@
 import { getConfig } from '@argiva/config';
 import { auditLogs, catalogPieces, changeRequests, users } from '@argiva/db';
 import {
-  activeOffer,
   givesSizePriceToPieces,
-  hasOffer,
   indiaDate,
   isSamePrice,
   offerFromColumns,
-  offerState,
   reviewPrice,
   stateAfterPricing,
   workOutPrice,
   type Offer,
   type SavedPrice,
 } from '@argiva/domain';
-import type { PriceInput, PriceResult } from '@argiva/pricing';
 import { and, desc, eq, inArray, lt } from 'drizzle-orm';
 import { assembleProduct, type CatalogProduct } from '../../lib/catalog';
 import { typedPriceSchema } from '../../lib/product-schema';
-import { formatRupees } from '../../lib/rupees';
+import { offerFor, sums } from '../../lib/why-price-sums';
 import type { Viewer } from '../auth/guard';
 import type { AuditTransaction } from './audit';
 import { priceColumnsOf, readRows, staffPhoto } from './preview';
@@ -91,28 +87,6 @@ export interface WhyPriceInput {
 
 type Rows = Awaited<ReturnType<typeof readRows>>;
 
-function sums(input: PriceInput, result: PriceResult) {
-  if (!result.ok) return { lines: [], totalPaise: 0, roundedPaise: 0, gstPaise: null, finalPaise: null, problem: result.detail };
-  const silver =
-    input.method === 'calculator' && result.silverValuePaise !== null
-      ? [
-          {
-            label: 'Silver',
-            detail: `${input.weightCentigrams! / 100} g × ${formatRupees(input.ratePaisePerGram!)} a gram`,
-            paise: result.silverValuePaise,
-          },
-        ]
-      : [];
-  return {
-    lines: [...silver, ...result.lines.map((line) => ({ label: line.name, detail: line.explanation, paise: line.amountPaise }))],
-    totalPaise: result.subtotalPaise ?? result.chosenPaise,
-    roundedPaise: result.chosenPaise,
-    gstPaise: input.gst.enabled ? result.gstPaise : null,
-    finalPaise: result.finalPaise,
-    problem: null,
-  };
-}
-
 /**
  * The audit entry that first saved the value the target holds now: the oldest of the newest run of
  * `price.saved` entries with that price before GST, typed or worked out alike. A piece priced from
@@ -180,28 +154,6 @@ function offersOn(loaded: LoadedTarget, rows: Rows) {
     size: of('sizeId', loaded.size.id),
     piece: loaded.piece ? of('pieceId', loaded.piece.id) : null,
   };
-}
-
-/**
- * What the shop's offer rule gives for this price today, or else on the first later day an offer
- * starts that does lower it.
- */
-function offerFor(price: SavedPrice, offers: ReturnType<typeof offersOn>, today: string): WhyPrice['offer'] {
-  const starts = Object.values(offers)
-    .filter((offer) => hasOffer(offer) && offerState(offer, today) === 'upcoming')
-    .map((offer) => offer!.startsOn!)
-    .sort();
-  for (const day of [today, ...starts]) {
-    const active = activeOffer(price, offers, day);
-    if (!active || !('finalPaise' in active)) continue;
-    return {
-      finalPaise: active.finalPaise,
-      percentBasisPoints: active.offer.percentBasisPoints ?? null,
-      startsOn: active.offer.startsOn,
-      running: day === today,
-    };
-  }
-  return null;
 }
 
 type Columns = ReturnType<typeof priceColumnsOf>;

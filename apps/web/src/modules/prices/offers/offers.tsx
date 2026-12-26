@@ -12,6 +12,8 @@ import { shortDay } from '../../../components/admin/price-sheets/words';
 import { formatPercent, formatRupees } from '../../../lib/rupees';
 import type { OfferListRow } from '../../../server/admin/bulk-offers';
 import type { PriceDesk } from '../desk';
+import type { PriceLink } from '../screen';
+import { saidIn } from '../send';
 import styles from '../rate/rate.module.css';
 import { useOffline } from '../../../components/admin/use-offline';
 
@@ -61,7 +63,7 @@ function stateWords({ state, offer }: OfferListRow) {
   return state === 'upcoming' ? `Starts ${shortDay(offer.startsOn!)}` : `Ended ${shortDay(offer.endsOn!)}`;
 }
 
-export function Offers({ desk }: { desk: PriceDesk }) {
+export function Offers({ desk, link: Anchor = Link }: { desk: PriceDesk; link?: PriceLink | undefined }) {
   const offline = useOffline();
   const [loaded, setLoaded] = useState<Loaded>(null);
   const [chip, setChip] = useState<State>('running');
@@ -114,7 +116,7 @@ export function Offers({ desk }: { desk: PriceDesk }) {
       <div role="status">
         {outcome ? (
           <div className={styles.note}>
-            <p>{outcome.text}</p>
+            <p>{saidIn(desk.space, outcome.text)}</p>
             {outcome.skipped.length ? (
               <ul>
                 {outcome.skipped.map((row) => (
@@ -215,10 +217,10 @@ export function Offers({ desk }: { desk: PriceDesk }) {
                 End {ticked.length === 1 ? '1 offer' : `${ticked.length} offers`}
               </button>
             ) : null}
-            <Link href="/admin/products" className={styles.button}>
+            <Anchor href="/admin/products" className={styles.button}>
               Pick products
               <LinkPending />
-            </Link>
+            </Anchor>
           </div>
         </>
       ) : null}

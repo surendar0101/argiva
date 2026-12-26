@@ -145,6 +145,7 @@ export function sampleProducts(): PracticeProducts {
       },
     ],
     requests: [],
+    rateRequests: [],
     offers: [],
     offerRequests: [],
   };

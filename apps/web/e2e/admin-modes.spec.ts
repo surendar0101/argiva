@@ -240,19 +240,15 @@ const SCREENS: Screen[] = [
     }),
   },
   {
-    name: 'practice-prices', shows: (page) => page.getByRole('heading', { name: 'Check before publishing' }),
+    name: 'practice-prices', shows: (page) => page.getByRole('dialog', { name: 'Publish 1 price?' }),
     heading: 'Practice',
     signedIn: true,
     arrive: practiceProducts(async (page) => {
-      await practiceScreen(page, 'Silver and settings');
-      const category = page.locator('details').filter({ hasText: 'Change “Practice 92.5”' });
-      await category.getByText('Change “Practice 92.5”').click();
-      await category.getByLabel('Silver rate per gram (rupees)').fill('120');
-      await category.getByRole('button', { name: 'Save category' }).click();
-      await expect(page.getByText('Saved. Saved prices do not change by themselves.').first()).toBeVisible();
       await practiceScreen(page, 'Prices');
-      await page.getByRole('button', { name: /^Publish \d+ ticked price/ }).click();
-      await expect(page.getByRole('heading', { name: 'Check before publishing' })).toBeVisible();
+      await page.getByLabel(/New rate for Practice 92\.5/).fill('120');
+      await page.getByRole('button', { name: 'Next: check prices' }).click();
+      await page.getByRole('button', { name: 'Next: publish' }).click();
+      await expect(page.getByRole('dialog', { name: 'Publish 1 price?' })).toBeVisible();
     }),
   },
   { name: 'practice-values', shows: (page) => page.getByRole('button', { name: 'Save rounding and GST' }), heading: 'Practice', signedIn: true, arrive: practiceProducts(async (page) => {

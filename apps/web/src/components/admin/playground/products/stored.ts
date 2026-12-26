@@ -138,7 +138,21 @@ const request = z.strictObject({
   price,
   basisKey: z.string(),
   createdAt: when,
+  batchId: id.optional(),
 });
+
+const rateRequest = z.strictObject({
+  id,
+  batchId: id,
+  silverCategoryId: id,
+  baseVersion: count,
+  before: positive,
+  ratePaisePerGram: positive,
+  createdAt: when,
+});
+
+/** A practice silver category as stored: what a save takes, and when it last changed. */
+const storedSilver = silverSchema.extend({ version: count.optional(), updatedAt: when.optional(), rateAt: when.optional() });
 
 /** Dates are only read as far as being real days: whether one has passed depends on the day. */
 const EARLIEST = '0000-01-01';
@@ -242,7 +256,7 @@ const practice = z.strictObject({
   gst: gstSchema,
   whatsapp: lenientWhatsapp,
   categories: z.array(z.strictObject({ id, name: z.string().min(1).max(MAX_NAME_LENGTH), active: z.boolean() })).max(MAX_PRACTICE_CHOICES),
-  silver: z.array(silverSchema).max(MAX_PRACTICE_CHOICES),
+  silver: z.array(storedSilver).max(MAX_PRACTICE_CHOICES),
   sizeLists: z
     .array(
       z.strictObject({
@@ -259,6 +273,7 @@ const practice = z.strictObject({
   requests: z.array(request),
   offers: lenient(offerRecord),
   offerRequests: lenient(offerRequest),
+  rateRequests: lenient(rateRequest),
 });
 
 /** The data if it is all usable, else null. */

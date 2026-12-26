@@ -35,7 +35,7 @@ function priceable(state: PracticeProducts, wanted: SavePriceInput['target']): T
   return target;
 }
 
-function applyPrice(state: PracticeProducts, { type, product, size, piece, own }: Target, price: SavedPrice): void {
+export function applyPrice(state: PracticeProducts, { type, product, size, piece, own }: Target, price: SavedPrice): void {
   own.price = price;
   own.priceVersion += 1;
   if (piece) piece.state = stateAfterPricing(piece.state);
@@ -78,8 +78,16 @@ interface Seen {
  * whatever the version, and otherwise a changed version or a final price other than the one seen is
  * refused as out of date.
  */
-function setPrice(next: PracticeProducts, mode: 'apply' | 'request', target: Target, typed: number | undefined, seen?: Seen) {
-  const worked = workOutPrice(inputFor(next, target, typed));
+function setPrice(
+  next: PracticeProducts,
+  mode: 'apply' | 'request',
+  target: Target,
+  typed: number | undefined,
+  seen?: Seen,
+  /** A Manager's batch: the price is worked out with its rates and the request carries its id. */
+  batch?: PublishBatch,
+) {
+  const worked = workOutPrice(inputFor(batch ? withRates(next, batch.rates) : next, target, typed));
   const { own } = target;
   const same = worked.ok && own.price !== null && isSamePrice(own.price, worked.price, worked.basisKey);
   if (seen && !same && (own.priceVersion !== seen.expectedVersion || (worked.ok && worked.price.finalPaise !== seen.finalPaise))) {
@@ -99,7 +107,9 @@ function setPrice(next: PracticeProducts, mode: 'apply' | 'request', target: Tar
   }
   // Asking again for what is already waiting changes nothing: the first request stays.
   const waiting = next.requests.find((request) => request.targetId === own.id);
-  if (waiting && !requestDiffers({ price: waiting.price, basisKey: waiting.basisKey }, worked)) stop('nothing_changed', OWN_REQUEST_WAITING);
+  // As on the server, a request of another batch is filed again, into this one.
+  const elsewhere = batch !== undefined && waiting?.batchId !== batch.batchId;
+  if (waiting && !elsewhere && !requestDiffers({ price: waiting.price, basisKey: waiting.basisKey }, worked)) stop('nothing_changed', OWN_REQUEST_WAITING);
   dropRequests(next, [own.id]);
   next.requests.push({
     id: newId(),
@@ -111,8 +121,49 @@ function setPrice(next: PracticeProducts, mode: 'apply' | 'request', target: Tar
     price,
     basisKey,
     createdAt: new Date().toISOString(),
+    ...(batch ? { batchId: batch.batchId } : {}),
   });
   return { status: 'requested' } as const;
+}
+
+/** The practice as it would be with these silver rates saved. */
+export function withRates(state: PracticeProducts, rates: ReadonlyMap<string, number>): PracticeProducts {
+  if (!rates.size) return state;
+  return { ...state, silver: state.silver.map((one) => ({ ...one, ratePaisePerGram: rates.get(one.id) ?? one.ratePaisePerGram })) };
+}
+
+export interface PublishBatch {
+  batchId: string;
+  /** The proposed rates the prices are worked out at. */
+  rates: ReadonlyMap<string, number>;
+}
+
+/** Puts a category in its place, moving its version on as the real save does. */
+function putSilver(next: PracticeProducts, at: number, silver: PracticeSilver): void {
+  const old = next.silver[at];
+  const now = new Date().toISOString();
+  const rateAt = old && old.ratePaisePerGram === silver.ratePaisePerGram ? old.rateAt : now;
+  const saved = { ...silver, version: (old ? (old.version ?? 1) : 0) + 1, updatedAt: now, ...(rateAt ? { rateAt } : {}) };
+  if (at < 0) next.silver.push(saved);
+  else next.silver[at] = saved;
+  // A saved category sets aside whatever was asked for it.
+  next.rateRequests = next.rateRequests.filter((one) => one.silverCategoryId !== silver.id);
+}
+
+/** The Owner's new rates, each saved as a category save. A rate the same as the saved one is not counted. */
+export function saveRates(state: PracticeProducts, tryAs: TryAs, rates: ReadonlyMap<string, number>): Outcome & { saved?: number } {
+  if (changeMode(tryAs) !== 'apply') return refused('forbidden');
+  let saved = 0;
+  const outcome = change(state, tryAs, 'pricing.edit', (next) => {
+    for (const [id, ratePaisePerGram] of rates) {
+      const at = next.silver.findIndex((one) => one.id === id);
+      const current = next.silver[at] ?? stop('not_found');
+      if (current.ratePaisePerGram === ratePaisePerGram) continue;
+      putSilver(next, at, { ...current, ratePaisePerGram });
+      saved += 1;
+    }
+  });
+  return outcome.ok ? { ...outcome, saved } : outcome;
 }
 
 /** Without `typedPricePaise` the suggestion is taken. */
@@ -148,7 +199,7 @@ export interface PublishRow {
  * Manager. Each row is worked out again and saved on its own, as `savePrice` would; a row that is out
  * of date, refused or unchanged is skipped and named, and the rest go ahead. At most 200.
  */
-export function publishPrices(state: PracticeProducts, tryAs: TryAs, rows: PublishRow[]): Outcome {
+export function publishPrices(state: PracticeProducts, tryAs: TryAs, rows: PublishRow[], batch?: PublishBatch): Outcome {
   const mode = changeMode(tryAs);
   if (mode === 'none') return refused('forbidden');
   if (!Array.isArray(rows) || rows.length < 1 || rows.length > MAX_PUBLISH) return refused('invalid_details');
@@ -160,12 +211,13 @@ export function publishPrices(state: PracticeProducts, tryAs: TryAs, rows: Publi
     }
     seen.add(key);
   }
+  const asked = mode === 'request' ? batch : undefined;
   return change(state, tryAs, 'products.price', (next) => {
-    const skipped: { name: string; message: string }[] = [];
+    const skipped: NonNullable<Extract<Outcome, { ok: true }>['publish']>['skipped'] = [];
     let done = 0;
     for (const row of rows) {
       if (!findTarget(next, row.target)) {
-        skipped.push({ name: 'An item that no longer exists', message: MESSAGES.not_found });
+        skipped.push({ target: row.target, name: 'An item that no longer exists', message: MESSAGES.not_found });
         continue;
       }
       // A refusal undoes only this row.
@@ -179,17 +231,41 @@ export function publishPrices(state: PracticeProducts, tryAs: TryAs, rows: Publi
         priceable(trial, row.target);
         // Piece rate has no suggestion: leaving the price out keeps the saved price, as GST or rounding now work it out.
         const price = typed.data ?? (target.product.method === 'piece_rate' ? target.own.price?.beforeGstPaise : undefined);
-        setPrice(trial, mode, target, price, { expectedVersion: row.expectedVersion, finalPaise: row.expectedFinalPaise });
+        setPrice(trial, mode, target, price, { expectedVersion: row.expectedVersion, finalPaise: row.expectedFinalPaise }, asked);
       });
       if (result.ok) {
         Object.assign(next, trial);
         done += 1;
       } else {
-        skipped.push({ name, message: result.message });
+        skipped.push({ target: row.target, name, message: result.message });
       }
     }
+    // Only with a price to go with them: a rate asked for alone would replace a colleague's for nothing.
+    if (asked && done) requestRates(next, asked);
     return { publish: { mode: mode === 'apply' ? 'applied' : 'requested', done, skipped } };
   });
+}
+
+/** Asks for the batch's rates once, in place of any rate already waiting for that category. */
+function requestRates(next: PracticeProducts, { batchId, rates }: PublishBatch): void {
+  for (const [silverCategoryId, ratePaisePerGram] of rates) {
+    const current = next.silver.find((one) => one.id === silverCategoryId);
+    if (!current || current.ratePaisePerGram === ratePaisePerGram) continue;
+    const waiting = next.rateRequests;
+    if (waiting.some((one) => one.batchId === batchId && one.silverCategoryId === silverCategoryId)) continue;
+    next.rateRequests = [
+      ...waiting.filter((one) => one.silverCategoryId !== silverCategoryId),
+      {
+        id: newId(),
+        batchId,
+        silverCategoryId,
+        baseVersion: current.version ?? 1,
+        before: current.ratePaisePerGram,
+        ratePaisePerGram,
+        createdAt: new Date().toISOString(),
+      },
+    ];
+  }
 }
 
 /** Decides one waiting request, a price or an offer, on the copy being changed. */
@@ -303,10 +379,12 @@ export function saveSilver(
     if (problem) stop(problem.reason, problem.message);
     const at = next.silver.findIndex((one) => one.id === id);
     if (input.id !== undefined && at < 0) stop('not_found');
-    if (at >= 0 && canonical(next.silver[at]) === canonical(silver)) stop('nothing_changed');
+    // Compared without what the save itself adds.
+    const old = { ...(next.silver[at] ?? silver) };
+    for (const added of ['version', 'updatedAt', 'rateAt'] as const) delete old[added];
+    if (at >= 0 && canonical(old) === canonical(silver)) stop('nothing_changed');
     if (isNameTaken(next.silver, silver.name, id)) stop('duplicate_name');
-    if (at < 0) next.silver.push(silver);
-    else next.silver[at] = silver;
+    putSilver(next, at, silver);
     return { id };
   });
 }

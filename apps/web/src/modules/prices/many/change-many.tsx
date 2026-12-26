@@ -18,6 +18,7 @@ import admin from '../../../components/admin/admin.module.css';
 import type { PriceDesk } from '../desk';
 import { LeaveSheet } from '../leave-sheet';
 import { Outcome } from '../outcome';
+import { saidIn } from '../send';
 import styles from '../rate/rate.module.css';
 import { BIG, isBig } from '../rate/rows';
 import { useOffline } from '../../../components/admin/use-offline';
@@ -159,6 +160,7 @@ export function ChangeMany({ desk, lookId, shopCategories }: { desk: PriceDesk; 
         {publish.result ? (
           <Outcome
             {...publish.result}
+            text={saidIn(desk.space, publish.result.text)}
             quiet
             onShow={() => {
               setFilter(NO_FILTER);
@@ -166,7 +168,7 @@ export function ChangeMany({ desk, lookId, shopCategories }: { desk: PriceDesk; 
             }}
           />
         ) : null}
-        {many.notice ? <p className={styles.note}>{many.notice}</p> : null}
+        {many.notice ? <p className={styles.note}>{saidIn(desk.space, many.notice)}</p> : null}
         {read ? <p>{read}</p> : null}
       </div>
       {failed ? (

@@ -12,7 +12,13 @@ import type { ShopCategory } from '../../../../server/admin/product-reads';
 /** Which role the person is trying. */
 export type TryAs = AdminRole;
 
-export type PracticeSilver = Omit<CategoryView, 'version' | 'updatedAt'>;
+export type PracticeSilver = Omit<CategoryView, 'version' | 'updatedAt'> & {
+  /** As the real category's: goes up with every save. Missing reads as 1. */
+  version?: number | undefined;
+  updatedAt?: string | undefined;
+  /** When the rate itself was last saved, so a clash can say that the rate changed. */
+  rateAt?: string | undefined;
+};
 export type PracticeSizeList = Omit<SizeListView, 'version'>;
 
 export interface PracticeSize {
@@ -83,6 +89,21 @@ export interface PracticeRequest {
   /** What the price was worked out from. */
   basisKey: string;
   createdAt: string;
+  /** Ties the prices one Manager sent together, with the rates of `rateRequests`. */
+  batchId?: string | undefined;
+}
+
+/** A new silver rate the practice Manager has asked for, as part of a batch. */
+export interface PracticeRateRequest {
+  id: string;
+  batchId: string;
+  silverCategoryId: string;
+  /** The category's `version` when asked. */
+  baseVersion: number;
+  /** The rate saved when asked. */
+  before: number;
+  ratePaisePerGram: number;
+  createdAt: string;
 }
 
 /** The offer on a product, size or piece. Saving a new one replaces it; removing keeps the row with no offer, so `version` keeps going up. */
@@ -120,6 +141,8 @@ export interface PracticeProducts {
   lowStockLimit: number;
   products: PracticeProduct[];
   requests: PracticeRequest[];
+  /** A Manager's proposed rates. Practice saved before batches existed reads as none. */
+  rateRequests: PracticeRateRequest[];
   /** Practice saved before offers existed has none of these two: they read as empty. */
   offers: PracticeOffer[];
   offerRequests: PracticeOfferRequest[];
@@ -137,7 +160,11 @@ export type Outcome =
       /** The codes of added pieces. */
       codes?: string[];
       /** Prices published together: how they went. */
-      publish?: { mode: 'applied' | 'requested'; done: number; skipped: { name: string; message: string }[] };
+      publish?: {
+        mode: 'applied' | 'requested';
+        done: number;
+        skipped: { target: { type: 'size' | 'piece'; id: string }; name: string; message: string }[];
+      };
       /** Requests decided together: how they went. */
       batch?: { done: number; skipped: { id: string; name: string; message: string }[] };
     }
