@@ -77,6 +77,7 @@ export function useReview(desk: PriceDesk, events: ReviewEvents) {
   /** Puts another read's prices up, and discards any still on its way. */
   const show = (rows: ReviewRow[], gstOn: boolean) => {
     reads.current += 1;
+    setFailed(null);
     setData((now) => now && { ...now, rows, gstOn });
   };
 

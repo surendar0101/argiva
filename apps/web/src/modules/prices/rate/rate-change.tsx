@@ -67,6 +67,7 @@ export function RateChange({ desk, lookId, shopCategories }: { desk: PriceDesk; 
     withdrawn: (found, wasApproved) => {
       setProposed([]);
       if (wasApproved) {
+        setChoices((all) => work.choicesOf(all, false));
         work.setSent(null);
         setNotice(RATE_SAVED);
       } else {
@@ -110,8 +111,8 @@ export function RateChange({ desk, lookId, shopCategories }: { desk: PriceDesk; 
   });
 
   useEffect(() => {
-    // Nothing is judged before the first read, so kept work is not wiped by an empty screen.
-    if (!rows) return;
+    // With no prices on the screen, those last seen still stand.
+    const seenNow = work.see(rows ? Object.fromEntries(sending.map(({ key, row }) => [key, row.expectedVersion])) : null);
     const kept = unsent || sent || Object.keys(ticks).length || Object.keys(choices).length;
     writeKept(
       desk.space,
@@ -126,7 +127,7 @@ export function RateChange({ desk, lookId, shopCategories }: { desk: PriceDesk; 
             settled: work.settled,
             ...work.marks(),
             sent,
-            seen: Object.fromEntries(sending.map(({ key, row }) => [key, row.expectedVersion])),
+            seen: seenNow,
           }
         : null,
     );
@@ -166,7 +167,8 @@ export function RateChange({ desk, lookId, shopCategories }: { desk: PriceDesk; 
           ...Object.fromEntries(Object.entries(all).filter(([, on]) => !on)),
           ...Object.fromEntries(again.map((key) => [key, true])),
         }));
-        setChoices({});
+        // What was chosen for a sent row stays: it may be ticked again.
+        setChoices((all) => work.choicesOf(all, true));
       }
       setChip('all');
       setAuto(0);

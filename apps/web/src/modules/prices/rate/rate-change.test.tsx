@@ -324,8 +324,7 @@ describe('review findings', () => {
   const box = () => screen.getByLabelText(/New rate for/);
 
   /** A Manager whose first 200 went through and whose last one did not. */
-  async function partly(user: User) {
-    const rows = rowsOf(201);
+  async function partly(user: User, rows = rowsOf(201), prepare?: () => Promise<void>) {
     const publish = vi
       .fn()
       .mockResolvedValueOnce(published(200))
@@ -336,7 +335,9 @@ describe('review findings', () => {
     await user.type(await screen.findByLabelText(/New rate for/), '92');
     desk.review.mockResolvedValue(listed(rows));
     await user.click(button('Next: check prices'));
-    await user.click(await findButton('Next: send for approval'));
+    await findButton('Next: send for approval');
+    await prepare?.();
+    await user.click(button('Next: send for approval'));
     desk.review.mockResolvedValue(listed(rows.map((row, at) => ({ ...row, waitingRequest: at < 200 }))));
     await user.click(button('Send 201 for approval'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Send the rest before changing the rate.');
@@ -492,5 +493,118 @@ describe('review findings', () => {
     expect(screen.getByRole('heading', { name: 'New rate' })).toHaveFocus();
     await user.click(button('2 Check'));
     expect(screen.getByRole('heading', { name: 'Check the prices' })).toHaveFocus();
+  });
+
+  const stored = () => JSON.parse(sessionStorage.getItem('argiva.rate-change.real') ?? 'null') as Record<string, unknown> | null;
+
+  it('keeps the sent batch when the sheet is only opened at another rate', async () => {
+    const user = userEvent.setup();
+    const desk = await partly(user);
+    await user.type(box(), '{Backspace}5');
+    await user.click(await findButton('Next: check prices'));
+    await user.click(await findButton('Next: send for approval'));
+    await user.click(button('Go back'));
+    await user.click(await findButton('1 Rate'));
+    await user.type(box(), '{Backspace}2');
+    await user.click(await findButton('Next: check prices'));
+    await user.click(await findButton('Next: send for approval'));
+    await user.click(button('Send 1 for approval'));
+    await screen.findByText('Sent 1 for approval');
+    expect(calls(desk).at(-1)!.batchId).toBe(calls(desk)[0]!.batchId);
+  }, 60000);
+
+  it('keeps Use worked-out price for sent rows ticked again at another rate', async () => {
+    const user = userEvent.setup();
+    const rows = rowsOf(201);
+    rows[0] = reviewRow({ productName: 'Kada 0', target: { type: 'size', id: 's0' }, handSet: true, now: saved(50000), kept: priced(51500, 50000), calculated: priced(70000) });
+    const desk = await partly(user, rows, async () => {
+      await user.click(tickOf('Kada 0'));
+      await user.click(button('Use worked-out price'));
+    });
+    await user.type(box(), '{Backspace}5');
+    await user.click(await findButton('Next: check prices'));
+    await user.click(await findButton('Next: send for approval'));
+    await user.click(button('Send 201 for approval'));
+    await screen.findByText('Sent 201 for approval');
+    const again = calls(desk).at(-2)!.rows[0];
+    expect(again).toMatchObject({ target: { id: 's0' }, expectedFinalPaise: 70000 });
+    expect(again).not.toHaveProperty('typedPricePaise');
+  }, 60000);
+
+  it('says to send the rest first when a reopened sheet fails too', async () => {
+    const user = userEvent.setup();
+    const desk = await partly(user);
+    await user.click(button('2 Check'));
+    await user.click(await findButton('Next: send for approval'));
+    desk.publish.mockRejectedValueOnce(new Error('lost'));
+    await user.click(button('Send 1 for approval'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not send. Try again. Send the rest before changing the rate.');
+  }, 60000);
+
+  it('keeps the later typing and the withdrawn proposal when the read fails, and forgets it on leaving', async () => {
+    const user = userEvent.setup();
+    const desk = fakeDesk({}, 'manager');
+    show(desk);
+    await user.type(await screen.findByLabelText(/New rate for/), '92');
+    desk.review.mockResolvedValue(listed(rowsOf(2)));
+    await user.click(button('Next: check prices'));
+    await user.click(await findButton('1 Rate'));
+    desk.review.mockRejectedValue(new Error('gone'));
+    await user.type(box(), '{Backspace}5');
+    await screen.findByRole('alert');
+    await user.type(box(), '0');
+    expect(stored()).toMatchObject({ proposed: [], typed: { 'silver-925': '950' } });
+    const anchor = document.createElement('a');
+    anchor.href = '/admin/products';
+    document.body.append(anchor);
+    await user.click(anchor);
+    await user.click(button('Leave without sending'));
+    expect(stored()).toBeNull();
+    anchor.remove();
+  });
+
+  it('keeps nothing of a full send when the read after it fails', async () => {
+    const user = userEvent.setup();
+    const desk = fakeDesk({}, 'manager');
+    show(desk);
+    await user.type(await screen.findByLabelText(/New rate for/), '92');
+    desk.review.mockResolvedValue(listed(rowsOf(2)));
+    await user.click(button('Next: check prices'));
+    await user.click(await findButton('Next: send for approval'));
+    desk.review.mockRejectedValue(new Error('gone'));
+    await user.click(button('Send 2 for approval'));
+    await screen.findByRole('alert');
+    expect(stored()).toBeNull();
+  });
+
+  it('clears the read failure when a new rate’s prices are shown', async () => {
+    const user = userEvent.setup();
+    const desk = fakeDesk({}, 'manager');
+    show(desk);
+    await user.type(await screen.findByLabelText(/New rate for/), '92');
+    desk.review.mockResolvedValue(listed(rowsOf(2)));
+    await user.click(button('Next: check prices'));
+    await user.click(await findButton('1 Rate'));
+    desk.review.mockRejectedValue(new Error('gone'));
+    await user.type(box(), '{Backspace}5');
+    await screen.findByRole('alert');
+    desk.review.mockResolvedValue(listed(rowsOf(2)));
+    await user.click(button('Next: check prices'));
+    await findButton('Next: send for approval');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps the batch of a send with no answer, as it may have arrived', async () => {
+    const user = userEvent.setup();
+    const desk = fakeDesk({ publish: vi.fn().mockRejectedValue(new Error('lost')) }, 'manager');
+    show(desk);
+    await user.type(await screen.findByLabelText(/New rate for/), '92');
+    desk.review.mockResolvedValue(listed(rowsOf(1)));
+    await user.click(button('Next: check prices'));
+    await user.click(await findButton('Next: send for approval'));
+    expect(stored()?.batch).toBeNull();
+    await user.click(button('Send 1 for approval'));
+    await screen.findByRole('alert');
+    await waitFor(() => expect(stored()?.batch).toMatchObject({ id: calls(desk)[0]!.batchId }));
   });
 });

@@ -69,12 +69,13 @@ export function usePublish({ desk, work, review, says }: { desk: PriceDesk; work
       ...Object.fromEntries([...skipped].map((key) => [key, false])),
     });
     work.setTicks(ticks);
-    work.setChoices((all) => without(all, gone));
+    work.unsee(gone);
+    const recorded = manager && job.proposed.length ? [...gone].filter((key) => !skipped.has(key)) : [];
+    // A recorded row may have to be sent again at another rate, with the price chosen for it.
+    work.setChoices((all) => without(all, new Set([...gone].filter((key) => !recorded.includes(key)))));
     if (manager && job.proposed.length) {
-      work.setSent((now) => ({
-        proposed: job.proposed,
-        keys: [...new Set([...(now?.keys ?? []), ...[...gone].filter((key) => !skipped.has(key))])],
-      }));
+      work.remember(ratesKey(job.proposed), job.batchId!);
+      work.setSent((now) => ({ proposed: job.proposed, keys: [...new Set([...(now?.keys ?? []), ...recorded])] }));
     }
     setProgress(job.sent);
   }
@@ -110,7 +111,10 @@ export function usePublish({ desk, work, review, says }: { desk: PriceDesk; work
     if (answer === null) return finished(job);
     const rest = job.total - job.sent;
     const partial = job.sent ? `${manager ? 'Sent' : 'Published'} ${job.done}. ` : '';
-    const restFirst = partial && job.proposed.length ? REST_FIRST : '';
+    // A reopened sheet starts from nothing sent, though an earlier one sent a part at these rates.
+    const earlier = Boolean(work.sent?.keys.length) && ratesKey(work.sent!.proposed) === ratesKey(job.proposed);
+    const restFirst = job.proposed.length && (job.sent || earlier) ? REST_FIRST : '';
+    if (answer === 'lost' && manager && job.proposed.length) work.mayHaveSent(ratesKey(job.proposed), job.batchId!);
     const notSent = `${rest} ${rest === 1 ? 'was' : 'were'} not sent.`;
     const leftOut = () => says.result(job.skipped.length ? { text: '', skipped: job.skipped } : null);
 
@@ -120,6 +124,9 @@ export function usePublish({ desk, work, review, says }: { desk: PriceDesk; work
       leftOut();
       work.setProposed([]);
       if (saved) {
+        // Saved now: what was chosen for the sent rows is done with.
+        const done = new Set(Object.keys(work.choicesOf(work.choices, true)));
+        work.setChoices((all) => without(all, done));
         work.setSent(null);
         says.notice(`${partial}${RATE_SAVED}`);
       } else {
@@ -146,7 +153,7 @@ export function usePublish({ desk, work, review, says }: { desk: PriceDesk; work
       return `${partial}Sign in in another tab to ${manager ? 'send' : 'publish'}. Your ${plural(rest, 'price is', 'prices are')} kept.${restFirst}`;
     }
     if (partial) return `${partial}${notSent}${answer === 'lost' ? '' : ` ${answer.message}`}${restFirst}`;
-    return answer === 'lost' ? 'Could not send. Try again.' : answer.message;
+    return `${answer === 'lost' ? 'Could not send. Try again.' : answer.message}${restFirst}`;
   }
 
   function close() {
