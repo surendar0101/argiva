@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { catalogFixtures, db, designLine, ok, priceColumns } from '../../../test/catalog-fixtures';
 import { decideRequest } from './change-requests';
+import { addPieces } from './pieces';
 import { listPriceReview, publishPrices } from './price-review';
 import { savePrice, type PriceTarget } from './prices';
 import { saveRates } from './rate-change';
@@ -257,5 +258,27 @@ describe('why this price', () => {
     await db.insert(catalogOffers).values({ productId: product.id, percentBasisPoints: 1000, startsOn: '2099-12-25', updatedBy: f.owner.id });
 
     expect((await why(sizeTarget(size.id))).offer).toMatchObject({ percentBasisPoints: 1000, startsOn: '2099-12-25', running: false });
+  });
+
+  it('a piece that copied its size price names nobody after a republish', async () => {
+    const product = await f.make(f.draft());
+    const size = await f.addSize(product.id);
+    await save(sizeTarget(size.id), 48000);
+    ok(await addPieces(f.owner, { productId: product.id, expectedVersion: (await f.product(product.id)).version, sizeId: size.id, count: 1 }));
+    const [piece] = await f.pieces(product.id);
+    await settings(true);
+    const other = await f.addPerson('owner');
+    const target: PriceTarget = { type: 'piece', id: piece!.id };
+    ok(await savePrice(other, { target, expectedVersion: piece!.priceVersion, typedPricePaise: 48000 }));
+
+    expect((await why(target)).typed).toEqual({ paise: 48000, at: null, by: null });
+  });
+
+  it('with a proposed rate a price with a waiting request stays as it is in the tile', async () => {
+    const { heavy, light } = await twoSizes();
+    const asked = ok(await savePrice(f.manager, { target: sizeTarget(light.id), expectedVersion: 2, typedPricePaise: 70000 }));
+    expect(asked.status).toBe('requested');
+    const tile = (await why(sizeTarget(heavy.id), { proposed: atRate(12000) })).tile!;
+    expect(tile.price!.paise).toBe((await f.size(light.id)).priceFinalPaise);
   });
 });

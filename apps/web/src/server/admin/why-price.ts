@@ -15,7 +15,7 @@ import {
   type SavedPrice,
 } from '@argiva/domain';
 import type { PriceInput, PriceResult } from '@argiva/pricing';
-import { and, desc, eq, lt } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt } from 'drizzle-orm';
 import { assembleProduct, type CatalogProduct } from '../../lib/catalog';
 import { typedPriceSchema } from '../../lib/product-schema';
 import { formatRupees } from '../../lib/rupees';
@@ -116,14 +116,15 @@ function sums(input: PriceInput, result: PriceResult) {
 /**
  * The audit entry that first saved the value the target holds now: the oldest of the newest run of
  * `price.saved` entries with that price before GST, typed or worked out alike. A piece priced from
- * its size is followed to the size's entries. Null when the log cannot say.
+ * its size is followed to the size's entries. Null when the value is older than the log says (a piece
+ * copies its size's price when added, with no entry); undefined when no newest entry has this price.
  */
 async function firstSaved(
   tx: AuditTransaction,
   entityId: string,
   price: SavedPrice,
   upTo?: Date,
-): Promise<{ userId: string | null; at: Date; requestId: string | null; requestedBy: string | null } | null> {
+): Promise<{ userId: string | null; at: Date; requestId: string | null; requestedBy: string | null } | null | undefined> {
   const entries = await tx
     .select({ userId: auditLogs.userId, at: auditLogs.createdAt, details: auditLogs.details })
     .from(auditLogs)
@@ -136,20 +137,24 @@ async function firstSaved(
       ),
     )
     .orderBy(desc(auditLogs.createdAt));
-  let first: Awaited<ReturnType<typeof firstSaved>> = null;
+  let first: Awaited<ReturnType<typeof firstSaved>>;
   for (const { userId, at, details } of entries) {
     const saved = (details ?? {}) as Partial<Record<'fromSize' | 'requestId' | 'requestedBy', string>> & {
       beforeGstPaise?: number;
       handSet?: boolean;
       fromFinalPaise?: number | null;
     };
-    if (saved.fromSize) return (await firstSaved(tx, saved.fromSize, price, at)) ?? first;
-    if (saved.beforeGstPaise !== price.beforeGstPaise || saved.handSet !== price.handSet) break;
+    if (saved.fromSize) {
+      const origin = await firstSaved(tx, saved.fromSize, price, at);
+      return origin === undefined ? first : origin;
+    }
+    if (saved.beforeGstPaise !== price.beforeGstPaise || saved.handSet !== price.handSet) return first;
     first = { userId, at, requestId: saved.requestId ?? null, requestedBy: saved.requestedBy ?? null };
     // There was no price before this one, so anything older belongs to a price since cleared.
-    if (saved.fromFinalPaise === null) break;
+    if (saved.fromFinalPaise === null) return first;
   }
-  return first;
+  // The log ran out while a price was already there: who first set it is not known.
+  return first && null;
 }
 
 async function typedBy(tx: AuditTransaction, loaded: LoadedTarget): Promise<WhyPrice['typed']> {
@@ -203,14 +208,32 @@ type Columns = ReturnType<typeof priceColumnsOf>;
 
 /**
  * The product's other sizes and pieces at the proposed rate, by id, as publishing the review's rows
- * would leave them. A price typed by hand stays, as the review leaves it unticked.
+ * would leave them. A price typed by hand or with a request waiting stays, as the review leaves it
+ * unticked.
  */
-function repriced(context: Awaited<ReturnType<typeof priceContext>>, loaded: LoadedTarget, rows: Rows): Map<string, Columns> {
+async function repriced(
+  tx: AuditTransaction,
+  context: Awaited<ReturnType<typeof priceContext>>,
+  loaded: LoadedTarget,
+  rows: Rows,
+): Promise<Map<string, Columns>> {
   const { product } = loaded;
+  const ids = [...rows.sizes.map(({ size }) => size.id), ...rows.pieces.map((piece) => piece.id)];
+  const requests = await tx
+    .select({ targetId: changeRequests.targetId })
+    .from(changeRequests)
+    .where(
+      and(
+        eq(changeRequests.status, 'pending'),
+        inArray(changeRequests.targetType, ['size_price', 'piece_price']),
+        inArray(changeRequests.targetId, ids),
+      ),
+    );
+  const waiting = new Set(requests.map((request) => request.targetId));
   const changed = new Map<string, Columns>();
   const consider = (id: string, row: SizeRow, piece: PieceRow | null) => {
     const price = savedPriceOf(piece ?? row);
-    if (id === loaded.id || !price || price.handSet) return;
+    if (id === loaded.id || !price || price.handSet || waiting.has(id)) return;
     const input = inputFrom(context, { product, size: row, piece });
     if (!reviewPrice(price, input).listed) return;
     const worked = workOutPrice(input);
@@ -323,7 +346,7 @@ export async function whyPrice(
               loaded,
               rows!,
               worked,
-              rates.has(loaded.product.silverCategoryId ?? '') ? repriced(context, loaded, rows!) : new Map<string, Columns>(),
+              rates.has(loaded.product.silverCategoryId ?? '') ? await repriced(tx, context, loaded, rows!) : new Map<string, Columns>(),
               today,
               deps.production ?? getConfig().appEnv === 'production',
             )
